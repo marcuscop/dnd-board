@@ -286,7 +286,7 @@
       ]
     },
     "Dying and recovery": {
-      "reference": "SRD 5.2.1 · pp. 17–18",
+      "reference": "SRD 5.2.1 · pp. 16–18, 180, 187",
       "audited": false,
       "requirements": [
         {
@@ -332,6 +332,73 @@
         {
           "rule": "Track elapsed time to recover 1 HP at the table",
           "mode": "manual"
+        },
+        {
+          "rule": "Count separate damage events at zero HP and break stability on positive damage",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_ordered_hp.py::test_separate_damage_at_zero_breaks_stability"
+        },
+        {
+          "rule": "Clear both counters on healing before later damage in the same action",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_ordered_hp.py::test_recovery_resets_saves_before_next_hit"
+        },
+        {
+          "rule": "Cap healing and preserve independent unconsciousness",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_ordered_hp.py::test_heal_only_wakes_dying_condition"
+        },
+        {
+          "rule": "Prevent later healing from undoing instant death or a third failure",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_ordered_hp.py::test_healing_cannot_reverse_death"
+        },
+        {
+          "rule": "Prevent ordinary healing cards from reviving a dead character",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_ordered_hp.py::test_plain_healing_card_cannot_revive_dead"
+        },
+        {
+          "rule": "Apply damage at zero through temporary HP without stacking or waking",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_ordered_hp.py::test_temporary_hp_preserves_dying_and_absorbs_damage",
+          "notes": "Decision 012 records the interpretation for full absorption."
+        },
+        {
+          "rule": "Check massive damage per event after temporary HP",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_ordered_hp.py::test_distinct_damage_does_not_pool_for_massive_damage"
+        },
+        {
+          "rule": "Let the controller of the current turn order simultaneous effects",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "Decision 012 covers explicit sequences only."
+        },
+        {
+          "rule": "Track independent unconsciousness added or removed during dying through reload and healing",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_ordered_hp.py::test_independent_unconscious_changes_while_dying"
+        },
+        {
+          "rule": "Prevent ordinary healing after maximum HP falls to zero",
+          "mode": "unsupported",
+          "status": "Partial",
+          "notes": "Maximum HP reductions currently stop at 1. Review instant death when a reduction reaches zero."
+        },
+        {
+          "rule": "Choose whether to keep or replace existing temporary HP",
+          "mode": "unsupported",
+          "status": "Partial",
+          "notes": "Currently retains the larger pool automatically. Source duration and replacement choices remain open."
         }
       ]
     },

@@ -59,10 +59,8 @@ from dnd_board.rules.shared.character_effects import (
 )
 from dnd_board.rules.shared.effects import (
     ActionAllowanceEffect,
-    DamageEffect,
     ConditionOperation,
     EffectDurationType,
-    EffectNodeId,
     EndingConditionType,
     MaximumHitPointsEffect,
     MaximumHitPointsOperation,
@@ -321,6 +319,11 @@ def _apply_effect_sheet_updates(
     persistent_effect_changed = False
     sheets_by_id = {sheet.id: sheet for sheet in sheets}
     for update in resolution.sheetUpdates or []:
+        if update.dyingResult is not None:
+            if update.dyingResult.progress is None:
+                room.death_saves.pop(update.tokenId, None)
+            else:
+                room.death_saves[update.tokenId] = update.dyingResult.progress
         if update.hp is not None:
             if update.hp.current > 0 and update.tokenId != resolution.targetTokenId and update.tokenId in room.death_saves:
                 previous = sheets_by_id[update.sheetId].conditions if update.conditions is None else update.conditions
@@ -710,31 +713,21 @@ def _apply_zero_hp_rules(room: Room, target: CharacterSheet, resolution: RollRes
     conditions = resolution.targetConditions
     label = None
     updates = [u for u in resolution.sheetUpdates or [] if u.tokenId == target.tokenId]
+    # Effect executions already resolved each HP change in order. Plain
+    # damage and healing cards have no effect execution and resolve here.
+    result = next((u.dyingResult for u in updates if u.dyingResult is not None), None)
+    if result is not None:
+        if result.dead:
+            return f"{target.name} gains Dead"
+        if result.progress:
+            return f"{target.name} is unconscious · {result.progress.failures}/3 death save failures"
+        return None
     if resolution.targetHp.current > 0 or ConditionType.DEAD in conditions:
         conditions = clear_death_saves(room, target.id, conditions)
-    elif _roll_can_apply_damage(resolution.roll):
-        # Sum damage components of one hit, preserving the order of separate attacks.
-        hits: dict[EffectNodeId | None, tuple[int, bool]] = {}
-        if resolution.damageTaken:
-            hits[None] = (resolution.damageTaken, bool(resolution.roll.criticalHit))
-        for update in updates:
-            for applied in update.appliedEffects or []:
-                if not isinstance(applied.effect, DamageEffect) or not applied.amount:
-                    continue
-                key = applied.owningAttackNodeId
-                total, critical = hits.get(key, (0, False))
-                hits[key] = (total + applied.amount, critical or applied.criticalDamage)
-        if not hits:
-            return None
+    elif resolution.damageTaken > 0:
         state = room.death_saves.get(target.id, DeathSaves(addedUnconscious=ConditionType.UNCONSCIOUS not in conditions))
-        current, temporary = target.hp.current, target.hp.temporary
-        for damage, critical in hits.values():
-            result = damage_at_zero(state, damage, current, temporary, target.hp.max, critical)
-            if result.dead or result.progress is None:
-                break
-            state = result.progress
-            current = max(0, current - max(0, damage - temporary))
-            temporary = max(0, temporary - damage)
+        result = damage_at_zero(state, resolution.damageTaken, target.hp.current, target.hp.temporary,
+                                target.hp.max, bool(resolution.roll.criticalHit))
         if target.kind != TokenKind.CHARACTER or result.dead:
             room.death_saves.pop(target.id, None)
             conditions = normalize_conditions([*conditions, ConditionType.DEAD])

@@ -1119,6 +1119,7 @@ export type RollResolution = {
     activeConcentration?: ActiveConcentrationStatus;
   }[];
   sheetUpdates?: {
+    dyingResult?: { progress?: CharacterSheet["deathSaves"]; dead: boolean; recovered: boolean };
     sheetId: string;
     tokenId: string;
     hp?: CharacterSheet["hp"];

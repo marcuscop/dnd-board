@@ -791,9 +791,10 @@
     },
     {
       "rule": "Check separate non-attack damage sources and interleaved healing within a resolution",
-      "mode": "unsupported",
-      "status": "Unverified",
-      "notes": "Unbound damage is still aggregated at zero HP."
+      "mode": "automated",
+      "status": "Complete",
+      "notes": "Decision 012. Full sequence checks appear in Dying and recovery.",
+      "test": "tests/test_ordered_hp.py::test_recovery_resets_saves_before_next_hit"
     }
   ]
 }

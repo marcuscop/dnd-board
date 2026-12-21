@@ -39,8 +39,6 @@ from dnd_board.character_sheet import (
     AttackAction,
     CharacterSheet,
     ClassType,
-    ConditionType,
-    TokenKind,
     DamageType,
     DamageComponentKind,
     DiceType,
@@ -570,13 +568,6 @@ def continue_effect_resolution(
             and advanced.effectNodeId is not None
             and isinstance(advanced.pendingEffect, AttackRollEffect)
         ):
-            # Death save counters commit after the sequence. Later attacks still
-            # see a character knocked unconscious by an earlier hit.
-            if (current_target.kind == TokenKind.CHARACTER and current_target.hp.current == 0
-                    and pending.active.context.sheets[current_target.id].hp.current > 0
-                    and ConditionType.UNCONSCIOUS not in current_target.conditions
-                    and ConditionType.DEAD not in current_target.conditions):
-                current_target = replace(current_target, conditions=[*current_target.conditions, ConditionType.UNCONSCIOUS])
             attack_roll = runtime_attack_roll_for_effect(
                 pending.roll,
                 current_source,

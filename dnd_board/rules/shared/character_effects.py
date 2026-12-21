@@ -5,6 +5,7 @@ from dataclasses import dataclass, field, replace
 import random
 
 import dnd_board.character_sheet as character_sheet
+from dnd_board.rules.dying import DeathSaves, DyingResult, damage_at_zero
 from dnd_board.character_sheet import (
     AbilityType,
     CharacterSheet,
@@ -180,6 +181,14 @@ class CharacterEffectExecution:
 
 
 @dataclass
+class AttackDamage:
+    node: EffectNodeId
+    before: HitPoints
+    saves: DeathSaves
+    amount: int = 0
+
+
+@dataclass
 class CharacterWorkingState:
     hitPoints: HitPoints
     conditions: list[ConditionType]
@@ -188,11 +197,66 @@ class CharacterWorkingState:
     damageVulnerabilities: list[character_sheet.DamageType]
     damageImmunities: list[character_sheet.DamageType]
     ongoingEffects: list[ActiveOngoingEffect]
+    deathSaves: DeathSaves | None = None
+    dyingResult: DyingResult | None = None
+    attackDamage: AttackDamage | None = None
+
+    def take_damage(self, amount: int, attack: EffectNodeId | None, critical: bool, *, player: bool) -> None:
+        from dnd_board.rules.shared.condition_effects import normalize_conditions
+
+        if amount <= 0 or ConditionType.DEAD in self.conditions:
+            return
+        hp = self.hitPoints
+        self.hitPoints = replace(hp, current=max(0, hp.current - max(0, amount - hp.temporary)),
+                                 temporary=max(0, hp.temporary - amount))
+        saves = self.deathSaves or DeathSaves(addedUnconscious=ConditionType.UNCONSCIOUS not in self.conditions)
+        # Re-evaluate the whole hit from its original HP and counters as each
+        # component lands. Unbound damage nodes are independent events.
+        if attack is None:
+            self.attackDamage = None
+        else:
+            if self.attackDamage is None or self.attackDamage.node != attack:
+                self.attackDamage = AttackDamage(attack, hp, saves)
+            self.attackDamage.amount += amount
+            amount, hp, saves = self.attackDamage.amount, self.attackDamage.before, self.attackDamage.saves
+        if self.hitPoints.current:
+            return
+        result = damage_at_zero(saves, amount, hp.current, hp.temporary, hp.max, critical)
+        self.dyingResult = result if player else DyingResult(None, dead=True)
+        self.deathSaves = self.dyingResult.progress
+        condition = ConditionType.DEAD if self.dyingResult.dead else ConditionType.UNCONSCIOUS
+        self.conditions = normalize_conditions([*self.conditions, condition])
+
+    def set_independent_unconscious(self, active: bool) -> None:
+        # At zero HP, removing the independent cause still leaves the character
+        # unconscious until healing. Save which cause will remain on recovery.
+        if self.deathSaves is None:
+            return
+        self.deathSaves = replace(self.deathSaves, addedUnconscious=not active)
+        self.dyingResult = DyingResult(self.deathSaves)
+        if self.attackDamage is not None:
+            self.attackDamage.saves = replace(self.attackDamage.saves, addedUnconscious=not active)
+
+    def heal(self, amount: int) -> int:
+        if amount <= 0 or ConditionType.DEAD in self.conditions:
+            return 0
+        hp = self.hitPoints
+        applied = max(0, min(amount, hp.max - hp.current))
+        if applied:
+            self.attackDamage = None
+            self.hitPoints = replace(hp, current=hp.current + applied)
+            if self.deathSaves:
+                if self.deathSaves.addedUnconscious:
+                    self.conditions = [c for c in self.conditions if c != ConditionType.UNCONSCIOUS]
+                self.deathSaves = None
+                self.dyingResult = DyingResult(None, recovered=True)
+        return applied
 
     @classmethod
     def from_sheet(cls, sheet: CharacterSheet) -> CharacterWorkingState:
         return cls(
             hitPoints=sheet.hp,
+            deathSaves=sheet.deathSaves,
             conditions=list(sheet.conditions),
             suppressedConditions=list(sheet.suppressedConditions),
             damageResistances=list(sheet.damageResistances),
@@ -467,6 +531,7 @@ class CharacterEffectExecutionContext:
         return replace(
             self.target,
             hp=state.hitPoints,
+            deathSaves=state.deathSaves,
             conditions=state.conditions,
             suppressedConditions=state.suppressedConditions,
             damageResistances=state.damageResistances,
@@ -521,14 +586,11 @@ class CharacterEffectExecutionContext:
             ignores_resistance = trait.ignoresResistance if trait is not None else False
             adjusted_damage = damage_after_defenses(raw_damage, effect.damageType, current_target, reduction, ignores_resistance=ignores_resistance)
             adjusted_damage = max(0, adjusted_damage * effect.multiplierNumerator // effect.multiplierDenominator)
-            remaining_damage = adjusted_damage
-            next_temporary = max(0, self.hitPoints.temporary - remaining_damage)
-            remaining_damage = max(0, remaining_damage - self.hitPoints.temporary)
-            self.hitPoints = HitPoints(
-                current=max(0, self.hitPoints.current - remaining_damage),
-                max=self.hitPoints.max,
-                temporary=next_temporary,
-            )
+            pending = self.pendingDamages.get(node_id)
+            attack = pending.owningAttackNodeId if pending else None
+            critical = attack in self.criticalAttackNodes
+            self.targetState.take_damage(adjusted_damage, attack, critical,
+                                         player=self.target.kind == character_sheet.TokenKind.CHARACTER)
             self.outcomes.append(
                 damage_outcome(
                     raw_damage,
@@ -541,25 +603,19 @@ class CharacterEffectExecutionContext:
                     ignores_resistance=ignores_resistance,
                 )
             )
-            pending = self.pendingDamages.get(node_id)
             return AppliedEffectResult(
                 effect=effect, amount=adjusted_damage, effectNodeId=node_id,
-                owningAttackNodeId=pending.owningAttackNodeId if pending else None,
-                criticalDamage=bool(adjusted_damage and pending and pending.owningAttackNodeId in self.criticalAttackNodes),
+                owningAttackNodeId=attack, criticalDamage=bool(adjusted_damage and critical),
             )
         if isinstance(effect, HealingEffect) and isinstance(effect.amount, (FixedAmount, DerivedAmount)):
             healing = max(0, resolved_applied_amount(effect.amount, previous_results))
             if effect.target == EffectTarget.SOURCE:
-                if self.sourceHitPoints is None:
+                if self.sourceState is None or self.source is None:
                     raise ValueError("Source-targeted healing requires a source character")
-                next_current = min(self.sourceHitPoints.max, self.sourceHitPoints.current + healing)
-                applied = next_current - self.sourceHitPoints.current
-                self.sourceHitPoints = replace(self.sourceHitPoints, current=next_current)
-                outcome = f"{self.source.name} heals {applied} hit points" if self.source is not None else f"heals {applied} hit points"
+                applied = self.sourceState.heal(healing)
+                outcome = f"{self.source.name} heals {applied} hit points"
             else:
-                next_current = min(self.hitPoints.max, self.hitPoints.current + healing)
-                applied = next_current - self.hitPoints.current
-                self.hitPoints = replace(self.hitPoints, current=next_current)
+                applied = self.targetState.heal(healing)
                 outcome = f"heals {applied} hit points"
             self.outcomes.append(outcome)
             return AppliedEffectResult(effect=effect, amount=applied, effectNodeId=node_id)
@@ -590,13 +646,20 @@ class CharacterEffectExecutionContext:
                     source_condition = preventing_condition(self.conditions, effect.condition, self.suppressedConditions)
                     suffix = f" due to {enum_label(source_condition)}" if source_condition is not None else ""
                     self.outcomes.append(f"resists {label}{suffix}")
-                elif effect.condition not in self.conditions:
-                    self.conditions.append(effect.condition)
-                    self.outcomes.append(f"gains {label}")
+                else:
+                    if effect.condition == ConditionType.UNCONSCIOUS:
+                        self.targetState.set_independent_unconscious(True)
+                    if effect.condition not in self.conditions:
+                        self.conditions.append(effect.condition)
+                        self.outcomes.append(f"gains {label}")
             elif effect.operation == ConditionOperation.REMOVE:
-                self.conditions = [condition for condition in self.conditions if condition != effect.condition]
                 self.suppressedConditions = [condition for condition in self.suppressedConditions if condition != effect.condition]
-                self.outcomes.append(f"loses {label}")
+                if effect.condition == ConditionType.UNCONSCIOUS and self.targetState.deathSaves is not None:
+                    self.targetState.set_independent_unconscious(False)
+                    self.outcomes.append("remains unconscious at zero HP")
+                else:
+                    self.conditions = [condition for condition in self.conditions if condition != effect.condition]
+                    self.outcomes.append(f"loses {label}")
             else:
                 if effect.condition in self.conditions and effect.condition not in self.suppressedConditions:
                     self.suppressedConditions.append(effect.condition)

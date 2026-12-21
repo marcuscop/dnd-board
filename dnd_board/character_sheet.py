@@ -7,7 +7,7 @@ from time import time_ns
 from types import SimpleNamespace, UnionType
 from typing import TYPE_CHECKING, Any, Iterable, Union, get_args, get_origin, get_type_hints
 
-from dnd_board.rules.dying import DeathSaves
+from dnd_board.rules.dying import DeathSaves, DyingResult
 from dnd_board.rules.proficiency import ProficiencyAdjustment, adjusted_proficiency
 from dnd_board.rules.shared.tool_types import SELECTABLE_TOOL_TYPES, ToolType
 from dnd_board.rules.shared.resources import RESOURCE_DEFINITIONS, ProactiveRerollPolicy, ResourceCost, ResourceId, ResourceKey, ResourceKind, ResourceRecovery, ResourceState, ResourceUpdate
@@ -1777,6 +1777,7 @@ class CharacterStateUpdate:
     sheetId: str
     tokenId: str
     hp: HitPoints | None = None
+    dyingResult: DyingResult | None = None
     conditions: list[ConditionType] | None = None
     damageResistances: list[DamageType] | None = None
     damageVulnerabilities: list[DamageType] | None = None
@@ -3331,9 +3332,11 @@ def resolve_roll_against_target(
             next_hp = max(0, target.hp.current - remaining_damage)
             target_hp = HitPoints(current=next_hp, max=target.hp.max, temporary=next_temporary)
     elif roll.resolution == RollResolutionMode.HEAL_SELF:
-        next_hp = min(target.hp.max, target.hp.current + max(0, roll.total))
+        next_hp = target.hp.current
+        if ConditionType.DEAD not in target.conditions:
+            next_hp = min(target.hp.max, next_hp + max(0, roll.total))
         target_hp = HitPoints(current=next_hp, max=target.hp.max, temporary=target.hp.temporary)
-        outcome = f"heals {roll.total} hit points"
+        outcome = f"heals {next_hp - target.hp.current} hit points"
     elif roll.resolution == RollResolutionMode.APPLY_TEMPORARY_HIT_POINTS:
         rolled_temporary = max(0, roll.total)
         next_temporary = max(target.hp.temporary, rolled_temporary)
@@ -3376,6 +3379,7 @@ def character_effect_sheet_updates(
         is_primary_target = sheet.id == primary_target.id
         changed = (
             state.hitPoints != sheet.hp
+            or state.dyingResult is not None
             or state.conditions != sheet.conditions
             or state.suppressedConditions != sheet.suppressedConditions
             or state.damageResistances != sheet.damageResistances
@@ -3407,6 +3411,7 @@ def character_effect_sheet_updates(
             sheetId=sheet.id,
             tokenId=sheet.tokenId,
             hp=state.hitPoints,
+            dyingResult=state.dyingResult,
             conditions=state.conditions,
             damageResistances=state.damageResistances,
             damageVulnerabilities=state.damageVulnerabilities,

@@ -323,6 +323,7 @@ export function applyResolvedRollToSheetState(sheets: CharacterSheet[], resoluti
       ...sheet,
       ...targetUpdate,
       ...(update?.hp ? { hp: update.hp } : {}),
+      ...(update?.dyingResult ? { deathSaves: update.dyingResult.progress } : {}),
       ...(update?.conditions ? { conditions: update.conditions } : {}),
       ...(update?.damageResistances ? { damageResistances: update.damageResistances } : {}),
       ...(update?.damageVulnerabilities ? { damageVulnerabilities: update.damageVulnerabilities } : {}),

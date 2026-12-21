@@ -105,3 +105,13 @@ Independent first pass by crit_source with only the [SRD 5.2.1](https://media.dn
 - Pages 18, 49, 175 and 343–344 connect critical damage at zero HP to two failed death saves, Champion movement, Wish rerolls and the Undead Fortitude exception.
 
 Reconciled the inventory with d20.json and decision 011. The independent crit_review reviewer reproduced missing distance conversion and a single death save failure for nested critical damage, then found that distinct hits were grouped and that a follow-up attack missed the transition to Unconscious. The fixes retain the DM's answer for the same attacker and target, attach damage to its attack, and check current HP before the next attack. The reviewer reran all 22 critical-range cases successfully, including both distances and a reload. The wider batch stays open for the separate exceptions and damage timing checks in the ledger.
+
+## Ordered HP changes · 2026-12-21
+
+Independent first pass by timing_source, given only the scope and [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=17).
+
+- Pages 16–18 distinguish successive damage events from a shared roll across targets. Resolve in order. Page 187 gives the controller of the current turn the ordering choice for simultaneous effects.
+- Pages 17–18 cover unconsciousness, excess damage at least equal to maximum HP, ordinary monster death, and damage while already at zero. Damage breaks stability. Three failed saves kill. Regaining HP clears progress and wakes a character unconscious from zero HP.
+- Pages 17–18 and 180 cap healing at maximum HP and exclude revival by ordinary healing. Temporary HP absorb damage first, never stack and do not heal or wake a character. Applying the damage-at-zero rule even when temporary HP absorb the whole hit is an interpretation.
+
+Reconciled with Dying and recovery in core.json and the follow-up item in d20.json. Decision 012 records the interpretation of temporary HP. The independent timing_review reviewer reproduced a lost independent Unconscious condition on healing and premature waking when that condition was removed at zero HP. The fixes preserve each cause through a save and reload. The reviewer reran the original reproductions and all 12 tests in test_ordered_hp.py successfully. Simultaneous order, maximum HP reductions and temporary HP replacement choices remain open.

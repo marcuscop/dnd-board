@@ -14,3 +14,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [009 · Spell sources and payment](009-spell-sources.md) — accepted
 - [010 · Grapples and shoves](010-grapples.md) — accepted
 - [011 · Critical hits and distance](011-critical-hits.md) — accepted
+- [012 · Damage and healing in one action](012-ordered-hp.md) — accepted
