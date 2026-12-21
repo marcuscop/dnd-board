@@ -9,3 +9,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [004 · Inventory and merchant prices](004-inventory.md) — accepted for the merchant chapter
 - [005 · Heroic Inspiration](005-heroic-inspiration.md) — accepted
 - [006 · Saving throw preferences](006-saving-throws.md) — accepted
+- [007 · DM circumstances](007-dm-circumstances.md) — accepted

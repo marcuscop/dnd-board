@@ -28,7 +28,13 @@ export function ResolutionPromptPanel({ isDm, prompts, onRespond }: ResolutionPr
                 <button key={option.id} onClick={() => onRespond(prompt, true, option.id)}>{option.label}</button>
               )) : (
                 <>
-                  <button onClick={() => onRespond(prompt, true)}>{prompt.useLabel}</button>
+                  {prompt.interceptorType === "rerollSavingThrow" && prompt.pendingRoll.dice.length === 2
+                    ? prompt.pendingRoll.dice.map((face, index) => (
+                      <button key={index} onClick={() => onRespond(prompt, true, String(index))}>
+                        Reroll die {index + 1} · {face}
+                      </button>
+                    ))
+                    : <button onClick={() => onRespond(prompt, true)}>{prompt.useLabel}</button>}
                   <button onClick={() => onRespond(prompt, false)}>{prompt.declineLabel}</button>
                 </>
               )}

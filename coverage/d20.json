@@ -33,7 +33,7 @@
       "mode": "automated",
       "status": "Partial",
       "test": "tests/test_character_sheet.py::test_spell_conditions_modify_ability_checks_saves_and_damage_rolls",
-      "notes": "Sample conditions covered. Individual spells still need separate review."
+      "notes": "Guidance does not modify initiative. Its skill selection for ordinary checks needs separate review. Other spells need individual review."
     },
     {
       "rule": "Apply forced save failure despite a high total",
@@ -115,16 +115,17 @@
     },
     {
       "rule": "Let the GM grant situational Advantage or Disadvantage",
-      "mode": "unsupported",
-      "status": "Missing",
-      "notes": "No general per-roll circumstance control."
+      "mode": "assisted",
+      "status": "Complete",
+      "notes": "Decision 007 · The DM chooses the circumstances and the engine combines all applicable sources.",
+      "test": "tests/test_circumstance.py::test_one_dm_ruling_survives_invalid_and_unrelated_attempts"
     },
     {
       "rule": "Choose either die for a single reroll or replacement under Advantage or Disadvantage",
       "mode": "automated",
       "status": "Partial",
       "test": "tests/test_inspiration_saves.py::test_target_chooses_after_success_before_spell_damage",
-      "notes": "Heroic Inspiration supports either die. Audit replacement rules from other features separately."
+      "notes": "Heroic Inspiration and Indomitable support either die. Review further replacement features before sign-off."
     },
     {
       "rule": "Spend Heroic Inspiration immediately after any die and keep the replacement",
@@ -470,6 +471,78 @@
       "mode": "automated",
       "status": "Complete",
       "test": "tests/test_save_state.py::test_incapacitation_ends_concentration_without_save"
+    },
+    {
+      "rule": "Let the DM replace or clear a pending ruling",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_circumstance.py::test_dm_can_replace_and_clear_before_a_roll"
+    },
+    {
+      "rule": "Retain a queued ruling through a voluntary failure",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_circumstance.py::test_declining_save_keeps_ruling_until_actual_roll"
+    },
+    {
+      "rule": "Keep a ruling for the next eligible save after automatic failure",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_saves.py::test_automatic_failure_preserves_ruling"
+    },
+    {
+      "rule": "Consume a ruling only once across a spell save and concentration",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_saves.py::test_one_ruling_cannot_modify_both_spell_and_concentration"
+    },
+    {
+      "rule": "Combine advantage sources from a target with those on the original weapon or spell attack",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_circumstance_dice.py::test_targeting_preserves_circumstance_and_original_dice"
+    },
+    {
+      "rule": "Combine contested check conditions with a DM ruling",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_circumstance.py::test_contest_cancels_dm_advantage_against_poison"
+    },
+    {
+      "rule": "Cancel opposing reaction modifiers and prevent an extra same-direction die",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_circumstance.py::test_lucky_combines_with_ruling_without_an_extra_draw"
+    },
+    {
+      "rule": "Let Indomitable replace one chosen d20 and retain the other die and original modifiers",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_circumstance.py::test_indomitable_replaces_only_the_chosen_die"
+    },
+    {
+      "rule": "Combine passive death save Advantage with a DM ruling",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_circumstance_dice.py::test_passive_death_save_advantage_does_not_stack"
+    },
+    {
+      "rule": "Apply Dexterity and initiative conditions together when rolling initiative",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_initiative_circumstance.py::test_initiative_combines_dexterity_and_initiative_sources"
+    },
+    {
+      "rule": "Allow a chosen initiative d20 to be replaced and recalculate the kept die",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_circumstance.py::test_initiative_keep_and_replace_either_die"
+    },
+    {
+      "rule": "Defer initiative history until all participants finish choosing",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_circumstance.py::test_initiative_waits_for_entire_party_to_save"
     }
   ]
 }

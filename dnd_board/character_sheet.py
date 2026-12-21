@@ -110,6 +110,18 @@ class D20TestType(Enum):
     ATTACK_ROLL = auto()
     ABILITY_CHECK = auto()
     SAVING_THROW = auto()
+    INITIATIVE = auto()
+
+
+class CircumstanceMode(Enum):
+    ADVANTAGE = auto()
+    DISADVANTAGE = auto()
+
+
+@dataclass(frozen=True)
+class D20Circumstance:
+    test: D20TestType
+    mode: CircumstanceMode
 
 
 class D20DisadvantageSource(Enum):
@@ -937,6 +949,7 @@ class ConditionDuration(Enum):
 
 
 class RollModifierEffectTarget(Enum):
+    INITIATIVE = auto()
     ABILITY_CHECK = auto()
     ATTACK_ROLL = auto()
     DAMAGE_ROLL = auto()
@@ -1624,6 +1637,7 @@ class CharacterSheet:
     deathSaves: DeathSaves | None = None
     tradeOpen: bool | None = None
     askBeforeSave: bool = False
+    circumstance: D20Circumstance | None = None
 
     @property
     def trained_tools(self) -> set[ToolType]:
@@ -1678,6 +1692,10 @@ class RollPayload:
     effectInputs: EffectResolutionInputs | None = None
     criticalHit: bool | None = None
     d20TestType: D20TestType | None = None
+    circumstance: D20Circumstance | None = None
+    # Retain both sources when they cancel. A later reaction cannot break that tie.
+    d20Advantage: bool | None = None
+    d20Disadvantage: bool | None = None
     proactiveResource: ResourceId | None = None
     testDifficultyClass: int | None = None
     dieReplacements: list[DieReplacement] | None = None
@@ -1985,7 +2003,11 @@ def build_attack_roll_payload(
     advantage_conditions = condition_outgoing_attack_advantage_conditions(sheet)
     disadvantage_conditions = condition_outgoing_attack_disadvantage_conditions(sheet)
     disadvantage_sources = armor_training_disadvantage_sources(sheet, action.ability)
-    dice, die_roll, die = condition_d20_roll(advantage_conditions, disadvantage_conditions, disadvantage_sources)
+    circumstance = matching_circumstance(sheet, D20TestType.ATTACK_ROLL)
+    positive, negative = d20_sources(
+        bool(advantage_conditions), bool(disadvantage_conditions or disadvantage_sources), circumstance,
+    )
+    dice, die_roll, die = resolve_d20_dice(positive, negative)
     created_at = time_ns()
     return RollPayload(
         id=f"roll-{created_at}",
@@ -2007,6 +2029,9 @@ def build_attack_roll_payload(
         advantageConditions=advantage_conditions or None,
         disadvantageConditions=disadvantage_conditions or None,
         disadvantageSources=disadvantage_sources or None,
+        circumstance=circumstance,
+        d20Advantage=positive,
+        d20Disadvantage=negative,
         sourceConditions=sheet.conditions or None,
         damageType=action.damageType,
         d20TestType=D20TestType.ATTACK_ROLL,
@@ -2235,7 +2260,11 @@ def build_spell_attack_roll_payload(sheet: CharacterSheet, roller: str, spell: S
     advantage_conditions = condition_outgoing_attack_advantage_conditions(sheet)
     disadvantage_conditions = condition_outgoing_attack_disadvantage_conditions(sheet)
     disadvantage_sources = armor_training_disadvantage_sources(sheet, casting_ability)
-    dice, die_roll, die = condition_d20_roll(advantage_conditions, disadvantage_conditions, disadvantage_sources)
+    circumstance = matching_circumstance(sheet, D20TestType.ATTACK_ROLL)
+    positive, negative = d20_sources(
+        bool(advantage_conditions), bool(disadvantage_conditions or disadvantage_sources), circumstance,
+    )
+    dice, die_roll, die = resolve_d20_dice(positive, negative)
     created_at = time_ns()
     return RollPayload(
         id=f"roll-{created_at}",
@@ -2257,8 +2286,12 @@ def build_spell_attack_roll_payload(sheet: CharacterSheet, roller: str, spell: S
         advantageConditions=advantage_conditions or None,
         disadvantageConditions=disadvantage_conditions or None,
         disadvantageSources=disadvantage_sources or None,
+        circumstance=circumstance,
+        d20Advantage=positive,
+        d20Disadvantage=negative,
         sourceConditions=sheet.conditions or None,
         damageType=first_spell_damage_type(spell),
+        d20TestType=D20TestType.ATTACK_ROLL,
     )
 
 
@@ -2499,6 +2532,7 @@ def build_saving_throw_roll_payload(sheet: CharacterSheet, roller: str, ability:
         advantage_conditions=advantage_conditions,
         disadvantage_conditions=disadvantage_conditions,
         ability=ability,
+        allow_circumstance=not forced_failure_conditions,
         d20_test_type=D20TestType.SAVING_THROW,
     )
     roll.automaticSaveFailure = bool(forced_failure_conditions)
@@ -2522,6 +2556,7 @@ def build_death_saving_throw_roll_payload(sheet: CharacterSheet, roller: str) ->
         label="Death Saving Throw",
         modifier_breakdown=breakdown,
         d20_test_type=D20TestType.SAVING_THROW,
+        defer_pair=True,
     )
     return apply_passive_d20_roll_modifiers(sheet, roll, CalculationType.DEATH_SAVING_THROW)
 
@@ -2539,11 +2574,10 @@ def apply_passive_d20_roll_modifiers(
     disadvantage = [(label, modifier) for label, modifier in modifiers if modifier.operation == ModifierOperation.DISADVANTAGE]
     for label, modifier in (*advantage, *disadvantage):
         roll.modifierBreakdown.append(RollModifierBreakdown(source=label, value=0, description=modifier.description))
-    if bool(advantage) == bool(disadvantage):
-        return roll
-    roll.dice.append(random.randint(1, 20))
-    roll.die = "2d20kh1" if advantage else "2d20kl1"
-    roll.total = (max(roll.dice) if advantage else min(roll.dice)) + roll.modifier
+    roll.d20Advantage = bool(roll.d20Advantage or advantage)
+    roll.d20Disadvantage = bool(roll.d20Disadvantage or disadvantage)
+    roll.dice, selected, roll.die = resolve_d20_dice(roll.d20Advantage, roll.d20Disadvantage, roll.dice)
+    roll.total = selected + roll.modifier
     return roll
 
 
@@ -2593,6 +2627,7 @@ def active_roll_modifier_breakdown(
         RollModifierEffectTarget.DAMAGE_ROLL: CalculationType.DAMAGE_ROLL,
         RollModifierEffectTarget.SAVING_THROW: CalculationType.SAVING_THROW,
         RollModifierEffectTarget.ABILITY_CHECK: CalculationType.ABILITY_CHECK,
+        RollModifierEffectTarget.INITIATIVE: CalculationType.INITIATIVE,
         RollModifierEffectTarget.CONCENTRATION_SAVE: CalculationType.CONCENTRATION_SAVE,
         RollModifierEffectTarget.ARMOR_CLASS: CalculationType.ARMOR_CLASS,
     }
@@ -2625,6 +2660,7 @@ def active_minimum_modifier(
         RollModifierEffectTarget.DAMAGE_ROLL: CalculationType.DAMAGE_ROLL,
         RollModifierEffectTarget.SAVING_THROW: CalculationType.SAVING_THROW,
         RollModifierEffectTarget.ABILITY_CHECK: CalculationType.ABILITY_CHECK,
+        RollModifierEffectTarget.INITIATIVE: CalculationType.INITIATIVE,
         RollModifierEffectTarget.CONCENTRATION_SAVE: CalculationType.CONCENTRATION_SAVE,
         RollModifierEffectTarget.ARMOR_CLASS: CalculationType.ARMOR_CLASS,
     }
@@ -2914,22 +2950,44 @@ def equipped_shield_bonus(equipment: list[EquipmentItem], *, shield_trained: boo
     return sum(item.armorClassBonus for item in equipment if item.itemType == EquipmentType.SHIELD and item.slot in {EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND})
 
 
+def matching_circumstance(sheet: CharacterSheet, test: D20TestType) -> D20Circumstance | None:
+    ruling = sheet.circumstance
+    return ruling if ruling and ruling.test == test else None
+
+
+def d20_sources(
+    positive: bool, negative: bool, circumstance: D20Circumstance | None,
+) -> tuple[bool, bool]:
+    mode = circumstance.mode if circumstance else None
+    return positive or mode == CircumstanceMode.ADVANTAGE, negative or mode == CircumstanceMode.DISADVANTAGE
+
+
+def resolve_d20_dice(
+    positive: bool, negative: bool, existing: list[int] | None = None,
+) -> tuple[list[int], int, str]:
+    dice = [existing[0] if existing else random.randint(1, 20)]
+    if positive == negative:
+        return dice, dice[0], enum_key(DiceType.D20)
+    dice.append(existing[1] if existing and len(existing) > 1 else random.randint(1, 20))
+    if positive:
+        return dice, max(dice), "2d20kh1"
+    return dice, min(dice), "2d20kl1"
+
+
 def condition_d20_roll(
     advantage_conditions: list[ConditionType] | None = None,
     disadvantage_conditions: list[ConditionType] | None = None,
     disadvantage_sources: list[D20DisadvantageSource] | None = None,
-    *, extra_advantage: bool = False,
+    *,
+    extra_advantage: bool = False,
+    extra_disadvantage: bool = False,
+    circumstance: D20Circumstance | None = None,
 ) -> tuple[list[int], int, str]:
-    positive = bool(advantage_conditions) or extra_advantage
-    negative = bool(disadvantage_conditions or disadvantage_sources)
-    has_advantage = positive and not negative
-    has_disadvantage = negative and not positive
-    dice = [random.randint(1, 20)]
-    if has_advantage or has_disadvantage:
-        dice.append(random.randint(1, 20))
-    die_roll = min(dice) if has_disadvantage else max(dice)
-    die = "2d20kl1" if has_disadvantage else "2d20kh1" if has_advantage else enum_key(DiceType.D20)
-    return dice, die_roll, die
+    return resolve_d20_dice(*d20_sources(
+        bool(advantage_conditions) or extra_advantage,
+        bool(disadvantage_conditions or disadvantage_sources) or extra_disadvantage,
+        circumstance,
+    ))
 
 
 def build_d20_roll_payload(
@@ -2945,11 +3003,19 @@ def build_d20_roll_payload(
     d20_test_type: D20TestType,
     ability: AbilityType | None = None,
     extra_advantage: bool = False,
+    defer_pair: bool = False,
+    allow_circumstance: bool = True,
 ) -> RollPayload:
     modifier = sum(part.value for part in modifier_breakdown)
     disadvantage_sources = armor_training_disadvantage_sources(sheet, ability)
-    dice, die_roll, die = condition_d20_roll(advantage_conditions, disadvantage_conditions, disadvantage_sources,
-                                             extra_advantage=extra_advantage)
+    circumstance = matching_circumstance(sheet, d20_test_type) if allow_circumstance else None
+    positive, negative = d20_sources(
+        bool(advantage_conditions) or extra_advantage,
+        bool(disadvantage_conditions or disadvantage_sources),
+        circumstance,
+    )
+    # Death saves must combine passive sources before drawing a second die.
+    dice, die_roll, die = resolve_d20_dice(False, False) if defer_pair else resolve_d20_dice(positive, negative)
     created_at = time_ns()
     return RollPayload(
         id=f"roll-{created_at}",
@@ -2969,6 +3035,9 @@ def build_d20_roll_payload(
         advantageConditions=advantage_conditions or None,
         disadvantageConditions=disadvantage_conditions or None,
         disadvantageSources=disadvantage_sources or None,
+        circumstance=circumstance,
+        d20Advantage=positive,
+        d20Disadvantage=negative,
         total=die_roll + modifier,
         createdAt=created_at,
         d20TestType=d20_test_type,
@@ -3351,20 +3420,23 @@ def attack_roll_with_target_condition_modifiers(
         and not passive_disadvantage
     ):
         return roll
-    dice = list(roll.dice[:1] or [random.randint(1, 20)])
-    has_advantage = (bool(advantage_conditions) or ongoing_advantage or passive_advantage) and not (
-        disadvantage_conditions or roll.disadvantageSources or ongoing_disadvantage or passive_disadvantage
+    # Preserve late reactions when recalculating a targeted attack. Prior
+    # condition flags can drop out when the other party sees through invisibility.
+    retained_advantage = roll.d20Advantage and not (set(roll.advantageConditions or []) - set(advantage_conditions))
+    retained_disadvantage = roll.d20Disadvantage and not (set(roll.disadvantageConditions or []) - set(disadvantage_conditions))
+    positive, negative = d20_sources(
+        bool(advantage_conditions or retained_advantage) or ongoing_advantage or passive_advantage,
+        bool(disadvantage_conditions or roll.disadvantageSources or retained_disadvantage)
+        or ongoing_disadvantage or passive_disadvantage,
+        roll.circumstance,
     )
-    has_disadvantage = (bool(disadvantage_conditions) or bool(roll.disadvantageSources) or ongoing_disadvantage or passive_disadvantage) and not (
-        advantage_conditions or ongoing_advantage or passive_advantage
-    )
-    if has_advantage or has_disadvantage:
-        dice.append(roll.dice[1] if len(roll.dice) > 1 else random.randint(1, 20))
-    die_roll = min(dice) if has_disadvantage else max(dice)
+    dice, die_roll, die = resolve_d20_dice(positive, negative, roll.dice)
     return replace(
         roll,
         dice=dice,
-        die="2d20kl1" if has_disadvantage else "2d20kh1" if has_advantage else enum_key(DiceType.D20),
+        die=die,
+        d20Advantage=positive,
+        d20Disadvantage=negative,
         modifier=modifier,
         modifierBreakdown=modifier_breakdown,
         total=die_roll + modifier,
@@ -4321,6 +4393,8 @@ def typed_json_registry() -> dict[str, type[Any]]:
             ActivationTiming,
             AbilityRollType,
             D20TestType,
+            D20Circumstance,
+            CircumstanceMode,
             D20DisadvantageSource,
             AbilityType,
             ArcaneShotType,

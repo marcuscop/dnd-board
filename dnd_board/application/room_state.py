@@ -17,6 +17,7 @@ from dnd_board.character_sheet import (
     AbilityType,
     PartyManifest,
     CharacterSheet,
+    D20Circumstance,
     ConditionDuration,
     ConditionType,
     DamageType,
@@ -226,6 +227,7 @@ class Room(CampaignRuntime):
     ongoing_effects: dict[str, list[ActiveOngoingEffect]]
     scheduled_effects: dict[str, list[ActiveScheduledEffect]]
     pending_effect_executions: dict[int, PendingCharacterResolution]
+    circumstances: dict[str, D20Circumstance] = field(default_factory=dict)
     pending_rest: PendingRest | None = None
     inspiration_awards: dict[str, InspirationAward] = field(default_factory=dict)
     pending_save: PendingSave | None = None

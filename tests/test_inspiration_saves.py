@@ -236,3 +236,42 @@ def test_save_choice_before_spell_dice_and_inspiration(spell_save, fail):
     state = client.get(f"{url}/sheet/player-2?playerKey=player-2").json()["sheet"]
     assert state["hp"]["current"] == (18 if fail else 24)
     assert next(r for r in state["resources"] if r["resource"] == "heroicInspiration")["currentUses"] == 1
+
+
+def test_damage_save_ruling_cancels_haste_only_once(spell_save):
+    client, url, cast = spell_save
+    path = f"{url}/sheet/player-2"
+    assert client.post(path + "/circumstance?playerKey=dm&test=savingThrow&mode=disadvantage").is_success
+    choice = cast([11])["inspiration"]
+    assert [die["value"] for die in choice["dice"]] == [11]
+    assert not client.get(path + "?playerKey=player-2").json()["sheet"].get("circumstance")
+    response = client.post(f"{url}/inspiration/{choice['id']}?playerKey=player-2")
+    save = response.json()["resolution"]["responseRolls"][0]
+    assert save["circumstance"]["mode"] == "disadvantage"
+    assert save["d20Advantage"] and save["d20Disadvantage"] and save["die"] == "d20"
+    assert not client.get(path + "?playerKey=player-2").json()["sheet"].get("circumstance")
+
+
+def test_one_ruling_cannot_modify_both_spell_and_concentration(spell_save):
+    from dnd_board.application.room_state import ActiveConcentration
+
+    client, url, cast = spell_save
+    path = f"{url}/sheet/player-2"
+    assert client.post(path + "/circumstance?playerKey=dm&test=savingThrow&mode=advantage").is_success
+    room = server.get_or_create_room("inspired-save")
+    room.active_concentrations["player-2"] = ActiveConcentration("player-2", SpellId.BLESS, "Bless", [])
+    choice = cast([5, 9, 2], ConditionType.FRIGHTENED)["inspiration"]
+    result = client.post(f"{url}/inspiration/{choice['id']}?playerKey=player-2").json()
+    responses = result["resolution"]["responseRolls"]
+    assert sorted(r["dice"] for r in responses) == [[2], [5, 9]]
+    assert sum(bool(r.get("circumstance")) for r in responses) == 1
+    assert "player-2" not in room.active_concentrations
+    assert room.events[-1].summary.count("DM grants Advantage") == 1
+
+
+def test_automatic_failure_preserves_ruling(spell_save):
+    client, url, cast = spell_save
+    path = f"{url}/sheet/player-2"
+    assert client.post(path + "/circumstance?playerKey=dm&test=savingThrow&mode=advantage").is_success
+    assert cast([12], ConditionType.PARALYZED)["resolution"]["targetHp"]["current"] == 18
+    assert client.get(path + "?playerKey=dm").json()["sheet"]["circumstance"]["mode"] == "advantage"

@@ -1922,3 +1922,20 @@ canvas.is-dragging,
   border-radius: 5px;
 }
 .asset-loader .hint { grid-column: 1 / -1; }
+
+.circumstance summary {
+  cursor: pointer;
+  width: fit-content;
+  font-weight: 600;
+}
+
+.circumstance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.circumstance-actions select {
+  max-width: 100%;
+}

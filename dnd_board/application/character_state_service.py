@@ -4,6 +4,7 @@ from collections.abc import Callable, Generator
 from dataclasses import dataclass, replace
 
 from dnd_board.application.action_service import (
+    consume_circumstance,
     damage_save_can_succeed,
     resolve_damage_save_for_roll,
     resolve_damage_save_prompt_against_target,
@@ -130,13 +131,17 @@ def apply_roll_result_flow(
         label = "Incoming effect" if hide_source else (roll.sourceLabel if prompt_only else roll.label)
         voluntary = yield from choose_failure(target, roll.damageSavingThrow, roll.damageSaveDc, label)
     if prompt_only and roll.damageSavingThrow is not None and roll.damageSaveDc is not None:
-        return resolve_damage_save_prompt_against_target(
+        prompt = resolve_damage_save_prompt_against_target(
             roll, target, voluntary_failure=voluntary, hide_source=hide_source,
         )
+
+        consume_circumstance(room, target, prompt.roll)
+        return prompt
 
     damage_save_outcome, damage_save_roll, resolved_roll = resolve_damage_save_for_roll(
         roll, target, voluntary_failure=voluntary, hide_source=hide_source,
     )
+    consume_circumstance(room, target, damage_save_roll)
     resolution = resolve_dnd_roll_against_target(resolved_roll, target, source, effect_resolution)
     damage_triggered_condition_outcomes = yield from _resolve_damage_triggered_condition_saves(
         room, roll, target, resolution,
@@ -767,7 +772,9 @@ def _resolve_damage_triggered_condition_saves(
             source_label="Damage",
             modifier=save_modifier(target, saving_throw),
             advantage=advantage,
+            allow_circumstance=not forced_failure_conditions,
         )
+        consume_circumstance(room, target, response_roll)
         advantage_label = roll_advantage_log_label(response_roll)
         forced_failure_label = (
             f" due to {_text_list_label([enum_label(condition) for condition in forced_failure_conditions])}"
@@ -881,6 +888,7 @@ def _resolve_concentration_save_after_damage(
         advantage=owner_advantage,
         disadvantage=source_disadvantage,
     )
+    consume_circumstance(room, target, response_roll)
     if source_disadvantage or owner_advantage:
         response_roll = replace(
             response_roll,

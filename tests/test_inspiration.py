@@ -65,13 +65,14 @@ def test_initiative_decisions_stay_with_each_roller(monkeypatch):
     client = TestClient(server.app)
     grant(client)
     grant(client, "player-2")
-    dice = iter([18, 7, 2])
+    dice = iter([18, 14, 7, 2])  # The second participant is Poisoned.
     monkeypatch.setattr(random, "randint", lambda a, b: next(dice))
     decision = client.post(BASE + "/encounter/initiative?playerKey=dm", json=["player-1", "player-2"]).json()["inspiration"]
     assert decision["sheetId"] == "player-1"
     result = client.post(BASE + "/inspiration/" + decision["id"] + "?playerKey=player-1&dieIndex=0").json()
     assert not result["pendingInspiration"]
     second = client.get(BASE + "/sheet?playerKey=player-2").json()["pendingInspiration"][0]
+    assert [d["value"] for d in second["dice"]] == [14, 7]
     result = client.post(BASE + "/inspiration/" + second["id"] + "?playerKey=dm").json()
     assert [r["die"] for r in result["initiatives"]] == [2, 7]
     server.rooms.clear()

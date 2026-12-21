@@ -45,3 +45,9 @@ The Champion follow-up implements that optional grant before other turn-start tr
 The independent save_source inventory identified the choice to accept failure before rolling, concentration on damage and the special death save procedure (SRD 5.2.1 pp. 7, 17–18, 179, 187). Decision 006 records the table's interpretation of death saves.
 
 The voluntary_review reviewer checked authority, privacy and checkpoints. The initial response exposed hidden source data. Review confirmed that both choices now filter private results. The reviewer also identified concentration remaining active on incapacitation without damage. The implementation now checks incapacitation before the damage threshold, with regression cases for zero and positive damage. Final batch review remains open.
+
+### Circumstances · 2026-12-21
+
+The independent circ_review source inventory covered SRD 5.2.1 pp. 7–8, initiative, conditions and death saves. Decision 007 records the scope and lifetime of a DM ruling. The review_ruling reviewer found that separate projections could apply a ruling to both a spell and its follow-up concentration save, contests skipped opposing conditions and interrupted initiative batches saved partial history. Follow-up review verified the fixes, including nested Indomitable and Heroic Inspiration, and ran 61 tests.
+
+Follow-up review also found that a reroll could reverse an automatic Dexterity save failure during paralysis. The engine now blocks die changes for an automatic failure while retaining outcome overrides. Regression coverage includes both dice choices and paralysis. The batch remains open for independent review of other feature-specific replacements, Guidance skill selection, and further checklist gaps.

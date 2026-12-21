@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from dnd_board.application.campaign_state import CampaignEvent
 from dnd_board.application.room_state import Player, Room
-from dnd_board.character_sheet import RollLogEntry, TokenKind, enum_key
+from dnd_board.character_sheet import RollLogEntry, TokenKind, enum_key, enum_label
 
 
 def record_event(room: Room, player: Player, subject: str, kind: str, summary: str) -> None:
@@ -40,6 +40,8 @@ def log_outcome(room: Room, entry: RollLogEntry) -> None:
             if roll.automaticSaveFailure:
                 summary += " (automatic)"
     for result in [roll, *((entry.resolution.responseRolls or []) if entry.resolution else [])]:
+        if result.circumstance:
+            summary += f" · DM grants {enum_label(result.circumstance.mode)} on {enum_label(result.circumstance.test)}"
         for change in result.dieReplacements or []:
             if change.sourceResource:
                 summary += f" · {change.sourceResource.value} {change.original} → {change.replacement}"

@@ -140,7 +140,7 @@ for condition, die, calculations, operation in (
     (ConditionType.BANE, DiceType.D4, (CalculationType.ATTACK_ROLL, CalculationType.SAVING_THROW), ModifierOperation.SUBTRACT),
     (ConditionType.BLESSED, DiceType.D4, (CalculationType.ATTACK_ROLL, CalculationType.SAVING_THROW), ModifierOperation.ADD),
     (ConditionType.GUIDANCE, DiceType.D4, (CalculationType.ABILITY_CHECK,), ModifierOperation.ADD),
-    (ConditionType.SYNAPTIC_STATIC, DiceType.D6, (CalculationType.ATTACK_ROLL, CalculationType.ABILITY_CHECK, CalculationType.CONCENTRATION_SAVE), ModifierOperation.SUBTRACT),
+    (ConditionType.SYNAPTIC_STATIC, DiceType.D6, (CalculationType.ATTACK_ROLL, CalculationType.ABILITY_CHECK, CalculationType.INITIATIVE, CalculationType.CONCENTRATION_SAVE), ModifierOperation.SUBTRACT),
 ):
     define(
         condition,
@@ -220,6 +220,7 @@ define(ConditionType.RESTRAINED, ongoing(
 for condition in (ConditionType.HEAVILY_OBSCURED, ConditionType.INVISIBLE):
     define(condition, ongoing(attack_advantage(), attack_disadvantage(incoming=True)))
 define(ConditionType.INVISIBLE, ongoing(
+    modifier(CalculationType.INITIATIVE, ModifierOperation.ADVANTAGE),
     attack_advantage(),
     attack_disadvantage(incoming=True),
     endings=(
@@ -264,18 +265,20 @@ define(ConditionType.LONGSTRIDER, ongoing(modifier(CalculationType.SPEED, Modifi
 for condition in (ConditionType.GRAPPLED, ConditionType.DEAD):
     define(condition, ongoing(modifier(CalculationType.SPEED, ModifierOperation.SET, FixedAmount(0))))
 
-for condition in (
-    ConditionType.BANISHED,
-    ConditionType.DEAD,
+incapacitating_conditions = (
     ConditionType.INCAPACITATED,
     ConditionType.PARALYZED,
     ConditionType.PETRIFIED,
     ConditionType.STUNNED,
     ConditionType.UNCONSCIOUS,
-):
+)
+for condition in (*incapacitating_conditions, ConditionType.BANISHED, ConditionType.DEAD):
     current = CONDITION_DEFINITIONS.get(condition)
+    modifiers = list(current.ongoingEffect.modifiers) if current else []
+    if condition in incapacitating_conditions:
+        modifiers.append(modifier(CalculationType.INITIATIVE, ModifierOperation.DISADVANTAGE))
     define(condition, ongoing(
-        *(current.ongoingEffect.modifiers if current else []),
+        *modifiers,
         interactions=(*(current.ongoingEffect.interactions if current else []), block_action()),
         defenses=tuple(current.ongoingEffect.damageDefenses if current else []),
     ))

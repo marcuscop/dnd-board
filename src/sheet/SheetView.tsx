@@ -32,6 +32,7 @@ import { AdHocDiceRoller } from "./AdHocDiceRoller";
 import { EncounterControls } from "./EncounterControls";
 import { ResolutionPromptPanel } from "./ResolutionPromptPanel";
 import { AwardInspiration, InspirationAwardPanel, InspirationPanel } from "./InspirationPanel";
+import { CircumstanceControl, QueuedRuling } from "./Circumstance";
 import { SaveChoicePanel, SavePreference } from "./SaveChoicePanel";
 import { RestGrantPromptPanel } from "./RestGrantPromptPanel";
 import { RestControls } from "./RestControls";
@@ -344,6 +345,10 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
             <Inventory key={roomId + "/" + expandedSheet.id} sheet={expandedSheet} party={partySheets} roomId={roomId}
               isDm={isDm} playerKey={playerKey} turnId={encounter?.turnId} reload={onReloadSheets} /> : null}
           sheet={expandedSheet}
+          circumstance={isDm ? (
+            <CircumstanceControl key={expandedSheet.id} sheet={expandedSheet} playerKey={playerKey}
+              roomId={roomId} disabled={pendingDecision} reload={onReloadSheets} />
+          ) : <QueuedRuling ruling={expandedSheet.circumstance} />}
           savePreference={expandedSheet.kind === TokenKind.CHARACTER && canRollSheet(expandedSheet, playerKey, isDm) && (
             <SavePreference key={expandedSheet.id} roomId={roomId} playerKey={playerKey} sheet={expandedSheet}
               reload={onReloadSheets} disabled={pendingDecision} />
@@ -626,6 +631,7 @@ function SheetCard({
         <p className="status">
           HP {formatHp(sheet.hp)} · AC {sheet.armorClass} · {sheet.characterClass.nameLabel} {sheet.characterClass.level}
         </p>
+        <QueuedRuling ruling={sheet.circumstance} />
         {interaction}
         {rollDraggable && sheet.kind === TokenKind.CHARACTER && <LevelStepper sheet={sheet} onUpdateSheetLevel={onUpdateSheetLevel} />}
         {sheet.pendingChoices.length > 0 && (
@@ -1191,6 +1197,7 @@ function ResourceStepper({
 
 function FullSheet({
   inventory,
+  circumstance,
   savePreference,
   awardInspiration,
   pendingDecision,
@@ -1229,6 +1236,7 @@ function FullSheet({
   onPrepareProactiveResource,
   preparedProactiveResource
 }: {
+  circumstance: React.ReactNode;
   savePreference: React.ReactNode;
   awardInspiration: React.ReactNode;
   pendingDecision: boolean;
@@ -1310,6 +1318,7 @@ function FullSheet({
           </div>
         </div>
       </div>
+      {circumstance}
       {canRoll && sheet.pendingChoices.length > 0 && (
         <ProgressionChoicePanel sheet={sheet} onUpdateProgressionChoice={onUpdateProgressionChoice} />
       )}

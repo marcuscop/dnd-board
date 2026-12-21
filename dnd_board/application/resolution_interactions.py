@@ -331,6 +331,10 @@ def _failed_save_prompt(
         target=target,
     ):
         interceptor_type = interceptor_type_for_interaction(interaction_source.interaction)
+        if pending_roll.automaticSaveFailure and interceptor_type in (
+            ResolutionInterceptorType.REROLL_SAVING_THROW, ResolutionInterceptorType.MODIFY_ROLL,
+        ):
+            continue
         if interceptor_type is None:
             continue
         key = resolution_interceptor_key_for(interceptor_type, target.id, interaction_source.label)

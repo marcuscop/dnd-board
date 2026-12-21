@@ -47,6 +47,7 @@ from dnd_board.application.character_state_service import (
     valid_equipment_slots,
 )
 from dnd_board.application.action_service import (
+    consume_circumstance,
     ActionOperations,
     ActionServiceError,
     SpellRollType,
@@ -132,6 +133,7 @@ from dnd_board.application.rest_service import apply_rest_grants, choose_rest_gr
 from dnd_board.character_sheet import (
     AbilityType,
     CharacterSheet,
+    CircumstanceMode, D20Circumstance, D20TestType,
     ClassType,
     ConditionType,
     DamageType,
@@ -240,10 +242,11 @@ async def guard_pending_roll(connection: HTTPConnection):
         save = room.pending_save if room else None
         previous = room.pending_inspiration if room else None
         awards = tuple(room.inspiration_awards) if room else ()
+        rulings = dict(room.circumstances) if room else {}
         yield
         room = rooms.get(room_id)
         if room and (previous is not room.pending_inspiration or save is not room.pending_save
-                     or awards != tuple(room.inspiration_awards)):
+                     or awards != tuple(room.inspiration_awards) or rulings != room.circumstances):
             await broadcast_sheet_state(room)
 
 
@@ -427,28 +430,45 @@ async def roll_encounter_initiative(
     if not is_dm(player):
         raise HTTPException(status_code=403, detail="Only the DM can manage encounters")
     try:
-        results = roll_initiatives(participantIds, visible_sheets(room, player))
+        sheets = visible_sheets(room, player)
+        rolls = {}
+        results = roll_initiatives(participantIds, sheets, rolls=rolls)
     except EncounterServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
-    by_id = {sheet.id: sheet for sheet in visible_sheets(room, player)}
+    by_id = {sheet.id: sheet for sheet in sheets}
+    for sheet_id, roll in rolls.items():
+        consume_circumstance(room, by_id[sheet_id], roll)
     remaining = iter(results)
+    outcomes = []
+
+    def commit(entry, sheet, chosen):
+        kept = chosen.total - chosen.modifier
+        entry.update(die=kept, modifier=chosen.modifier, total=chosen.total)
+        if chosen.circumstance or chosen.dieReplacements:
+            summary = f"{sheet.name} · Initiative"
+            if chosen.circumstance:
+                summary += f" · DM grants {enum_label(chosen.circumstance.mode)}"
+            for change in chosen.dieReplacements or []:
+                summary += f" · Inspiration {change.original} → {change.replacement}"
+            outcomes.append((sheet.id, f"{summary} · {chosen.total}"))
 
     async def advance(delayed=False):
         for entry in remaining:
             sheet = by_id[entry["participantId"]]
+            roll = rolls[sheet.id]
             if not available(room, sheet):
+                commit(entry, sheet, roll)
                 continue
-            roll = single_die(sheet, "Initiative", 20, entry["die"], entry["modifier"])
 
             async def resume(chosen):
-                entry.update(die=chosen.dice[0], total=chosen.total)
-                if chosen.dieReplacements:
-                    record_event(room, player, sheet.id, "inspiration",
-                                 f"{sheet.name} · Initiative {roll.dice[0]} → {chosen.dice[0]}")
-                    save_room_to_disk(room)
+                commit(entry, sheet, chosen)
                 return await advance(True)
 
             return await offer_inspiration(room, sheet, roll, resume)
+        for subject, summary in outcomes:
+            record_event(room, player, subject, "initiative", summary)
+        if outcomes:
+            save_room_to_disk(room)
         if delayed:
             for viewer in list(room.players.values()):
                 if is_dm(viewer):
@@ -634,6 +654,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     save_party_member_config(room.id, member)
     refresh_party_token(room, member)
     room.resource_uses.pop(member.id, None)
+    room.circumstances.pop(member.id, None)
     room.hit_points.pop(member.id, None)
     room.temporary_hit_points.pop(member.id, None)
     room.max_hit_point_increases.pop(member.id, None)
@@ -707,6 +728,26 @@ async def roll_sheet_ability_check(
         room_id, sheet_id, playerKey, ability, difficultyClass, skill[0] if skill else None,
         tool[0] if tool else None, task[0] if task else None, turnId,
     )
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/circumstance")
+async def set_circumstance(
+    room_id: str, sheet_id: str, playerKey: str, mode: str, test: str | None = None,
+) -> dict[str, Any]:
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can rule on circumstances")
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the current decision first")
+    if mode == "clear":
+        room.circumstances.pop(sheet.id, None)
+    else:
+        kind = enum_value(D20TestType, test)
+        direction = enum_value(CircumstanceMode, mode)
+        if kind is None or direction is None:
+            raise HTTPException(400, "Choose a D20 test and Advantage or Disadvantage")
+        room.circumstances[sheet.id] = D20Circumstance(test=kind, mode=direction)
+    return sheet_state_message(room, player)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/save-preference")
@@ -2145,6 +2186,7 @@ def token_to_sheet(
     )
     from dnd_board.rules.shared.weapon_effects import projected_weapon_attack
 
+    sheet.circumstance = room.circumstances.get(sheet.id) if room else None
     sheet.attacks = [projected_weapon_attack(sheet, attack) for attack in sheet.attacks]
     return sheet
 

@@ -21,7 +21,8 @@ export enum RollLogEntryType {
 export enum D20TestType {
   ATTACK_ROLL = "attackRoll",
   ABILITY_CHECK = "abilityCheck",
-  SAVING_THROW = "savingThrow"
+  SAVING_THROW = "savingThrow",
+  INITIATIVE = "initiative"
 }
 
 export enum D20DisadvantageSource {
@@ -739,7 +740,13 @@ export type CharacterBuilderDraft = {
   wizardPreparedSpells: string[];
 };
 
+export type Circumstance = {
+  test: D20TestType;
+  mode: "advantage" | "disadvantage";
+};
+
 export type CharacterSheet = {
+  circumstance?: Circumstance;
   id: string;
   tokenId: string;
   kind: TokenKind;
@@ -986,6 +993,7 @@ export type ActiveConcentrationStatus = {
 };
 
 export type RollPayload = {
+  circumstance?: Circumstance;
   checkSkill?: string;
   checkTool?: string;
   toolAdvantage?: boolean;

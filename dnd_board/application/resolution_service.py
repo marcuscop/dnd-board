@@ -10,12 +10,12 @@ from dnd_board.application.action_service import (
     ActionOperations,
     append_roll_log_entry,
     ability_check_modifier,
+    consume_circumstance,
     damage_save_can_succeed,
     log_blocked_roll,
     log_roll_note,
     resolve_damage_save_for_roll,
     response_ability_roll,
-    save_modifier,
     skill_modifier,
     store_roll,
 )
@@ -287,6 +287,12 @@ async def respond_to_prompt(
 ) -> dict[str, Any]:
     if prompt.choiceOptions is not None:
         return await _respond_to_effect_choice(room, prompt, target, choice, operations)
+    die_index = None
+    if (use and prompt.interceptorType == ResolutionInterceptorType.REROLL_SAVING_THROW
+            and len(prompt.pendingRoll.dice) == 2):
+        if choice not in ("0", "1"):
+            raise ResolutionServiceError(400, "Choose one of the two saving throw dice")
+        die_index = int(choice)
     if prompt.effectExecutionId is not None:
         resolution_or_prompt = await _respond_to_effect_prompt(
             room,
@@ -295,6 +301,7 @@ async def respond_to_prompt(
             target,
             use,
             operations,
+            die_index,
         )
         return await _publish_prompt_result(room, prompt, resolution_or_prompt, operations)
 
@@ -302,10 +309,10 @@ async def respond_to_prompt(
         return await _respond_to_d20_test_prompt(room, prompt, player, target, use, operations)
 
     await _claim_prompt(room, prompt, player, target, use, operations)
-    return await _publish_prompt_result(room, prompt, _resume_prompt(room, prompt, target, use, operations), operations)
+    return await _publish_prompt_result(room, prompt, _resume_prompt(room, prompt, target, use, operations, die_index), operations)
 
 
-def _resume_prompt(room, prompt, target, use, operations) -> ResolutionFlow:
+def _resume_prompt(room, prompt, target, use, operations, die_index) -> ResolutionFlow:
     response_rolls = list(prompt.responseRolls or [])
     outcome_prefixes = [_decision_summary(prompt, use)]
     next_roll = prompt.pendingRoll
@@ -317,6 +324,7 @@ def _resume_prompt(room, prompt, target, use, operations) -> ResolutionFlow:
             target,
             owner,
             roller=_sheet_by_id(operations.all_sheets(room), prompt.pendingRoll.sheetId),
+            die_index=die_index,
         )
         outcome_prefixes.extend(used_outcomes)
         response_rolls.extend(used_response_rolls)
@@ -476,6 +484,7 @@ def continue_effect_resolution(
             for response_roll in pending.responseRolls:
                 room.pending_rolls[roll_queue_key(response_roll)] = response_roll
             primary_target = pending.active.context.sheets[pending.targetSheetId]
+            primary_target.circumstance = room.circumstances.get(primary_target.id)
             resolution = yield from apply_roll_result_flow(
                 room,
                 pending.roll,
@@ -525,6 +534,10 @@ def continue_effect_resolution(
 
         current_target = pending.active.context.current_target()
         current_source = pending.active.context.source or current_target
+        # Effects use copies of the combatants. A previous node can already
+        # have spent the ruling on a different projection of the same sheet.
+        current_target.circumstance = room.circumstances.get(current_target.id)
+        current_source.circumstance = room.circumstances.get(current_source.id)
         pending_damage = (
             pending.active.context.pendingDamages.get(advanced.effectNodeId)
             if advanced.effectNodeId is not None
@@ -560,6 +573,7 @@ def continue_effect_resolution(
                 advanced.effectNodeId,
                 advanced.pendingEffect.attack,
             )
+            consume_circumstance(room, current_source, attack_roll)
             attack_roll = yield current_source, attack_roll
             if attack_roll.resourcesSpent:
                 pending.roll = replace(
@@ -600,10 +614,12 @@ def continue_effect_resolution(
             save_outcome, save_roll, resolved_roll = resolve_damage_save_for_roll(
                 configured, current_target, voluntary_failure=voluntary, hide_source=hide_source,
             )
+            consume_circumstance(room, current_target, save_roll)
+            if save_roll is not None:
+                save_roll = replace(save_roll, d20TestType=D20TestType.SAVING_THROW,
+                                    testDifficultyClass=save_dc, automaticSaveFailure=not can_save)
             if save_roll is not None and can_save and not voluntary:
-                save_roll = yield current_target, replace(
-                    save_roll, d20TestType=D20TestType.SAVING_THROW, testDifficultyClass=save_dc, automaticSaveFailure=False,
-                )
+                save_roll = yield current_target, save_roll
                 if save_roll.dieReplacements:
                     succeeded = save_roll.total >= save_dc
                     # A successful NEGATES save strips damage components. Rebuild
@@ -762,6 +778,9 @@ def resolve_roll_or_prompt(
     working_roll, contest_outcome, contest_rolls = yield from resolve_contested_check_for_roll(
         working_roll, target, source,
     )
+    for contest_roll in contest_rolls:
+        participant = source if source and source.id == contest_roll.sheetId else target
+        consume_circumstance(room, participant, contest_roll)
     if contest_outcome is not None:
         prefixes.append(contest_outcome)
         pre_response_rolls.extend(contest_rolls)
@@ -1078,6 +1097,7 @@ async def _respond_to_effect_prompt(
     target: CharacterSheet,
     use: bool,
     operations: ResolutionOperations,
+    die_index: int | None,
 ) -> ResolutionResult | ResolutionFlow:
     execution_id = prompt.effectExecutionId
     assert execution_id is not None
@@ -1102,12 +1122,12 @@ async def _respond_to_effect_prompt(
     if not use:
         return continue_effect_resolution(room, pending, target, operations)
 
-    return _resume_effect_prompt(room, pending, prompt, target, effect_event, operations)
+    return _resume_effect_prompt(room, pending, prompt, target, effect_event, operations, die_index)
 
 
 def _resume_effect_prompt(
     room: Room, pending: PendingCharacterResolution, prompt: ResolutionInterceptorPrompt,
-    target: CharacterSheet, effect_event: ResolutionEvent, operations: ResolutionOperations,
+    target: CharacterSheet, effect_event: ResolutionEvent, operations: ResolutionOperations, die_index: int | None,
 ) -> ResolutionFlow:
     execution_id = prompt.effectExecutionId
     live_pending_damage = (
@@ -1130,6 +1150,7 @@ def _resume_effect_prompt(
         target,
         owner,
         roller=_sheet_by_id(operations.all_sheets(room), prompt.pendingRoll.sheetId),
+        die_index=die_index,
         modify_damage_roll=live_pending_damage is None or rerolls_pending_damage or adds_weapon_damage_dice,
         append_applied_effects=False,
     )
@@ -1266,6 +1287,7 @@ def _resume_effect_prompt(
                 modifier=used_roll.modifier,
                 modifierBreakdown=used_roll.modifierBreakdown,
                 total=used_roll.total,
+                d20Advantage=used_roll.d20Advantage, d20Disadvantage=used_roll.d20Disadvantage,
                 advantageConditions=used_roll.advantageConditions,
                 disadvantageConditions=used_roll.disadvantageConditions,
                 criticalHit=False,
@@ -1507,6 +1529,7 @@ def apply_resolution_interceptor(
     roller: CharacterSheet | None = None,
     modify_damage_roll: bool = True,
     append_applied_effects: bool = True,
+    die_index: int | None = None,
 ) -> Generator[NestedRoll, RollPayload, AppliedInterceptorResult]:
     roll_outcome = RollOutcome.FAILURE if _failed_save_ability(prompt.pendingRoll) is not None else None
     operation_result = apply_interaction_operations(
@@ -1562,16 +1585,23 @@ def apply_resolution_interceptor(
         saving_throw = _failed_save_ability(prompt.pendingRoll) or AbilityType.STRENGTH
         save_dc = _failed_save_dc(prompt.pendingRoll)
         reroll_bonus = _interaction_reroll_bonus(target, operation_result.savingThrowRerolls[0])
-        reroll = response_ability_roll(
-            sheet=target,
-            ability=saving_throw,
-            action_id=enum_key(prompt.interceptorType),
-            label=prompt.label,
-            source_label=modified_roll.sourceLabel,
-            modifier=save_modifier(target, saving_throw) + reroll_bonus,
+        # Only the chosen d20 is new. Keep the other face and original modifier
+        # dice, and only offer Inspiration on the new physical die.
+        original = prompt.pendingRoll
+        index = die_index if die_index is not None else 0
+        fresh = single_die(target, prompt.label, 20, random.randint(1, 20))
+        fresh = yield target, fresh
+        dice = list(original.dice)
+        dice[index] = fresh.dice[0]
+        kept = min(dice) if original.die == "2d20kl1" else max(dice)
+        bonus = original.modifier + reroll_bonus
+        reroll = replace(
+            fresh, dice=dice, die=original.die, total=kept + bonus, modifier=bonus,
+            modifierBreakdown=[*original.modifierBreakdown, RollModifierBreakdown(prompt.label, reroll_bonus)],
+            source=replace(fresh.source, sourceId=enum_key(saving_throw), actionId=enum_key(prompt.interceptorType)),
+            d20TestType=D20TestType.SAVING_THROW, testDifficultyClass=save_dc, automaticSaveFailure=False,
+            d20Advantage=original.d20Advantage, d20Disadvantage=original.d20Disadvantage,
         )
-        reroll = yield target, replace(reroll, d20TestType=D20TestType.SAVING_THROW,
-                                      testDifficultyClass=save_dc, automaticSaveFailure=False)
         succeeded = save_dc is not None and reroll.total >= save_dc
         outcome = (
             f"{target.name} rerolls with {prompt.label} and "
@@ -1970,11 +2000,16 @@ def _modified_d20_roll(
         )
     if not roll.dice or roll.diceType != DiceType.D20:
         return roll
-    extra = random.randint(1, 20)
-    dice = [roll.dice[0], extra]
-    selected = max(dice) if modification.modification == RollModificationType.ADVANTAGE else min(dice)
-    die = "2d20kh1" if modification.modification == RollModificationType.ADVANTAGE else "2d20kl1"
-    pair = replace(roll, dice=dice, die=die, total=selected + roll.modifier, damageComponents=None, modifierBreakdown=[])
+    from dnd_board.character_sheet import resolve_d20_dice
+
+    positive = bool(roll.d20Advantage or roll.die == "2d20kh1" or modification.modification == RollModificationType.ADVANTAGE)
+    negative = bool(roll.d20Disadvantage or roll.die == "2d20kl1" or modification.modification == RollModificationType.DISADVANTAGE)
+    dice, selected, die = resolve_d20_dice(positive, negative, roll.dice)
+    updated = replace(roll, dice=dice, die=die, total=selected + roll.modifier,
+                      d20Advantage=positive, d20Disadvantage=negative)
+    if len(dice) <= len(roll.dice):
+        return updated
+    pair = replace(updated, damageComponents=None, modifierBreakdown=[])
     # A defender may impose Disadvantage, but the attacker rolled the dice.
     chosen = yield roller, pair
     return replace(chosen, damageComponents=roll.damageComponents, modifierBreakdown=roll.modifierBreakdown)

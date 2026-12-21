@@ -20,6 +20,7 @@ from dnd_board.rules.shared.tool_types import SELECTABLE_TOOL_TYPES, ToolType
 from dnd_board.character_sheet import (
     ActivationTiming,
     AbilityRollType,
+    D20TestType, condition_d20_roll, d20_sources, matching_circumstance,
     AbilityType,
     CharacterSheet,
     ConditionType,
@@ -123,6 +124,14 @@ class SpellRollType(StrEnum):
     EFFECT = "effect"
 
 
+def consume_circumstance(room: Room, sheet: CharacterSheet, roll: RollPayload | None) -> None:
+    # A response can lead to more rolls on the same projected character.
+    if roll is not None and roll.circumstance is not None:
+        if room.circumstances.get(sheet.id) is roll.circumstance:
+            room.circumstances.pop(sheet.id)
+        sheet.circumstance = room.circumstances.get(sheet.id)
+
+
 def response_ability_roll(
     *,
     sheet: CharacterSheet,
@@ -136,6 +145,7 @@ def response_ability_roll(
     advantage_conditions: list[ConditionType] | None = None,
     disadvantage_conditions: list[ConditionType] | None = None,
     saving_throw_conditions: bool = True,
+    allow_circumstance: bool = True,
     modifier_target: RollModifierEffectTarget = RollModifierEffectTarget.SAVING_THROW,
     pending_conditions: list[ConditionType] | None = None,
 ) -> RollPayload:
@@ -149,13 +159,20 @@ def response_ability_roll(
             sheet,
             ability,
         )
+    else:
+        from dnd_board.character_sheet import (
+            condition_ability_check_advantage_conditions, condition_ability_check_disadvantage_conditions,
+        )
+        advantage_conditions = (advantage_conditions or []) + condition_ability_check_advantage_conditions(sheet, ability)
+        disadvantage_conditions = (disadvantage_conditions or []) + condition_ability_check_disadvantage_conditions(sheet, ability)
     disadvantage_sources = armor_training_disadvantage_sources(sheet, ability)
-    has_advantage = (advantage or bool(advantage_conditions)) and not (disadvantage or disadvantage_conditions or disadvantage_sources)
-    has_disadvantage = (disadvantage or bool(disadvantage_conditions) or bool(disadvantage_sources)) and not (advantage or advantage_conditions)
-    dice = [random.randint(1, 20)]
-    if has_advantage or has_disadvantage:
-        dice.append(random.randint(1, 20))
-    die_roll = min(dice) if has_disadvantage else max(dice)
+    kind = D20TestType.SAVING_THROW if saving_throw_conditions else D20TestType.ABILITY_CHECK
+    ruling = matching_circumstance(sheet, kind) if allow_circumstance else None
+    positive, negative = d20_sources(
+        advantage or bool(advantage_conditions),
+        disadvantage or bool(disadvantage_conditions or disadvantage_sources), ruling,
+    )
+    dice, die_roll, die = condition_d20_roll(extra_advantage=positive, extra_disadvantage=negative)
     created_at = time_ns()
     modifier_breakdown = [RollModifierBreakdown(source=label, value=modifier)] if modifier else []
     modifier_breakdown.extend(active_roll_modifier_breakdown(sheet, modifier_target, ability))
@@ -176,7 +193,7 @@ def response_ability_roll(
         iconUrl=None,
         dice=dice,
         diceType=DiceType.D20,
-        die="2d20kl1" if has_disadvantage else "2d20kh1" if has_advantage else enum_key(DiceType.D20),
+        die=die, circumstance=ruling, d20Advantage=positive, d20Disadvantage=negative,
         modifier=total_modifier,
         modifierBreakdown=modifier_breakdown,
         total=die_roll + total_modifier,
@@ -241,6 +258,7 @@ def resolve_damage_save_for_roll(
         modifier=save_modifier(target, roll.damageSavingThrow),
         disadvantage=disadvantage,
         pending_conditions=added_condition_types(roll.pendingEffect),
+        allow_circumstance=damage_save_can_succeed(roll, target),
     )
     save_label = " (voluntary failure)" if voluntary_failure else roll_advantage_log_label(response_roll)
     forced_failure = _damage_save_forced_failure_applies(roll, target)
@@ -302,6 +320,7 @@ def resolve_damage_save_prompt_against_target(
         modifier=save_modifier(target, roll.damageSavingThrow),
         disadvantage=disadvantage,
         pending_conditions=added_condition_types(roll.pendingEffect),
+        allow_circumstance=damage_save_can_succeed(roll, target),
     )
     save_label = " (voluntary failure)" if voluntary_failure else roll_advantage_log_label(response_roll)
     forced_failure = _damage_save_forced_failure_applies(roll, target)
@@ -904,6 +923,8 @@ async def create_death_saving_throw_action(
 
 
 async def finish_test(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations):
+    consume_circumstance(room, sheet, payload)
+
     async def resume(chosen: RollPayload):
         return await finalize_test(room, sheet, chosen, operations)
 
@@ -1069,6 +1090,8 @@ async def store_outgoing_roll(
     payload: RollPayload,
     operations: ActionOperations,
 ) -> dict[str, Any]:
+    consume_circumstance(room, sheet, payload)
+
     async def resume(chosen: RollPayload):
         return await finalize_outgoing_roll(room, sheet, chosen, operations)
 

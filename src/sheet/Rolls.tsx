@@ -1,3 +1,4 @@
+import { rulingLabel } from "./Circumstance";
 import { RollLogEntryType, RollResolutionMode } from "../types";
 import type { CharacterSheet, RollLogEntry, RollPayload } from "../types";
 
@@ -71,6 +72,7 @@ export function RollCard({
       </span>}
       <span className="roll-main">
         <strong>{roll.label}</strong>
+        {roll.circumstance && <small>DM ruling · {rulingLabel(roll.circumstance)}</small>}
         <small>{rollDamageTypeLabel(roll) ? `${rollParentLabel} · ${rollDamageTypeLabel(roll)}` : rollParentLabel}{compact && testOutcome(roll)}</small>
       </span>
       {!compact && <span className="roll-total roll-result-number">{rollMathText(roll)}</span>}

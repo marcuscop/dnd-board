@@ -1,14 +1,18 @@
 from __future__ import annotations
 
-import random
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, replace
 from time import time_ns
 from typing import Any
 
-from dnd_board.application.inspiration import offer_turn_award
+from dnd_board.application.inspiration import offer_turn_award, single_die
 from dnd_board.application.room_state import Player, Room
-from dnd_board.character_sheet import ActivationTiming, CharacterSheet, RollResolutionMode, TimeEconomy, enum_key
+from dnd_board.character_sheet import (
+    AbilityType, ActivationTiming, CharacterSheet, D20TestType, RollModifierBreakdown,
+    RollModifierEffectTarget, RollPayload, RollResolutionMode, TimeEconomy,
+    active_roll_modifier_breakdown, armor_training_disadvantage_sources, condition_d20_roll,
+    d20_sources, enum_key, exhaustion_d20_modifier_breakdown, matching_circumstance, modifier_conditions,
+)
 from dnd_board.rules.encounter import (
     ActionCategory,
     ActivationKey,
@@ -30,7 +34,7 @@ from dnd_board.rules.encounter import (
     transition_encounter,
 )
 from dnd_board.rules.shared.character_effects import character_allocation_value
-from dnd_board.rules.shared.effects import CalculationType, ResolutionEventType, ongoing_effects_after_turn_boundary
+from dnd_board.rules.shared.effects import CalculationType, ModifierOperation, ResolutionEventType, ongoing_effects_after_turn_boundary
 from dnd_board.rules.shared.resources import ResourceId, ResourceRecoveryTrigger, ResourceUpdate
 
 
@@ -114,25 +118,60 @@ def encounter_to_dict(encounter: EncounterState | None) -> dict[str, Any] | None
     }
 
 
+def _initiative_roll(sheet: CharacterSheet) -> RollPayload:
+    def sources(operation: ModifierOperation):
+        return [
+            condition
+            for calculation in (CalculationType.ABILITY_CHECK, CalculationType.INITIATIVE)
+            for condition in modifier_conditions(
+                sheet.conditions, calculation, operation, ability=AbilityType.DEXTERITY,
+                explicit_suppressions=sheet.suppressedConditions,
+            )
+        ]
+
+    advantages = sources(ModifierOperation.ADVANTAGE)
+    disadvantages = sources(ModifierOperation.DISADVANTAGE)
+    armor = armor_training_disadvantage_sources(sheet, AbilityType.DEXTERITY)
+    circumstance = matching_circumstance(sheet, D20TestType.INITIATIVE)
+    positive, negative = d20_sources(bool(advantages), bool(disadvantages or armor), circumstance)
+    breakdown = [RollModifierBreakdown("Initiative", sheet.initiativeBonus)]
+    breakdown.extend(active_roll_modifier_breakdown(sheet, RollModifierEffectTarget.INITIATIVE, AbilityType.DEXTERITY))
+    breakdown.extend(exhaustion_d20_modifier_breakdown(sheet))
+    dice, kept, die = condition_d20_roll(advantages, disadvantages, armor, circumstance=circumstance)
+    return replace(
+        single_die(sheet, "Initiative", 20, kept, sum(part.value for part in breakdown)),
+        dice=dice, die=die, modifierBreakdown=breakdown, d20TestType=D20TestType.INITIATIVE,
+        advantageConditions=advantages or None, disadvantageConditions=disadvantages or None,
+        disadvantageSources=armor or None, circumstance=circumstance,
+        d20Advantage=positive, d20Disadvantage=negative,
+    )
+
+
 def roll_initiatives(
     participant_ids: Iterable[str],
     sheets: Iterable[CharacterSheet],
+    *,
+    rolls: dict[str, RollPayload] | None = None,
 ) -> list[dict[str, int | str]]:
     sheets_by_id = {sheet.id: sheet for sheet in sheets}
-    results: list[dict[str, int | str]] = []
-    for participant_id in participant_ids:
-        sheet = sheets_by_id.get(participant_id)
-        if sheet is None:
+    participants = tuple(participant_ids)
+    if len(set(participants)) != len(participants):
+        raise EncounterServiceError(400, "Duplicate initiative participant")
+    for participant_id in participants:
+        if participant_id not in sheets_by_id:
             raise EncounterServiceError(404, f"Participant not found: {participant_id}")
-        die = random.randint(1, 20)
-        results.append(
-            {
-                "participantId": participant_id,
-                "die": die,
-                "modifier": sheet.initiativeBonus,
-                "total": die + sheet.initiativeBonus,
-            }
-        )
+
+    results: list[dict[str, int | str]] = []
+    for participant_id in participants:
+        roll = _initiative_roll(sheets_by_id[participant_id])
+        if rolls is not None:
+            rolls[participant_id] = roll
+        results.append({
+            "participantId": participant_id,
+            "die": roll.total - roll.modifier,
+            "modifier": roll.modifier,
+            "total": roll.total,
+        })
     return results
 
 
