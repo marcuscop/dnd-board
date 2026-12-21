@@ -4,10 +4,11 @@ from enum import Enum
 from uuid import uuid4
 
 from dnd_board.character_sheet import (
-    AbilityType, AttackAction, CurrencyUnit, EquipmentSlot, EquipmentType,
-    Purse, WeaponProperty, enum_key,
+    AbilityScores, AbilityType, AttackAction, AttackActionType, AttackRangeType, CurrencyUnit,
+    EquipmentSlot, EquipmentType, Purse, WeaponProperty, enum_key, enum_label,
 )
-from dnd_board.rules.equipment import EquipmentId, equipment_definition, equipment_item
+from dnd_board.rules.equipment import EquipmentDefinition, EquipmentId, equipment_definition, equipment_item
+from dnd_board.rules.shared.effects import WeaponAttackModification, WeaponAttackOption, WeaponAttackOptionId
 
 
 class Use(str, Enum):
@@ -78,13 +79,46 @@ def take(sheet, item, count):
                    quantity=count, weight=weight * count, equipped=False)
 
 
+def weapon_options(definition: EquipmentDefinition, scores: AbilityScores) -> list[WeaponAttackOption]:
+    ranged = definition.attackRange == AttackRangeType.RANGED
+    thrown = WeaponProperty.THROWN in definition.properties
+    abilities = [AbilityType.DEXTERITY if ranged else AbilityType.STRENGTH]
+    if WeaponProperty.FINESSE in definition.properties:
+        abilities = [AbilityType.STRENGTH, AbilityType.DEXTERITY]
+        if scores.dexterity > scores.strength:
+            abilities.reverse()
+
+    ranges = [definition.attackRange]
+    if thrown and not ranged:
+        ranges.append(AttackRangeType.RANGED)
+    options = []
+    for attack_range in ranges:
+        throwing = thrown and attack_range == AttackRangeType.RANGED
+        label = "Throw" if throwing else enum_label(attack_range)
+        strength = WeaponAttackOptionId.THROW_STRENGTH if throwing else WeaponAttackOptionId.STRENGTH
+        dexterity = WeaponAttackOptionId.THROW_DEXTERITY if throwing else WeaponAttackOptionId.DEXTERITY
+        for ability in abilities:
+            options.append(WeaponAttackOption(
+                strength if ability == AbilityType.STRENGTH else dexterity,
+                f"{label} · {enum_label(ability)}",
+                WeaponAttackModification(
+                    fixedAbility=ability,
+                    attackRange=attack_range,
+                    attackType=AttackActionType.THROWN_WEAPON if throwing else AttackActionType.STANDARD,
+                ),
+            ))
+    return options
+
+
 def inventory_attacks(equipment, scores):
     for item in equipment:
         if not item.inventoryManaged or item.itemType != EquipmentType.WEAPON:
             continue
         definition = equipment_definition(item.definitionId)
-        dex = WeaponProperty.FINESSE in definition.properties and scores.dexterity > scores.strength
-        yield AttackAction(item.id, item.name, AbilityType.DEXTERITY if dex else AbilityType.STRENGTH,
+        options = weapon_options(definition, scores)
+        default = options[0].modification
+        yield AttackAction(item.id, item.name, default.fixedAbility,
                            definition.damageDiceCount, definition.damageDiceType, damageType=definition.damageType,
-                           properties=list(definition.properties), attackRange=definition.attackRange,
-                           weaponCategory=definition.weaponCategory)
+                           properties=list(definition.properties), attackRange=default.attackRange,
+                           attackType=default.attackType, weaponCategory=definition.weaponCategory,
+                           weaponAttackOptions=options if len(options) > 1 else None)

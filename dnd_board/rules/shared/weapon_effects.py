@@ -76,7 +76,6 @@ from dnd_board.rules.shared.effects import (
     ThresholdDiceExpression,
     WeaponAbilityReference,
     WeaponAttackModification,
-    WeaponAttackOption,
     WeaponAttackOptionId,
     WeaponDamageTypeReference,
     WeaponEligibility,
@@ -306,7 +305,7 @@ def apply_weapon_attack_modification(
     modification: WeaponAttackModification,
     source_spell: SpellEntry | None = None,
 ) -> AttackAction:
-    ability = attack.ability
+    ability = modification.fixedAbility or attack.ability
     if modification.ability == WeaponAbilityReference.SOURCE_SPELLCASTING:
         if source_spell is None:
             raise ValueError("Spellcasting weapon modification requires its source spell")
@@ -331,6 +330,8 @@ def apply_weapon_attack_modification(
         damageDiceType=damage_type,
         damageType=attack_damage_type,
         attackKind=modification.attackKind or attack.attackKind,
+        attackRange=modification.attackRange or attack.attackRange,
+        attackType=modification.attackType or attack.attackType,
         damageAbilityModifier=modification.damageAbilityModifier or attack.damageAbilityModifier,
         mechanics=None,
     ))
@@ -342,6 +343,13 @@ def ongoing_weapon_attack(
     weapon_option: str | None = None,
 ) -> AttackAction:
     effective = attack
+    option_id = enum_value(WeaponAttackOptionId, weapon_option)
+    # Apply the weapon choice first. Spell options on the projected attack
+    # require their bound source and are resolved in the loop below.
+    for option in attack.weaponAttackOptions or []:
+        if option.id == option_id and option.modification.fixedAbility is not None:
+            effective = apply_weapon_attack_modification(sheet, attack, option.modification)
+            break
     for active in sheet.ongoingEffects:
         bound_weapon = selection_binding(active, SelectionId.WEAPON)
         if bound_weapon != attack.id:
@@ -357,7 +365,6 @@ def ongoing_weapon_attack(
         for modification in active.effect.weaponAttackModifications:
             effective = apply_weapon_attack_modification(sheet, effective, modification, source_spell)
         if active.effect.weaponAttackOptions:
-            option_id = enum_value(WeaponAttackOptionId, weapon_option)
             option = next(
                 (
                     option
@@ -376,17 +383,17 @@ def ongoing_weapon_attack(
 
 
 def projected_weapon_attack(sheet: CharacterSheet, attack: AttackAction) -> AttackAction:
-    options: list[WeaponAttackOption] = []
+    options = {option.id: option for option in attack.weaponAttackOptions or []}
     active_spells = list(attack.activeSpellConditions or [])
     for active in sheet.ongoingEffects:
         if selection_binding(active, SelectionId.WEAPON) != attack.id:
             continue
-        options.extend(active.effect.weaponAttackOptions)
+        options.update((option.id, option) for option in active.effect.weaponAttackOptions)
         if active.sourceSpellId is not None and active.sourceSpellId not in active_spells:
             active_spells.append(active.sourceSpellId)
     return replace(
         attack,
-        weaponAttackOptions=options or None,
+        weaponAttackOptions=list(options.values()) or None,
         activeSpellConditions=active_spells or None,
     )
 

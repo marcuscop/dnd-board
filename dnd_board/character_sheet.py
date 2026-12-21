@@ -1947,12 +1947,11 @@ def build_character_sheet(
     from dnd_board.rules.shared.effects import CalculationType
 
     attack_count = character_allocation_value(sheet, CalculationType.ATTACKS_PER_ACTION)
-    from dnd_board.rules.feats import catalog_weapon_proficiency
 
     sheet.attacks = [replace(
         attack,
         activationInstances=attack_count,
-        proficient=(training if (training := catalog_weapon_proficiency(sheet, attack)) is not None else attack.proficient),
+        proficient=attack_is_proficient(sheet, attack),
     ) for attack in sheet.attacks]
     refresh_passive_perception(sheet)
     return sheet
@@ -2165,17 +2164,24 @@ def attack_action_with_default_mechanics(action: AttackAction) -> AttackAction:
     )
 
 
+def attack_is_proficient(sheet: CharacterSheet, action: AttackAction) -> bool:
+    from dnd_board.rules.feats import catalog_weapon_proficiency
+
+    if action.attackType == AttackActionType.UNARMED_STRIKE:
+        return True
+    training = catalog_weapon_proficiency(sheet, action)
+    return action.proficient if training is None else training
+
+
 def effective_attack_action(
     sheet: CharacterSheet,
     action: AttackAction,
     weapon_option: str | None = None,
 ) -> AttackAction:
     from dnd_board.rules.shared.weapon_effects import ongoing_weapon_attack
-    from dnd_board.rules.feats import catalog_weapon_proficiency
 
     result = ongoing_weapon_attack(sheet, action, weapon_option)
-    training = catalog_weapon_proficiency(sheet, result)
-    return replace(result, proficient=training) if training is not None else result
+    return replace(result, proficient=attack_is_proficient(sheet, result))
 
 
 def weapon_attack_is_wielded(sheet: CharacterSheet, action: AttackAction) -> bool:

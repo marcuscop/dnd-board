@@ -1038,6 +1038,10 @@ class WeaponDamageChoice(Enum):
 
 class WeaponAttackOptionId(Enum):
     ORIGINAL = auto()
+    STRENGTH = auto()
+    DEXTERITY = auto()
+    THROW_STRENGTH = auto()
+    THROW_DEXTERITY = auto()
     SPELLCASTING_ABILITY = auto()
     ALTERNATE_DAMAGE_TYPE = auto()
     SPELLCASTING_ABILITY_AND_ALTERNATE_DAMAGE_TYPE = auto()
@@ -1072,6 +1076,9 @@ class WeaponAttackModification:
     fixedDamageType: DamageType | None = None
     attackKind: AttackKind | None = None
     damageAbilityModifier: AttackDamageAbilityModifierMode | None = None
+    fixedAbility: AbilityType | None = None
+    attackRange: AttackRangeType | None = None
+    attackType: AttackActionType | None = None
 
     def __post_init__(self) -> None:
         if self.damageType == WeaponDamageTypeReference.FIXED and self.fixedDamageType is None:

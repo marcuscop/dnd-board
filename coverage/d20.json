@@ -272,27 +272,28 @@
     },
     {
       "rule": "Require prior proficiency and prevent repeated Expertise on one skill",
-      "mode": "unsupported",
-      "status": "Unverified",
-      "notes": "SRD p. 182 · Independent inventory, evidence review pending."
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_training.py::test_expertise_requires_distinct_proficiencies_across_sources"
     },
     {
       "rule": "Include proficiency in spell save DCs",
-      "mode": "unsupported",
-      "status": "Unverified",
-      "notes": "SRD pp. 7–9 · Independent inventory, evidence review pending."
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_training.py::test_spell_save_dc"
     },
     {
       "rule": "Use proficiency for damaging unarmed strikes independent of weapon training",
-      "mode": "unsupported",
-      "status": "Unverified",
-      "notes": "SRD p. 190 · Independent inventory, evidence review pending."
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_training.py::test_unarmed_proficiency_is_independent_of_weapon_training"
     },
     {
       "rule": "Respect Finesse and Thrown ability exceptions",
-      "mode": "unsupported",
-      "status": "Unverified",
-      "notes": "SRD pp. 89–90 · Independent inventory, evidence review pending."
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_d20_training.py::test_dagger_choices_survive_projection_and_apply_to_both_rolls",
+      "notes": "Inventory-managed weapons support Finesse and Thrown choices. Review authored attacks and spell interactions separately."
     },
     {
       "rule": "Derive monster tool proficiency from stat block equipment",
@@ -407,6 +408,24 @@
       "mode": "unsupported",
       "status": "Blocked",
       "notes": "SRD p. 49 · Heroic Warrior requires Champion subclass progression and turn-start choices."
+    },
+    {
+      "rule": "Prevent a skill promotion feat from granting Expertise twice",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_training.py::test_promoting_feat_cannot_repeat_expertise"
+    },
+    {
+      "rule": "Keep Strength when throwing an inventory javelin",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_training.py::test_javelin_uses_strength_in_both_modes"
+    },
+    {
+      "rule": "Use Dexterity for an inventory shortbow even when Strength is higher",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_training.py::test_inventory_shortbow_uses_dexterity_even_when_strength_is_higher"
     }
   ]
 }

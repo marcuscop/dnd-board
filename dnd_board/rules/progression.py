@@ -514,7 +514,7 @@ def rogue_expertise_eligible_skill_keys(
     return {
         skill_key
         for skill_key, proficiency in skills.items()
-        if proficiency in {ProficiencyLevel.PROFICIENT, ProficiencyLevel.EXPERTISE}
+        if proficiency == ProficiencyLevel.PROFICIENT
     }
 
 
@@ -540,7 +540,7 @@ def rogue_expertise_selection_valid(
 ) -> bool:
     eligible = rogue_expertise_eligible_skill_keys(skills)
     return (
-        len(selected) == rogue_expertise_selection_count(rogue, skills)
+        len(selected) == len(set(selected)) == rogue_expertise_selection_count(rogue, skills)
         and all(enum_key(skill) in eligible for skill in selected)
     )
 
@@ -550,7 +550,7 @@ def rogue_expertise_selection_issue(
     skills: dict[str, ProficiencyLevel],
     selected: list[SkillType],
 ) -> SkillSelectionIssue | None:
-    if len(selected) != rogue_expertise_selection_count(rogue, skills):
+    if len(selected) != len(set(selected)) or len(selected) != rogue_expertise_selection_count(rogue, skills):
         return SkillSelectionIssue.WRONG_COUNT
     if any(enum_key(skill) not in rogue_expertise_eligible_skill_keys(skills) for skill in selected):
         return SkillSelectionIssue.REQUIRES_PROFICIENCY
@@ -706,7 +706,12 @@ def progression_rule(
                 skill for skill in candidates
                 if skills.get(enum_key(skill)) == ProficiencyLevel.PROFICIENT
             )
-        elif not skill_choice.promoteExistingProficiency:
+        elif skill_choice.promoteExistingProficiency:
+            candidates = tuple(
+                skill for skill in candidates
+                if skills.get(enum_key(skill)) != ProficiencyLevel.EXPERTISE
+            )
+        else:
             candidates = tuple(
                 skill for skill in candidates
                 if skills.get(enum_key(skill), ProficiencyLevel.NONE) == ProficiencyLevel.NONE
@@ -1004,6 +1009,15 @@ def progression_rule(
         candidates = skill_choice.candidates
         if skill_choice.requiresExistingProficiency:
             eligible = rogue_expertise_eligible_skill_keys(skills)
+            # This choice replaces its previous grants, including at level 6.
+            eligible.update(
+                enum_key(grant.skill)
+                for record in progression_grants or []
+                if record.source.rule == choice_id
+                for grant in record.grants
+                if isinstance(grant, SkillProficiencyGrant)
+                and skills.get(enum_key(grant.skill)) == ProficiencyLevel.EXPERTISE
+            )
             candidates = tuple(skill for skill in candidates if enum_key(skill) in eligible)
         configured_count = skill_choice.count_at_level(class_level)
         count = min(configured_count, len(candidates)) if class_level >= 1 else 0

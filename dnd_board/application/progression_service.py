@@ -19,6 +19,7 @@ from dnd_board.character_sheet import (
     ClassType,
     PartyMemberConfig,
     PartyMemberSheet,
+    ProficiencyLevel,
     SpellEntry,
     SpellSource,
     ability_modifier,
@@ -46,6 +47,7 @@ from dnd_board.rules.progression import (
     SPELL_PROGRESSION_DEFINITIONS,
     SubclassChoiceDefinition,
     SubclassGrant,
+    SkillChoiceDefinition,
     SkillSelectionIssue,
     TrainingChoiceDefinition,
     progression_feat_grants,
@@ -709,7 +711,7 @@ def progression_rule_error(rule, issue: SkillSelectionIssue) -> str:
         selection_label = "Expertise skills" if is_expertise else "skill proficiencies"
         return f"Choose {count} {class_label} {selection_label}"
     if issue == SkillSelectionIssue.REQUIRES_PROFICIENCY:
-        return "Expertise requires an existing skill proficiency"
+        return "Choose a proficient skill that lacks Expertise"
     selection_label = "Expertise skill" if is_expertise else "skill proficiency"
     return f"Invalid {class_label} {selection_label}"
 
