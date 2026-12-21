@@ -1,4 +1,11 @@
 {
+  "phases": {
+    "3 · Inventory": ["Equipment"],
+    "4 · Feats": ["Feats", "Styles"],
+    "5 · Character creation": ["Species", "Backgrounds"],
+    "7 · Classes": ["Classes"],
+    "8 · Spell catalog": ["Spells"]
+  },
   "classes": ["Fighter", "Rogue", "Wizard", "Barbarian", "Cleric", "Paladin", "Ranger", "Bard", "Monk", "Sorcerer", "Warlock", "Druid"],
   "reviews": {
     "Feats.DURABLE": {

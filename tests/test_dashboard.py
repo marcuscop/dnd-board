@@ -9,7 +9,7 @@ def test_inventory_and_evidence():
     ledger = rows()
     index = json.loads((DATA / "feat-index.json").read_text())
     assert len(index) == len({normalize(name) for name in index}) == 222
-    assert {row.get("url") for row in ledger if row.get("url")} == set(index.values())
+    assert {row.get("url") for row in ledger if row["group"] in {"Feats", "Styles"} and row.get("url")} == set(index.values())
     assert len([row for row in ledger if row["group"] == "Classes"]) == 12
     assert any(row.get("requirements") for row in ledger)
 
@@ -19,3 +19,12 @@ def test_incomplete_evidence_blocks_audit(extra):
     with pytest.raises(ValueError):
         validate(dict(reference="Example", audited=True, reviewer="Example", date="2026-12-20",
                       requirements=[dict(rule="Check range", mode="manual", **extra)]))
+
+
+def test_phase_and_source_are_independent():
+    ledger = rows()
+    assert all(row["phase"] and row["scope"] for row in ledger)
+    durable = next(row for row in ledger if row["name"] == "Durable")
+    assert durable["phase"] == "4 · Feats" and durable["scope"] == "Core"
+    assert any(r["scope"] == "Legacy" and r["phase"] == durable["phase"] for r in ledger)
+    assert all(r["scope"] == "Unverified" for r in ledger if r["source"] == "Wikidot link")

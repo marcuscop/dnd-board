@@ -17,3 +17,9 @@ The 222 links in feat-index.json come from the local 2026-11-15 reference snapsh
 5. Re-read the original source independently of the implementation. Check omissions and interactions, record reviewer and date, then mark audited true only after passing tests. Reopen on rule or source changes. Audited means reviewed coverage, including intentional DM decisions. Unsupported requirements block sign-off.
 
 Listed means only a registry or module match. In review means the checklist has begun. Test references alone never promote a record to audited.
+
+## Phase and source filters
+
+Each catalog category has one primary delivery phase in manifest.json. Only phases with tracked entries appear. A spell granted by a feat stays in the spell catalog. Link its behavior from the feat checklist without duplicating the spell.
+
+Source scope is independent of progress. Core covers the core class list and records tagged PHB 2024 or SRD. Legacy follows the engine's 2014 and legacy tags. Other named books are supplemental. Unverified includes records with only a discovery link or no publication metadata. Check the exact edition before using these for core batches. Retain existing IDs for saved characters. For a confirmed conflict, document the discrepancy and block sign-off until corrected.

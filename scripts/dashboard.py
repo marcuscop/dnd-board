@@ -8,9 +8,9 @@ from pathlib import Path
 from dnd_board.rules.backgrounds import BACKGROUND_DEFINITIONS
 from dnd_board.rules.equipment import EQUIPMENT_DEFINITIONS
 from dnd_board.rules.feats import GENERAL_FEATS, FIGHTING_STYLE_FEATS, fighting_style_source
-from dnd_board.rules.sources import rule_source_label
+from dnd_board.rules.sources import RuleSource, is_legacy_source, rule_source_label
 from dnd_board.rules.species import SPECIES_DEFINITIONS
-from dnd_board.rules.spells import spell_catalog
+from dnd_board.rules.spells import spell_catalog, spell_metadata
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "coverage"
@@ -43,6 +43,12 @@ def rows():
     manifest = json.loads((DATA / "manifest.json").read_text())
     index = json.loads((DATA / "feat-index.json").read_text())
     links = {normalize(name): (name, url) for name, url in index.items()}
+    phases = {}
+    for phase, groups in manifest["phases"].items():
+        for group in groups:
+            if group in phases:
+                raise ValueError(f"Multiple primary phases for {group}")
+            phases[group] = phase
     result = {}
     for group, catalog in [
         ("Feats", GENERAL_FEATS), ("Styles", FIGHTING_STYLE_FEATS), ("Spells", spell_catalog()),
@@ -53,16 +59,32 @@ def rows():
             label = key.value if isinstance(key.value, str) else key.name.replace("_", " ").title()
             url = ""
             source = "Local catalog"
+            scope = "Unverified"
+            if group == "Spells":
+                metadata = spell_metadata(key)
+                if metadata and metadata.url.startswith(("https://dnd2024.wikidot.com/", "http://dnd2024.wikidot.com/")):
+                    url = metadata.url.replace("http://", "https://", 1)
+                    source = "Wikidot link"
             if group in ("Feats", "Styles"):
                 label, url = links.pop(normalize(label), (label, ""))
-                source = rule_source_label(entry.source if group == "Feats" else fighting_style_source(key))
-            result[f"{group}.{key.name}"] = dict(group=group, name=label, source=source, url=url, status="Listed")
+                book = entry.source if group == "Feats" else fighting_style_source(key)
+                source = rule_source_label(book)
+                if is_legacy_source(book):
+                    scope = "Legacy"
+                elif book in (RuleSource.PLAYERS_HANDBOOK_2024, RuleSource.SYSTEM_REFERENCE_DOCUMENT):
+                    scope = "Core"
+                else:
+                    scope = "Supplemental"
+            result[f"{group}.{key.name}"] = dict(group=group, name=label, source=source, url=url, scope=scope, status="Listed")
     for key, (name, url) in links.items():
         result[f"Index.{key}"] = dict(group="Feats", name=name, source="Index only", url=url, status="Unmatched")
     for name in manifest["classes"]:
         exists = (ROOT / "dnd_board/rules/classes" / name.lower() / "base.py").is_file()
         result[f"Classes.{name.upper()}"] = dict(group="Classes", name=name, source="2024 core",
                                                status="Listed" if exists else "Unmatched")
+    for row in result.values():
+        row["phase"] = phases[row["group"]]
+        row.setdefault("scope", "Core" if row["group"] == "Classes" else "Unverified")
     for key, review in manifest["reviews"].items():
         validate(review)
         if result[key]["status"] == "Unmatched":

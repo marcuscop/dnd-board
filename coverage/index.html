@@ -175,7 +175,8 @@
     <p>
       Listed entries have a definition or class module. Unmatched names need
       review against the feat index or core class list. Other catalogs show
-      local entries only.
+      local entries only. Source groups reflect catalog metadata. Unverified
+      entries need a publication check.
     </p>
     <nav>
       <input
@@ -183,7 +184,13 @@
         type="search"
         aria-label="Search"
         placeholder="Search rules or sources…"
-      /><select id="group" aria-label="Category">
+      /><select id="phase" aria-label="Roadmap phase">
+        <option value="">All phases</option>
+      </select>
+      <select id="scope" aria-label="Source group">
+        <option value="">All sources</option>
+      </select>
+      <select id="group" aria-label="Category">
         <option value="">All categories</option></select
       ><select id="status" aria-label="Status">
         <option value="">All statuses</option></select
@@ -206,15 +213,19 @@
         .replaceAll("&", "&amp;")
         .replaceAll("<", "&lt;")
         .replaceAll(">", "&gt;");
-    for (const g of [...new Set(rows.map((r) => r.group))].sort())
-      $("group").add(new Option(g, g));
+    const filters = ["phase", "scope", "group"];
+    for (const id of filters)
+      for (const value of [...new Set(rows.map((r) => r[id]))].sort((a, b) =>
+        a.localeCompare(b, undefined, { numeric: true }),
+      ))
+        $(id).add(new Option(value, value));
     for (const s of statuses) $("status").add(new Option(s, s));
     let limit = 40;
     function render(reset = true) {
       if (reset) limit = 40;
       const base = rows.filter(
         (r) =>
-          (!$("group").value || r.group === $("group").value) &&
+          filters.every((id) => !$(id).value || r[id] === $(id).value) &&
           [r.name, r.source]
             .join(" ")
             .toLowerCase()
@@ -273,9 +284,13 @@
               "<details><summary><strong>" +
               escapeText(r.name) +
               "</strong><span>" +
-              r.group +
+              escapeText(r.group) +
+              "<br>Phase " +
+              escapeText(r.phase.split(" · ")[0]) +
               "</span><span>" +
               escapeText(r.source) +
+              "<br>" +
+              escapeText(r.scope) +
               '</span><em class="' +
               r.status +
               '">' +
@@ -289,10 +304,10 @@
           .join("") || "<p>No matching rules. Try resetting the filters.</p>";
       $("more").hidden = visible.length <= limit;
     }
-    for (const id of ["query", "group", "status"])
+    for (const id of ["query", ...filters, "status"])
       $(id).oninput = () => render();
     $("clear").onclick = () => {
-      for (const id of ["query", "group", "status"]) $(id).value = "";
+      for (const id of ["query", ...filters, "status"]) $(id).value = "";
       render();
     };
     $("more").onclick = () => {
