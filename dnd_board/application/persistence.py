@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+import os
+from dataclasses import asdict, dataclass, fields
+from tempfile import NamedTemporaryFile
 from pathlib import Path
 from typing import Any
 
+from dnd_board.application.campaign_state import CampaignRuntime, decode, encode
 from dnd_board.application.room_state import (
     ActiveConcentration,
     ActiveConditionSource,
@@ -16,6 +19,7 @@ from dnd_board.application.room_state import (
 )
 from dnd_board.character_sheet import (
     ConditionType,
+    PartyManifest,
     RestType,
     RollSource,
     SpellId,
@@ -30,7 +34,10 @@ from dnd_board.rules.shared.effects import ActiveOngoingEffect, ActiveScheduledE
 
 
 @dataclass(frozen=True)
-class LoadedRoomSave:
+class CampaignState:
+    id: str
+    runtime: CampaignRuntime
+    party: PartyManifest | None
     board_id: str
     tokens: tuple[dict[str, Any], ...]
     fog: dict[str, Any]
@@ -44,7 +51,28 @@ class LoadedRoomSave:
     scheduled_effects: dict[str, list[ActiveScheduledEffect]]
 
 
-def load_room(path: Path) -> LoadedRoomSave | None:
+    @classmethod
+    def from_room(cls, room: Room) -> CampaignState:
+        runtime = CampaignRuntime(**{f.name: getattr(room, f.name) for f in fields(CampaignRuntime)})
+        tokens = tuple(token_to_dict(token) for token in room.tokens.values())
+        for token in tokens:
+            token.pop("lockedBy", None)
+        return cls(
+            id=room.id, runtime=runtime, party=room.party, board_id=room.board_id,
+            tokens=tokens, fog=fog_to_dict(room.fog), resource_uses=room.resource_uses,
+            max_hit_point_increases=room.max_hit_point_increases,
+            max_hit_point_reductions=room.max_hit_point_reductions,
+            exhaustion_levels=room.exhaustion_levels, suppressed_conditions=room.suppressed_conditions,
+            active_concentrations=room.active_concentrations, ongoing_effects=room.ongoing_effects,
+            scheduled_effects=room.scheduled_effects,
+        )
+
+
+LoadedRoomSave = CampaignState
+SCHEMA_VERSION = 1
+
+
+def load_room(path: Path) -> CampaignState | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
@@ -52,13 +80,21 @@ def load_room(path: Path) -> LoadedRoomSave | None:
     if not isinstance(data, dict) or not isinstance(data.get("tokens"), list):
         return None
 
+    version = data.get("schemaVersion", 0)
+    if version not in (0, SCHEMA_VERSION):
+        raise ValueError(f"Unsupported campaign version {version}")
+    runtime = decode(data["runtime"], CampaignRuntime) if version else CampaignRuntime()
+    party = typed_json_to_value(data.get("party"), PartyManifest)
+    if data.get("party") is not None and not isinstance(party, PartyManifest):
+        raise ValueError("Invalid saved party")
     tokens = tuple(token for token in data["tokens"] if isinstance(token, dict))
     fog = data.get("fog") if isinstance(data.get("fog"), dict) else {}
-    return LoadedRoomSave(
+    return CampaignState(
+        id=str(data.get("roomId", path.stem)), runtime=runtime, party=party,
         board_id=str(data.get("boardId", "")),
         tokens=tokens,
         fog=fog,
-        resource_uses=_resource_uses(data.get("resources")),
+        resource_uses=decode(data["resources"], dict[str, dict[str, int]]) if version else _resource_uses(data.get("resources")),
         max_hit_point_increases=_max_hit_point_increases(data.get("maxHitPointIncreases")),
         max_hit_point_reductions=_max_hit_point_reductions(data.get("maxHitPointReductions")),
         exhaustion_levels=_exhaustion_levels(data.get("exhaustionLevels")),
@@ -213,35 +249,65 @@ def _active_effects(raw: Any, effect_type: type[Any]) -> dict[str, list[Any]]:
 
 def save_room(room: Room, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(room_save_data(room), indent=2, sort_keys=True), encoding="utf-8")
+    payload = json.dumps(room_save_data(room), allow_nan=False).encode()
+    backup = path.with_suffix(".legacy.json")
+    if path.exists():
+        previous = path.read_bytes()
+        existing = json.loads(previous)
+        version = existing.get("schemaVersion", 0)
+        if version not in (0, SCHEMA_VERSION) or not isinstance(existing.get("tokens"), list):
+            raise ValueError("Cannot overwrite an incompatible campaign")
+        if version == 0 and not backup.exists():
+            _atomic_write(backup, previous)
+    _atomic_write(path, payload)
+
+
+def _atomic_write(path: Path, payload: bytes) -> None:
+    stream = NamedTemporaryFile(dir=path.parent, delete=False)
+    temp = Path(stream.name)
+    try:
+        with stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def room_save_data(room: Room) -> dict[str, Any]:
+    return campaign_data(CampaignState.from_room(room))
+
+
+def campaign_data(state: CampaignState) -> dict[str, Any]:
     return {
-        "roomId": room.id,
-        "tokens": [token_to_dict(token) for token in room.tokens.values()],
-        "fog": fog_to_dict(room.fog),
-        "boardId": room.board_id,
-        "resources": room.resource_uses,
-        "activeConcentrations": active_concentrations_to_dict(room.active_concentrations),
+        "schemaVersion": SCHEMA_VERSION,
+        "runtime": encode(state.runtime),
+        "party": typed_json_from_value(state.party) if state.party is not None else None,
+        "roomId": state.id,
+        "tokens": list(state.tokens),
+        "fog": state.fog,
+        "boardId": state.board_id,
+        "resources": state.resource_uses,
+        "activeConcentrations": active_concentrations_to_dict(state.active_concentrations),
         "suppressedConditions": {
             sheet_id: [enum_key(condition) for condition in conditions]
-            for sheet_id, conditions in room.suppressed_conditions.items()
+            for sheet_id, conditions in state.suppressed_conditions.items()
             if conditions
         },
         "ongoingEffects": {
             sheet_id: [typed_json_from_value(effect) for effect in effects]
-            for sheet_id, effects in room.ongoing_effects.items()
+            for sheet_id, effects in state.ongoing_effects.items()
             if effects
         },
         "scheduledEffects": {
             sheet_id: [typed_json_from_value(effect) for effect in effects]
-            for sheet_id, effects in room.scheduled_effects.items()
+            for sheet_id, effects in state.scheduled_effects.items()
             if effects
         },
-        "maxHitPointIncreases": max_hit_point_increases_to_dict(room.max_hit_point_increases),
-        "maxHitPointReductions": max_hit_point_reductions_to_dict(room.max_hit_point_reductions),
-        "exhaustionLevels": room.exhaustion_levels,
+        "maxHitPointIncreases": max_hit_point_increases_to_dict(state.max_hit_point_increases),
+        "maxHitPointReductions": max_hit_point_reductions_to_dict(state.max_hit_point_reductions),
+        "exhaustionLevels": state.exhaustion_levels,
     }
 
 

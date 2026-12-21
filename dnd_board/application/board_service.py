@@ -109,6 +109,7 @@ async def set_fog_mode(room: Room, player: Player, message: dict[str, Any], oper
     room.fog.brushSize = clamp(to_float(message.get("brushSize", room.fog.brushSize)), 20, 360)
     if not room.fog.hideMode:
         room.fog.revealedAreas = []
+    operations.state_persistence.save_room(room)
     await operations.broadcast(room, {"type": "fog_updated", "fog": fog_to_dict(room.fog)})
 
 
@@ -124,6 +125,7 @@ async def reveal_fog(room: Room, player: Player, message: dict[str, Any], operat
     if is_redundant_reveal_area(room.fog.revealedAreas, area, operations):
         return
     room.fog.revealedAreas.append(area)
+    operations.state_persistence.save_room(room)
     await operations.broadcast(room, {"type": "fog_updated", "fog": fog_to_dict(room.fog)})
 
 
@@ -145,9 +147,11 @@ async def set_board(room: Room, player: Player, board_id: str, operations: Board
         return
     changed = room.board_id != board.id
     room.board_id = board.id
-    await operations.broadcast(room, {"type": "board_updated", "board": operations.board_to_dict(board)})
     if changed and room.fog.hideMode:
         room.fog.revealedAreas = []
+    operations.state_persistence.save_room(room)
+    await operations.broadcast(room, {"type": "board_updated", "board": operations.board_to_dict(board)})
+    if changed and room.fog.hideMode:
         await operations.broadcast(room, {"type": "fog_updated", "fog": fog_to_dict(room.fog)})
 
 
@@ -188,10 +192,11 @@ async def delete_token(room: Room, player: Player, token_id: str, operations: Bo
         room.max_hit_point_reductions, room.exhaustion_levels, room.condition_overrides,
         room.suppressed_conditions, room.condition_durations, room.condition_removals,
         room.damage_resistances, room.damage_vulnerabilities, room.damage_immunities,
-        room.ongoing_effects, room.scheduled_effects,
+        room.ongoing_effects, room.scheduled_effects, room.equipment_slots, room.resource_uses,
     ):
         state.pop(token_id, None)
     clear_active_concentration(room, token_id, operations.state_persistence)
+    operations.state_persistence.save_room(room)
     await operations.broadcast(room, {"type": "token_deleted", "tokenId": token_id})
 
 
@@ -201,6 +206,7 @@ async def clear_scene(room: Room, player: Player, operations: BoardOperations) -
     for token in room.tokens.values():
         token.inScene = False
         token.lockedBy = None
+    operations.state_persistence.save_room(room)
     await operations.broadcast_room(room)
 
 
@@ -232,4 +238,6 @@ def clamp(value: float, minimum: float, maximum: float) -> float:
 
 
 async def _broadcast_token(room: Room, token: Token, operations: BoardOperations) -> None:
+    if token.lockedBy is None:
+        operations.state_persistence.save_room(room)
     await operations.broadcast(room, {"type": "token_updated", "token": token_to_dict(token)})

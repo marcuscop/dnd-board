@@ -8,6 +8,7 @@ from typing import Any
 
 from dnd_board.application.action_service import (
     ActionOperations,
+    append_roll_log_entry,
     ability_check_modifier,
     damage_save_can_succeed,
     log_blocked_roll,
@@ -1319,8 +1320,8 @@ def _record_resolution(
         roll=source_roll,
         resolution=resolution,
     )
-    room.roll_history.append(log_entry)
-    room.roll_history = room.roll_history[-operations.history_limit:]
+    append_roll_log_entry(room, log_entry, operations.history_limit)
+    operations.save(room)
     message: dict[str, Any] = {
         "type": "roll_resolved",
         "rollId": source_roll.id,

@@ -1,0 +1,39 @@
+"""Append gameplay outcomes at their source and freeze the audience at commit time."""
+from time import time_ns
+from uuid import uuid4
+
+from dnd_board.application.campaign_state import CampaignEvent
+from dnd_board.application.room_state import Player, Room
+from dnd_board.character_sheet import RollLogEntry, TokenKind, enum_key
+
+
+def record_event(room: Room, player: Player, subject: str, kind: str, summary: str) -> None:
+    private = bool(subject) and not public_subject(room, subject)
+    room.events.append(CampaignEvent(uuid4().hex, time_ns(), kind, player.player_key, subject, summary, private))
+
+
+def public_subject(room: Room, subject: str) -> bool:
+    token = room.tokens.get(subject)
+    return token is not None and token.kind == TokenKind.CHARACTER
+
+
+def public_roll(room: Room, entry: RollLogEntry) -> bool:
+    subjects = [entry.roll.tokenId]
+    if entry.resolution:
+        subjects.append(entry.resolution.targetTokenId)
+        subjects.extend(update.tokenId for update in entry.resolution.sheetUpdates or [])
+        subjects.extend(roll.tokenId for roll in entry.resolution.responseRolls or [])
+    return all(public_subject(room, subject) for subject in subjects)
+
+
+def log_outcome(room: Room, entry: RollLogEntry) -> None:
+    roll = entry.roll
+    summary = f"{roll.sourceLabel} · {roll.label}"
+    if entry.resolution:
+        summary += f" · {entry.resolution.targetName} · {entry.resolution.outcome}"
+    elif roll.dice:
+        summary += f" · {roll.total}"
+    room.events.append(CampaignEvent(
+        uuid4().hex, entry.createdAt, enum_key(entry.entryType), roll.roller,
+        roll.tokenId, summary, not public_roll(room, entry),
+    ))

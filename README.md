@@ -100,7 +100,9 @@ Runtime saves are written to:
 campaigns/test-campaign/saves/
 ```
 
-Save files are local runtime state and should stay ignored by git.
+Save files are local runtime state and should stay ignored by git. The first session starts from the authored party template. Later sessions resume the saved party. See [migration and rollback](docs/decisions/002-campaign-state.md) before upgrading. Use a trusted table because player keys still come from the URL.
+
+On the sheet page, open **Campaign history** for persistent outcomes. As DM, expand a character and select **History & HP** to correct current HP. Finish pending prompts before leaving the game so the server can save the latest checkpoint.
 
 ## Party Characters
 
@@ -166,7 +168,7 @@ The DM can:
 - delete shared asset tokens
 - clear the scene
 - enable fog of war and reveal areas
-- save/load the current campaign state
+- reload the last automatic campaign checkpoint
 
 ## Monster Image Generation
 

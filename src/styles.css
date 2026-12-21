@@ -1778,3 +1778,20 @@ canvas.is-dragging,
     grid-template-columns: 1fr;
   }
 }
+
+.campaign-history {
+  width: min(560px, 94vw);
+  max-height: 78vh;
+  color: #f4d99d;
+  background: #231811;
+  border: 1px solid #ad8751;
+  border-radius: 10px;
+  padding: 22px;
+}
+.campaign-history::backdrop { background: #080502ac; }
+.campaign-history .close-history { float: right; }
+.campaign-history form { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+.campaign-history input { width: 5em; margin-left: 8px; }
+.campaign-history ol { list-style: none; padding: 0; }
+.campaign-history li { border-top: 1px solid #745733; padding: 9px 0; overflow-wrap: anywhere; }
+.campaign-history small { color: #c3af8a; }

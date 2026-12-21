@@ -59,7 +59,6 @@ export function useBoardInteractions(options: BoardInteractionOptions) {
   const [brushPreview, setBrushPreview] = useState<BrushPreview | null>(null);
   const [selectedAssetKey, setSelectedAssetKey] = useState("");
   const [assetSearch, setAssetSearch] = useState("");
-  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [loadStatus, setLoadStatus] = useState<"idle" | "loading" | "loaded" | "error">("idle");
 
   const boardSize = useMemo(() => getBoardSize(board), [board]);
@@ -223,16 +222,9 @@ export function useBoardInteractions(options: BoardInteractionOptions) {
     setDragGhost(null);
   }
 
-  const saveRoom = useCallback(async () => {
-    setSaveStatus("saving");
-    while (pendingResizeRequestsRef.current.size > 0) await Promise.all([...pendingResizeRequestsRef.current]);
-    const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/save?playerKey=${encodeURIComponent(playerKey)}`, { method: "POST" });
-    setSaveStatus(response.ok ? "saved" : "error");
-    window.setTimeout(() => setSaveStatus("idle"), 1800);
-  }, [playerKey, roomId]);
-
   const loadRoom = useCallback(async () => {
     setLoadStatus("loading");
+    await Promise.all([...pendingResizeRequestsRef.current]);
     const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/load?playerKey=${encodeURIComponent(playerKey)}`, { method: "POST" });
     setLoadStatus(response.ok ? "loaded" : "error");
     window.setTimeout(() => setLoadStatus("idle"), 1800);
@@ -252,7 +244,7 @@ export function useBoardInteractions(options: BoardInteractionOptions) {
   return {
     assetSearch, boardCanvasStyle, boardSize, brushPreview, canvasRef, dragGhost, dragPreview,
     filteredAssets, loadRoom, loadStatus, maxTokenRadius, ownLockedTokenId, otherTokens,
-    partyTokens, revealToolEnabled, saveRoom, saveStatus, selectedAssetKey: visibleSelectedAssetKey,
+    partyTokens, revealToolEnabled, selectedAssetKey: visibleSelectedAssetKey,
     onSearchAssets: setAssetSearch, setTokenRadius,
     onBoardPointerDown, onBoardPointerMove, onBoardPointerUp,
     onCanvasEnter: (point: BrushPreview) => {

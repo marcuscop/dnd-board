@@ -1,0 +1,80 @@
+"""Durable gameplay data. The codec follows declared field types, never classes from a save."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field, fields, is_dataclass
+from enum import Enum
+from functools import cache
+from types import UnionType
+from typing import get_args, get_origin, get_type_hints
+
+from dnd_board.character_sheet import AbilityType, ConditionDuration, ConditionType, DamageType, EquipmentSlot
+from dnd_board.rules.encounter import EncounterState
+
+
+@dataclass
+class ConditionRemovalSave:
+    savingThrow: AbilityType
+    saveDc: int
+    advantage: bool = False
+
+
+@dataclass(frozen=True)
+class CampaignEvent:
+    id: str
+    createdAt: int
+    kind: str
+    actor: str
+    subjectId: str
+    summary: str
+    dmOnly: bool
+
+
+@dataclass(kw_only=True)
+class CampaignRuntime:
+    hit_points: dict[str, int] = field(default_factory=dict)
+    temporary_hit_points: dict[str, int] = field(default_factory=dict)
+    condition_overrides: dict[str, list[ConditionType]] = field(default_factory=dict)
+    condition_durations: dict[str, dict[ConditionType, ConditionDuration]] = field(default_factory=dict)
+    condition_removals: dict[str, dict[ConditionType, ConditionRemovalSave]] = field(default_factory=dict)
+    damage_resistances: dict[str, list[DamageType]] = field(default_factory=dict)
+    damage_vulnerabilities: dict[str, list[DamageType]] = field(default_factory=dict)
+    damage_immunities: dict[str, list[DamageType]] = field(default_factory=dict)
+    equipment_slots: dict[str, dict[str, EquipmentSlot]] = field(default_factory=dict)
+    encounter: EncounterState | None = None
+    events: list[CampaignEvent] = field(default_factory=list)
+    next_token_number: int = 1
+
+
+def encode(value):
+    if isinstance(value, Enum):
+        return value.name
+    if is_dataclass(value):
+        return {f.name: encode(getattr(value, f.name)) for f in fields(value)}
+    if isinstance(value, dict):
+        return {encode(k): encode(v) for k, v in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [encode(v) for v in value]
+    return value
+
+
+@cache
+def _hints(model):
+    return get_type_hints(model)
+
+
+def decode(value, model):
+    origin, args = get_origin(model), get_args(model)
+    if origin is UnionType and len(args) == 2 and args[1] is type(None):
+        return None if value is None else decode(value, args[0])
+    if origin is dict and isinstance(value, dict):
+        return {decode(k, args[0]): decode(v, args[1]) for k, v in value.items()}
+    if origin in (tuple, list) and isinstance(value, list):
+        return origin(decode(v, args[0]) for v in value)
+    if is_dataclass(model) and isinstance(value, dict):
+        hints = _hints(model)
+        return model(**{k: decode(v, hints[k]) for k, v in value.items()})
+    if isinstance(model, type) and issubclass(model, Enum) and isinstance(value, str):
+        return model[value]
+    if type(value) is model:
+        return value
+    raise ValueError(f"Invalid saved value for {model}")

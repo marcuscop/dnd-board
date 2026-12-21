@@ -32,7 +32,6 @@ type BoardViewProps = {
   playerCount: number;
   playerKey: string;
   revealToolEnabled: boolean;
-  saveStatus: Status;
   selectedAssetKey: string;
   tokens: Token[];
   onBoardPointerDown: (event: PointerEvent<HTMLCanvasElement>) => void;
@@ -44,7 +43,6 @@ type BoardViewProps = {
   onDeleteToken: (token: Token) => void;
   onLoadRoom: () => void;
   onLoadSelectedAsset: () => void;
-  onSaveRoom: () => void;
   onSelectAsset: (key: string) => void;
   onSearchAssets: (search: string) => void;
   onSelectBoard: (boardId: string) => void;
@@ -62,7 +60,7 @@ export function BoardView(props: BoardViewProps) {
     assetSearch, assets, board, boards, boardCanvasStyle, boardSize, canvasRef,
     connection, dragGhost, dragPreview, filteredAssets, fog, isDm, loadStatus,
     maxTokenRadius, ownLockedTokenId, otherTokens, partyTokens, playerCount,
-    playerKey, revealToolEnabled, saveStatus, selectedAssetKey, tokens
+    playerKey, revealToolEnabled, selectedAssetKey, tokens
   } = props;
   return (
     <main className={`app-shell${dragPreview ? " is-dragging" : ""}`}>
@@ -75,9 +73,7 @@ export function BoardView(props: BoardViewProps) {
         {isDm && (
           <section className="dm-tools">
             <div className="save-load-actions">
-              <button className="save-button" onClick={props.onSaveRoom} disabled={saveStatus === "saving"}>
-                {saveStatus === "saving" ? "Saving" : saveStatus === "saved" ? "Saved" : saveStatus === "error" ? "Save Failed" : "Save"}
-              </button>
+              <span>Autosave enabled</span>
               <button onClick={props.onLoadRoom} disabled={loadStatus === "loading"}>
                 {loadStatus === "loading" ? "Loading" : loadStatus === "loaded" ? "Loaded" : loadStatus === "error" ? "Load Failed" : "Load"}
               </button>

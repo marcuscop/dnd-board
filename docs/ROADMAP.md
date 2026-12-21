@@ -23,6 +23,6 @@ Each phase includes tests, visible player feedback and DM controls where relevan
 
 Class order follows coverage/manifest.json. Work through 2024 core content before additional books. Expand the inventory for each family before measuring completion.
 
-## Next design review
+## Phase 1 handoff
 
-For [issue #1](https://github.com/marcuscop/dnd-board/issues/1), agree on stable IDs, template updates versus live overrides, save migration and rollback, and which events each player may see. Keep sockets and connections outside persisted data. Prove the transition with one legacy save and a restart test before migrating the rest.
+[Campaign snapshots and history](decisions/002-campaign-state.md) describes the migration and pending decision limits. The next review covers Phase 2 core mechanics. Inventory the 2024 rules for checks, saves, turns, conditions, damage, dying and rests. Start with fixed dice and prove the consequences survive reload.

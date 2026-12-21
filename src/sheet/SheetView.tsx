@@ -1,3 +1,4 @@
+import { CampaignHistory } from "./CampaignHistory";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { AbilityRollType, RollResolutionMode, SheetSectionType, TokenKind } from "../types";
@@ -268,6 +269,13 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
           <p className="status">
             {connection} · You are {formatPlayerName(playerKey, tokens)}
           </p>
+          <CampaignHistory
+            key={roomId + "/" + isDm}
+            roomId={roomId}
+            playerKey={playerKey}
+            sheet={isDm ? expandedSheet : undefined}
+            reload={onReloadSheets}
+          />
         </div>
         {!expandedSheet && isDm && (
           <RestControls sheets={partySheets} disabled={encounter !== null || restPrompts.length > 0} onRest={onRestSheets} />

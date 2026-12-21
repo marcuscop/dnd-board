@@ -6,8 +6,11 @@ from pathlib import Path
 
 from fastapi import WebSocket
 
+from .campaign_state import CampaignRuntime, ConditionRemovalSave
+
 from dnd_board.character_sheet import (
     AbilityType,
+    PartyManifest,
     CharacterSheet,
     ConditionDuration,
     ConditionType,
@@ -95,13 +98,6 @@ class Campaign:
     id: str
     name: str
     path: Path
-
-
-@dataclass
-class ConditionRemovalSave:
-    savingThrow: AbilityType
-    saveDc: int
-    advantage: bool = False
 
 
 @dataclass
@@ -205,34 +201,24 @@ class PendingRest:
 
 
 @dataclass
-class Room:
+class Room(CampaignRuntime):
     id: str
     tokens: dict[str, Token]
     players: dict[str, Player]
     fog: FogState
     board_id: str
-    next_token_number: int
     pending_rolls: dict[tuple[str, str, str, str], RollPayload]
     pending_resolution_prompts: dict[str, ResolutionInterceptorPrompt]
     roll_history: list[RollLogEntry]
-    hit_points: dict[str, int]
-    temporary_hit_points: dict[str, int]
     max_hit_point_increases: dict[str, list[ActiveMaxHitPointIncrease]]
     max_hit_point_reductions: dict[str, list[ActiveMaxHitPointReduction]]
     exhaustion_levels: dict[str, int]
-    condition_overrides: dict[str, list[ConditionType]]
     suppressed_conditions: dict[str, list[ConditionType]]
-    condition_durations: dict[str, dict[ConditionType, ConditionDuration]]
-    condition_removals: dict[str, dict[ConditionType, ConditionRemovalSave]]
     active_concentrations: dict[str, ActiveConcentration]
-    damage_resistances: dict[str, list[DamageType]]
-    damage_vulnerabilities: dict[str, list[DamageType]]
-    damage_immunities: dict[str, list[DamageType]]
     resource_uses: dict[str, dict[str, int]]
-    equipment_slots: dict[str, dict[str, EquipmentSlot]]
     ongoing_effects: dict[str, list[ActiveOngoingEffect]]
     scheduled_effects: dict[str, list[ActiveScheduledEffect]]
     pending_effect_executions: dict[int, PendingCharacterResolution]
-    encounter: EncounterState | None = None
     pending_rest: PendingRest | None = None
     prepared_proactive_resources: dict[str, ResourceId] = field(default_factory=dict)
+    party: PartyManifest | None = None

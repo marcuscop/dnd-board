@@ -115,7 +115,6 @@ export function App() {
       playerKey={room.playerKey}
       tokens={room.tokens}
       onLoadRoom={boardInteractions.loadRoom}
-      onSaveRoom={boardInteractions.saveRoom}
       onResizeToken={boardInteractions.setTokenRadius}
     />
   );

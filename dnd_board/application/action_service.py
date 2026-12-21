@@ -7,6 +7,7 @@ from enum import StrEnum
 from time import time_ns
 from typing import Any, TYPE_CHECKING
 
+from dnd_board.application.history import log_outcome
 from dnd_board.application.resource_service import payable_resource_costs, spend_sheet_resources
 from dnd_board.application.resolution_interactions import resolution_prompt_for_d20_test
 from dnd_board.application.encounter_service import authorize_action, commit_action_authorization
@@ -980,6 +981,7 @@ async def create_ad_hoc_dice_action(
         createdAt=created_at,
     )
     log_entry = append_roll_log_entry(room, _created_log_entry(payload), operations.history_limit)
+    operations.save(room)
     await operations.broadcast(
         room,
         {
@@ -1064,6 +1066,7 @@ async def store_roll(
             ),
             operations.history_limit,
         )
+        operations.save(room)
         await operations.broadcast(
             room,
             {
@@ -1084,6 +1087,7 @@ async def store_roll(
     room.pending_rolls[_roll_queue_key(payload)] = payload
     roll = roll_payload_to_dict(payload)
     log_entry = append_roll_log_entry(room, _created_log_entry(payload), operations.history_limit)
+    operations.save(room)
     await operations.broadcast(
         room,
         {"type": "roll_created", "roll": roll, "logEntry": roll_log_entry_to_dict(log_entry)},
@@ -1341,6 +1345,7 @@ async def log_roll_note(
         ),
         operations.history_limit,
     )
+    operations.save(room)
     await operations.broadcast(
         room,
         {"type": message_type, "logEntry": roll_log_entry_to_dict(log_entry)},
@@ -1353,6 +1358,7 @@ def append_roll_log_entry(
     entry: RollLogEntry,
     history_limit: int,
 ) -> RollLogEntry:
+    log_outcome(room, entry)
     room.roll_history.append(entry)
     room.roll_history = room.roll_history[-history_limit:]
     return entry

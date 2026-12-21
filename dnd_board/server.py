@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
+from dataclasses import asdict, fields
 from io import BytesIO
-from dataclasses import asdict
 from pathlib import Path
 from time import time_ns
 from typing import Any
@@ -14,6 +15,8 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictInt
 
+from dnd_board.application.campaign_state import CampaignEvent, CampaignRuntime
+from dnd_board.application.history import public_roll, public_subject, record_event
 from dnd_board.application.room_state import (
     ActiveMaxHitPointIncrease,
     ActiveMaxHitPointReduction,
@@ -85,9 +88,7 @@ from dnd_board.application.campaign_repository import (
     humanize_name,
     load_party_manifest,
     normalize_party_member_id as normalize_repository_member_id,
-    save_party_member as write_party_member,
     save_path as find_save_path,
-    update_party_member as write_updated_party_member,
     writable_party_manifest_path as find_writable_party_manifest_path,
 )
 from dnd_board.application.board_service import (
@@ -338,6 +339,7 @@ async def upload_avatar(room_id: str, token_id: str, playerKey: str, file: Uploa
     target.write_bytes(avatar_png)
 
     token.avatarUrl = f"/uploads/{room.id}/{token.id}/avatar.png?v={time_ns()}"
+    save_room_to_disk(room)
     await broadcast(room, {"type": "token_updated", "token": token_to_dict(token)})
     return {"token": token_to_dict(token)}
 
@@ -359,6 +361,8 @@ async def save_room(room_id: str, playerKey: str) -> dict[str, Any]:
         raise HTTPException(status_code=403, detail="Only the DM can save room state")
 
     room = get_or_create_room(sanitized_room_id)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish pending decisions first")
     save_room_to_disk(room)
     return {
         "roomId": room.id,
@@ -412,6 +416,8 @@ async def start_room_encounter(
         )
     except EncounterServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
+    record_event(room, player, "", "encounter", "Encounter started")
+    save_room_to_disk(room)
     return {"roomId": room.id, "encounter": encounter_to_dict(encounter)}
 
 
@@ -433,6 +439,8 @@ async def edit_room_encounter(
         )
     except EncounterServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
+    record_event(room, player, "", "encounter", "Initiative order updated")
+    save_room_to_disk(room)
     return {"roomId": room.id, "encounter": encounter_to_dict(encounter)}
 
 
@@ -450,6 +458,8 @@ async def advance_room_encounter(room_id: str, playerKey: str, turnId: str) -> d
         )
     except EncounterServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
+    record_event(room, player, "", "encounter", "Turn advanced")
+    save_room_to_disk(room)
     return {"roomId": room.id, "encounter": encounter_to_dict(encounter)}
 
 
@@ -461,6 +471,8 @@ async def end_room_encounter(room_id: str, playerKey: str) -> dict[str, Any]:
         await stop_encounter(room, player, encounter_operations())
     except EncounterServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
+    record_event(room, player, "", "encounter", "Encounter ended")
+    save_room_to_disk(room)
     return {"roomId": room.id, "encounter": None}
 
 
@@ -571,6 +583,8 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.damage_resistances.pop(member.id, None)
     room.damage_vulnerabilities.pop(member.id, None)
     room.damage_immunities.pop(member.id, None)
+    record_event(room, player, member.id, "creation", f"Created {member.name}")
+    save_room_to_disk(room)
     await broadcast_room_state(room)
     return sheet_state_message(room, player)
 
@@ -683,6 +697,7 @@ async def update_sheet_resource(room_id: str, sheet_id: str, resource_id: str, p
         currentUses,
     ).current
     room.resource_uses.setdefault(sheet.tokenId, {})[resource.id] = adjusted
+    record_event(room, player, sheet.id, "resource", f"{sheet.name} · {resource.name} {resource.currentUses} → {adjusted}")
     if adjusted == 0 and room.prepared_proactive_resources.get(sheet.id) == resource.resource:
         room.prepared_proactive_resources.pop(sheet.id, None)
     save_room_to_disk(room)
@@ -749,6 +764,8 @@ async def update_sheet_level(room_id: str, sheet_id: str, playerKey: str, delta:
     except ProgressionServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
 
+    record_event(room, player, updated_member.id, "progression", f"{updated_member.name} updated progression")
+    save_room_to_disk(room)
     updated_sheet = get_visible_sheet(room, player, updated_member.id)
     return {"roomId": room.id, "sheet": project_sheet(updated_sheet) if updated_sheet else None}
 
@@ -782,6 +799,8 @@ async def update_sheet_progression_choice(room_id: str, sheet_id: str, choice_id
     except ProgressionServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
 
+    record_event(room, player, updated_member.id, "progression", f"{updated_member.name} updated progression")
+    save_room_to_disk(room)
     updated_sheet = get_visible_sheet(room, player, updated_member.id)
     return {"roomId": room.id, "sheet": project_sheet(updated_sheet) if updated_sheet else None}
 
@@ -919,6 +938,7 @@ async def complete_room_rest(room: Room, player: Player, pending_rest: PendingRe
             await log_action_note(room, source, player, prompt.label, summary, DiceType.D20, [], action_operations())
     if room.pending_rest is pending_rest:
         room.pending_rest = None
+    record_event(room, player, "", "rest", enum_label(rest_type))
     save_room_to_disk(room)
     await broadcast_sheet_state(room)
     return sheet_state_message(room, player)
@@ -946,6 +966,7 @@ async def update_sheet_equipment_slot(room_id: str, sheet_id: str, item_id: str,
         raise HTTPException(status_code=400, detail="Invalid slot for equipment item")
 
     set_equipment_slot(room, sheet, item.id, equipment_slot)
+    record_event(room, player, sheet.id, "equipment", f"{sheet.name} · {item.name} · {enum_label(equipment_slot)}")
     save_room_to_disk(room)
     await broadcast_room_state(room)
     updated = get_visible_sheet(room, player, sheet.id)
@@ -993,6 +1014,42 @@ async def remove_sheet_ongoing_effect(
     return {"roomId": room.id, "sheet": project_sheet(updated) if updated else None}
 
 
+@app.get("/api/rooms/{room_id}/events")
+async def campaign_events(room_id: str, playerKey: str) -> list[CampaignEvent]:
+    room = get_or_create_room(sanitize_room_id(room_id))
+    return [e for e in room.events if not e.dmOnly or playerKey == "dm"]
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/hp")
+async def correct_hp(room_id: str, sheet_id: str, playerKey: str, current: StrictInt = Body(embed=True)) -> dict[str, Any]:
+    if playerKey != "dm":
+        raise HTTPException(403, "Only the DM can correct HP")
+    room = get_or_create_room(sanitize_room_id(room_id))
+    player = Player("http-hp", "DM", "dm", None, room.id)
+    sheet = get_visible_sheet(room, player, sheet_id)
+    if sheet is None:
+        raise HTTPException(404, "Sheet not found")
+    if not 0 <= current <= sheet.hp.max:
+        raise HTTPException(400, "HP outside sheet limits")
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish pending decisions first")
+    if current != sheet.hp.current:
+        previous = room.hit_points.get(sheet.tokenId)
+        room.hit_points[sheet.tokenId] = current
+        record_event(room, player, sheet.id, "hpCorrection", f"{sheet.name} · HP {sheet.hp.current} → {current}")
+        try:
+            save_room_to_disk(room)
+        except (OSError, ValueError) as exc:
+            room.events.pop()
+            if previous is None:
+                room.hit_points.pop(sheet.tokenId)
+            else:
+                room.hit_points[sheet.tokenId] = previous
+            raise HTTPException(503, "Could not save HP correction") from exc
+        await broadcast_sheet_state(room)
+    return {"current": current}
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/conditions/{condition}")
 async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, playerKey: str, active: bool) -> dict[str, Any]:
     sanitized_room_id = sanitize_room_id(room_id)
@@ -1018,6 +1075,8 @@ async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, pl
         character_state_persistence(),
     )
     updated = get_visible_sheet(room, player, updated_sheet_id)
+    record_event(room, player, sheet.id, "condition", f'{sheet.name} · {enum_label(condition_type)} {"added" if active else "removed"}')
+    save_room_to_disk(room)
     return {"roomId": room.id, "sheet": project_sheet(updated) if updated else None}
 
 
@@ -1041,6 +1100,8 @@ async def update_sheet_exhaustion(room_id: str, sheet_id: str, playerKey: str, l
     updated = get_visible_sheet(room, player, updated_sheet_id)
     if updated is not None:
         room.hit_points[updated_sheet_id] = updated.hp.current
+    record_event(room, player, sheet.id, "exhaustion", f'{sheet.name} · exhaustion {level}')
+    save_room_to_disk(room)
     return {"roomId": room.id, "sheet": project_sheet(updated) if updated else None}
 
 
@@ -1075,6 +1136,8 @@ async def update_sheet_damage_defense(room_id: str, sheet_id: str, defense: str,
         set_room_damage_defense(room, updated_sheet_id, defense_type, parsed_damage_type, active)
 
     updated = get_visible_sheet(room, player, updated_sheet_id)
+    record_event(room, player, sheet.id, "defense", f'{sheet.name} · {enum_label(parsed_damage_type)} {enum_label(defense_type)} {"added" if active else "removed"}')
+    save_room_to_disk(room)
     return {"roomId": room.id, "sheet": project_sheet(updated) if updated else None}
 
 
@@ -1275,6 +1338,7 @@ async def leave_room(player: Player) -> None:
     for token in room.tokens.values():
         if token.lockedBy == player.player_key:
             token.lockedBy = None
+            save_room_to_disk(room)
             await broadcast(room, {"type": "token_updated", "token": token_to_dict(token)})
 
     await broadcast(room, {"type": "player_count", "count": len(room.players)})
@@ -1340,42 +1404,48 @@ def get_or_create_room(room_id: str) -> Room:
     if room is not None:
         return room
 
-    saved = read_room_save(existing_save_path(room_id))
+    path = existing_save_path(room_id)
+    saved = read_room_save(path)
+    if saved is None and path.exists():
+        raise ValueError(f"Unreadable campaign save: {path.name}")
+    room = build_room(room_id, saved)
+    rooms[room_id] = room
+    return room
+
+
+def build_room(room_id: str, saved: LoadedRoomSave | None) -> Room:
+    party = saved.party if saved and saved.party is not None else load_party_manifest_config(
+        campaign_asset_dir("party", room_id) / "party.json"
+    )
     saved_board_id = valid_saved_board_id(saved, room_id)
     saved_board = get_board(saved_board_id, room_id) or fallback_board()
     saved_tokens = saved_tokens_from_data(saved, saved_board, room_id)
-    tokens = merge_saved_tokens_with_party(saved_tokens, room_id) if saved_tokens is not None else seed_tokens(room_id)
+    if saved is not None and saved_tokens is None:
+        raise ValueError("Invalid token data in campaign save")
+    tokens = merge_saved_tokens_with_party(saved_tokens or [], room_id, party)
+    runtime = saved.runtime if saved else CampaignRuntime()
     room = Room(
+        **{f.name: getattr(runtime, f.name) for f in fields(CampaignRuntime)},
         id=room_id,
+        party=party,
         tokens={token.id: token for token in tokens},
         players={},
         fog=saved_fog_from_data(saved, saved_board),
         board_id=saved_board_id,
-        next_token_number=next_dynamic_token_number(tokens),
         pending_rolls={},
         pending_resolution_prompts={},
         roll_history=[],
-        hit_points={},
-        temporary_hit_points={},
         max_hit_point_increases=saved.max_hit_point_increases if saved else {},
         max_hit_point_reductions=saved.max_hit_point_reductions if saved else {},
         exhaustion_levels=saved.exhaustion_levels if saved else {},
-        condition_overrides={},
         suppressed_conditions=saved.suppressed_conditions if saved else {},
-        condition_durations={},
-        condition_removals={},
         active_concentrations=saved.active_concentrations if saved else {},
-        damage_resistances={},
-        damage_vulnerabilities={},
-        damage_immunities={},
         resource_uses=saved.resource_uses if saved else {},
-        equipment_slots={},
         ongoing_effects=saved.ongoing_effects if saved else {},
         scheduled_effects=saved.scheduled_effects if saved else {},
         pending_effect_executions={},
-        encounter=None,
     )
-    rooms[room_id] = room
+    room.next_token_number = max(next_dynamic_token_number(tokens), room.next_token_number)
     return room
 
 
@@ -1398,10 +1468,11 @@ def party_member_to_token(member: PartyMember, index: int) -> Token:
     )
 
 
-def merge_saved_tokens_with_party(saved_tokens: list[Token], campaign_id: str | None = None) -> list[Token]:
+def merge_saved_tokens_with_party(saved_tokens: list[Token], campaign_id: str | None = None, party: PartyManifest | None = None) -> list[Token]:
     saved_by_id = {token.id: token for token in saved_tokens}
     tokens: list[Token] = []
-    for index, member in enumerate(load_party_members(campaign_id)):
+    members = members_from_config(party, campaign_id) if party and party.members else load_party_members(campaign_id)
+    for index, member in enumerate(members[:MAX_PLAYERS]):
         token = party_member_to_token(member, index)
         saved = saved_by_id.get(token.id)
         if saved is not None and saved.kind == TokenKind.CHARACTER:
@@ -1505,7 +1576,8 @@ def visible_sheets(room: Room, player: Player) -> list[CharacterSheet]:
 
 
 def visible_pending_rolls(room: Room, player: Player, visible_token_ids: set[str] | None = None) -> list[RollPayload]:
-    return list(room.pending_rolls.values())
+    return [roll for roll in room.pending_rolls.values()
+            if is_dm(player) or public_subject(room, roll.tokenId)]
 
 
 def visible_resolution_prompts(room: Room, player: Player) -> list[ResolutionInterceptorPrompt]:
@@ -1515,7 +1587,7 @@ def visible_resolution_prompts(room: Room, player: Player) -> list[ResolutionInt
 
 
 def visible_roll_history(room: Room, player: Player, visible_token_ids: set[str] | None = None) -> list[RollLogEntry]:
-    return list(room.roll_history)
+    return [entry for entry in room.roll_history if is_dm(player) or public_roll(room, entry)]
 
 
 def get_visible_sheet(room: Room, player: Player, sheet_id: str) -> CharacterSheet | None:
@@ -1892,7 +1964,8 @@ def source_sheet_for_roll(room: Room, roll: RollPayload) -> CharacterSheet | Non
 
 
 def sheet_conditions(sheet_id: str, campaign_id: str) -> list[ConditionType]:
-    manifest = load_party_manifest_config(campaign_asset_dir("party", campaign_id) / "party.json")
+    room = rooms.get(campaign_id)
+    manifest = room.party if room else load_party_manifest_config(campaign_asset_dir("party", campaign_id) / "party.json")
     if manifest is None:
         return []
     member = next((candidate for candidate in manifest.members if candidate.id == sheet_id), None)
@@ -1910,8 +1983,16 @@ def party_member_map(campaign_id: str | None = None) -> dict[str, PartyMember]:
 
 
 async def broadcast(room: Room, message: dict[str, Any]) -> None:
+    entry = None
+    if "logEntry" in message:
+        entry = next((item for item in reversed(room.roll_history) if item.id == message["logEntry"]["id"]), None)
     disconnected: list[Player] = []
-    for player in room.players.values():
+    for player in list(room.players.values()):
+        if not is_dm(player):
+            if "logEntry" in message and (entry is None or not public_roll(room, entry)):
+                continue
+            if message["type"] == "resolution_prompt_created" and message["prompt"]["ownerPlayerKey"] != player.player_key:
+                continue
         try:
             await send(player, message)
         except (RuntimeError, WebSocketDisconnect):
@@ -1955,7 +2036,14 @@ def normalize_player_key(player_key: str, campaign_id: str | None = None) -> str
 
 
 def save_room_to_disk(room: Room) -> None:
-    write_room_save(room, save_path(room.id))
+    # A reaction or turn transition cannot be reconstructed without its pending decision.
+    if checkpoint_ready(room):
+        write_room_save(room, save_path(room.id))
+
+
+def checkpoint_ready(room: Room) -> bool:
+    return not (room.pending_effect_executions or room.pending_resolution_prompts or room.pending_rest
+                or room.encounter and room.encounter.status == EncounterStatus.TRANSITIONING)
 
 
 def save_room_if_concentration_changed(room: Room, resolution: RollResolution) -> None:
@@ -1976,35 +2064,11 @@ async def load_room_from_disk(room: Room, player: Player) -> bool:
     if saved_tokens is None:
         return False
 
-    tokens = merge_saved_tokens_with_party(saved_tokens, room.id)
-    room.tokens = {token.id: token for token in tokens}
-    room.fog = saved_fog_from_data(saved, saved_board)
-    room.board_id = saved_board_id
-    room.next_token_number = next_dynamic_token_number(tokens)
-    room.pending_rolls = {}
-    room.pending_resolution_prompts = {}
-    room.pending_rest = None
-    room.prepared_proactive_resources = {}
-    room.pending_effect_executions = {}
-    room.roll_history = []
-    room.hit_points = {}
-    room.temporary_hit_points = {}
-    room.max_hit_point_increases = saved.max_hit_point_increases
-    room.max_hit_point_reductions = saved.max_hit_point_reductions
-    room.exhaustion_levels = saved.exhaustion_levels
-    room.condition_overrides = {}
-    room.suppressed_conditions = saved.suppressed_conditions
-    room.condition_durations = {}
-    room.condition_removals = {}
-    room.active_concentrations = saved.active_concentrations
-    room.damage_resistances = {}
-    room.damage_vulnerabilities = {}
-    room.damage_immunities = {}
-    room.resource_uses = saved.resource_uses
-    room.equipment_slots = {}
-    room.ongoing_effects = saved.ongoing_effects
-    room.scheduled_effects = saved.scheduled_effects
-    room.encounter = None
+    restored = build_room(room.id, saved)
+    for f in fields(Room):
+        if f.name != "players":
+            setattr(room, f.name, getattr(restored, f.name))
+    await broadcast_sheet_state(room)
     await broadcast_room_state(room)
     return True
 
@@ -2095,6 +2159,9 @@ def list_boards(campaign_id: str | None = None) -> list[Board]:
 
 
 def load_party_members(campaign_id: str | None = None) -> list[PartyMember]:
+    room = rooms.get(campaign_id or "")
+    if room and room.party and room.party.members:
+        return members_from_config(room.party, campaign_id)[:MAX_PLAYERS]
     configured = load_party_members_from_manifest(campaign_asset_dir("party", campaign_id) / "party.json", campaign_id)
     if configured:
         return configured[:MAX_PLAYERS]
@@ -2116,16 +2183,24 @@ def load_party_members(campaign_id: str | None = None) -> list[PartyMember]:
 
 
 def update_party_member_config(campaign_id: str, member_id: str, update: Any) -> PartyMemberConfig | None:
-    return write_updated_party_member(
-        campaign_paths(),
-        campaign_id,
-        member_id,
-        update,
-    )
+    room = get_or_create_room(campaign_id)
+    if room.party is None:
+        return None
+    for index, current in enumerate(room.party.members):
+        if normalize_party_member_id(current.id, "") == member_id:
+            member = deepcopy(current)
+            update(member)
+            room.party.members[index] = member
+            return member
+    return None
 
 
 def save_party_member_config(campaign_id: str, member: PartyMemberConfig) -> PartyMemberConfig:
-    return write_party_member(campaign_paths(), campaign_id, member)
+    room = get_or_create_room(campaign_id)
+    if room.party is None:
+        room.party = PartyManifest(members=[])
+    room.party.members.append(member)
+    return member
 
 
 def writable_party_manifest_path(campaign_id: str) -> Path:
@@ -2232,6 +2307,10 @@ def load_party_members_from_manifest(path: Path, campaign_id: str | None = None)
     if manifest is None:
         return []
 
+    return members_from_config(manifest, campaign_id)
+
+
+def members_from_config(manifest: PartyManifest, campaign_id: str | None) -> list[PartyMember]:
     members: list[PartyMember] = []
     seen: set[str] = set()
     for index, raw_member in enumerate(manifest.members, start=1):

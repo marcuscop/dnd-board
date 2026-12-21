@@ -27,7 +27,7 @@ from dnd_board.character_builder import (
     wizard_spell_entries_from_payload,
     wizard_spellbook_spells_from_payload,
 )
-from dnd_board.character_sheet import AbilityScores, AbilityType, ClassType, DamageType, EquipmentType, FightingStyleType, PartyManifest, ProficiencyLevel, RestType, SkillType, SpellId, SpellSource, TokenKind, PartyMember, build_character_sheet, enum_key, enum_label, typed_json_to_value
+from dnd_board.character_sheet import AbilityScores, AbilityType, ClassType, DamageType, EquipmentType, FightingStyleType, ProficiencyLevel, RestType, SkillType, SpellId, SpellSource, TokenKind, PartyMember, build_character_sheet, enum_key, enum_label
 from dnd_board.rules.backgrounds import BackgroundEquipmentChoice, BackgroundFeatureType, BackgroundType, ToolType, background_definition, background_equipment, background_feats, background_skill_proficiencies, background_tool_options
 from dnd_board.rules.feats import GeneralFeatType
 from dnd_board.rules.progression import HitPointGrant, ProgressionChoiceId
@@ -477,7 +477,7 @@ def test_character_builder_supports_point_buy_and_random_score_methods() -> None
     assert random_request.ability_scores == AbilityScores(18, 14, 15, 11, 10, 7)
 
 
-def test_character_builder_create_endpoint_writes_room_campaign_manifest(tmp_path, monkeypatch) -> None:
+def test_character_builder_create_endpoint_writes_autosave(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(server, "CAMPAIGN_DIR", tmp_path)
     client = TestClient(server.app)
 
@@ -514,7 +514,9 @@ def test_character_builder_create_endpoint_writes_room_campaign_manifest(tmp_pat
     assert sheet["pendingChoices"] == []
 
     manifest_path = tmp_path / "builder-campaign" / "party" / "party.json"
-    manifest = typed_json_to_value(json.loads(manifest_path.read_text(encoding="utf-8")), PartyManifest)
+    assert not manifest_path.exists()
+    server.rooms.clear()
+    manifest = server.get_or_create_room("builder-campaign").party
     assert manifest.members[0].id == "player-5"
     assert manifest.members[0].sheet.classes[0].name == ClassType.ROGUE
 
