@@ -1569,7 +1569,7 @@ function FullSheet({
           const weaponOption = selectedWeaponOptions[attack.id] ?? attack.weaponAttackOptions?.[0]?.id;
           return <div className="attack-actions" key={attack.id}>
             <span>
-              {attack.name} · {attack.abilityLabel} · {attack.damageDie} {attack.damageTypeLabel}
+              {attack.name} · {(attack.weaponAttackOptions?.length ?? 0) < 2 && `${attack.abilityLabel} · `}{attack.damageDie} {attack.damageTypeLabel}
               {attack.activeSpellConditions?.map((spellId) => (
                 <small className="attack-condition-pill" key={spellId}>{cleanName(spellId)}</small>
               ))}
@@ -1577,6 +1577,7 @@ function FullSheet({
             {attack.weaponAttackOptions && attack.weaponAttackOptions.length > 1 && (
               <select
                 disabled={!canRoll}
+                aria-label={`${attack.name} attack option`}
                 value={weaponOption}
                 onChange={(event) => setSelectedWeaponOptions((current) => ({
                   ...current,

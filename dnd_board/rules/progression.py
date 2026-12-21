@@ -1009,14 +1009,19 @@ def progression_rule(
         candidates = skill_choice.candidates
         if skill_choice.requiresExistingProficiency:
             eligible = rogue_expertise_eligible_skill_keys(skills)
-            # This choice replaces its previous grants, including at level 6.
-            eligible.update(
+            # Older parties stored class Expertise directly in baseSkills. Keep
+            # those selections, but never reuse Expertise granted by another rule.
+            other_expertise = {
                 enum_key(grant.skill)
                 for record in progression_grants or []
-                if record.source.rule == choice_id
+                if record.source.rule != choice_id
                 for grant in record.grants
                 if isinstance(grant, SkillProficiencyGrant)
-                and skills.get(enum_key(grant.skill)) == ProficiencyLevel.EXPERTISE
+                and (grant.proficiency == ProficiencyLevel.EXPERTISE or grant.promoteExistingProficiency)
+            }
+            eligible.update(
+                key for key, level in skills.items()
+                if level == ProficiencyLevel.EXPERTISE and key not in other_expertise
             )
             candidates = tuple(skill for skill in candidates if enum_key(skill) in eligible)
         configured_count = skill_choice.count_at_level(class_level)
