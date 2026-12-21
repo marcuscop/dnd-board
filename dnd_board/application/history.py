@@ -14,7 +14,7 @@ def record_event(room: Room, player: Player, subject: str, kind: str, summary: s
 
 def public_subject(room: Room, subject: str) -> bool:
     token = room.tokens.get(subject)
-    return token is not None and token.kind == TokenKind.CHARACTER
+    return token is not None and (token.kind == TokenKind.CHARACTER or token.tradeOpen is not None)
 
 
 def public_roll(room: Room, entry: RollLogEntry) -> bool:

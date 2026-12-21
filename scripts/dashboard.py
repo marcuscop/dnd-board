@@ -124,6 +124,9 @@ def rows():
         validate(review)
         if result[key]["status"] == "Unmatched":
             raise ValueError(key)
+        if key.startswith("Equipment."):
+            result[key].update(source="2024 Free Rules", scope="Core",
+                               url="https://www.dndbeyond.com/sources/dnd/br-2024/equipment")
         result[key].update(review, status="Audited" if review["audited"] else "In review")
     return sorted(result.values(), key=lambda row: (row["status"] != "In review", row["name"]))
 

@@ -308,9 +308,9 @@
     for (const s of statuses) $("status").add(new Option(s, s));
     function renderCampaign() {
       const chapters = [
-        ["Journey", "Continuous run · Chapters 5–7", "Two preset fighters share one save through damage, recovery and rest."],
+        ["Journey", "Continuous run · Chapters 2 and 5–7", "Two preset fighters share one save through shopping, damage, recovery and rest."],
         ["1", "Assemble the party", "Build characters with species, backgrounds and classes."],
-        ["2", "Visit the merchant", "Buy, transfer and equip gear."],
+        ["2", "Visit the merchant", "Trade with Mira, split and give items, then equip and consume gear across reloads."],
         ["3", "Question the guard", "Conversations and choices."],
         ["4", "Find the hidden entrance", "Exploration and event triggers."],
         ["5", "The sentries", "Strength check, DM HP correction and club damage between fighters."],
@@ -334,7 +334,7 @@
         <p>History shows saved DM events from a disposable campaign. Test logs compare expected and observed results.</p></article>` +
         chapters.map(([id, title, scope]) => {
           const r = cases[id];
-          const status = r?.status || (["Journey","5","6","6b","7"].includes(id) ? "Awaiting run" : "Planned");
+          const status = r?.status || (["Journey","2","5","6","6b","7"].includes(id) ? "Awaiting run" : "Planned");
           const style = ["failed", "passed"].includes(status) ? status : "pending";
           const steps = (r?.checks || []).map(c => {
             const a = JSON.stringify(c.actual), e = JSON.stringify(c.expected);

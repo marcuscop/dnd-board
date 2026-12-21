@@ -9,6 +9,37 @@
   },
   "classes": ["Fighter", "Rogue", "Wizard", "Barbarian", "Cleric", "Paladin", "Ranger", "Bard", "Monk", "Sorcerer", "Warlock", "Druid"],
   "reviews": {
+    "Equipment.DAGGER": {
+      "reference": "2024 Free Rules · Equipment · Simple Melee Weapons",
+      "audited": false,
+      "requirements": [
+        {"rule": "Price, weight, damage, properties, ranges and mastery data", "mode": "automated", "test": "tests/test_equipment.py::test_equipment_catalog_models_background_weapons"},
+        {"rule": "Charge catalog price and transfer ownership across reloads", "mode": "automated", "test": "tests/test_core_mechanics.py::test_merchant"},
+        {"rule": "Wield for attacks and unequip before transfer", "mode": "automated", "test": "tests/test_inventory.py::test_weapon_needs_free_transfer_and_wielding"},
+        {"rule": "Review thrown recovery, mastery and authored attack links", "mode": "unsupported"}
+      ]
+    },
+    "Equipment.RATIONS": {
+      "reference": "2024 Free Rules · Equipment · Rations and Coins",
+      "audited": false,
+      "requirements": [
+        {"rule": "Check merchant price and copper change", "mode": "automated", "test": "tests/test_inventory.py::test_stock_and_change"},
+        {"rule": "Limit purchases to an available NPC and preserve its public combat sheet", "mode": "automated", "test": "tests/test_inventory.py::test_trade_is_bound_to_a_living_public_npc"},
+        {"rule": "Authorize payments and reject insufficient funds", "mode": "automated", "test": "tests/test_inventory.py::test_payment_and_rejections"},
+        {"rule": "Split a stack, transfer and eat one portion across saves", "mode": "automated", "test": "tests/test_core_mechanics.py::test_merchant"},
+        {"rule": "Preserve both owners on storage failure", "mode": "automated", "test": "tests/test_inventory.py::test_failed_transfer_is_atomic"},
+        {"rule": "Table tracks elapsed time and malnutrition", "mode": "manual"}
+      ]
+    },
+    "Equipment.HEALERS_KIT": {
+      "reference": "2024 Free Rules · Equipment · Healer’s Kit",
+      "audited": false,
+      "requirements": [
+        {"rule": "Ten uses, spend an action to stabilize an unconscious dying character without Medicine", "mode": "automated", "test": "tests/test_inventory.py::test_kit_stabilizes_and_spends_action"},
+        {"rule": "Preserve depleted uses after transfer and reload", "mode": "automated", "test": "tests/test_inventory.py::test_empty_kit_stays_empty_after_transfer"},
+        {"rule": "Review interactions with the Healer feat", "mode": "unsupported"}
+      ]
+    },
     "Feats.DURABLE": {
       "reference": "2024 Player’s Handbook · Durable",
       "audited": false,

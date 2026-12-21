@@ -313,6 +313,8 @@ def campaign_data(state: CampaignState) -> dict[str, Any]:
 
 def token_to_dict(token: Token) -> dict[str, Any]:
     data = asdict(token)
+    if token.tradeOpen is None:
+        data.pop("tradeOpen")
     data["kind"] = enum_key(token.kind)
     if data["lockedBy"] is None:
         data.pop("lockedBy")

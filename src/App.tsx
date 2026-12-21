@@ -104,6 +104,7 @@ export function App() {
 
   return (
     <BoardView
+      roomId={INITIAL_ROUTE.roomId}
       {...boardInteractions}
       assets={room.assets}
       board={room.board}
