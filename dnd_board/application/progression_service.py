@@ -211,6 +211,7 @@ def apply_member_progression_rule(
         classes,
         skills,
         member.sheet.progressionGrants,
+        ability_scores=member.abilityScores,
     )
     if rule is None:
         raise ProgressionServiceError(status_code=400, detail="Unsupported progression rule")

@@ -805,7 +805,12 @@ async def update_sheet_progression_choice(room_id: str, sheet_id: str, choice_id
     except ProgressionServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
 
-    record_event(room, player, updated_member.id, "progression", f"{updated_member.name} updated progression")
+    pending = next((c for c in sheet.pendingChoices if c.id == enum_key(choice)), None)
+    label = pending.label if pending else enum_label(choice)
+    options = {option.value: option.label for option in pending.options} if pending else {}
+    selected = [options.get(str(value).removeprefix("feat:")) for value in values]
+    detail = " · " + ", ".join(selected) if selected and all(selected) else ""
+    record_event(room, player, updated_member.id, "progression", f"{updated_member.name} · {label}{detail}")
     save_room_to_disk(room)
     updated_sheet = get_visible_sheet(room, player, updated_member.id)
     return {"roomId": room.id, "sheet": project_sheet(updated_sheet) if updated_sheet else None}

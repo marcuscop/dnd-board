@@ -66,3 +66,10 @@ def test_campaign_report_missing_broken_and_failed(tmp_path, monkeypatch):
     page = dashboard.dashboard_page()
     assert b"campaigns" in page and b"Failed" in page
     assert b"</script>boom" not in page
+
+
+def test_core_feat_inventory_has_selection_evidence_and_separate_effect_status():
+    records = [row for row in rows() if row["group"] in ("Feats", "Styles") and row["scope"] == "Core"]
+    assert len(records) == 75
+    assert all(row["requirements"][0].get("test") for row in records)
+    assert all(row["status"] == "In review" for row in records if not row["audited"])

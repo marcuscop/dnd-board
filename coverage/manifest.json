@@ -44,11 +44,116 @@
       "reference": "2024 Player’s Handbook · Durable",
       "audited": false,
       "requirements": [
-        {"rule": "Require level 4", "mode": "automated"},
-        {"rule": "Raise Constitution by one, capped at 20", "mode": "automated"},
+        {"rule": "Retain Constitution increase after reload", "mode": "automated", "test": "tests/test_core_mechanics.py::test_training"},
+        {"rule": "Skip unavailable score increases at the cap", "mode": "automated", "test": "tests/test_general_feats.py::test_capped_feat_does_not_block_the_next_choice"},
         {"rule": "Grant advantage on death saves", "mode": "automated", "test": "tests/test_durable.py::test_durable_death_save_rolls_with_advantage_and_no_ability_modifier"},
-        {"rule": "Require a bonus action and spend one available Hit Die", "mode": "automated"},
-        {"rule": "Heal by the die roll alone", "mode": "automated", "test": "tests/test_durable.py::test_durable_action_spends_one_hit_die_and_heals_without_constitution"}
+        {"rule": "Spend a Hit Die across reloads and heal by its roll", "mode": "automated", "test": "tests/test_core_mechanics.py::test_campaign_check_damage_turn_recovery_and_rest"},
+        {"rule": "Check bonus action timing in combat", "mode": "automated", "test": "tests/test_durable.py::test_durable_spends_one_bonus_action_and_one_hit_die"}
+      ]
+    },
+    "Feats.TOUGH": {
+      "reference": "2024 Player’s Handbook · Tough",
+      "audited": false,
+      "requirements": [
+        {"rule": "Scale HP with level", "mode": "automated", "test": "tests/test_server.py::test_tough_origin_feat_adds_hit_points_on_level_up"}
+      ]
+    },
+    "Feats.SKILLED": {
+      "reference": "2024 Player’s Handbook · Skilled",
+      "audited": false,
+      "requirements": [
+        {"rule": "Keep training separate on each acquisition", "mode": "automated", "test": "tests/test_progression.py::test_repeatable_skilled_training_is_owned_by_each_acquisition"}
+      ]
+    },
+    "Feats.LUCKY": {
+      "reference": "2024 Player’s Handbook · Lucky",
+      "audited": false,
+      "requirements": [
+        {"rule": "Impose disadvantage on an incoming attack", "mode": "automated", "test": "tests/test_server.py::test_lucky_can_impose_disadvantage_on_attack_against_owner"}
+      ]
+    },
+    "Feats.MUSICIAN": {
+      "reference": "2024 Player’s Handbook · Musician",
+      "audited": false,
+      "requirements": [
+        {"rule": "Grant inspiration during a rest", "mode": "automated", "test": "tests/test_server.py::test_musician_rest_prompt_grants_shared_heroic_inspiration"}
+      ]
+    },
+    "Feats.SAVAGE_ATTACKER": {
+      "reference": "2024 Player’s Handbook · Savage Attacker",
+      "audited": false,
+      "requirements": [
+        {"rule": "Reroll weapon damage and keep the higher roll", "mode": "automated", "test": "tests/test_server.py::test_savage_attacker_rerolls_only_weapon_damage_and_keeps_higher_result"}
+      ]
+    },
+    "Feats.MAGE_SLAYER": {
+      "reference": "2024 Player’s Handbook · Mage Slayer",
+      "audited": false,
+      "requirements": [
+        {"rule": "Prompt on eligible failed spell saves", "mode": "automated", "test": "tests/test_server.py::test_mage_slayer_prompts_on_failed_spell_int_wis_cha_save"}
+      ]
+    },
+    "Feats.RESILIENT": {
+      "reference": "2024 Player’s Handbook · Resilient",
+      "audited": false,
+      "requirements": [
+        {"rule": "Grant save proficiency even at the score cap", "mode": "automated", "test": "tests/test_progression.py::test_resilient_still_grants_save_proficiency_at_ability_score_cap"}
+      ]
+    },
+    "Feats.SKILL_EXPERT": {
+      "reference": "2024 Player’s Handbook · Skill Expert",
+      "audited": false,
+      "requirements": [
+        {"rule": "Grant proficiency and expertise separately", "mode": "automated", "test": "tests/test_progression.py::test_skill_expert_grants_distinct_proficiency_and_expertise_choices"}
+      ]
+    },
+    "Styles.DEFENSE": {
+      "reference": "2024 Player’s Handbook · Defense",
+      "audited": false,
+      "requirements": [
+        {"rule": "Require worn armor for bonus AC", "mode": "automated", "test": "tests/test_fighter_character_sheet.py::test_fighting_style_defense_does_not_apply_without_worn_armor"}
+      ]
+    },
+    "Styles.ARCHERY": {
+      "reference": "2024 Player’s Handbook · Archery",
+      "audited": false,
+      "requirements": [
+        {"rule": "Exclude thrown melee weapons", "mode": "automated", "test": "tests/test_fighter_character_sheet.py::test_fighting_style_archery_does_not_apply_to_thrown_melee_weapon"}
+      ]
+    },
+    "Feats.BOON_OF_SPEED": {
+      "reference": "2024 Player’s Handbook · Boon Of Speed",
+      "audited": false,
+      "requirements": [
+        {"rule": "Apply speed bonus and ability choice", "mode": "automated", "test": "tests/test_progression.py::test_boon_of_speed_uses_modifier_and_ability_choice"}
+      ]
+    },
+    "Feats.BOON_OF_SKILL": {
+      "reference": "2024 Player’s Handbook · Boon Of Skill",
+      "audited": false,
+      "requirements": [
+        {"rule": "Grant all skills and an expertise choice", "mode": "automated", "test": "tests/test_progression.py::test_boon_of_skill_grants_all_skills_and_one_expertise"}
+      ]
+    },
+    "Feats.BOON_OF_FATE": {
+      "reference": "2024 Player’s Handbook · Boon Of Fate",
+      "audited": false,
+      "requirements": [
+        {"rule": "Refresh resources at the appropriate boundary and preserve spent uses", "mode": "automated", "test": "tests/test_general_feats.py::test_boon_recovery_timing_and_persistence"}
+      ]
+    },
+    "Feats.BOON_OF_COMBAT_PROWESS": {
+      "reference": "2024 Player’s Handbook · Boon Of Combat Prowess",
+      "audited": false,
+      "requirements": [
+        {"rule": "Refresh resources at the appropriate boundary and preserve spent uses", "mode": "automated", "test": "tests/test_general_feats.py::test_boon_recovery_timing_and_persistence"}
+      ]
+    },
+    "Feats.BOON_OF_RECOVERY": {
+      "reference": "2024 Player’s Handbook · Boon Of Recovery",
+      "audited": false,
+      "requirements": [
+        {"rule": "Refresh resources at the appropriate boundary and preserve spent uses", "mode": "automated", "test": "tests/test_general_feats.py::test_boon_recovery_timing_and_persistence"}
       ]
     }
   }

@@ -1,10 +1,25 @@
 """Run the test backend from a disposable working directory."""
+import json
 import os
 import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import uvicorn
+
+
+def seed_training_party(work: Path) -> None:
+    from dnd_board.character_sheet import (
+        AbilityScores, CharacterClassLevel, ClassType, PartyManifest, PartyMemberConfig,
+        PartyMemberSheet, typed_json_from_value,
+    )
+    party = PartyManifest(members=[PartyMemberConfig(
+        id="player-1", name="Scout", maxHp=30, abilityScores=AbilityScores(14, 12, 14, 10, 10, 10),
+        sheet=PartyMemberSheet(classes=[CharacterClassLevel(ClassType.FIGHTER, 4)]),
+    )])
+    folder = work / "campaigns" / "feat-training" / "party"
+    folder.mkdir(parents=True)
+    (folder / "party.json").write_text(json.dumps(typed_json_from_value(party)))
 
 
 def main() -> None:
@@ -15,6 +30,7 @@ def main() -> None:
             source = Path("campaigns") / name
             shutil.copytree(source, work / source, ignore=shutil.ignore_patterns("saves"))
         (work / "shared").symlink_to(root / "shared", target_is_directory=True)
+        seed_training_party(work)
         os.chdir(work)
         try:
             uvicorn.run("dnd_board.server:app", host="127.0.0.1", port=18000)

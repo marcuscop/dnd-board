@@ -51,7 +51,7 @@ def party(monkeypatch, trace):
     campaign.party = PartyManifest(members=[
         PartyMemberConfig(id=f"player-{i}", name=f"Fighter {i}", maxHp=20,
             abilityScores=AbilityScores(14, 12, 14, 10, 10, 10),
-            sheet=PartyMemberSheet(classes=[CharacterClassLevel(ClassType.FIGHTER, 1)],
+            sheet=PartyMemberSheet(classes=[CharacterClassLevel(ClassType.FIGHTER, 4 if i == 2 else 1)],
                 attacks=[AttackAction("club", "Club", AbilityType.STRENGTH, 1, DiceType.D4,
                                       damageType=DamageType.BLUDGEONING)]))
         for i in (1, 2)
@@ -92,6 +92,21 @@ def party(monkeypatch, trace):
     def hp(value):
         act(f"DM sets Fighter 2 to {value} HP", second + "/hp?playerKey=dm", json={"current": value})
         verify("HP visible to Fighter 1", sheet()["hp"]["current"], value)
+
+    def training():
+        url = second + "/choices/fighterAbilityScoreImprovement?playerKey=player-2"
+        denied = client.post(url, json={"values": ["feat:actor"]})
+        verify("Charisma 10 cannot qualify for Actor", denied.status_code, 400)
+        act("Select Durable", url, json={"values": ["feat:durable"]})
+        ability = second + "/choices/featAbilityScoreIncrease?playerKey=player-2"
+        verify("Reject unrelated ability", client.post(ability, json={"values": ["strength"]}).status_code, 400)
+        act("Increase Constitution", ability, json={"values": ["constitution"]})
+        reload_room()
+        verify("Saved history names the feat", any("Durable" in e["summary"] for e in events()), True)
+        trained = sheet()
+        verify("Constitution after training and reload", trained["abilityScores"]["constitution"], 15)
+        verify("One copy of Durable", sum(f["id"] == "durable" for f in trained["features"]), 1)
+        verify("Cannot spend the same choice again", client.post(ability, json={"values": ["constitution"]}).status_code, 400)
 
     def merchant():
         def trade(label, path, who, action, **options):
@@ -136,21 +151,28 @@ def party(monkeypatch, trace):
         verify("Unconscious after hit", "unconscious" in outcome.json()["resolution"]["targetConditions"], True)
         verify("HP after hit", sheet()["hp"]["current"], 0)
 
-    def recovery():
+    def recovery(trained=False):
         verify("Fighter 2 starts at zero HP", sheet()["hp"]["current"], 0)
         order = [{"participantId": "player-1", "initiative": 16}, {"participantId": "player-2", "initiative": 9}]
         start = act("Start encounter", room + "/encounter?playerKey=dm", json=order).json()["encounter"]
         act("Advance turn", room + "/encounter/advance?playerKey=dm&turnId=" + start["turnId"])
         reload_room()
         monkeypatch.setattr("random.randint", lambda low, high: high)
-        act("Death save", second + "/rolls/death-saving-throw?playerKey=player-2")
+        save = act("Death save", second + "/rolls/death-saving-throw?playerKey=player-2")
+        verify("Death save dice after reload", save.json()["roll"]["die"], "2d20kh1" if trained else "d20")
         recovered = sheet()
         verify("HP after natural 20", recovered["hp"]["current"], 1)
         verify("Conscious again", "unconscious" not in recovered["conditions"], True)
         act("End encounter", room + "/encounter?playerKey=dm", "DELETE")
 
-    def camp():
-        verify("HP before rest", sheet()["hp"]["current"], 1)
+    def camp(trained=False):
+        verify("HP after recovery", sheet()["hp"]["current"], 1)
+        if trained:
+            monkeypatch.setattr("random.randint", lambda low, high: min(5, high))
+            act("Spend a Hit Die with Durable", second + "/abilities/durable/rolls/hitDieD10?playerKey=player-2")
+            reload_room()
+            verify("Heal by the die alone", sheet()["hp"]["current"], 6)
+            verify("Hit Die stays spent", next(r["currentUses"] for r in sheet()["resources"] if r["id"] == "hitDieD10"), 3)
         act("Long rest", room + "/sheet/rest?playerKey=dm&rest=long")
         reload_room()
         rested = sheet()
@@ -169,14 +191,15 @@ def party(monkeypatch, trace):
         verify("Dagger still equipped after combat and rest",
                [(i["id"], i["slot"]) for i in sheet()["equipment"]], [(weapon, "mainHand")])
 
-    return SimpleNamespace(check_weapon=check_weapon, merchant=merchant, hp=hp, sentries=sentries, recovery=recovery, camp=camp, fatal=fatal)
+    return SimpleNamespace(training=training, check_weapon=check_weapon, merchant=merchant, hp=hp, sentries=sentries, recovery=recovery, camp=camp, fatal=fatal)
 
 
 def test_campaign_check_damage_turn_recovery_and_rest(party):
+    party.training()
     weapon = party.merchant()
     party.sentries()
-    party.recovery()
-    party.camp()
+    party.recovery(trained=True)
+    party.camp(trained=True)
     party.check_weapon(weapon)
 
 
@@ -200,3 +223,7 @@ def test_fatal_outcome(party):
 
 def test_merchant(party):
     party.merchant()
+
+
+def test_training(party):
+    party.training()

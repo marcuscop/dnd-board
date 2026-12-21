@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / ".campaign-results/hollow-keep.json"
 CASES = {
     "test_campaign_check_damage_turn_recovery_and_rest": "Journey",
+    "test_training": "1b",
     "test_merchant": "2",
     "test_sentries": "5",
     "test_fallen_companion": "6",

@@ -6513,7 +6513,7 @@ def test_player_can_choose_feat_for_fighter_ability_score_improvement(tmp_path, 
             id="player-1",
             name="Feat Fighter",
             maxHp=36,
-            abilityScores=AbilityScores(strength=16, dexterity=14, constitution=15, intelligence=10, wisdom=12, charisma=8),
+            abilityScores=AbilityScores(strength=16, dexterity=14, constitution=15, intelligence=10, wisdom=12, charisma=13),
             sheet=PartyMemberSheet(classes=[CharacterClassLevel(name=ClassType.FIGHTER, level=4)]),
         ),
     )
@@ -6559,7 +6559,7 @@ def test_fighter_ability_score_improvement_rejects_duplicate_feat(tmp_path, monk
             id="player-1",
             name="Feat Fighter",
             maxHp=36,
-            abilityScores=AbilityScores(strength=16, dexterity=14, constitution=15, intelligence=10, wisdom=12, charisma=8),
+            abilityScores=AbilityScores(strength=16, dexterity=14, constitution=15, intelligence=10, wisdom=12, charisma=13),
             sheet=PartyMemberSheet(
                 classes=[CharacterClassLevel(name=ClassType.FIGHTER, level=6)],
                 progressionGrants=feat_grants(ClassType.FIGHTER, 4, GeneralFeatType.ACTOR),
@@ -8714,7 +8714,8 @@ def test_member_progression_helper_error_and_pruning_paths(monkeypatch) -> None:
         )
     assert max_error.value.detail == "Invalid ability score or no selected score can be increased"
 
-    feat_member = PartyMemberConfig(id="player-1", name="Feat", sheet=PartyMemberSheet(classes=[CharacterClassLevel(name=ClassType.FIGHTER, level=4)]))
+    feat_member = PartyMemberConfig(id="player-1", name="Feat", abilityScores=AbilityScores(14, 12, 14, 10, 10, 13),
+                                    sheet=PartyMemberSheet(classes=[CharacterClassLevel(name=ClassType.FIGHTER, level=4)]))
     with pytest.raises(Exception) as invalid_feat:
         apply_member_progression_rule(
             feat_member,

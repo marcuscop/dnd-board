@@ -563,6 +563,8 @@ def progression_rule(
     skills: dict[str, ProficiencyLevel],
     progression_grants: list[ProgressionGrantRecord] | None = None,
     grant_source: ProgressionGrantSource | None = None,
+    *,
+    ability_scores: AbilityScores | None = None,
 ) -> ProgressionRule | None:
     if choice_id == ProgressionChoiceId.HIT_POINT_INCREASE:
         target = next_hit_point_progression_target(classes, progression_grants or [])
@@ -598,13 +600,22 @@ def progression_rule(
             for grant in record.grants
             if isinstance(grant, (AbilityScoreGrant, SavingThrowProficiencyGrant))
         }
+        def needs_increase(grant: FeatGrant) -> bool:
+            adjustment = GENERAL_FEATS[grant.feat].abilityScoreAdjustmentChoice
+            if adjustment is None:
+                return False
+            # Keep existing grants when reconciling a character who has reached the cap.
+            if grant_source is not None or ability_scores is None or adjustment.grantsSavingThrowProficiency:
+                return True
+            return any(getattr(ability_scores, enum_key(a)) < adjustment.maximum for a in adjustment.candidates)
+
         feat_entry = next(
             (
                 (record, grant)
                 for record in records
                 for grant in record.grants
                 if isinstance(grant, FeatGrant)
-                and GENERAL_FEATS[grant.feat].abilityScoreAdjustmentChoice is not None
+                and needs_increase(grant)
                 and (required_feat is None or grant.feat == required_feat)
                 and (grant_source is None or grant.characterClass == grant_source.characterClass)
                 and (required_feat_level is None or grant.minimumClassLevel == required_feat_level)
@@ -2160,6 +2171,7 @@ def progression_choices(
             classes,
             skill_proficiencies,
             progression_grants,
+            ability_scores=getattr(feat_eligibility_sheet, "abilityScores", None),
         )
         if rule is not None:
             choice = progression_choice_for_rule(
@@ -2367,6 +2379,9 @@ def ability_score_progression_choice(
                 )
                 for ability in choice.adjustment.candidates
                 if ability not in proficient
+                and (choice.adjustment.grantsSavingThrowProficiency
+                     or getattr(feat_eligibility_sheet, "abilityScores", None) is None
+                     or getattr(feat_eligibility_sheet.abilityScores, enum_key(ability)) < choice.adjustment.maximum)
             ],
         )
     return single_choice(

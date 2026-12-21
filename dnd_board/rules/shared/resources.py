@@ -56,6 +56,7 @@ class ResourceId(Enum):
     BOON_OF_DIMENSIONAL_TRAVEL = "Boon of Dimensional Travel"
     BOON_OF_FATE = "Boon of Fate"
     BOON_OF_RECOVERY = "Boon of Recovery"
+    RECOVER_VITALITY = "Recover Vitality"
     MAGIC_INITIATE_FREE_CAST = "Magic Initiate Free Cast"
     GROUP_RECOVERY = "Group Recovery"
     KNOW_YOUR_ENEMY = "Know Your Enemy"
@@ -103,6 +104,7 @@ class ResourceId(Enum):
 
 
 class ResourceRecoveryTrigger(Enum):
+    INITIATIVE = "Initiative"
     SHORT_REST = "Short Rest"
     LONG_REST = "Long Rest"
     TURN_STARTED = "Turn Started"
@@ -331,9 +333,7 @@ _SHORT_REST_RESOURCE_IDS = {
     ResourceId.SUPERIORITY_DICE,
     ResourceId.STROKE_OF_LUCK,
     ResourceId.MAGE_SLAYER,
-    ResourceId.BOON_OF_COMBAT_PROWESS,
     ResourceId.BOON_OF_DIMENSIONAL_TRAVEL,
-    ResourceId.BOON_OF_FATE,
     ResourceId.GROUP_RECOVERY,
     ResourceId.ARCANE_SHOT,
     ResourceId.STEADY_AIM,
@@ -357,6 +357,7 @@ _LONG_REST_RESOURCE_IDS = {
     ResourceId.SOULKNIFE_PSIONIC_ENERGY_DICE,
     ResourceId.LUCK_POINTS,
     ResourceId.BOON_OF_RECOVERY,
+    ResourceId.RECOVER_VITALITY,
     ResourceId.MAGIC_INITIATE_FREE_CAST,
     ResourceId.KNOW_YOUR_ENEMY,
     ResourceId.UNWAVERING_MARK,
@@ -385,6 +386,16 @@ _LONG_REST_RESOURCE_IDS = {
 
 RESOURCE_DEFINITIONS = {
     **RESOURCE_DEFINITIONS,
+    ResourceId.BOON_OF_COMBAT_PROWESS: ResourceDefinition(
+        ResourceKey(ResourceId.BOON_OF_COMBAT_PROWESS, ResourceKind.FEATURE_USE),
+        ResourceId.BOON_OF_COMBAT_PROWESS.value, (full_recovery(ResourceRecoveryTrigger.TURN_STARTED),),
+    ),
+    ResourceId.BOON_OF_FATE: ResourceDefinition(
+        ResourceKey(ResourceId.BOON_OF_FATE, ResourceKind.FEATURE_USE),
+        ResourceId.BOON_OF_FATE.value,
+        tuple(full_recovery(t) for t in (ResourceRecoveryTrigger.SHORT_REST, ResourceRecoveryTrigger.LONG_REST,
+                                         ResourceRecoveryTrigger.INITIATIVE)),
+    ),
     **{
         resource: ResourceDefinition(
             ResourceKey(resource, ResourceKind.FEATURE_USE),

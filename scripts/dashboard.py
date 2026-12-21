@@ -61,6 +61,38 @@ def roadmap():
     return phases
 
 
+def feat_reviews():
+    general = json.loads((DATA / "general-feats.json").read_text())
+    categories = json.loads((DATA / "feat-categories.json").read_text())
+    for category, keys in {"General": general, **categories}.items():
+        group = "Styles" if category == "Fighting Style" else "Feats"
+        for key in keys:
+            rules = []
+            if category == "General":
+                entry = general[key]
+                gates = ["Level 4+"]
+                if "minimum13" in entry:
+                    gates.append(" or ".join(a.title() for a in entry["minimum13"]) + " 13+")
+                if "requires" in entry:
+                    gates.append({"SPELLCASTING": "Spellcasting or Pact Magic", "SHIELD": "Shield training"}.get(
+                        entry["requires"], entry["requires"].title() + " armor training"))
+                options = ", ".join(a.title() for a in entry["increase"])
+                points = 2 if key == "ABILITY_SCORE_IMPROVEMENT" else 1
+                text = " · ".join(gates) + f" · +{points} across eligible scores ({options}), maximum 20"
+                test = "test_general_feat_selection"
+                if "minimum13" in entry:
+                    rules.append(dict(rule="Check each qualifying ability at 12 and 13", mode="automated",
+                                      test="tests/test_general_feats.py::test_any_qualifying_ability_satisfies_threshold"))
+            else:
+                text = "Check category and publication against the core list"
+                if category == "Epic Boon":
+                    text += " · Level 19+, eligible +1 choice, maximum 30"
+                test = "test_other_core_categories"
+            rules.insert(0, dict(rule=text, mode="automated", test="tests/test_general_feats.py::" + test))
+            yield f"{group}.{key}", dict(reference=f"2024 Player’s Handbook · Chapter 5 · {category}",
+                                        audited=False, requirements=rules)
+
+
 def rows():
     manifest = json.loads((DATA / "manifest.json").read_text())
     index = json.loads((DATA / "feat-index.json").read_text())
@@ -120,7 +152,15 @@ def rows():
     for row in result.values():
         row["phase"] = phases[row["group"]]
         row.setdefault("scope", "Core" if row["group"] == "Classes" else "Unverified")
-    for key, review in manifest["reviews"].items():
+    reviews = manifest["reviews"]
+    for key, selection in feat_reviews():
+        details = reviews.get(key, {})
+        review = {**selection, **details}
+        review["requirements"] = selection["requirements"] + details.get("requirements", [])
+        if not review["audited"]:
+            review["reference"] += " · Individual benefits and exceptions still need review"
+        reviews[key] = review
+    for key, review in reviews.items():
         validate(review)
         if result[key]["status"] == "Unmatched":
             raise ValueError(key)

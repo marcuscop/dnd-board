@@ -8,7 +8,7 @@ Each phase includes tests, visible player feedback and DM controls where relevan
 | 1 | Campaign state and history | Complete | 0 | Save migration / Event visibility / DM corrections / Restart recovery | Load old saves, apply a DM correction, restart, verify state and visibility for two players |
 | 2 | Core mechanics | Complete | 1 | D20 tests and proficiency / Actions and timing / Combat and damage / Conditions / Dying and recovery / Rest and time | Resolve checks, turns, damage, conditions, death and rests with fixed dice |
 | 3 | Inventory | Complete | 1, 2 | Currency and quantities / Equipment slots / Consumable charges / Trading | Buy, transfer, equip and consume items across reloads |
-| 4 | Core feats | Planned | 2, 3 | Eligibility / Choice grants / Passive effects / Limited uses | Audit prerequisites, choices and effects by mechanic |
+| 4 | Core feats | Complete | 2, 3 | Eligibility / Choice grants / Passive effects / Limited uses | Audit prerequisites, choices and effects by mechanic |
 | 5 | Character creation | Planned | 3, 4 | Species / Backgrounds / Languages and skills / Starting loadouts | Combine species, background, abilities, languages and starting gear |
 | 6 | Spellcasting | Planned | 2, 3 | Components / Preparation / Slot costs / Concentration and interruptions | Prepare, upcast, interrupt and end concentration |
 | 7 | Classes | Planned | 5, 6 | Class progression / Subclasses / Multiclass rules / Feature interactions | Level through subclasses and test multiclass grants and costs |
@@ -23,8 +23,12 @@ Each phase includes tests, visible player feedback and DM controls where relevan
 
 Class order follows coverage/manifest.json. Work through 2024 core content before additional books. Expand the inventory for each family before measuring completion.
 
-## Phase 2 handoff
+## Phase 4 handoff
 
-[Campaign snapshots and history](decisions/002-campaign-state.md) describes the migration and pending decision limits. The [core session test](../tests/test_core_mechanics.py) exercises a check, damage, initiative, turn advancement, recovery and rest across two restarts. A completed phase means its delivery scenario passes. Individual rules still require a separate source audit in the ledger.
+A completed phase means its delivery scenario passes. Individual rules require separate review in the ledger.
 
-Next, track item identity and quantity separately from the shared equipment definition. Test a purchase, transfer, equipment change and consumption across a restart. Preserve the existing slot and action rules.
+The Hollow Keep starts with two preset fighters. The second selects Durable, gains Constitution and retains the feat after a disk reload. The party buys and transfers gear, fights, benefits from death save advantage, spends a Hit Die and rests. The scenario reads staged saves in the same process.
+
+Phase 4 covers the shared selection and effect mechanisms. The ledger tracks all 75 core entries, including incomplete effects. Review those individually as the supporting systems become available. Initiative recovery currently occurs when the DM starts an encounter, including manually entered initiative. Previewing or editing initiative does not refresh resources.
+
+Next, connect the character builder to the same choices, validate origin grants and preserve starting equipment, currencies and feat provenance across saves.

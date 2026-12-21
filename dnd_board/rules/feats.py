@@ -189,6 +189,7 @@ class FeatAbilityId(Enum):
     BOON_OF_DIMENSIONAL_TRAVEL = "boonOfDimensionalTravel"
     BOON_OF_FATE = "boonOfFate"
     BOON_OF_RECOVERY = "boonOfRecovery"
+    RECOVER_VITALITY = "recoverVitality"
     BOON_OF_SPEED_ESCAPE = "boonOfSpeedEscape"
 
 
@@ -520,6 +521,7 @@ class FeatResourceDefinition:
     maximumUses: FixedAmount | CalculatedAmount
     activation: TimeEconomy
     description: str
+    abilityId: FeatAbilityId | None = None
 
 
 @dataclass(frozen=True)
@@ -1384,7 +1386,12 @@ def medium_armor_master_mechanics() -> FeatureMechanics:
 
 
 GENERAL_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
-    GeneralFeatType.ACTOR: general_feat(GeneralFeatType.ACTOR, RuleSource.PLAYERS_HANDBOOK_2024, "+1 Charisma; improve deception, performance, and mimicry."),
+    GeneralFeatType.ACTOR: general_feat(
+        GeneralFeatType.ACTOR, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 Charisma. Improve impersonation and mimic voices or sounds.",
+        (level_prerequisite(4), ability_prerequisite(13, AbilityType.CHARISMA),),
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.CHARISMA,)),
+    ),
     GeneralFeatType.ALERT: general_feat(
         GeneralFeatType.ALERT,
         RuleSource.PLAYERS_HANDBOOK_2024,
@@ -1398,7 +1405,12 @@ GENERAL_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
         )]),
     ),
     GeneralFeatType.ARTIFICER_INITIATE: general_feat(GeneralFeatType.ARTIFICER_INITIATE, RuleSource.TASHAS_CAULDRON_OF_EVERYTHING, "Learn artificer magic and one artisan tool proficiency."),
-    GeneralFeatType.ATHLETE: general_feat(GeneralFeatType.ATHLETE, RuleSource.PLAYERS_HANDBOOK_2024, "+1 Strength or Dexterity; improve climbing, standing, and jumping."),
+    GeneralFeatType.ATHLETE: general_feat(
+        GeneralFeatType.ATHLETE, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 Strength or Dexterity. Improve climbing, standing from Prone and running jumps.",
+        (level_prerequisite(4), ability_prerequisite(13, AbilityType.STRENGTH, AbilityType.DEXTERITY),),
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.STRENGTH, AbilityType.DEXTERITY,)),
+    ),
     GeneralFeatType.BOUNTIFUL_LUCK: general_feat(GeneralFeatType.BOUNTIFUL_LUCK, RuleSource.XANATHARS_GUIDE_TO_EVERYTHING, "Let a nearby ally reroll a 1 on a d20.", (species_prerequisite(SpeciesType.HALFLING),)),
     GeneralFeatType.CHARGER: general_feat(
         GeneralFeatType.CHARGER,
@@ -1414,7 +1426,12 @@ GENERAL_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
         ),),
         ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.STRENGTH, AbilityType.DEXTERITY)),
     ),
-    GeneralFeatType.CHEF: general_feat(GeneralFeatType.CHEF, RuleSource.TASHAS_CAULDRON_OF_EVERYTHING, "+1 Constitution or Wisdom; gain cook's utensils and prepare restorative food."),
+    GeneralFeatType.CHEF: general_feat(
+        GeneralFeatType.CHEF, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 Constitution or Wisdom. Gain training with Cook’s Utensils and prepare restorative food and treats.",
+        (level_prerequisite(4),),
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.CONSTITUTION, AbilityType.WISDOM,)),
+    ),
     GeneralFeatType.CROSSBOW_EXPERT: general_feat(
         GeneralFeatType.CROSSBOW_EXPERT,
         RuleSource.PLAYERS_HANDBOOK_2024,
@@ -1497,14 +1514,24 @@ GENERAL_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
     GeneralFeatType.EMBER_OF_THE_FIRE_GIANT: general_feat(GeneralFeatType.EMBER_OF_THE_FIRE_GIANT, RuleSource.GLORY_OF_THE_GIANTS, "+1 Strength, Constitution, or Wisdom; fire resistance and fire-blind burst.", (level_prerequisite(4), feat_prerequisite(GeneralFeatType.STRIKE_OF_THE_GIANTS, GiantStrikeType.FIRE_STRIKE))),
     GeneralFeatType.FADE_AWAY: general_feat(GeneralFeatType.FADE_AWAY, RuleSource.XANATHARS_GUIDE_TO_EVERYTHING, "+1 Dexterity or Intelligence; turn invisible after taking damage.", (species_prerequisite(SpeciesType.GNOME),)),
     GeneralFeatType.FEY_TELEPORTATION: general_feat(GeneralFeatType.FEY_TELEPORTATION, RuleSource.XANATHARS_GUIDE_TO_EVERYTHING, "+1 Intelligence or Charisma; gain Sylvan and misty step.", (species_prerequisite(SpeciesType.ELF),)),
-    GeneralFeatType.FEY_TOUCHED: general_feat(GeneralFeatType.FEY_TOUCHED, RuleSource.TASHAS_CAULDRON_OF_EVERYTHING, "+1 Intelligence, Wisdom, or Charisma; learn misty step and another spell."),
+    GeneralFeatType.FEY_TOUCHED: general_feat(
+        GeneralFeatType.FEY_TOUCHED, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 Intelligence or Wisdom or Charisma. Learn Misty Step and a level 1 Divination or Enchantment spell.",
+        (level_prerequisite(4),),
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.INTELLIGENCE, AbilityType.WISDOM, AbilityType.CHARISMA,)),
+    ),
     GeneralFeatType.FIGHTING_INITIATE: general_feat(GeneralFeatType.FIGHTING_INITIATE, RuleSource.TASHAS_CAULDRON_OF_EVERYTHING, "Learn one Fighting Style option from the fighter class.", (weapon_prerequisite(WeaponTrainingCategory.MARTIAL),)),
     GeneralFeatType.FLAMES_OF_PHLEGETHOS: general_feat(GeneralFeatType.FLAMES_OF_PHLEGETHOS, RuleSource.XANATHARS_GUIDE_TO_EVERYTHING, "+1 Intelligence or Charisma; improve fire spells and fiery retaliation.", (species_prerequisite(SpeciesType.TIEFLING),)),
     GeneralFeatType.FURY_OF_THE_FROST_GIANT: general_feat(GeneralFeatType.FURY_OF_THE_FROST_GIANT, RuleSource.GLORY_OF_THE_GIANTS, "+1 Strength, Constitution, or Wisdom; cold resistance and frost retaliation.", (level_prerequisite(4), feat_prerequisite(GeneralFeatType.STRIKE_OF_THE_GIANTS, GiantStrikeType.FROST_STRIKE))),
     GeneralFeatType.GIFT_OF_THE_CHROMATIC_DRAGON: general_feat(GeneralFeatType.GIFT_OF_THE_CHROMATIC_DRAGON, RuleSource.FIZBANS_TREASURY_OF_DRAGONS, "Add elemental weapon damage and gain reactive elemental resistance."),
     GeneralFeatType.GIFT_OF_THE_GEM_DRAGON: general_feat(GeneralFeatType.GIFT_OF_THE_GEM_DRAGON, RuleSource.FIZBANS_TREASURY_OF_DRAGONS, "+1 Intelligence, Wisdom, or Charisma; telekinetic retaliation."),
     GeneralFeatType.GIFT_OF_THE_METALLIC_DRAGON: general_feat(GeneralFeatType.GIFT_OF_THE_METALLIC_DRAGON, RuleSource.FIZBANS_TREASURY_OF_DRAGONS, "Learn cure wounds and protect with a reactive AC bonus."),
-    GeneralFeatType.GRAPPLER: general_feat(GeneralFeatType.GRAPPLER, RuleSource.SYSTEM_REFERENCE_DOCUMENT, "Improve attacks and restraint options against grappled creatures.", (ability_prerequisite(13, AbilityType.STRENGTH),)),
+    GeneralFeatType.GRAPPLER: general_feat(
+        GeneralFeatType.GRAPPLER, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 Strength or Dexterity. On your turn, one unarmed hit during the Attack action can deal damage and attempt a grapple. Gain Advantage on attacks against creatures you grapple and move creatures your size or smaller without the grapple movement penalty.",
+        (level_prerequisite(4), ability_prerequisite(13, AbilityType.STRENGTH, AbilityType.DEXTERITY),),
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.STRENGTH, AbilityType.DEXTERITY,)),
+    ),
     GeneralFeatType.GREAT_WEAPON_MASTER: general_feat(
         GeneralFeatType.GREAT_WEAPON_MASTER,
         RuleSource.PLAYERS_HANDBOOK_2024,
@@ -1533,7 +1560,12 @@ GENERAL_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
         ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.CONSTITUTION, AbilityType.STRENGTH)),
     ),
     GeneralFeatType.INFERNAL_CONSTITUTION: general_feat(GeneralFeatType.INFERNAL_CONSTITUTION, RuleSource.XANATHARS_GUIDE_TO_EVERYTHING, "+1 Constitution; gain cold and poison resilience.", (species_prerequisite(SpeciesType.TIEFLING),)),
-    GeneralFeatType.INSPIRING_LEADER: general_feat(GeneralFeatType.INSPIRING_LEADER, RuleSource.PLAYERS_HANDBOOK_2024, "Give temporary hit points to a small group after a speech.", (ability_prerequisite(13, AbilityType.CHARISMA),)),
+    GeneralFeatType.INSPIRING_LEADER: general_feat(
+        GeneralFeatType.INSPIRING_LEADER, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 Wisdom or Charisma. Provide temporary Hit Points to a group at the end of a Short or Long Rest.",
+        (level_prerequisite(4), ability_prerequisite(13, AbilityType.WISDOM, AbilityType.CHARISMA),),
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.WISDOM, AbilityType.CHARISMA,)),
+    ),
     GeneralFeatType.KEEN_MIND: general_feat(
         GeneralFeatType.KEEN_MIND,
         RuleSource.PLAYERS_HANDBOOK_2024,
@@ -1576,6 +1608,8 @@ GENERAL_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
         GeneralFeatType.MAGE_SLAYER,
         RuleSource.PLAYERS_HANDBOOK_2024,
         "+1 Strength or Dexterity; disrupt Concentration and turn one failed Intelligence, Wisdom, or Charisma save into a success per Short or Long Rest.",
+        (level_prerequisite(4),),
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.STRENGTH, AbilityType.DEXTERITY)),
         mechanics=mage_slayer_mechanics(),
         resources=(FeatResourceDefinition(
             ResourceId.MAGE_SLAYER,
@@ -1604,7 +1638,12 @@ GENERAL_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
         ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.STRENGTH, AbilityType.DEXTERITY)),
         armor_training=(ArmorCategory.MEDIUM,),
     ),
-    GeneralFeatType.MOUNTED_COMBATANT: general_feat(GeneralFeatType.MOUNTED_COMBATANT, RuleSource.PLAYERS_HANDBOOK_2024, "Improve mounted attacks and protect your mount."),
+    GeneralFeatType.MOUNTED_COMBATANT: general_feat(
+        GeneralFeatType.MOUNTED_COMBATANT, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 Strength or Dexterity or Wisdom. Improve mounted attacks and protect your mount.",
+        (level_prerequisite(4),),
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.STRENGTH, AbilityType.DEXTERITY, AbilityType.WISDOM,)),
+    ),
     GeneralFeatType.MUSICIAN: general_feat(
         GeneralFeatType.MUSICIAN,
         RuleSource.PLAYERS_HANDBOOK_2024,
@@ -1642,7 +1681,12 @@ GENERAL_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
         mechanics=piercer_mechanics(),
         ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.STRENGTH, AbilityType.DEXTERITY)),
     ),
-    GeneralFeatType.POISONER: general_feat(GeneralFeatType.POISONER, RuleSource.TASHAS_CAULDRON_OF_EVERYTHING, "Gain poisoner tools, faster poison application, and better poison attacks."),
+    GeneralFeatType.POISONER: general_feat(
+        GeneralFeatType.POISONER, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 Dexterity or Intelligence. Gain training with the Poisoner’s Kit, brew poison and overcome poison resistance.",
+        (level_prerequisite(4),),
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.DEXTERITY, AbilityType.INTELLIGENCE,)),
+    ),
     GeneralFeatType.POLEARM_MASTER: general_feat(
         GeneralFeatType.POLEARM_MASTER,
         RuleSource.PLAYERS_HANDBOOK_2024,
@@ -1663,7 +1707,12 @@ GENERAL_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
             grantsSavingThrowProficiency=True,
         ),
     ),
-    GeneralFeatType.RITUAL_CASTER: general_feat(GeneralFeatType.RITUAL_CASTER, RuleSource.PLAYERS_HANDBOOK_2024, "Gain a ritual book and cast ritual spells.", (ability_prerequisite(13, AbilityType.INTELLIGENCE, AbilityType.WISDOM),)),
+    GeneralFeatType.RITUAL_CASTER: general_feat(
+        GeneralFeatType.RITUAL_CASTER, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 Intelligence or Wisdom or Charisma. Learn level 1 Ritual spells and use Quick Ritual.",
+        (level_prerequisite(4), ability_prerequisite(13, AbilityType.INTELLIGENCE, AbilityType.WISDOM, AbilityType.CHARISMA),),
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.INTELLIGENCE, AbilityType.WISDOM, AbilityType.CHARISMA,)),
+    ),
     GeneralFeatType.RUNE_SHAPER: general_feat(GeneralFeatType.RUNE_SHAPER, RuleSource.GLORY_OF_THE_GIANTS, "Learn rune magic spells.", (feature_prerequisite(FeatCharacterFeatureType.SPELLCASTING, FeatCharacterFeatureType.RUNE_CARVER),)),
     GeneralFeatType.SAVAGE_ATTACKER: general_feat(
         GeneralFeatType.SAVAGE_ATTACKER,
@@ -1681,7 +1730,12 @@ GENERAL_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
         mechanics=sentinel_mechanics(),
         ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.STRENGTH, AbilityType.DEXTERITY)),
     ),
-    GeneralFeatType.SHADOW_TOUCHED: general_feat(GeneralFeatType.SHADOW_TOUCHED, RuleSource.TASHAS_CAULDRON_OF_EVERYTHING, "+1 Intelligence, Wisdom, or Charisma; learn invisibility and another spell."),
+    GeneralFeatType.SHADOW_TOUCHED: general_feat(
+        GeneralFeatType.SHADOW_TOUCHED, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 Intelligence or Wisdom or Charisma. Learn Invisibility and a level 1 Illusion or Necromancy spell.",
+        (level_prerequisite(4),),
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.INTELLIGENCE, AbilityType.WISDOM, AbilityType.CHARISMA,)),
+    ),
     GeneralFeatType.SHARPSHOOTER: general_feat(
         GeneralFeatType.SHARPSHOOTER,
         RuleSource.PLAYERS_HANDBOOK_2024,
@@ -1715,7 +1769,12 @@ GENERAL_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
         repeatable=True,
         training_choice=FeatTrainingChoice(skills=tuple(SkillType), tools=SELECTABLE_TOOL_TYPES),
     ),
-    GeneralFeatType.SKULKER: general_feat(GeneralFeatType.SKULKER, RuleSource.PLAYERS_HANDBOOK_2024, "Improve hiding and ranged stealth.", (ability_prerequisite(13, AbilityType.DEXTERITY),)),
+    GeneralFeatType.SKULKER: general_feat(
+        GeneralFeatType.SKULKER, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 Dexterity. Gain Blindsight at 10 feet, improve hiding in battle and stay hidden after missed attacks.",
+        (level_prerequisite(4), ability_prerequisite(13, AbilityType.DEXTERITY),),
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.DEXTERITY,)),
+    ),
     GeneralFeatType.SLASHER: general_feat(
         GeneralFeatType.SLASHER,
         RuleSource.PLAYERS_HANDBOOK_2024,
@@ -1757,8 +1816,18 @@ GENERAL_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
             properties=[],
         ),),
     ),
-    GeneralFeatType.TELEKINETIC: general_feat(GeneralFeatType.TELEKINETIC, RuleSource.TASHAS_CAULDRON_OF_EVERYTHING, "+1 Intelligence, Wisdom, or Charisma; improve mage hand and shove telekinetically."),
-    GeneralFeatType.TELEPATHIC: general_feat(GeneralFeatType.TELEPATHIC, RuleSource.TASHAS_CAULDRON_OF_EVERYTHING, "+1 Intelligence, Wisdom, or Charisma; speak telepathically and cast detect thoughts."),
+    GeneralFeatType.TELEKINETIC: general_feat(
+        GeneralFeatType.TELEKINETIC, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 Intelligence or Wisdom or Charisma. Improve Mage Hand and shove telekinetically.",
+        (level_prerequisite(4),),
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.INTELLIGENCE, AbilityType.WISDOM, AbilityType.CHARISMA,)),
+    ),
+    GeneralFeatType.TELEPATHIC: general_feat(
+        GeneralFeatType.TELEPATHIC, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 Intelligence or Wisdom or Charisma. Speak telepathically and cast Detect Thoughts.",
+        (level_prerequisite(4),),
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.INTELLIGENCE, AbilityType.WISDOM, AbilityType.CHARISMA,)),
+    ),
     GeneralFeatType.TOUGH: general_feat(
         GeneralFeatType.TOUGH,
         RuleSource.PLAYERS_HANDBOOK_2024,
@@ -1787,7 +1856,12 @@ GENERAL_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
             AbilityType.CHARISMA,
         )),
     ),
-    GeneralFeatType.WEAPON_MASTER: general_feat(GeneralFeatType.WEAPON_MASTER, RuleSource.PLAYERS_HANDBOOK_2024, "+1 Strength or Dexterity; gain weapon proficiencies."),
+    GeneralFeatType.WEAPON_MASTER: general_feat(
+        GeneralFeatType.WEAPON_MASTER, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 Strength or Dexterity. Use the mastery property of one weapon type with which you are proficient. You can change the type after a Long Rest.",
+        (level_prerequisite(4),),
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.STRENGTH, AbilityType.DEXTERITY,)),
+    ),
     GeneralFeatType.WOOD_ELF_MAGIC: general_feat(GeneralFeatType.WOOD_ELF_MAGIC, RuleSource.XANATHARS_GUIDE_TO_EVERYTHING, "Learn druid magic and wood elf spells.", (species_prerequisite(SpeciesType.ELF),)),
 }
 
@@ -1859,16 +1933,46 @@ SUPPLEMENTAL_2024_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
     GeneralFeatType.REBUKE: general_feat(GeneralFeatType.REBUKE, RuleSource.RAVENLOFT_THE_HORRORS_WITHIN_2024, 'Rebuke 2024 General feat. Mechanical choices and special-case automation are pending; use the linked source text for table play details.', (level_prerequisite(4),), category=FeatCategory.GENERAL),
     GeneralFeatType.TREACHEROUS_ALLURE: general_feat(GeneralFeatType.TREACHEROUS_ALLURE, RuleSource.RAVENLOFT_THE_HORRORS_WITHIN_2024, 'Treacherous Allure 2024 General feat. Mechanical choices and special-case automation are pending; use the linked source text for table play details.', (level_prerequisite(4),), category=FeatCategory.GENERAL),
     GeneralFeatType.VAMPIRE_TOUCHED: general_feat(GeneralFeatType.VAMPIRE_TOUCHED, RuleSource.RAVENLOFT_THE_HORRORS_WITHIN_2024, 'Vampire Touched 2024 General feat. Mechanical choices and special-case automation are pending; use the linked source text for table play details.', (level_prerequisite(4),), category=FeatCategory.GENERAL),
-    GeneralFeatType.BOON_OF_COMBAT_PROWESS: general_feat(GeneralFeatType.BOON_OF_COMBAT_PROWESS, RuleSource.PLAYERS_HANDBOOK_2024, 'Boon of Combat Prowess 2024 Epic Boon feat. Mechanical choices and special-case automation are pending; use the linked source text for table play details.', (level_prerequisite(19),), category=FeatCategory.EPIC_BOON, resources=(FeatResourceDefinition(ResourceId.BOON_OF_COMBAT_PROWESS, FixedAmount(1), TimeEconomy.SPECIAL, "Turn a missed melee weapon attack into a hit."),)),
-    GeneralFeatType.BOON_OF_DIMENSIONAL_TRAVEL: general_feat(GeneralFeatType.BOON_OF_DIMENSIONAL_TRAVEL, RuleSource.PLAYERS_HANDBOOK_2024, 'Boon of Dimensional Travel 2024 Epic Boon feat. Mechanical choices and special-case automation are pending; use the linked source text for table play details.', (level_prerequisite(19),), category=FeatCategory.EPIC_BOON, resources=(FeatResourceDefinition(ResourceId.BOON_OF_DIMENSIONAL_TRAVEL, FixedAmount(1), TimeEconomy.ACTION, "Cast Misty Step without a spell slot or components."),)),
-    GeneralFeatType.BOON_OF_ENERGY_RESISTANCE: general_feat(GeneralFeatType.BOON_OF_ENERGY_RESISTANCE, RuleSource.PLAYERS_HANDBOOK_2024, 'Boon of Energy Resistance 2024 Epic Boon feat. Mechanical choices and special-case automation are pending; use the linked source text for table play details.', (level_prerequisite(19),), category=FeatCategory.EPIC_BOON),
-    GeneralFeatType.BOON_OF_FATE: general_feat(GeneralFeatType.BOON_OF_FATE, RuleSource.PLAYERS_HANDBOOK_2024, 'Boon of Fate 2024 Epic Boon feat. Mechanical choices and special-case automation are pending; use the linked source text for table play details.', (level_prerequisite(19),), category=FeatCategory.EPIC_BOON, resources=(FeatResourceDefinition(ResourceId.BOON_OF_FATE, FixedAmount(1), TimeEconomy.REACTION, "Roll 1d10 and add or subtract it from another creature's d20 Test."),)),
-    GeneralFeatType.BOON_OF_FORTITUDE: general_feat(
-        GeneralFeatType.BOON_OF_FORTITUDE,
-        RuleSource.PLAYERS_HANDBOOK_2024,
-        'Boon of Fortitude 2024 Epic Boon feat. Mechanical choices and special-case automation are pending; use the linked source text for table play details.',
+    GeneralFeatType.BOON_OF_COMBAT_PROWESS: general_feat(
+        GeneralFeatType.BOON_OF_COMBAT_PROWESS, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 to one ability score, up to 30. The table can convert a missed attack into a hit once before your next turn.",
         (level_prerequisite(19),),
         category=FeatCategory.EPIC_BOON,
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice(tuple(AbilityType), maximum=30),
+        resources=(FeatResourceDefinition(ResourceId.BOON_OF_COMBAT_PROWESS, FixedAmount(1), TimeEconomy.SPECIAL, "Turn one missed attack into a hit before your next turn.", abilityId=FeatAbilityId.BOON_OF_COMBAT_PROWESS),),
+    ),
+    GeneralFeatType.BOON_OF_DIMENSIONAL_TRAVEL: general_feat(
+        GeneralFeatType.BOON_OF_DIMENSIONAL_TRAVEL, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 to one ability score, up to 30. After an Attack or Magic action, the table can move you up to 30 feet to an unoccupied space you see.",
+        (level_prerequisite(19),),
+        category=FeatCategory.EPIC_BOON,
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice(tuple(AbilityType), maximum=30),
+        action_declarations=(FeatActionDeclaration(
+            FeatAbilityId.BOON_OF_DIMENSIONAL_TRAVEL, "Blink Steps", TimeEconomy.SPECIAL,
+            "After Attack or Magic, teleport up to 30 feet to a visible unoccupied space.",
+        ),),
+    ),
+    GeneralFeatType.BOON_OF_ENERGY_RESISTANCE: general_feat(
+        GeneralFeatType.BOON_OF_ENERGY_RESISTANCE, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 to one ability score, up to 30. Choose two eligible resistances with the DM. Resolve damage redirection as a Reaction at the table.",
+        (level_prerequisite(19),),
+        category=FeatCategory.EPIC_BOON,
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice(tuple(AbilityType), maximum=30),
+    ),
+    GeneralFeatType.BOON_OF_FATE: general_feat(
+        GeneralFeatType.BOON_OF_FATE, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 to one ability score, up to 30. After a D20 Test within 60 feet, add or subtract 2d4 at the table. Refresh on initiative or a Short or Long Rest.",
+        (level_prerequisite(19),),
+        category=FeatCategory.EPIC_BOON,
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice(tuple(AbilityType), maximum=30),
+        resources=(FeatResourceDefinition(ResourceId.BOON_OF_FATE, FixedAmount(1), TimeEconomy.SPECIAL, "Add or subtract 2d4 after a D20 Test within 60 feet.", abilityId=FeatAbilityId.BOON_OF_FATE),),
+    ),
+    GeneralFeatType.BOON_OF_FORTITUDE: general_feat(
+        GeneralFeatType.BOON_OF_FORTITUDE, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 to one ability score, up to 30. Gain 40 maximum HP. The table can add your Constitution modifier to healing once before your next turn.",
+        (level_prerequisite(19),),
+        category=FeatCategory.EPIC_BOON,
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice(tuple(AbilityType), maximum=30),
         mechanics=FeatureMechanics(passiveModifiers=[Modifier(
             CalculationType.MAXIMUM_HIT_POINTS,
             ModifierOperation.ADD,
@@ -1876,8 +1980,26 @@ SUPPLEMENTAL_2024_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
             description="Increase maximum hit points by 40.",
         )]),
     ),
-    GeneralFeatType.BOON_OF_IRRESISTIBLE_OFFENSE: general_feat(GeneralFeatType.BOON_OF_IRRESISTIBLE_OFFENSE, RuleSource.PLAYERS_HANDBOOK_2024, 'Boon of Irresistible Offense 2024 Epic Boon feat. Mechanical choices and special-case automation are pending; use the linked source text for table play details.', (level_prerequisite(19),), category=FeatCategory.EPIC_BOON),
-    GeneralFeatType.BOON_OF_RECOVERY: general_feat(GeneralFeatType.BOON_OF_RECOVERY, RuleSource.PLAYERS_HANDBOOK_2024, 'Boon of Recovery 2024 Epic Boon feat. Mechanical choices and special-case automation are pending; use the linked source text for table play details.', (level_prerequisite(19),), category=FeatCategory.EPIC_BOON, resources=(FeatResourceDefinition(ResourceId.BOON_OF_RECOVERY, FixedAmount(1), TimeEconomy.BONUS_ACTION, "Regain hit points when reduced to 0 or by using a Bonus Action."),)),
+    GeneralFeatType.BOON_OF_IRRESISTIBLE_OFFENSE: general_feat(
+        GeneralFeatType.BOON_OF_IRRESISTIBLE_OFFENSE, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 to Strength or Dexterity, up to 30. At the table, ignore resistance to physical weapon damage and resolve extra damage on a natural 20.",
+        (level_prerequisite(19),),
+        category=FeatCategory.EPIC_BOON,
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.STRENGTH, AbilityType.DEXTERITY), maximum=30),
+    ),
+    GeneralFeatType.BOON_OF_RECOVERY: general_feat(
+        GeneralFeatType.BOON_OF_RECOVERY, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 to one ability score, up to 30. Track Last Stand separately from ten healing dice. Resolve healing with the DM. Both refresh on a Long Rest.",
+        (level_prerequisite(19),),
+        category=FeatCategory.EPIC_BOON,
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice(tuple(AbilityType), maximum=30),
+        resources=(
+            FeatResourceDefinition(ResourceId.BOON_OF_RECOVERY, FixedAmount(1), TimeEconomy.SPECIAL,
+                                   "Last Stand at zero HP. Remain at 1 HP and heal half your maximum HP.", abilityId=FeatAbilityId.BOON_OF_RECOVERY),
+            FeatResourceDefinition(ResourceId.RECOVER_VITALITY, FixedAmount(10), TimeEconomy.BONUS_ACTION,
+                                   "Spend d10s and heal their total.", abilityId=FeatAbilityId.RECOVER_VITALITY),
+        ),
+    ),
     GeneralFeatType.BOON_OF_SKILL: general_feat(
         GeneralFeatType.BOON_OF_SKILL,
         RuleSource.PLAYERS_HANDBOOK_2024,
@@ -1908,9 +2030,27 @@ SUPPLEMENTAL_2024_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
             "Take the Disengage action and end Grappled on yourself.",
         ),),
     ),
-    GeneralFeatType.BOON_OF_SPELL_RECALL: general_feat(GeneralFeatType.BOON_OF_SPELL_RECALL, RuleSource.PLAYERS_HANDBOOK_2024, 'Boon of Spell Recall 2024 Epic Boon feat. Mechanical choices and special-case automation are pending; use the linked source text for table play details.', (level_prerequisite(19),), category=FeatCategory.EPIC_BOON),
-    GeneralFeatType.BOON_OF_THE_NIGHT_SPIRIT: general_feat(GeneralFeatType.BOON_OF_THE_NIGHT_SPIRIT, RuleSource.PLAYERS_HANDBOOK_2024, 'Boon of the Night Spirit 2024 Epic Boon feat. Mechanical choices and special-case automation are pending; use the linked source text for table play details.', (level_prerequisite(19),), category=FeatCategory.EPIC_BOON),
-    GeneralFeatType.BOON_OF_TRUESIGHT: general_feat(GeneralFeatType.BOON_OF_TRUESIGHT, RuleSource.PLAYERS_HANDBOOK_2024, 'Boon of Truesight 2024 Epic Boon feat. Mechanical choices and special-case automation are pending; use the linked source text for table play details.', (level_prerequisite(19),), category=FeatCategory.EPIC_BOON),
+    GeneralFeatType.BOON_OF_SPELL_RECALL: general_feat(
+        GeneralFeatType.BOON_OF_SPELL_RECALL, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 to Intelligence, Wisdom or Charisma, up to 30. For a slot of level 1 through 4, roll a d4. Have the DM restore the slot on a match.",
+        (level_prerequisite(19),),
+        category=FeatCategory.EPIC_BOON,
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.INTELLIGENCE, AbilityType.WISDOM, AbilityType.CHARISMA), maximum=30),
+    ),
+    GeneralFeatType.BOON_OF_THE_NIGHT_SPIRIT: general_feat(
+        GeneralFeatType.BOON_OF_THE_NIGHT_SPIRIT, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 to one ability score, up to 30. The table manages invisibility and damage resistance in dim light or darkness.",
+        (level_prerequisite(19),),
+        category=FeatCategory.EPIC_BOON,
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice(tuple(AbilityType), maximum=30),
+    ),
+    GeneralFeatType.BOON_OF_TRUESIGHT: general_feat(
+        GeneralFeatType.BOON_OF_TRUESIGHT, RuleSource.PLAYERS_HANDBOOK_2024,
+        "+1 to one ability score, up to 30. You have Truesight out to 60 feet. The table decides visibility.",
+        (level_prerequisite(19),),
+        category=FeatCategory.EPIC_BOON,
+        ability_score_adjustment_choice=AbilityScoreAdjustmentChoice(tuple(AbilityType), maximum=30),
+    ),
     GeneralFeatType.BOON_OF_SIBERYS: general_feat(GeneralFeatType.BOON_OF_SIBERYS, RuleSource.EBERRON_FORGE_OF_THE_ARTIFICER_2024, 'Boon of Siberys 2024 Epic Boon feat. Mechanical choices and special-case automation are pending; use the linked source text for table play details.', (level_prerequisite(19),), category=FeatCategory.EPIC_BOON),
     GeneralFeatType.BOON_OF_BLOODSHED: general_feat(GeneralFeatType.BOON_OF_BLOODSHED, RuleSource.FORGOTTEN_REALMS_HEROES_OF_FAERUN_2024, 'Boon of Bloodshed 2024 Epic Boon feat. Mechanical choices and special-case automation are pending; use the linked source text for table play details.', (level_prerequisite(19),), category=FeatCategory.EPIC_BOON),
     GeneralFeatType.BOON_OF_BOUNTIFUL_HEALTH: general_feat(GeneralFeatType.BOON_OF_BOUNTIFUL_HEALTH, RuleSource.FORGOTTEN_REALMS_HEROES_OF_FAERUN_2024, 'Boon of Bountiful Health 2024 Epic Boon feat. Mechanical choices and special-case automation are pending; use the linked source text for table play details.', (level_prerequisite(19),), category=FeatCategory.EPIC_BOON),
@@ -2584,15 +2724,22 @@ def feat_abilities(
                     if die_size in available_hit_dice
                 ],
             ))
+    for feat in selected_feats:
+        for resource in GENERAL_FEATS[feat].resources:
+            if resource.abilityId is not None:
+                abilities.append(SheetAbility(
+                    id=resource.abilityId.value,
+                    name=resource.resource.value,
+                    source=enum_label(general_feat_category(feat)),
+                    activation=resource.activation,
+                    description=resource.description,
+                    resourceId=resource.resource,
+                ))
     feat_ability_specs = [
         (GeneralFeatType.HEALER, FeatAbilityId.HEALER, TimeEconomy.ACTION, None, "Use a Healer's Kit to restore hit points or stabilize a creature."),
         (GeneralFeatType.LUCKY, FeatAbilityId.LUCKY_ADVANTAGE, TimeEconomy.SPECIAL, ResourceId.LUCK_POINTS, "Spend 1 Luck Point to gain Advantage on a D20 Test."),
         (GeneralFeatType.LUCKY, FeatAbilityId.LUCKY_DISADVANTAGE, TimeEconomy.REACTION, ResourceId.LUCK_POINTS, "Spend 1 Luck Point to impose Disadvantage on an attack roll against you."),
         (GeneralFeatType.TELEKINETIC, FeatAbilityId.TELEKINETIC_SHOVE, TimeEconomy.BONUS_ACTION, None, "Telekinetically shove one creature you can see within 30 feet."),
-        (GeneralFeatType.BOON_OF_COMBAT_PROWESS, FeatAbilityId.BOON_OF_COMBAT_PROWESS, TimeEconomy.SPECIAL, ResourceId.BOON_OF_COMBAT_PROWESS, "Turn a missed melee weapon attack into a hit."),
-        (GeneralFeatType.BOON_OF_DIMENSIONAL_TRAVEL, FeatAbilityId.BOON_OF_DIMENSIONAL_TRAVEL, TimeEconomy.ACTION, ResourceId.BOON_OF_DIMENSIONAL_TRAVEL, "Cast Misty Step without a spell slot or components."),
-        (GeneralFeatType.BOON_OF_FATE, FeatAbilityId.BOON_OF_FATE, TimeEconomy.REACTION, ResourceId.BOON_OF_FATE, "Roll 1d10 and add or subtract it from another creature's d20 Test."),
-        (GeneralFeatType.BOON_OF_RECOVERY, FeatAbilityId.BOON_OF_RECOVERY, TimeEconomy.BONUS_ACTION, ResourceId.BOON_OF_RECOVERY, "Regain hit points."),
     ]
     for feat_type, ability_id, activation, resource_id, description in feat_ability_specs:
         if feat_type not in selected_feats:

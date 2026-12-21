@@ -450,6 +450,7 @@ export type ResourceId =
   | "boonOfDimensionalTravel"
   | "boonOfFate"
   | "boonOfRecovery"
+  | "recoverVitality"
   | "magicInitiateFreeCast"
   | "groupRecovery"
   | "knowYourEnemy"
@@ -494,7 +495,7 @@ export type ResourceId =
   | "action"
   | "bonusAction"
   | "reaction";
-export type ResourceRecoveryTrigger = "shortRest" | "longRest" | "turnStarted" | "turnEnded";
+export type ResourceRecoveryTrigger = "initiative" | "shortRest" | "longRest" | "turnStarted" | "turnEnded";
 export type ResourceCost = {
   resource: ResourceId;
   amount: number;

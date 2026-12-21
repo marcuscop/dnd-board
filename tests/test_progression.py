@@ -753,7 +753,7 @@ def test_ability_score_progression_can_grant_a_typed_feat() -> None:
         classes,
         {},
         ["feat:actor"],
-        ability_scores=AbilityScores(10, 16, 12, 10, 12, 10),
+        ability_scores=AbilityScores(10, 16, 12, 10, 12, 13),
     )
 
     assert result.grants == (
