@@ -12,6 +12,7 @@ import type {
   DamageType,
   DiceType,
   EquipmentSlot,
+  SaveChoice,
   InspirationChoice,
   InspirationAward,
   ResolutionInterceptorPrompt,
@@ -33,6 +34,7 @@ type SheetStateResponse = {
   pendingRolls: RollPayload[];
   pendingResolutionPrompts?: ResolutionInterceptorPrompt[];
   pendingRestPrompts?: RestGrantPrompt[];
+  pendingSaveChoices?: SaveChoice[];
   pendingInspiration?: InspirationChoice[];
   inspirationAwards?: InspirationAward[];
   preparedProactiveResources?: Record<string, ResourceId>;
@@ -48,6 +50,7 @@ type SheetActionOptions = {
   setRolls: Dispatch<SetStateAction<RollPayload[]>>;
   setResolutionPrompts: Dispatch<SetStateAction<ResolutionInterceptorPrompt[]>>;
   setRestPrompts: Dispatch<SetStateAction<RestGrantPrompt[]>>;
+  setPendingSaveChoices: Dispatch<SetStateAction<SaveChoice[]>>;
   setPendingInspiration: Dispatch<SetStateAction<InspirationChoice[]>>;
   setInspirationAwards: Dispatch<SetStateAction<InspirationAward[]>>;
   setPreparedProactiveResources: Dispatch<SetStateAction<Record<string, ResourceId>>>;
@@ -56,7 +59,7 @@ type SheetActionOptions = {
 };
 
 export function useSheetActions(options: SheetActionOptions) {
-  const { roomId, playerKey, turnId, loadSheets, setSheets, setRolls, setResolutionPrompts, setRestPrompts, setPendingInspiration, setInspirationAwards, setPreparedProactiveResources, setRollHistory, setSheetStatus } = options;
+  const { roomId, playerKey, turnId, loadSheets, setSheets, setRolls, setResolutionPrompts, setRestPrompts, setPendingSaveChoices, setPendingInspiration, setInspirationAwards, setPreparedProactiveResources, setRollHistory, setSheetStatus } = options;
   const sheetPath = useCallback((sheet: CharacterSheet) => `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}`, [roomId]);
   const fail = useCallback((error: unknown) => {
     console.error(error);
@@ -78,11 +81,12 @@ export function useSheetActions(options: SheetActionOptions) {
     setRolls(body.pendingRolls);
     setResolutionPrompts(body.pendingResolutionPrompts ?? []);
     setRestPrompts(body.pendingRestPrompts ?? []);
+    setPendingSaveChoices(body.pendingSaveChoices ?? []);
     setPendingInspiration(body.pendingInspiration ?? []);
     setInspirationAwards(body.inspirationAwards ?? []);
     setPreparedProactiveResources(body.preparedProactiveResources ?? {});
     setRollHistory(body.rollHistory);
-  }, [setResolutionPrompts, setRestPrompts, setPendingInspiration, setInspirationAwards, setPreparedProactiveResources, setRollHistory, setRolls, setSheets]);
+  }, [setResolutionPrompts, setRestPrompts, setPendingSaveChoices, setPendingInspiration, setInspirationAwards, setPreparedProactiveResources, setRollHistory, setRolls, setSheets]);
 
   const prepareProactiveResource = useCallback(async (sheet: CharacterSheet, resource: ResourceId, prepared: boolean) => {
     try {

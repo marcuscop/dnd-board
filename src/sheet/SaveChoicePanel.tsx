@@ -1,0 +1,63 @@
+import { useState } from "react";
+
+import { postJson } from "../api/client";
+import type { CharacterSheet, SaveChoice } from "../types";
+
+type SaveContext = {
+  roomId: string;
+  playerKey: string;
+  reload: () => Promise<void>;
+};
+
+function useSaveRequest({ roomId, playerKey, reload }: SaveContext) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const submit = async (path: string, choice: { enabled: boolean } | { fail: boolean }) => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await postJson(`/api/rooms/${encodeURIComponent(roomId)}/${path}`, { playerKey, ...choice });
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+      await reload();
+    }
+  };
+  return { busy, failed, submit };
+}
+
+export function SavePreference(props: SaveContext & { sheet: CharacterSheet; disabled: boolean }) {
+  const { busy, failed, submit } = useSaveRequest(props);
+  return (
+    <div className="save-preference">
+      <label>
+        <input type="checkbox" checked={!!props.sheet.askBeforeSave} disabled={busy || props.disabled}
+          onChange={(event) => submit(`sheet/${encodeURIComponent(props.sheet.id)}/save-preference`, {
+            enabled: event.currentTarget.checked,
+          })} />
+        Ask before saving throws
+      </label>
+      <small>Choose whether to roll or fail without rolling. Death saves always require a roll.</small>
+      {failed && <small role="alert">Couldn’t change this setting. Finish any pending decisions and try again.</small>}
+    </div>
+  );
+}
+
+export function SaveChoicePanel(props: SaveContext & { choice: SaveChoice }) {
+  const { choice } = props;
+  const { busy, failed, submit } = useSaveRequest(props);
+  const decide = (fail: boolean) => submit(`save-choices/${encodeURIComponent(choice.id)}`, { fail });
+  return (
+    <section className="sheet-panel resolution-prompt-panel" aria-label={`Saving throw for ${choice.name}`} aria-live="polite">
+      <h2>{choice.name} · {choice.label}{choice.dc != null && ` · DC ${choice.dc}`}</h2>
+      <small>Choose before rolling. Failing applies the effect without rolling any dice.</small>
+      <div className="resolution-prompt-actions inspiration-actions">
+        <button type="button" disabled={busy} onClick={() => decide(false)}>Roll</button>
+        <button type="button" disabled={busy} onClick={() => decide(true)}>Fail without rolling</button>
+      </div>
+      {failed && <small role="alert">Couldn’t resolve this save. Check the current choice and try again.</small>}
+    </section>
+  );
+}

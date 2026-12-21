@@ -10,6 +10,7 @@ import type {
   CharacterSheet,
   EncounterState,
   FogState,
+  SaveChoice,
   InspirationChoice,
   InspirationAward,
   PlayerSummary,
@@ -56,6 +57,7 @@ export function useRoomConnection({
   const [expandedSheetId, setExpandedSheetId] = useState<string | null>(null);
   const [rolls, setRolls] = useState<RollPayload[]>([]);
   const [resolutionPrompts, setResolutionPrompts] = useState<ResolutionInterceptorPrompt[]>([]);
+  const [pendingSaveChoices, setPendingSaveChoices] = useState<SaveChoice[]>([]);
   const [pendingInspiration, setPendingInspiration] = useState<InspirationChoice[]>([]);
   const [inspirationAwards, setInspirationAwards] = useState<InspirationAward[]>([]);
   const [restPrompts, setRestPrompts] = useState<RestGrantPrompt[]>([]);
@@ -159,6 +161,7 @@ export function useRoomConnection({
           setRolls(message.pendingRolls);
           setResolutionPrompts(message.pendingResolutionPrompts);
           setRestPrompts(message.pendingRestPrompts);
+          setPendingSaveChoices(message.pendingSaveChoices ?? []);
           setPendingInspiration(message.pendingInspiration ?? []);
           setInspirationAwards(message.inspirationAwards ?? []);
           setPreparedProactiveResources(message.preparedProactiveResources ?? {});
@@ -193,6 +196,7 @@ export function useRoomConnection({
       setRolls(body.pendingRolls);
       setResolutionPrompts(body.pendingResolutionPrompts);
       setRestPrompts(body.pendingRestPrompts ?? []);
+      setPendingSaveChoices(body.pendingSaveChoices ?? []);
       setPendingInspiration(body.pendingInspiration ?? []);
       setInspirationAwards(body.inspirationAwards ?? []);
       setPreparedProactiveResources(body.preparedProactiveResources ?? {});
@@ -252,6 +256,7 @@ export function useRoomConnection({
     players,
     resolutionPrompts,
     restPrompts,
+    pendingSaveChoices,
     pendingInspiration,
     inspirationAwards,
     preparedProactiveResources,
@@ -263,6 +268,7 @@ export function useRoomConnection({
     setFog,
     setResolutionPrompts,
     setRestPrompts,
+    setPendingSaveChoices,
     setPendingInspiration,
     setInspirationAwards,
     setPreparedProactiveResources,
@@ -282,6 +288,7 @@ export type SheetStateResponse = {
   pendingRolls: RollPayload[];
   pendingResolutionPrompts: ResolutionInterceptorPrompt[];
   pendingRestPrompts?: RestGrantPrompt[];
+  pendingSaveChoices?: SaveChoice[];
   pendingInspiration?: InspirationChoice[];
   inspirationAwards?: InspirationAward[];
   preparedProactiveResources?: Record<string, ResourceId>;

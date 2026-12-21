@@ -39,3 +39,9 @@ The grant_source reviewer independently inventoried DM discretion, the single-us
 Musician is outside the SRD. Its existing rest workflow now supports excess awards and identifies the table's performance and hearing checks. Full PHB review belongs with the feat. The Champion's optional Heroic Warrior grant at level 10 (p. 49) belongs with class features and is tracked separately.
 
 The Champion follow-up implements that optional grant before other turn-start triggers. The review_grants reviewer rechecked SRD p. 49 and verified authorization and resumption with three award tests and twelve encounter tests. This covers Heroic Warrior only. Full Champion progression still needs class review.
+
+### Saving throw choices · 2026-12-21
+
+The independent save_source inventory identified the choice to accept failure before rolling, concentration on damage and the special death save procedure (SRD 5.2.1 pp. 7, 17–18, 179, 187). Decision 006 records the table's interpretation of death saves.
+
+The voluntary_review reviewer checked authority, privacy and checkpoints. The initial response exposed hidden source data. Review confirmed that both choices now filter private results. The reviewer also identified concentration remaining active on incapacitation without damage. The implementation now checks incapacitation before the damage threshold, with regression cases for zero and positive damage. Final batch review remains open.

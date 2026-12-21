@@ -7,6 +7,7 @@ from enum import StrEnum
 from time import time_ns
 from typing import Any, TYPE_CHECKING
 
+from dnd_board.application.save_choice import SaveRequest, offer_save, voluntary_save
 from dnd_board.application.history import log_outcome
 from dnd_board.application.inspiration import offer_inspiration
 from dnd_board.rules.dying import death_save, DeathSaves
@@ -214,6 +215,7 @@ def save_modifier(sheet: CharacterSheet, ability: AbilityType) -> int:
 def resolve_damage_save_for_roll(
     roll: RollPayload,
     target: CharacterSheet,
+    *, voluntary_failure: bool = False,
 ) -> tuple[str | None, RollPayload | None, RollPayload]:
     if (
         (roll.resolution != RollResolutionMode.APPLY_DAMAGE and roll.pendingEffect is None)
@@ -227,17 +229,19 @@ def resolve_damage_save_for_roll(
         return _previous_save_outcome(roll, target)
 
     disadvantage = _damage_save_disadvantage_applies(roll, target)
-    response_roll = response_ability_roll(
+    response_roll = voluntary_save(
+        target, roll.damageSavingThrow, roll.damageSaveDc, "Saving throw",
+    ) if voluntary_failure else response_ability_roll(
         sheet=target,
         ability=roll.damageSavingThrow,
         action_id="save",
         label=f"{enum_label(roll.damageSavingThrow)} Save",
-        source_label=roll.label,
+        source_label="Saving throw",
         modifier=save_modifier(target, roll.damageSavingThrow),
         disadvantage=disadvantage,
         pending_conditions=added_condition_types(roll.pendingEffect),
     )
-    save_label = roll_advantage_log_label(response_roll)
+    save_label = " (voluntary failure)" if voluntary_failure else roll_advantage_log_label(response_roll)
     forced_failure = _damage_save_forced_failure_applies(roll, target)
     forced_failure_conditions = condition_saving_throw_forced_failure_conditions(
         target,
@@ -248,7 +252,7 @@ def resolve_damage_save_for_roll(
         forced_failure,
         forced_failure_conditions,
     )
-    if forced_failure or forced_failure_conditions or response_roll.total < roll.damageSaveDc:
+    if voluntary_failure or forced_failure or forced_failure_conditions or response_roll.total < roll.damageSaveDc:
         return (
             f"{target.name} fails DC {roll.damageSaveDc} {enum_label(roll.damageSavingThrow)} "
             f"save{save_label}{forced_failure_label}",
@@ -280,21 +284,24 @@ def resolve_damage_save_for_roll(
 def resolve_damage_save_prompt_against_target(
     roll: RollPayload,
     target: CharacterSheet,
+    *, voluntary_failure: bool = False,
 ) -> RollResolution:
     assert roll.damageSavingThrow is not None
     assert roll.damageSaveDc is not None
     disadvantage = _damage_save_disadvantage_applies(roll, target)
-    response_roll = response_ability_roll(
+    response_roll = voluntary_save(
+        target, roll.damageSavingThrow, roll.damageSaveDc, "Saving throw",
+    ) if voluntary_failure else response_ability_roll(
         sheet=target,
         ability=roll.damageSavingThrow,
         action_id="save",
         label=f"{enum_label(roll.damageSavingThrow)} Save",
-        source_label=roll.sourceLabel,
+        source_label="Saving throw",
         modifier=save_modifier(target, roll.damageSavingThrow),
         disadvantage=disadvantage,
         pending_conditions=added_condition_types(roll.pendingEffect),
     )
-    save_label = roll_advantage_log_label(response_roll)
+    save_label = " (voluntary failure)" if voluntary_failure else roll_advantage_log_label(response_roll)
     forced_failure = _damage_save_forced_failure_applies(roll, target)
     forced_failure_conditions = condition_saving_throw_forced_failure_conditions(
         target,
@@ -305,7 +312,7 @@ def resolve_damage_save_prompt_against_target(
         forced_failure,
         forced_failure_conditions,
     )
-    if forced_failure or forced_failure_conditions or response_roll.total < roll.damageSaveDc:
+    if voluntary_failure or forced_failure or forced_failure_conditions or response_roll.total < roll.damageSaveDc:
         outcome = (
             f"{target.name} fails DC {roll.damageSaveDc} {enum_label(roll.damageSavingThrow)} "
             f"save{save_label}{forced_failure_label}; resolve failed-save damage/effects next"
@@ -847,11 +854,20 @@ async def create_ability_score_action(
             room, sheet, player, TimeEconomy.ACTION, tool.value, task.description, operations,
             category=ActionCategory.ITEM, turn_id=turn_id,
         )
-    payload = (
-        build_saving_throw_roll_payload(sheet, player.player_key, ability)
-        if saving_throw
-        else build_ability_check_roll_payload(sheet, player.player_key, ability, skill, tool)
-    )
+    if saving_throw:
+        async def decide(fail: bool):
+            if fail:
+                failed = voluntary_save(sheet, ability, difficulty_class, "Saving throw")
+                failed.roller = player.player_key
+                return await store_roll(room, failed, operations)
+            rolled = build_saving_throw_roll_payload(sheet, player.player_key, ability)
+            rolled.testDifficultyClass = difficulty_class
+            return await finish_test(room, sheet, rolled, operations)
+
+        if sheet.askBeforeSave and not condition_saving_throw_forced_failure_conditions(sheet, ability):
+            return offer_save(room, SaveRequest(sheet, ability, difficulty_class, "Saving throw"), decide)
+        return await decide(False)
+    payload = build_ability_check_roll_payload(sheet, player.player_key, ability, skill, tool)
     if task is not None:
         payload.label = f"{task.description} · {payload.label}"
         await consume_action_resources(

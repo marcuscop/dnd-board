@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from .save_choice import PendingSave
     from .inspiration import InspirationAward, PendingInspiration
 
 from fastapi import WebSocket
@@ -227,6 +228,7 @@ class Room(CampaignRuntime):
     pending_effect_executions: dict[int, PendingCharacterResolution]
     pending_rest: PendingRest | None = None
     inspiration_awards: dict[str, InspirationAward] = field(default_factory=dict)
+    pending_save: PendingSave | None = None
     pending_inspiration: PendingInspiration | None = None
     prepared_proactive_resources: dict[str, ResourceId] = field(default_factory=dict)
     party: PartyManifest | None = None

@@ -21,7 +21,7 @@ from dnd_board.application.action_service import (
 )
 from dnd_board.application.character_state_service import (
     CharacterStatePersistence,
-    apply_roll_result,
+    apply_roll_result_flow,
 )
 from dnd_board.application.resolution_interactions import (
     automatic_interaction_effects_for_event,
@@ -29,6 +29,7 @@ from dnd_board.application.resolution_interactions import (
     resolution_prompt_for_effect_event,
 )
 from dnd_board.application.resource_service import spend_sheet_resources
+from dnd_board.application.save_choice import SaveRequest, choose_failure, offer_save
 from dnd_board.application.inspiration import offer_inspiration, single_die
 from dnd_board.application.encounter_service import authorize_action, commit_action_authorization
 from dnd_board.application.room_state import CharacterRuntimeSnapshot, InteractionEventKey, PendingCharacterResolution, Player, Room
@@ -132,7 +133,7 @@ from dnd_board.rules.encounter import (
 
 ResolutionResult = RollResolution | ResolutionInterceptorPrompt
 NestedRoll = tuple[CharacterSheet, RollPayload]
-ResolutionFlow = Generator[NestedRoll, RollPayload, ResolutionResult]
+ResolutionFlow = Generator[NestedRoll | SaveRequest, RollPayload | bool, ResolutionResult]
 AppliedInterceptorResult = tuple[RollPayload, list[str], list[RollPayload], RollResolution | None]
 
 
@@ -202,17 +203,20 @@ _Outcome = TypeVar("_Outcome")
 
 async def _run_resolution(
     room: Room,
-    flow: Generator[NestedRoll, RollPayload, _Outcome],
+    flow: Generator[NestedRoll | SaveRequest, RollPayload | bool, _Outcome],
     publish: Callable[[_Outcome], Awaitable[dict[str, Any]]],
 ) -> dict[str, Any]:
     # A nested roll pauses the interpreter at its precise effect node. Sending the
     # chosen roll back continues that frame without replaying dice or payments.
-    async def resume(updated: RollPayload | None = None) -> dict[str, Any]:
+    async def resume(updated: RollPayload | bool | None = None) -> dict[str, Any]:
         while True:
             try:
-                owner, original = next(flow) if updated is None else flow.send(updated)
+                step = next(flow) if updated is None else flow.send(updated)
             except StopIteration as finished:
                 return await publish(finished.value)
+            if isinstance(step, SaveRequest):
+                return offer_save(room, step, resume)
+            owner, original = step
             prompt = await offer_inspiration(room, owner, original, resume)
             if prompt is not None:
                 return prompt
@@ -471,7 +475,7 @@ def continue_effect_resolution(
             for response_roll in pending.responseRolls:
                 room.pending_rolls[roll_queue_key(response_roll)] = response_roll
             primary_target = pending.active.context.sheets[pending.targetSheetId]
-            resolution = apply_roll_result(
+            resolution = yield from apply_roll_result_flow(
                 room,
                 pending.roll,
                 primary_target,
@@ -587,8 +591,14 @@ def continue_effect_resolution(
                 damageSaveOutcome=pending.roll.damageSaveOutcome or SpellSaveOutcome.PARTIAL,
                 damageSaveSucceeded=None,
             )
-            save_outcome, save_roll, resolved_roll = resolve_damage_save_for_roll(configured, current_target)
-            if save_roll is not None and damage_save_can_succeed(configured, current_target):
+            can_save = damage_save_can_succeed(configured, current_target)
+            voluntary = can_save and (yield from choose_failure(
+                current_target, saving_throw.ability, save_dc, "Incoming effect",
+            ))
+            save_outcome, save_roll, resolved_roll = resolve_damage_save_for_roll(
+                configured, current_target, voluntary_failure=voluntary,
+            )
+            if save_roll is not None and can_save and not voluntary:
                 save_roll = yield current_target, replace(
                     save_roll, d20TestType=D20TestType.SAVING_THROW, testDifficultyClass=save_dc, automaticSaveFailure=False,
                 )
@@ -777,7 +787,7 @@ def resolve_roll_or_prompt(
 
     for response_roll in pre_response_rolls:
         room.pending_rolls[roll_queue_key(response_roll)] = response_roll
-    resolution = apply_roll_result(
+    resolution = yield from apply_roll_result_flow(
         room,
         working_roll,
         target,

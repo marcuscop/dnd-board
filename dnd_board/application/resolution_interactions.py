@@ -317,6 +317,8 @@ def _failed_save_prompt(
     response_rolls: list[RollPayload],
     source: CharacterSheet | None,
 ) -> ResolutionInterceptorPrompt | None:
+    if pending_roll.voluntarySaveFailure:
+        return None  # No die was rolled for a reroll or replacement.
     saving_throw = _failed_save_ability(pending_roll)
     save_dc = _failed_save_dc(pending_roll)
     if saving_throw is None or save_dc is None:

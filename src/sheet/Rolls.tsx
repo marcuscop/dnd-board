@@ -65,10 +65,10 @@ export function RollCard({
         window.requestAnimationFrame(() => element.classList.add("drag-source-hidden"));
       }}
     >
-      <span className="die-badge">
+      {!roll.voluntarySaveFailure && <span className="die-badge">
         <img src={diceImagePath(roll.diceType)} alt="" draggable={false} />
         <strong>{roll.total}</strong>
-      </span>
+      </span>}
       <span className="roll-main">
         <strong>{roll.label}</strong>
         <small>{rollDamageTypeLabel(roll) ? `${rollParentLabel} · ${rollDamageTypeLabel(roll)}` : rollParentLabel}{compact && testOutcome(roll)}</small>
@@ -173,6 +173,7 @@ function testOutcome(roll: RollPayload) {
 }
 
 function rollMathText(roll: RollPayload) {
+  if (roll.voluntarySaveFailure) return "No dice rolled";
   const advantageText = rollAdvantageText(roll);
   const dice = rollDieText(roll);
   const modifierParts = (roll.modifierBreakdown ?? []).filter((part) => part.value !== 0);

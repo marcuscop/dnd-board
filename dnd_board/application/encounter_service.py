@@ -273,7 +273,7 @@ async def advance_turn(
         roll.resolution != RollResolutionMode.NONE or roll.pendingEffect is not None
         for roll in room.pending_rolls.values()
     )
-    if room.pending_inspiration or room.pending_resolution_prompts or room.pending_effect_executions or unresolved_rolls:
+    if room.pending_save or room.pending_inspiration or room.pending_resolution_prompts or room.pending_effect_executions or unresolved_rolls:
         raise EncounterServiceError(409, "Finish the pending resolution before ending the turn")
 
     room.encounter = replace(
@@ -297,7 +297,7 @@ async def resume_turn_transition(
         if encounter is None:
             raise EncounterServiceError(409, "No encounter is active")
         return encounter
-    if room.inspiration_awards or room.pending_inspiration or room.pending_resolution_prompts or room.pending_effect_executions:
+    if room.pending_save or room.inspiration_awards or room.pending_inspiration or room.pending_resolution_prompts or room.pending_effect_executions:
         return encounter
     sheets_by_id = {sheet.id: sheet for sheet in sheets}
 
@@ -308,7 +308,7 @@ async def resume_turn_transition(
         if participant is not None:
             operations.recover_resources(room, participant, ResourceRecoveryTrigger.TURN_ENDED)
             result = await operations.resolve_turn_boundary(room, participant, ResolutionEventType.TURN_ENDED)
-            if "prompt" in result or "inspiration" in result:
+            if "prompt" in result or "inspiration" in result or "saveChoice" in result:
                 return room.encounter
         encounter = room.encounter
 
@@ -334,7 +334,7 @@ async def resume_turn_transition(
         if participant is not None:
             operations.recover_resources(room, participant, ResourceRecoveryTrigger.TURN_STARTED)
             result = await operations.resolve_turn_boundary(room, participant, ResolutionEventType.TURN_STARTED)
-            if "prompt" in result or "inspiration" in result:
+            if "prompt" in result or "inspiration" in result or "saveChoice" in result:
                 return room.encounter
         encounter = room.encounter
 
@@ -354,7 +354,7 @@ async def end_encounter(
     _require_dm(player)
     if room.encounter is None:
         raise EncounterServiceError(409, "No encounter is active")
-    if room.pending_inspiration or room.pending_resolution_prompts or room.pending_effect_executions:
+    if room.pending_save or room.pending_inspiration or room.pending_resolution_prompts or room.pending_effect_executions:
         raise EncounterServiceError(409, "Finish the pending resolution before ending the encounter")
     room.encounter = None
     operations.save(room)

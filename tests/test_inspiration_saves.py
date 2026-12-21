@@ -205,3 +205,34 @@ def test_target_modifier_alone_does_not_reoffer_attack_or_damage(spell_save, mon
     assert result["roll"]["modifierBreakdown"][-1]["value"] == -1
     assert result["roll"]["total"] == 9 + result["roll"]["modifier"]
     assert result["targetHp"]["current"] == 27
+
+
+@pytest.mark.parametrize("fail", [True, False])
+def test_save_choice_before_spell_dice_and_inspiration(spell_save, fail):
+    client, url, cast = spell_save
+    path = f"{url}/sheet/player-2/save-preference?playerKey=player-2&enabled=true"
+    assert client.post(path).is_success
+    # The spell draws three damage dice. A voluntary failure must draw nothing else.
+    choice = cast([] if fail else [2, 16])["saveChoice"]
+    assert choice["sheetId"] == "player-2" and choice["dc"] == 15
+    endpoint = f"{url}/save-choices/{choice['id']}"
+    for viewer in ("dm", "player-1", "player-2"):
+        state = client.get(f"{url}/sheet?playerKey={viewer}").json()
+        assert state["pendingSaveChoices"] == ([] if viewer == "player-1" else [choice])
+        assert state["pendingInspiration"] == []
+    assert client.post(endpoint + "?playerKey=player-1&fail=true").status_code == 403
+    assert client.post(path).status_code == 409
+    assert client.post(f"{url}/save?playerKey=dm").status_code == 409
+    result = client.post(endpoint, params=dict(playerKey="player-2", fail=fail)).json()
+    if not fail:
+        after, = result["pendingInspiration"]
+        assert [d["value"] for d in after["dice"]] == [2, 16]
+        result = client.post(f"{url}/inspiration/{after['id']}?playerKey=player-2").json()
+    assert client.post(endpoint + "?playerKey=dm&fail=true").status_code == 404
+    if fail:
+        save = result["resolution"]["responseRolls"][0]
+        assert save["voluntarySaveFailure"] and not save["testSucceeded"] and save["dice"] == []
+    server.rooms.clear()
+    state = client.get(f"{url}/sheet/player-2?playerKey=player-2").json()["sheet"]
+    assert state["hp"]["current"] == (18 if fail else 24)
+    assert next(r for r in state["resources"] if r["resource"] == "heroicInspiration")["currentUses"] == 1

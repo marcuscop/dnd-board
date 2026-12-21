@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from dataclasses import dataclass, replace
 
 from dnd_board.application.action_service import (
+    damage_save_can_succeed,
     resolve_damage_save_for_roll,
     resolve_damage_save_prompt_against_target,
     response_ability_roll,
@@ -40,6 +41,7 @@ from dnd_board.character_sheet import (
     SheetSectionType,
     SpellEntry,
     SpellId,
+    SpellSaveOutcome,
     condition_saving_throw_forced_failure_conditions,
     enum_key,
     enum_label,
@@ -92,24 +94,58 @@ def apply_roll_result(
     sheets: list[CharacterSheet],
     persistence: CharacterStatePersistence,
 ) -> RollResolution:
-    if (
-        roll.resolution == RollResolutionMode.NONE
-        and roll.pendingEffect is None
-        and roll.damageSavingThrow is not None
-        and roll.damageSaveDc is not None
-    ):
-        return resolve_damage_save_prompt_against_target(roll, target)
+    """Immediate self effects do not require any saving throw decision."""
+    flow = apply_roll_result_flow(room, roll, target, source, effect_resolution, sheets, persistence)
+    try:
+        next(flow)
+    except StopIteration as done:
+        return done.value
+    raise RuntimeError("A save decision requires resumable roll resolution")
 
-    damage_save_outcome, damage_save_roll, resolved_roll = resolve_damage_save_for_roll(roll, target)
+
+def apply_roll_result_flow(
+    room: Room,
+    roll: RollPayload,
+    target: CharacterSheet,
+    source: CharacterSheet | None,
+    effect_resolution: ResolvedCharacterEffect | None,
+    sheets: list[CharacterSheet],
+    persistence: CharacterStatePersistence,
+) -> Generator[object, bool, RollResolution]:
+    from dnd_board.application.save_choice import choose_failure
+
+    prompt_only = roll.resolution == RollResolutionMode.NONE and roll.pendingEffect is None
+    voluntary = False
+    if (
+        roll.damageSavingThrow is not None and roll.damageSaveDc is not None
+        and roll.damageSaveSucceeded is None
+        and (prompt_only or (
+            (roll.resolution == RollResolutionMode.APPLY_DAMAGE or roll.pendingEffect is not None)
+            and roll.damageSaveOutcome not in (None, SpellSaveOutcome.NONE)
+        ))
+        and damage_save_can_succeed(roll, target)
+    ):
+        voluntary = yield from choose_failure(target, roll.damageSavingThrow, roll.damageSaveDc, "Incoming effect")
+    if prompt_only and roll.damageSavingThrow is not None and roll.damageSaveDc is not None:
+        return resolve_damage_save_prompt_against_target(roll, target, voluntary_failure=voluntary)
+
+    damage_save_outcome, damage_save_roll, resolved_roll = resolve_damage_save_for_roll(
+        roll, target, voluntary_failure=voluntary,
+    )
     resolution = resolve_dnd_roll_against_target(resolved_roll, target, source, effect_resolution)
+    damage_triggered_condition_outcomes = yield from _resolve_damage_triggered_condition_saves(
+        room, roll, target, resolution,
+    )
+    # Stage the last choice before mutating HP, concentration, or the saved party.
+    voluntary_concentration = False
+    active = room.active_concentrations.get(target.id)
+    damage_taken = _hit_point_damage_taken(target.hp, resolution.targetHp)
+    if active and damage_taken > 0 and not _concentration_ends_without_save(resolution):
+        voluntary_concentration = yield from choose_failure(
+            target, AbilityType.CONSTITUTION, _concentration_dc(damage_taken), f"Concentration · {active.spellName}",
+        )
     _apply_effect_sheet_updates(room, resolution, sheets, persistence)
     concentration_update_sheet_ids: set[str] = set()
-    damage_triggered_condition_outcomes = _resolve_damage_triggered_condition_saves(
-        room,
-        roll,
-        target,
-        resolution,
-    )
     response_rolls = _dedupe_response_rolls(
         [
             *([damage_save_roll] if damage_save_roll is not None else []),
@@ -153,6 +189,7 @@ def apply_roll_result(
         roll,
         resolution,
         persistence,
+        voluntary_concentration,
     )
     if concentration_outcome:
         resolution.outcome = f"{resolution.outcome}; {concentration_outcome}"
@@ -690,7 +727,9 @@ def _resolve_damage_triggered_condition_saves(
     roll: RollPayload,
     target: CharacterSheet,
     resolution: RollResolution,
-) -> list[tuple[str, list[ConditionType], RollPayload]]:
+) -> Generator[object, bool, list[tuple[str, list[ConditionType], RollPayload]]]:
+    from dnd_board.application.save_choice import choose_failure, voluntary_save
+
     if not _roll_can_apply_damage(roll) or not _damage_was_taken(target.hp, resolution.targetHp):
         return []
     removals = room.condition_removals.get(target.id, {})
@@ -705,6 +744,16 @@ def _resolve_damage_triggered_condition_saves(
 
     outcomes: list[tuple[str, list[ConditionType], RollPayload]] = []
     for (saving_throw, save_dc, advantage), conditions in grouped_removals.items():
+        condition_label = _text_list_label([enum_label(condition) for condition in conditions])
+        forced_failure_conditions = condition_saving_throw_forced_failure_conditions(target, saving_throw)
+        if not forced_failure_conditions and (yield from choose_failure(target, saving_throw, save_dc, condition_label)):
+            outcomes.append((
+                f"{target.name} voluntarily fails DC {save_dc} {enum_label(saving_throw)} save after damage. "
+                f"{condition_label} remains",
+                [],
+                voluntary_save(target, saving_throw, save_dc, condition_label),
+            ))
+            continue
         response_roll = response_ability_roll(
             sheet=target,
             ability=saving_throw,
@@ -714,12 +763,7 @@ def _resolve_damage_triggered_condition_saves(
             modifier=save_modifier(target, saving_throw),
             advantage=advantage,
         )
-        condition_label = _text_list_label([enum_label(condition) for condition in conditions])
         advantage_label = roll_advantage_log_label(response_roll)
-        forced_failure_conditions = condition_saving_throw_forced_failure_conditions(
-            target,
-            saving_throw,
-        )
         forced_failure_label = (
             f" due to {_text_list_label([enum_label(condition) for condition in forced_failure_conditions])}"
             if forced_failure_conditions
@@ -747,6 +791,17 @@ def _resolve_damage_triggered_condition_saves(
     return outcomes
 
 
+def _concentration_ends_without_save(resolution: RollResolution) -> bool:
+    return resolution.targetHp.current <= 0 or any(condition in resolution.targetConditions for condition in (
+        ConditionType.DEAD, ConditionType.UNCONSCIOUS, ConditionType.INCAPACITATED,
+        ConditionType.PARALYZED, ConditionType.PETRIFIED, ConditionType.STUNNED,
+    ))
+
+
+def _concentration_dc(damage_taken: int) -> int:
+    return min(30, max(10, damage_taken // 2))
+
+
 def _resolve_concentration_save_after_damage(
     room: Room,
     target: CharacterSheet,
@@ -754,12 +809,13 @@ def _resolve_concentration_save_after_damage(
     triggering_roll: RollPayload,
     resolution: RollResolution,
     persistence: CharacterStatePersistence,
+    voluntary_failure: bool,
 ) -> tuple[str | None, RollPayload | None]:
     active = room.active_concentrations.get(target.id)
     damage_taken = _hit_point_damage_taken(target.hp, resolution.targetHp)
-    if active is None or damage_taken <= 0:
+    if active is None:
         return None, None
-    if ConditionType.DEAD in resolution.targetConditions or ConditionType.UNCONSCIOUS in resolution.targetConditions:
+    if _concentration_ends_without_save(resolution):
         removed_conditions = clear_active_concentration(room, target.id, persistence)
         removed_label = (
             f" and removes {_text_list_label(removed_conditions)}" if removed_conditions else ""
@@ -769,7 +825,18 @@ def _resolve_concentration_save_after_damage(
             f"{active.spellName} ends{removed_label}",
             None,
         )
-    save_dc = max(10, damage_taken // 2)
+    if damage_taken <= 0:
+        return None, None
+    save_dc = _concentration_dc(damage_taken)
+    if voluntary_failure:
+        from dnd_board.application.save_choice import voluntary_save
+
+        removed = clear_active_concentration(room, target.id, persistence)
+        removed_label = f" and removes {_text_list_label(removed)}" if removed else ""
+        return (
+            f"{target.name} voluntarily fails DC {save_dc} Concentration save. {active.spellName} ends{removed_label}",
+            voluntary_save(target, AbilityType.CONSTITUTION, save_dc, f"Concentration · {active.spellName}"),
+        )
     source_modifiers = (
         applicable_character_modifiers(
             source,

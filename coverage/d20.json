@@ -42,10 +42,11 @@
       "test": "tests/test_d20_audit.py::test_automatic_failure_overrides_high_total"
     },
     {
-      "rule": "Choose to fail a save without rolling",
-      "mode": "unsupported",
-      "status": "Missing",
-      "notes": "No general opt-out before a forced saving throw."
+      "rule": "Choose to fail an ordinary saving throw without rolling",
+      "mode": "automated",
+      "status": "Complete",
+      "notes": "Decision 006 · The default is to roll. Enable Ask before saving throws to choose before a die is drawn.",
+      "test": "tests/test_inspiration_saves.py::test_save_choice_before_spell_dice_and_inspiration"
     },
     {
       "rule": "Use the effect or GM supplied save DC",
@@ -427,6 +428,48 @@
       "mode": "automated",
       "status": "Complete",
       "test": "tests/test_d20_training.py::test_inventory_shortbow_uses_dexterity_even_when_strength_is_higher"
+    },
+    {
+      "rule": "Keep save preferences per character across restarts, editable by the owner or DM",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_save_preference.py::test_only_owner_or_dm_can_change_character_save_preference"
+    },
+    {
+      "rule": "Keep a hidden source private during a saving throw decision",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_save_preference.py::test_private_effect_keeps_source_hidden_after_player_decision"
+    },
+    {
+      "rule": "Require a death save roll despite the preference under table ruling 006",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_save_preference.py::test_death_save_still_rolls_and_standalone_failure_spends_nothing"
+    },
+    {
+      "rule": "Accept failure of a damage save before drawing any dice",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_save_state.py::test_damage_save_refusal_never_draws_dice"
+    },
+    {
+      "rule": "Resolve condition and concentration choices before committing damage",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_save_state.py::test_choose_condition_and_concentration_failure_before_damage_commits"
+    },
+    {
+      "rule": "Use half damage rounded down for the concentration DC with limits of 10 and 30",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_save_state.py::test_concentration_dc_limits_and_rounding"
+    },
+    {
+      "rule": "End concentration when incapacitated even without damage",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_save_state.py::test_incapacitation_ends_concentration_without_save"
     }
   ]
 }

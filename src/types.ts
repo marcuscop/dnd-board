@@ -604,6 +604,14 @@ export type InspirationAward = {
   targets: { sheetId: string; name: string }[];
 };
 
+export type SaveChoice = {
+  id: string;
+  sheetId: string;
+  name: string;
+  label: string;
+  dc?: number | null;
+};
+
 export type InspirationChoice = {
   id: string;
   sheetId: string;
@@ -769,6 +777,7 @@ export type CharacterSheet = {
   armorClass: number;
   initiativeBonus: number;
   speed: number;
+  askBeforeSave?: boolean;
   savingThrows: {
     ability: AbilityType;
     proficient: boolean;
@@ -980,6 +989,7 @@ export type RollPayload = {
   checkSkill?: string;
   checkTool?: string;
   toolAdvantage?: boolean;
+  voluntarySaveFailure?: boolean;
   testSucceeded?: boolean;
   id: string;
   sheetId: string;
@@ -1165,7 +1175,7 @@ export type ServerMessage =
   | { type: "resolution_prompt_resolved"; promptId: string }
   | { type: "rest_prompts_updated"; prompts: RestGrantPrompt[] }
   | { type: "proactive_resource_prepared"; sheetId: string; resource: ResourceId | null }
-  | { type: "sheet_state"; sheets: CharacterSheet[]; pendingRolls: RollPayload[]; pendingResolutionPrompts: ResolutionInterceptorPrompt[]; pendingRestPrompts: RestGrantPrompt[]; pendingInspiration: InspirationChoice[]; inspirationAwards: InspirationAward[]; preparedProactiveResources: Record<string, ResourceId>; rollHistory: RollLogEntry[] }
+  | { type: "sheet_state"; sheets: CharacterSheet[]; pendingRolls: RollPayload[]; pendingResolutionPrompts: ResolutionInterceptorPrompt[]; pendingRestPrompts: RestGrantPrompt[]; pendingSaveChoices: SaveChoice[]; pendingInspiration: InspirationChoice[]; inspirationAwards: InspirationAward[]; preparedProactiveResources: Record<string, ResourceId>; rollHistory: RollLogEntry[] }
   | { type: "roll_blocked"; logEntry: RollLogEntry }
   | { type: "roll_logged"; logEntry: RollLogEntry }
   | { type: "token_lock_denied"; tokenId: string; lockedBy?: string }

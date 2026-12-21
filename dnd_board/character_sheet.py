@@ -1533,6 +1533,7 @@ class PartyMemberSheet:
     attacks: list[AttackAction] | None = None
     equipment: list[EquipmentItem] | None = None
     purse: Purse | None = None
+    askBeforeSave: bool = False
 
     @property
     def skills(self) -> dict[str, ProficiencyLevel]:
@@ -1622,6 +1623,7 @@ class CharacterSheet:
     spellDamageTraits: list[SpellDamageTrait] = field(default_factory=list)
     deathSaves: DeathSaves | None = None
     tradeOpen: bool | None = None
+    askBeforeSave: bool = False
 
     @property
     def trained_tools(self) -> set[ToolType]:
@@ -1683,12 +1685,15 @@ class RollPayload:
     checkTool: ToolType | None = None
     toolAdvantage: bool | None = None
     automaticSaveFailure: bool | None = None
+    voluntarySaveFailure: bool | None = None
 
     @api_field
     def testSucceeded(self) -> bool | None:
         # The final total can change after a reroll or an interrupt. Death saves
         # and older saves without captured condition state resolve separately.
         if self.d20TestType == D20TestType.SAVING_THROW:
+            if self.voluntarySaveFailure:
+                return False
             if self.automaticSaveFailure is None:
                 return None
             if self.automaticSaveFailure:
@@ -1942,6 +1947,7 @@ def build_character_sheet(
         equipment=equipment,
         spellDamageTraits=spell_damage_traits_from_grants(sheet_config.progressionGrants if sheet_config else None, classes),
         purse=purse,
+        askBeforeSave=sheet_config.askBeforeSave if sheet_config else False,
     )
     from dnd_board.rules.shared.character_effects import character_allocation_value
     from dnd_board.rules.shared.effects import CalculationType

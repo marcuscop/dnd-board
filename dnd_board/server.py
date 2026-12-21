@@ -235,11 +235,15 @@ async def guard_pending_roll(connection: HTTPConnection):
             respond_to_rest_grant_prompt, respond_to_inspiration,
         ):
             raise HTTPException(409, "Finish the rest before changing the party")
+        if room and room.pending_save and connection.scope["endpoint"] != respond_to_save:
+            raise HTTPException(409, "Finish the saving throw decision first")
+        save = room.pending_save if room else None
         previous = room.pending_inspiration if room else None
         awards = tuple(room.inspiration_awards) if room else ()
         yield
         room = rooms.get(room_id)
-        if room and (previous is not room.pending_inspiration or awards != tuple(room.inspiration_awards)):
+        if room and (previous is not room.pending_inspiration or save is not room.pending_save
+                     or awards != tuple(room.inspiration_awards)):
             await broadcast_sheet_state(room)
 
 
@@ -703,6 +707,50 @@ async def roll_sheet_ability_check(
         room_id, sheet_id, playerKey, ability, difficultyClass, skill[0] if skill else None,
         tool[0] if tool else None, task[0] if task else None, turnId,
     )
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/save-preference")
+async def set_save_preference(room_id: str, sheet_id: str, playerKey: str, enabled: bool) -> dict[str, Any]:
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if sheet.kind != TokenKind.CHARACTER:
+        raise HTTPException(400, "Only party characters have save preferences")
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+
+    def update(member):
+        if member.sheet is None:
+            member.sheet = PartyMemberSheet()
+        member.sheet.askBeforeSave = enabled
+
+    if update_party_member_config(room.id, sheet.id, update) is None:
+        raise HTTPException(404, "Party member not found")
+    save_room_to_disk(room)
+    await broadcast_sheet_state(room)
+    return sheet_state_message(room, player)
+
+
+@app.post("/api/rooms/{room_id}/save-choices/{decision_id}")
+async def respond_to_save(room_id: str, decision_id: str, playerKey: str, fail: bool) -> dict[str, Any]:
+    room = get_or_create_room(sanitize_room_id(room_id))
+    pending = room.pending_save
+    if pending is None or pending.id != decision_id:
+        raise HTTPException(404, "Saving throw choice expired")
+    key = normalize_player_key(playerKey, room.id)
+    player = Player("save-choice", key, key, None, room.id)
+    if not can_control_sheet_roll(player, pending.request.sheet):
+        raise HTTPException(403, "Only the character owner or DM can choose whether to save")
+    room.pending_save = None
+    try:
+        result = await pending.resume(fail)
+        if room.encounter and room.encounter.status == EncounterStatus.TRANSITIONING:
+            await resume_turn_transition(room, all_room_sheets(room), encounter_operations())
+        if not is_dm(player) and (private_result(room, result) or any(
+            k in result for k in ("saveChoice", "prompt", "inspiration")
+        )):
+            return sheet_state_message(room, player)
+        return result
+    except (ActionServiceError, ResolutionServiceError) as error:
+        raise HTTPException(error.status_code, error.detail) from error
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/saving-throw")
@@ -1540,8 +1588,8 @@ async def respond_to_inspiration(
         if (room.encounter and room.encounter.status == EncounterStatus.TRANSITIONING
                 and not room.pending_inspiration and not room.pending_resolution_prompts):
             await resume_turn_transition(room, all_room_sheets(room), encounter_operations())
-        if key != "dm" and ("initiatives" in result or result.get("type") == "sheet_state"
-                            or "inspiration" in result or "prompt" in result):
+        if key != "dm" and (private_result(room, result) or "initiatives" in result or result.get("type") == "sheet_state"
+                            or "saveChoice" in result or "inspiration" in result or "prompt" in result):
             return sheet_state_message(room, Player("choice", key, key, None, room.id))
         return result
     except (ActionServiceError, ResolutionServiceError) as error:
@@ -1573,7 +1621,7 @@ async def respond_to_resolution_prompt(room_id: str, prompt_id: str, playerKey: 
                 visible_sheets(room, Player("encounter-dm", "DM", "dm", None, room.id)),
                 encounter_operations(),
             )
-        if "inspiration" in result and not is_dm(player):
+        if not is_dm(player) and (private_result(room, result) or "saveChoice" in result or "inspiration" in result):
             return sheet_state_message(room, player)
         return result
     except ResolutionServiceError as error:
@@ -1685,7 +1733,7 @@ async def handle_message(player: Player, message: dict[str, Any]) -> None:
         await load_asset_token(room, player, str(message.get("assetKind", "")), str(message.get("assetId", "")))
         return
 
-    if (room.pending_inspiration or room.inspiration_awards or room.pending_rest) and message_type in {"delete_token", "clear_scene"}:
+    if (room.pending_save or room.pending_inspiration or room.inspiration_awards or room.pending_rest) and message_type in {"delete_token", "clear_scene"}:
         return
 
     if message_type == "delete_token":
@@ -1949,6 +1997,9 @@ def sheet_state_message(room: Room, player: Player) -> dict[str, Any]:
         "playerKey": player.player_key,
         "sheets": [project_sheet(sheet) for sheet in sheets],
         "inspirationAwards": visible_awards(room, sheets, player.player_key, is_dm(player)),
+        "pendingSaveChoices": [
+            room.pending_save.public()
+        ] if room.pending_save and can_control_sheet_roll(player, room.pending_save.request.sheet) else [],
         "pendingInspiration": [
             room.pending_inspiration.public()
         ] if room.pending_inspiration and can_control_sheet_roll(player, room.pending_inspiration.sheet) else [],
@@ -1982,6 +2033,15 @@ def visible_resolution_prompts(room: Room, player: Player) -> list[ResolutionInt
     if is_dm(player):
         return list(room.pending_resolution_prompts.values())
     return [prompt for prompt in room.pending_resolution_prompts.values() if prompt.ownerPlayerKey == player.player_key]
+
+
+def private_result(room: Room, result: dict[str, Any]) -> bool:
+    """Apply the same audience rules to a resumed HTTP response as its broadcast."""
+    if "logEntry" not in result:
+        return False
+    entry_id = result["logEntry"]["id"]
+    entry = next((item for item in reversed(room.roll_history) if item.id == entry_id), None)
+    return entry is None or not public_roll(room, entry)
 
 
 def visible_roll_history(room: Room, player: Player, visible_token_ids: set[str] | None = None) -> list[RollLogEntry]:
@@ -2451,7 +2511,7 @@ def save_room_to_disk(room: Room) -> None:
 
 
 def checkpoint_ready(room: Room) -> bool:
-    return not (room.inspiration_awards or room.pending_inspiration or room.pending_effect_executions or room.pending_resolution_prompts or room.pending_rest
+    return not (room.pending_save or room.inspiration_awards or room.pending_inspiration or room.pending_effect_executions or room.pending_resolution_prompts or room.pending_rest
                 or room.encounter and room.encounter.status == EncounterStatus.TRANSITIONING)
 
 

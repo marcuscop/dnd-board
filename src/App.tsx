@@ -6,6 +6,7 @@ import { useRoomConnection } from "./hooks/useRoomConnection";
 import { useSheetActions } from "./hooks/useSheetActions";
 import { getDefaultWebSocketUrl, getInitialRoute } from "./routing";
 import { InspirationAwardPanel, InspirationPanel } from "./sheet/InspirationPanel";
+import { SaveChoicePanel } from "./sheet/SaveChoicePanel";
 import { SheetView } from "./sheet/SheetView";
 
 const INITIAL_ROUTE = getInitialRoute();
@@ -31,6 +32,7 @@ export function App() {
     setRolls: room.setRolls,
     setResolutionPrompts: room.setResolutionPrompts,
     setRestPrompts: room.setRestPrompts,
+    setPendingSaveChoices: room.setPendingSaveChoices,
     setPendingInspiration: room.setPendingInspiration,
     setInspirationAwards: room.setInspirationAwards,
     setPreparedProactiveResources: room.setPreparedProactiveResources,
@@ -94,6 +96,7 @@ export function App() {
         roomId={INITIAL_ROUTE.roomId}
         resolutionPrompts={room.resolutionPrompts}
         restPrompts={room.restPrompts}
+        pendingSaveChoices={room.pendingSaveChoices}
         pendingInspiration={room.pendingInspiration}
         inspirationAwards={room.inspirationAwards}
         preparedProactiveResources={room.preparedProactiveResources}
@@ -112,6 +115,10 @@ export function App() {
       roomId={INITIAL_ROUTE.roomId}
       {...boardInteractions}
       inspiration={<>
+        {room.pendingSaveChoices.map((choice) => (
+          <SaveChoicePanel key={choice.id} choice={choice} roomId={INITIAL_ROUTE.roomId}
+            playerKey={room.playerKey} reload={room.loadSheets} />
+        ))}
         {room.inspirationAwards.map((award) => (
           <InspirationAwardPanel key={award.id} award={award} roomId={INITIAL_ROUTE.roomId}
             playerKey={room.playerKey} reload={room.loadSheets} />
