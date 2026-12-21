@@ -112,10 +112,12 @@ class ResourceRecoveryTrigger(Enum):
 
 
 class RestGrantRecipient(Enum):
+    SELF = "Self"
     ALLY = "Ally"
 
 
 class RestGrantCount(Enum):
+    ONE = "One"
     PROFICIENCY_BONUS = "Proficiency Bonus"
 
 
@@ -131,6 +133,8 @@ class RestResourceGrant:
     recipient: RestGrantRecipient
     maximumTargets: RestGrantCount
     requirements: tuple[ToolProficiencyRequirement, ...] = ()
+    requiresHearing: bool = False
+    instructions: str | None = None
 
 
 def rest_grant_requirements_met(grant: RestResourceGrant, proficiencies: Sequence[str]) -> bool:
@@ -172,6 +176,7 @@ class ResourceDefinition:
     label: str
     recoveries: tuple[ResourceRecovery, ...] = ()
     proactiveReroll: ProactiveRerollPolicy | None = None
+    transferableOverflow: bool = False
 
 
 @dataclass(frozen=True)
@@ -239,6 +244,7 @@ RESOURCE_DEFINITIONS: Mapping[ResourceId, ResourceDefinition] = {
     ResourceId.HEROIC_INSPIRATION: ResourceDefinition(
         ResourceKey(ResourceId.HEROIC_INSPIRATION, ResourceKind.INSPIRATION),
         ResourceId.HEROIC_INSPIRATION.value,
+        transferableOverflow=True,
     ),
     **{
         resource: ResourceDefinition(

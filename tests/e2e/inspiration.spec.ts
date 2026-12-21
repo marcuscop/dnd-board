@@ -76,3 +76,30 @@ test("the DM receives initiative totals after Marina keeps her die on the board"
   await expect(initiative).toHaveValue(String(bonus + die));
   await expect(setup.getByRole("alert")).toHaveCount(0);
 });
+
+test("an inspired player can decline or pass a duplicate DM award from the overview", async ({ page, context }, info) => {
+  const room = `/extra-inspiration-${info.repeatEachIndex}-${info.retry}`;
+  await page.goto(`${room}/player=dm/sheet`);
+  await page.getByRole("button", { name: "Open Marina" }).click();
+  const resource = page.getByRole("group", { name: "Heroic Inspiration" });
+  const grant = resource.getByRole("button", { name: "Award Inspiration" });
+  await grant.click();
+  await expect(resource).toContainText("1/1");
+
+  const owner = await context.newPage();
+  await owner.goto(`${room}/player=Marina/sheet`);
+  await expect(owner.getByRole("button", { name: "Open Marina" })).toBeVisible();
+  const panel = owner.getByRole("region", { name: "Extra Inspiration for Marina" });
+  await grant.click();
+  await panel.getByRole("button", { name: "Let it expire" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(grant).toBeEnabled();
+  await grant.click();
+  await panel.getByRole("button", { name: "Give to Edward" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(grant).toBeEnabled();
+  await expect(resource).toContainText("1/1");
+  await page.getByRole("button", { name: "Back to sheets" }).click();
+  await page.getByRole("button", { name: "Open Edward" }).click();
+  await expect(resource).toContainText("1/1");
+});

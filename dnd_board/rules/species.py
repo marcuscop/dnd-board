@@ -4,6 +4,9 @@ from dataclasses import dataclass
 from enum import Enum
 
 from dnd_board.character_sheet import DamageType, SheetFeature, TimeEconomy, enum_key, enum_label
+from dnd_board.rules.shared.resources import (
+    ResourceId, ResourceRecoveryTrigger, RestGrantCount, RestGrantRecipient, RestResourceGrant,
+)
 
 
 class SpeciesType(Enum):
@@ -81,6 +84,7 @@ class SpeciesTraitDefinition:
     traitType: SpeciesTraitType
     description: str
     activation: TimeEconomy = TimeEconomy.PASSIVE
+    restGrants: tuple[RestResourceGrant, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -198,7 +202,13 @@ COMMON_SPECIES_DEFINITIONS: dict[SpeciesType, SpeciesDefinition] = {
         SpeciesType.HUMAN,
         SpeciesSource.COMMON,
         traits=(
-            SpeciesTraitDefinition(SpeciesTraitType.RESOURCEFUL, "You gain Heroic Inspiration whenever you finish a Long Rest."),
+            SpeciesTraitDefinition(
+                SpeciesTraitType.RESOURCEFUL, "You gain Heroic Inspiration whenever you finish a Long Rest.",
+                restGrants=(RestResourceGrant(
+                    ResourceId.HEROIC_INSPIRATION, (ResourceRecoveryTrigger.LONG_REST,),
+                    RestGrantRecipient.SELF, RestGrantCount.ONE,
+                ),),
+            ),
             SpeciesTraitDefinition(SpeciesTraitType.SKILLFUL, "You gain proficiency in one skill of your choice."),
             SpeciesTraitDefinition(SpeciesTraitType.VERSATILE, "You gain an Origin feat of your choice."),
         ),

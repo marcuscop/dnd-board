@@ -68,3 +68,33 @@ def single_die(sheet: CharacterSheet, label: str, sides: int, value: int, modifi
         dice=[value], diceType=DiceType(sides), die=f"d{sides}", modifier=modifier, modifierBreakdown=[],
         total=value + modifier, createdAt=time_ns(),
     )
+
+
+def award_targets(room: Room, sheets: list[CharacterSheet]) -> list[CharacterSheet]:
+    from dnd_board.character_sheet import TokenKind
+
+    return [sheet for sheet in sheets if sheet.kind == TokenKind.CHARACTER and not available(room, sheet)
+            and any(r.resource == ResourceId.HEROIC_INSPIRATION for r in sheet.resources)]
+
+
+def give_inspiration(room: Room, sheet: CharacterSheet) -> None:
+    tracker = next(r for r in sheet.resources if r.resource == ResourceId.HEROIC_INSPIRATION)
+    room.resource_uses.setdefault(sheet.tokenId, {})[tracker.id] = 1
+
+
+def queue_excess(room: Room, sheet: CharacterSheet, sheets: list[CharacterSheet]) -> str:
+    if not award_targets(room, sheets):
+        return f"{sheet.name} already has Heroic Inspiration. No eligible party member remains."
+    room.inspiration_awards[uuid4().hex] = sheet.id
+    return f"{sheet.name} received excess Heroic Inspiration"
+
+
+def visible_awards(room: Room, sheets: list[CharacterSheet], player_key: str, dm: bool) -> list[dict]:
+    if not room.inspiration_awards:
+        return []
+    targets = [dict(sheetId=s.id, name=s.name) for s in award_targets(room, sheets)]
+    return [
+        dict(id=key, sheetId=sheet.id, name=sheet.name, targets=targets)
+        for key, owner in room.inspiration_awards.items()
+        for sheet in sheets if sheet.id == owner and (dm or sheet.owner == player_key)
+    ]

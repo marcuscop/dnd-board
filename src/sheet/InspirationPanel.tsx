@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { postJson } from "../api/client";
-import type { InspirationChoice } from "../types";
+import type { InspirationAward, InspirationChoice } from "../types";
 
 export function InspirationPanel({ choice, name, roomId, playerKey, reload }: {
   choice: InspirationChoice;
@@ -40,6 +40,60 @@ export function InspirationPanel({ choice, name, roomId, playerKey, reload }: {
         ))}
       </div>
       {failed && <small role="alert">Couldn’t resolve this roll. Check the current choice and try again.</small>}
+    </section>
+  );
+}
+
+type AwardContext = {
+  roomId: string;
+  playerKey: string;
+  reload: () => Promise<void>;
+};
+
+function useAwardRequest({ roomId, playerKey, reload }: AwardContext, path: string) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const submit = async (body?: { targetSheetId: string | null }) => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await postJson(`/api/rooms/${encodeURIComponent(roomId)}/${path}`, { playerKey }, body);
+    } catch {
+      setFailed(true);
+    } finally {
+      await reload();
+      setBusy(false);
+    }
+  };
+  return { busy, failed, submit };
+}
+
+export function AwardInspiration(props: AwardContext & { sheetId: string; disabled: boolean }) {
+  const { busy, failed, submit } = useAwardRequest(props, `sheet/${encodeURIComponent(props.sheetId)}/inspiration-award`);
+  return (
+    <>
+      <button type="button" disabled={props.disabled || busy} onClick={() => submit()}>Award Inspiration</button>
+      {failed && <small role="alert">Couldn’t award Inspiration. Check the current sheet.</small>}
+    </>
+  );
+}
+
+export function InspirationAwardPanel(props: AwardContext & { award: InspirationAward }) {
+  const { award } = props;
+  const { busy, failed, submit } = useAwardRequest(props, `inspiration-awards/${encodeURIComponent(award.id)}`);
+  return (
+    <section className="sheet-panel resolution-prompt-panel" aria-label={`Extra Inspiration for ${award.name}`}>
+      <h2>{award.name} already has Heroic Inspiration</h2>
+      <small>Pass the extra award to one party member or let it expire. {award.name} keeps their Inspiration.</small>
+      <div className="resolution-prompt-actions inspiration-actions">
+        {award.targets.map(({ sheetId, name }) => (
+          <button key={sheetId} type="button" disabled={busy} onClick={() => submit({ targetSheetId: sheetId })}>
+            Give to {name}
+          </button>
+        ))}
+        <button type="button" disabled={busy} onClick={() => submit({ targetSheetId: null })}>Let it expire</button>
+      </div>
+      {failed && <small role="alert">Couldn’t resolve this award. Check the available choices.</small>}
     </section>
   );
 }

@@ -32,6 +32,7 @@ export function App() {
     setResolutionPrompts: room.setResolutionPrompts,
     setRestPrompts: room.setRestPrompts,
     setPendingInspiration: room.setPendingInspiration,
+    setInspirationAwards: room.setInspirationAwards,
     setPreparedProactiveResources: room.setPreparedProactiveResources,
     setRollHistory: room.setRollHistory,
     setSheetStatus: room.setSheetStatus
@@ -94,6 +95,7 @@ export function App() {
         resolutionPrompts={room.resolutionPrompts}
         restPrompts={room.restPrompts}
         pendingInspiration={room.pendingInspiration}
+        inspirationAwards={room.inspirationAwards}
         preparedProactiveResources={room.preparedProactiveResources}
         rollHistory={room.rollHistory}
         rolls={room.rolls}

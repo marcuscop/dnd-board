@@ -180,6 +180,7 @@ from dnd_board.rules.shared.effects import (
     EffectNodeId,
     OngoingEffectId,
 )
+from dnd_board.application.inspiration import award_targets, give_inspiration, queue_excess, visible_awards
 from dnd_board.application.inspiration import available, finish_inspiration, offer_inspiration, single_die
 from dnd_board.rules.shared.resources import (
     RESOURCE_DEFINITIONS,
@@ -228,6 +229,12 @@ async def guard_pending_roll(connection: HTTPConnection):
         room = rooms.get(room_id)
         if room and room.pending_inspiration and connection.scope["endpoint"] != respond_to_inspiration:
             raise HTTPException(409, "Finish the Heroic Inspiration decision first")
+        if room and room.inspiration_awards and connection.scope["endpoint"] != respond_to_award:
+            raise HTTPException(409, "Finish passing on Heroic Inspiration first")
+        if room and room.pending_rest and connection.scope["endpoint"] not in (
+            respond_to_rest_grant_prompt, respond_to_inspiration,
+        ):
+            raise HTTPException(409, "Finish the rest before changing the party")
         previous = room.pending_inspiration if room else None
         yield
         room = rooms.get(room_id)
@@ -952,8 +959,9 @@ async def rest_room_sheets(
         raise HTTPException(status_code=400, detail=str(error)) from error
 
     pending_rest = prepare_rest(sheets, rest_type, player.player_key, spends_by_sheet)
+    # Keep intermediate recovery logs out of the save until all grants are settled.
+    room.pending_rest = pending_rest
     if pending_rest.prompts:
-        room.pending_rest = pending_rest
         await broadcast_rest_prompts(room)
         return sheet_state_message(room, player)
 
@@ -1055,6 +1063,8 @@ async def complete_room_rest(
     for prompt, summary in apply_rest_grants(room, pending_rest, sheets):
         source = next((sheet for sheet in sheets if sheet.id == prompt.sourceSheetId), None)
         if source is not None:
+            if summary is None:
+                summary = queue_excess(room, source, sheets)
             await log_action_note(room, source, player, prompt.label, summary, DiceType.D20, [], action_operations())
     if room.pending_rest is pending_rest:
         room.pending_rest = None
@@ -1441,6 +1451,65 @@ async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/inspiration-award")
+async def award_inspiration(room_id: str, sheet_id: str, playerKey: str) -> dict[str, Any]:
+    room = get_or_create_room(sanitize_room_id(room_id))
+    player = Player(id="http-award", name="DM", player_key=normalize_player_key(playerKey, room.id),
+                    websocket=None, room_id=room.id)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can award Heroic Inspiration")
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the current decision first")
+    sheets = all_room_sheets(room)
+    sheet = next((s for s in sheets if s.id == sheet_id and s.kind == TokenKind.CHARACTER), None)
+    if sheet is None:
+        raise HTTPException(404, "Party member not found")
+    if available(room, sheet):
+        summary = queue_excess(room, sheet, sheets)
+    else:
+        give_inspiration(room, sheet)
+        summary = f"DM awarded Heroic Inspiration to {sheet.name}"
+    record_event(room, player, sheet.id, "resource", summary)
+    save_room_to_disk(room)
+    await broadcast_sheet_state(room)
+    return sheet_state_message(room, player)
+
+
+class InspirationAwardResponse(BaseModel):
+    targetSheetId: str | None
+
+
+@app.post("/api/rooms/{room_id}/inspiration-awards/{decision_id}")
+async def respond_to_award(
+    room_id: str, decision_id: str, playerKey: str, response: InspirationAwardResponse,
+) -> dict[str, Any]:
+    room = get_or_create_room(sanitize_room_id(room_id))
+    player = Player(id="http-award", name="Inspiration", player_key=normalize_player_key(playerKey, room.id),
+                    websocket=None, room_id=room.id)
+    sheets = all_room_sheets(room)
+    owner = room.inspiration_awards.get(decision_id)
+    source = next((s for s in sheets if s.id == owner), None)
+    if source is None:
+        raise HTTPException(404, "Award expired")
+    if not can_control_sheet_roll(player, source):
+        raise HTTPException(403, "Only the recipient or DM can pass on an award")
+    summary = f"{source.name} declined to pass on excess Heroic Inspiration"
+    if response.targetSheetId is not None:
+        eligible = award_targets(room, sheets)
+        target = next((s for s in eligible if s.id == response.targetSheetId), None)
+        if target is None:
+            raise HTTPException(409, "Choose a party member without Heroic Inspiration")
+        give_inspiration(room, target)
+        summary = f"{source.name} passed excess Heroic Inspiration to {target.name}"
+        if len(eligible) == 1:
+            room.inspiration_awards.clear()
+    room.inspiration_awards.pop(decision_id, None)
+    record_event(room, player, source.id, "resource", summary)
+    save_room_to_disk(room)
+    await broadcast_sheet_state(room)
+    return sheet_state_message(room, player)
+
+
 @app.post("/api/rooms/{room_id}/inspiration/{decision_id}")
 async def respond_to_inspiration(
     room_id: str, decision_id: str, playerKey: str, dieIndex: list[int] | None = Query(None),
@@ -1607,7 +1676,7 @@ async def handle_message(player: Player, message: dict[str, Any]) -> None:
         await load_asset_token(room, player, str(message.get("assetKind", "")), str(message.get("assetId", "")))
         return
 
-    if room.pending_inspiration and message_type in {"delete_token", "clear_scene"}:
+    if (room.pending_inspiration or room.inspiration_awards or room.pending_rest) and message_type in {"delete_token", "clear_scene"}:
         return
 
     if message_type == "delete_token":
@@ -1870,6 +1939,7 @@ def sheet_state_message(room: Room, player: Player) -> dict[str, Any]:
         "roomId": room.id,
         "playerKey": player.player_key,
         "sheets": [project_sheet(sheet) for sheet in sheets],
+        "inspirationAwards": visible_awards(room, sheets, player.player_key, is_dm(player)),
         "pendingInspiration": [
             room.pending_inspiration.public()
         ] if room.pending_inspiration and can_control_sheet_roll(player, room.pending_inspiration.sheet) else [],
@@ -2372,7 +2442,7 @@ def save_room_to_disk(room: Room) -> None:
 
 
 def checkpoint_ready(room: Room) -> bool:
-    return not (room.pending_inspiration or room.pending_effect_executions or room.pending_resolution_prompts or room.pending_rest
+    return not (room.inspiration_awards or room.pending_inspiration or room.pending_effect_executions or room.pending_resolution_prompts or room.pending_rest
                 or room.encounter and room.encounter.status == EncounterStatus.TRANSITIONING)
 
 

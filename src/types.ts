@@ -596,6 +596,13 @@ export type ProgressionChoice = {
   sourceLevel?: number | null;
 };
 
+export type InspirationAward = {
+  id: string;
+  sheetId: string;
+  name: string;
+  targets: { sheetId: string; name: string }[];
+};
+
 export type InspirationChoice = {
   id: string;
   sheetId: string;
@@ -604,6 +611,7 @@ export type InspirationChoice = {
 };
 
 export type RestGrantPrompt = {
+  instructions?: string | null;
   id: string;
   sourceSheetId: string;
   sourceName: string;
@@ -1156,7 +1164,7 @@ export type ServerMessage =
   | { type: "resolution_prompt_resolved"; promptId: string }
   | { type: "rest_prompts_updated"; prompts: RestGrantPrompt[] }
   | { type: "proactive_resource_prepared"; sheetId: string; resource: ResourceId | null }
-  | { type: "sheet_state"; sheets: CharacterSheet[]; pendingRolls: RollPayload[]; pendingResolutionPrompts: ResolutionInterceptorPrompt[]; pendingRestPrompts: RestGrantPrompt[]; pendingInspiration: InspirationChoice[]; preparedProactiveResources: Record<string, ResourceId>; rollHistory: RollLogEntry[] }
+  | { type: "sheet_state"; sheets: CharacterSheet[]; pendingRolls: RollPayload[]; pendingResolutionPrompts: ResolutionInterceptorPrompt[]; pendingRestPrompts: RestGrantPrompt[]; pendingInspiration: InspirationChoice[]; inspirationAwards: InspirationAward[]; preparedProactiveResources: Record<string, ResourceId>; rollHistory: RollLogEntry[] }
   | { type: "roll_blocked"; logEntry: RollLogEntry }
   | { type: "roll_logged"; logEntry: RollLogEntry }
   | { type: "token_lock_denied"; tokenId: string; lockedBy?: string }

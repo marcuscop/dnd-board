@@ -1656,6 +1656,8 @@ GENERAL_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
             RestGrantRecipient.ALLY,
             RestGrantCount.PROFICIENCY_BONUS,
             requirements=(ToolProficiencyRequirement(MUSICAL_INSTRUMENT_OPTIONS),),
+            requiresHearing=True,
+            instructions="Play an instrument you’re proficient with. Choose only allies who can hear your performance.",
         ),),
     ),
     GeneralFeatType.OBSERVANT: general_feat(

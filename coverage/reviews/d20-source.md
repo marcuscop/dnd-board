@@ -31,3 +31,9 @@ The independent review agent rechecked tool training, single PB, Expertise, canc
 ### Heroic Inspiration · 2026-12-20
 
 Independent review checked SRD 5.2.1 pp. 8 and 183 for timing, mandatory replacement and choice of either d20. The implementation now offers a choice after rolling, including successful rolls. Review identified a defensive Lucky ownership error. Follow-up regression tests check that the attacker alone can spend their use, that only newly eligible dice are offered after targeting changes, and that replacement dice retain applicable modifiers and minimums. These fixes still need independent sign-off. Other feature-specific dice, overflow awards and Human recovery remain open.
+
+### Award review · 2026-12-20
+
+The grant_source reviewer independently inventoried DM discretion, the single-use cap, optional transfer of excess to an eligible PC and Human Resourceful on Long Rest completion. See SRD 5.2.1 pp. 8, 86, 183. The independent review_grants reviewer reproduced a stale hearing check during an open rest. The server now serializes changes during rest decisions. The reviewer verified the fix and ran 22 tests covering grants, eligibility, checkpoints and history.
+
+Musician is outside the SRD. Its existing rest workflow now supports excess awards and identifies the table's performance and hearing checks. Full PHB review belongs with the feat. The Champion's optional Heroic Warrior grant at level 10 (p. 49) belongs with class features and is tracked separately.

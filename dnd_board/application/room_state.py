@@ -192,6 +192,7 @@ class RestGrantPrompt:
     resource: ResourceId
     maximumTargets: int
     targets: tuple[RestGrantTarget, ...]
+    instructions: str | None = None
 
 
 @dataclass
@@ -225,6 +226,7 @@ class Room(CampaignRuntime):
     scheduled_effects: dict[str, list[ActiveScheduledEffect]]
     pending_effect_executions: dict[int, PendingCharacterResolution]
     pending_rest: PendingRest | None = None
+    inspiration_awards: dict[str, str] = field(default_factory=dict)
     pending_inspiration: PendingInspiration | None = None
     prepared_proactive_resources: dict[str, ResourceId] = field(default_factory=dict)
     party: PartyManifest | None = None

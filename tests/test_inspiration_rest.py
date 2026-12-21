@@ -113,3 +113,124 @@ def test_spend_on_first_group_prevents_second_offer_and_caps_healing(party):
     assert room.resource_uses["player-1"][INSPIRATION] == 0
     assert any(entry.roll.dice == [7] and "2 HP restored" in entry.roll.label for entry in room.roll_history)
     assert any(entry.roll.dice == [2] and "0 HP restored" in entry.roll.label for entry in room.roll_history)
+
+
+def test_resourceful_awards_only_on_completed_long_rest_and_persists(party):
+    client, room = party
+    room.party.members[0].sheet.race = "Human"
+    room.party.members[1].sheet.race = "Elf"
+    for uses in room.resource_uses.values():
+        uses[INSPIRATION] = 0
+    assert client.post(REST).status_code == 200
+    assert room.resource_uses["player-1"][INSPIRATION] == 0
+    assert client.post(f"{BASE}/sheet/rest?playerKey=dm&rest=long").status_code == 200
+    assert room.resource_uses["player-1"][INSPIRATION] == 1
+    assert room.resource_uses["player-2"][INSPIRATION] == 0
+    assert sum("Resourceful" in entry.roll.sourceLabel for entry in room.roll_history) == 1
+    server.rooms.clear()
+    restored = server.get_or_create_room("inspired-rest")
+    assert restored.resource_uses["player-1"][INSPIRATION] == 1
+    restored.resource_uses["player-1"][INSPIRATION] = 0
+    server.save_room_to_disk(restored)
+    server.rooms.clear()
+    assert server.get_or_create_room("inspired-rest").resource_uses["player-1"][INSPIRATION] == 0
+
+
+def test_resourceful_skips_characters_unable_to_start_long_rest(party):
+    client, room = party
+    room.party.members[0].sheet.race = "Human"
+    room.hit_points["player-1"] = 0
+    room.resource_uses["player-1"][INSPIRATION] = 0
+    assert client.post(f"{BASE}/sheet/rest?playerKey=dm&rest=long").status_code == 200
+    assert room.resource_uses["player-1"][INSPIRATION] == 0
+
+
+def test_musician_award_refills_inspiration_spent_during_hit_die_roll(party):
+    client, room = party
+    musician = room.party.members[0].sheet
+    musician.feats = [general_feat_feature("musician")]
+    musician.proficiencies = [ToolType.LUTE.value]
+    response = client.post(REST, json=[{"sheetId": "player-2", "resourceId": "hitDieD10", "count": 1}])
+    grant, = response.json()["pendingRestPrompts"]
+    assert "hear" in grant["instructions"]
+    response = client.post(f"{BASE}/sheet/rest/prompts/{grant['id']}/respond?playerKey=dm",
+                           json={"targetSheetIds": ["player-2"]})
+    choice, = response.json()["pendingInspiration"]
+    assert client.post(f"{BASE}/inspiration/{choice['id']}?playerKey=dm&dieIndex=0").status_code == 200
+    assert room.resource_uses["player-2"][INSPIRATION] == 1
+    assert any("grants Heroic Inspiration" in entry.roll.label for entry in room.roll_history)
+
+
+def test_musician_excludes_deafened_allies(party):
+    from dnd_board.character_sheet import ConditionType
+
+    client, room = party
+    musician = room.party.members[0].sheet
+    musician.feats = [general_feat_feature("musician")]
+    musician.proficiencies = [ToolType.LUTE.value]
+    room.condition_overrides["player-2"] = [ConditionType.DEAFENED]
+    response = client.post(REST)
+    prompt, = response.json()["pendingRestPrompts"]
+    assert "player-2" not in {ally["sheetId"] for ally in prompt["targets"]}
+    path = f"{BASE}/sheet/rest/prompts/{prompt['id']}/respond?playerKey=dm"
+    assert client.post(path, json={"targetSheetIds": ["player-2"]}).status_code == 409
+    assert client.post(path, json={"targetSheetIds": []}).status_code == 200
+
+
+@pytest.mark.parametrize("initial", [0, 1])
+def test_resourceful_and_musician_duplicate_awards_belong_to_recipient(party, initial):
+    from dnd_board.application.rest_service import apply_rest_grants, choose_rest_grant, prepare_rest
+    from dnd_board.character_sheet import RestType
+
+    _, room = party
+    musician = room.party.members[0].sheet
+    musician.feats = [general_feat_feature("musician")]
+    musician.proficiencies = [ToolType.LUTE.value]
+    room.party.members[1].sheet.race = "Human"
+    room.resource_uses["player-2"][INSPIRATION] = initial
+    sheets = server.visible_sheets(room, server.Player("test-dm", "DM", "dm", None, room.id))[:2]
+    pending = prepare_rest(sheets, RestType.LONG_REST, "dm", {})
+    prompt_id, = pending.prompts
+    choose_rest_grant(pending, prompt_id, ["player-2"])
+    awards = apply_rest_grants(room, pending, sheets)
+    assert len(awards) == 2
+    assert room.resource_uses["player-2"][INSPIRATION] == 1
+    overflow = [prompt for prompt, summary in awards if summary is None]
+    assert len(overflow) == 1 + initial
+    assert all(p.sourceSheetId == p.ownerPlayerKey == "player-2" for p in overflow)
+
+
+def test_rest_overflow_defers_checkpoint_until_owner_responds(party):
+    client, room = party
+    room.party.members[0].sheet.race = "Human"
+    room.party.members[1].sheet.race = "Elf"
+    room.resource_uses["player-2"][INSPIRATION] = 0
+    server.save_room_to_disk(room)
+    path = server.save_path(room.id)
+    original = path.read_bytes()
+    response = client.post(f"{BASE}/sheet/rest?playerKey=dm&rest=long")
+    prompt, = response.json()["inspirationAwards"]
+    assert prompt["sheetId"] == "player-1"
+    assert path.read_bytes() == original
+    assert client.get(f"{BASE}/sheet?playerKey=player-2").json()["inspirationAwards"] == []
+    result = client.post(f"{BASE}/inspiration-awards/{prompt['id']}?playerKey=player-1",
+                         json={"targetSheetId": "player-2"})
+    assert result.status_code == 200
+    server.rooms.clear()
+    restored = server.get_or_create_room("inspired-rest")
+    assert restored.hit_points["player-1"] > 5
+    assert restored.resource_uses["player-2"][INSPIRATION] == 1
+    assert sum("received excess" in event.summary for event in restored.events) == 1
+
+
+def test_musician_targets_cannot_change_during_offer(party):
+    client, room = party
+    musician = room.party.members[0].sheet
+    musician.feats = [general_feat_feature("musician")]
+    musician.proficiencies = [ToolType.LUTE.value]
+    prompt, = client.post(REST).json()["pendingRestPrompts"]
+    change = f"{BASE}/sheet/player-2/conditions/deafened?playerKey=player-2&active=true"
+    assert client.post(change).status_code == 409
+    path = f"{BASE}/sheet/rest/prompts/{prompt['id']}/respond?playerKey=dm"
+    assert client.post(path, json={"targetSheetIds": []}).status_code == 200
+    assert client.post(change).status_code == 200

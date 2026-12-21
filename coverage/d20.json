@@ -1,5 +1,5 @@
 {
-  "reference": "SRD 5.2.1 · pp. 5–9, 93, 182, 186 · D20 tests, proficiency, tools and Passive Perception",
+  "reference": "SRD 5.2.1 · pp. 5–9, 49, 86, 89–90, 93–94, 182–183, 186, 190 · D20 tests, proficiency, tools and Passive Perception",
   "audited": false,
   "requirements": [
     {
@@ -133,17 +133,16 @@
       "notes": "Post-roll choice implemented for sheet and nested rolls. Review feature-specific dice outside the standard roll flow before signing off any-die coverage."
     },
     {
-      "rule": "Award Heroic Inspiration from the GM or another rule and retain at most one",
+      "rule": "Let the DM award Heroic Inspiration and limit each PC to one use",
       "mode": "automated",
-      "status": "Partial",
-      "test": "tests/test_server.py::test_musician_rest_prompt_grants_shared_heroic_inspiration",
-      "notes": "DM grant and Musician rest prompt covered. Verify Human daily recovery and duplicate grant handling separately."
+      "status": "Complete",
+      "test": "tests/test_inspiration_awards.py::test_decline_and_no_eligible_recipient_keep_original_use"
     },
     {
       "rule": "Pass an excess Heroic Inspiration award to a party member without it",
-      "mode": "unsupported",
-      "status": "Missing",
-      "notes": "No overflow transfer prompt."
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_awards.py::test_excess_goes_only_to_eligible_party_member_once"
     },
     {
       "rule": "Use the proficiency bonus table for character levels 1–20",
@@ -378,6 +377,36 @@
       "mode": "automated",
       "status": "Complete",
       "test": "tests/test_elemental_adept.py::test_elemental_adept_adjusts_spell_dice_and_ignores_resistance_but_not_immunity"
+    },
+    {
+      "rule": "Give Humans Heroic Inspiration upon completing a Long Rest",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_rest.py::test_resourceful_awards_only_on_completed_long_rest_and_persists"
+    },
+    {
+      "rule": "Resolve excess rest awards before saving the rest",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_rest.py::test_rest_overflow_defers_checkpoint_until_owner_responds"
+    },
+    {
+      "rule": "Allow a rest award after Inspiration is spent on a Hit Die",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_rest.py::test_musician_award_refills_inspiration_spent_during_hit_die_roll"
+    },
+    {
+      "rule": "Keep duplicate rest awards with their recipient",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_rest.py::test_resourceful_and_musician_duplicate_awards_belong_to_recipient"
+    },
+    {
+      "rule": "Offer a level 10 Champion without Inspiration a grant at the start of their turn in combat",
+      "mode": "unsupported",
+      "status": "Blocked",
+      "notes": "SRD p. 49 · Heroic Warrior requires Champion subclass progression and turn-start choices."
     }
   ]
 }

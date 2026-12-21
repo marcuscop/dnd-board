@@ -11,6 +11,7 @@ import type {
   EncounterState,
   FogState,
   InspirationChoice,
+  InspirationAward,
   PlayerSummary,
   ResolutionInterceptorPrompt,
   RestGrantPrompt,
@@ -56,6 +57,7 @@ export function useRoomConnection({
   const [rolls, setRolls] = useState<RollPayload[]>([]);
   const [resolutionPrompts, setResolutionPrompts] = useState<ResolutionInterceptorPrompt[]>([]);
   const [pendingInspiration, setPendingInspiration] = useState<InspirationChoice[]>([]);
+  const [inspirationAwards, setInspirationAwards] = useState<InspirationAward[]>([]);
   const [restPrompts, setRestPrompts] = useState<RestGrantPrompt[]>([]);
   const [preparedProactiveResources, setPreparedProactiveResources] = useState<Record<string, ResourceId>>({});
   const [rollHistory, setRollHistory] = useState<RollLogEntry[]>([]);
@@ -158,6 +160,7 @@ export function useRoomConnection({
           setResolutionPrompts(message.pendingResolutionPrompts);
           setRestPrompts(message.pendingRestPrompts);
           setPendingInspiration(message.pendingInspiration ?? []);
+          setInspirationAwards(message.inspirationAwards ?? []);
           setPreparedProactiveResources(message.preparedProactiveResources ?? {});
           setRollHistory(message.rollHistory);
           return;
@@ -191,6 +194,7 @@ export function useRoomConnection({
       setResolutionPrompts(body.pendingResolutionPrompts);
       setRestPrompts(body.pendingRestPrompts ?? []);
       setPendingInspiration(body.pendingInspiration ?? []);
+      setInspirationAwards(body.inspirationAwards ?? []);
       setPreparedProactiveResources(body.preparedProactiveResources ?? {});
       setRollHistory(body.rollHistory);
       setExpandedSheetId((current) => current && body.sheets.some((sheet) => sheet.id === current) ? current : null);
@@ -249,6 +253,7 @@ export function useRoomConnection({
     resolutionPrompts,
     restPrompts,
     pendingInspiration,
+    inspirationAwards,
     preparedProactiveResources,
     rollHistory,
     rolls,
@@ -259,6 +264,7 @@ export function useRoomConnection({
     setResolutionPrompts,
     setRestPrompts,
     setPendingInspiration,
+    setInspirationAwards,
     setPreparedProactiveResources,
     setRollHistory,
     setRolls,
@@ -277,6 +283,7 @@ export type SheetStateResponse = {
   pendingResolutionPrompts: ResolutionInterceptorPrompt[];
   pendingRestPrompts?: RestGrantPrompt[];
   pendingInspiration?: InspirationChoice[];
+  inspirationAwards?: InspirationAward[];
   preparedProactiveResources?: Record<string, ResourceId>;
   rollHistory: RollLogEntry[];
 };

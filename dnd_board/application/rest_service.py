@@ -1,12 +1,23 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from uuid import uuid4
 
 from dnd_board.application.room_state import PendingRest, RestGrantPrompt, RestGrantTarget, Room
-from dnd_board.character_sheet import CharacterSheet, RestType, TokenKind, enum_key, enum_label
+from dnd_board.character_sheet import CharacterSheet, ConditionType, RestType, TokenKind, enum_key, enum_label, enum_value
 from dnd_board.rules.feats import GENERAL_FEATS, selected_general_feat_types
 from dnd_board.rules.rest import HitDieSpend
-from dnd_board.rules.shared.resources import ResourceId, ResourceRecoveryTrigger, RestGrantCount, RestGrantRecipient, rest_grant_requirements_met
+from dnd_board.rules.shared.resources import (
+    RESOURCE_DEFINITIONS, ResourceId, ResourceRecoveryTrigger, RestGrantCount, RestGrantRecipient,
+    rest_grant_requirements_met,
+)
+from dnd_board.rules.species import SpeciesType, species_definition
+
+
+def _trigger(rest_type: RestType) -> ResourceRecoveryTrigger:
+    if rest_type == RestType.SHORT_REST:
+        return ResourceRecoveryTrigger.SHORT_REST
+    return ResourceRecoveryTrigger.LONG_REST
 
 
 def prepare_rest(
@@ -15,11 +26,7 @@ def prepare_rest(
     initiator_player_key: str,
     hit_dice_by_sheet: dict[str, list[HitDieSpend]],
 ) -> PendingRest:
-    trigger = (
-        ResourceRecoveryTrigger.SHORT_REST
-        if rest_type == RestType.SHORT_REST
-        else ResourceRecoveryTrigger.LONG_REST
-    )
+    trigger = _trigger(rest_type)
     prompts: dict[str, RestGrantPrompt] = {}
     for source in sheets:
         if source.kind != TokenKind.CHARACTER or source.hp.current < 1:
@@ -37,6 +44,7 @@ def prepare_rest(
                     for sheet in sheets
                     if sheet.id != source.id
                     and sheet.kind == TokenKind.CHARACTER
+                    and (not grant.requiresHearing or ConditionType.DEAFENED not in sheet.conditions)
                     and resource_available(sheet, grant.resource)
                 )
                 if not targets:
@@ -50,6 +58,7 @@ def prepare_rest(
                     resource=grant.resource,
                     maximumTargets=min(source.proficiencyBonus, len(targets)),
                     targets=targets,
+                    instructions=grant.instructions,
                 )
                 prompts[prompt.id] = prompt
     return PendingRest(
@@ -64,7 +73,9 @@ def prepare_rest(
 
 def resource_available(sheet: CharacterSheet, resource_id: ResourceId) -> bool:
     resource = next((item for item in sheet.resources if item.resource == resource_id), None)
-    return resource is not None and resource.currentUses < resource.maxUses
+    return resource is not None and (
+        resource.currentUses < resource.maxUses or RESOURCE_DEFINITIONS[resource_id].transferableOverflow
+    )
 
 
 def visible_rest_prompts(rest: PendingRest | None, player_key: str, is_dm: bool) -> list[RestGrantPrompt]:
@@ -91,7 +102,7 @@ def choose_rest_grant(rest: PendingRest, prompt_id: str, target_ids: list[str]) 
         if other_id != prompt_id and rest.prompts[other_id].resource == prompt.resource
         for target in choice or ()
     }
-    if any(target in reserved for target in selected):
+    if not RESOURCE_DEFINITIONS[prompt.resource].transferableOverflow and any(target in reserved for target in selected):
         raise ValueError("An ally has already been chosen for this resource")
     rest.choices[prompt_id] = selected
 
@@ -100,18 +111,51 @@ def rest_ready_to_commit(rest: PendingRest) -> bool:
     return all(choice is not None for choice in rest.choices.values())
 
 
-def apply_rest_grants(room: Room, rest: PendingRest, sheets: list[CharacterSheet]) -> list[tuple[RestGrantPrompt, str]]:
-    by_id = {sheet.id: sheet for sheet in sheets}
-    summaries: list[tuple[RestGrantPrompt, str]] = []
-    for prompt_id, chosen in rest.choices.items():
-        prompt = rest.prompts[prompt_id]
-        for target_id in chosen or ():
-            target = by_id.get(target_id)
-            if target is None or not resource_available(target, prompt.resource):
+def _self_grants(source: CharacterSheet, rest_type: RestType):
+    species = enum_value(SpeciesType, source.race)
+    if species is None or source.kind != TokenKind.CHARACTER or source.hp.current < 1:
+        return
+    for trait in species_definition(species).traits:
+        for grant in trait.restGrants:
+            if _trigger(rest_type) not in grant.triggers or not rest_grant_requirements_met(grant, source.proficiencies):
                 continue
-            resource = next(item for item in target.resources if item.resource == prompt.resource)
-            room.resource_uses.setdefault(target.tokenId, {})[enum_key(prompt.resource)] = min(
-                resource.maxUses, resource.currentUses + 1,
+            if grant.recipient != RestGrantRecipient.SELF or grant.maximumTargets != RestGrantCount.ONE:
+                raise ValueError("Unsupported species rest grant")
+            yield RestGrantPrompt(
+                id=uuid4().hex, sourceSheetId=source.id, sourceName=source.name, ownerPlayerKey=source.owner,
+                label=f"{enum_label(trait.traitType)}: {grant.resource.value}",
+                resource=grant.resource, maximumTargets=1, targets=(RestGrantTarget(source.id, source.name),),
             )
-            summaries.append((prompt, f"{prompt.sourceName} grants {prompt.resource.value} to {target.name}"))
+
+
+def apply_rest_grants(
+    room: Room, rest: PendingRest, sheets: list[CharacterSheet],
+) -> list[tuple[RestGrantPrompt, str | None]]:
+    by_id = {sheet.id: sheet for sheet in sheets}
+    awards = [(prompt, sheet) for sheet in sheets for prompt in _self_grants(sheet, rest.restType)]
+    awards.extend(
+        (rest.prompts[prompt_id], by_id[target_id])
+        for prompt_id, chosen in rest.choices.items()
+        for target_id in chosen or () if target_id in by_id
+    )
+    summaries: list[tuple[RestGrantPrompt, str | None]] = []
+    for prompt, target in awards:
+        resource = next((item for item in target.resources if item.resource == prompt.resource), None)
+        if resource is None:
+            continue
+        # A Hit Die reroll or an earlier award can change the projected balance during this rest.
+        uses = room.resource_uses.setdefault(target.tokenId, {})
+        current = uses.get(resource.id, resource.currentUses)
+        if current >= resource.maxUses:
+            if RESOURCE_DEFINITIONS[prompt.resource].transferableOverflow:
+                recipient = replace(prompt, sourceSheetId=target.id, sourceName=target.name, ownerPlayerKey=target.owner)
+                summaries.append((recipient, None))
+            continue
+        uses[resource.id] = current + 1
+        summary = (
+            f"{target.name} gains {prompt.resource.value}"
+            if prompt.sourceSheetId == target.id
+            else f"{prompt.sourceName} grants {prompt.resource.value} to {target.name}"
+        )
+        summaries.append((prompt, summary))
     return summaries
