@@ -39,6 +39,22 @@ def validate(review):
             raise ValueError("Audit requires evidence for every requirement")
 
 
+def roadmap():
+    phases = []
+    for line in (ROOT / "docs/ROADMAP.md").read_text().splitlines():
+        if not re.match(r"^\| \d+ \|", line):
+            continue
+        number, name, status, previous, tasks, goal = line.strip("| ").split(" | ")
+        parents = [] if previous == "-" else [int(n) for n in previous.split(", ")]
+        if int(number) != len(phases) or any(n not in range(len(phases)) for n in parents):
+            raise ValueError(f"Invalid phase sequence or dependency at {number}")
+        if status not in {"Complete", "In progress", "Planned"}:
+            raise ValueError(status)
+        phases.append(dict(number=int(number), name=name, status=status, parents=parents,
+                           tasks=tasks.split(" / "), goal=goal))
+    return phases
+
+
 def rows():
     manifest = json.loads((DATA / "manifest.json").read_text())
     index = json.loads((DATA / "feat-index.json").read_text())
@@ -93,8 +109,14 @@ def rows():
     return sorted(result.values(), key=lambda row: (row["status"] != "In review", row["name"]))
 
 
+def dashboard_page():
+    template = (DATA / "index.html").read_text()
+    data = json.dumps({"rows": rows(), "phases": roadmap()}).replace("<", r"\u003c")
+    return template.replace("__DATA__", data).encode()
+
+
 if __name__ == "__main__":
-    page = (DATA / "index.html").read_text().replace("__ROWS__", json.dumps(rows()).replace("<", r"\u003c")).encode()
+    page = dashboard_page()
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):

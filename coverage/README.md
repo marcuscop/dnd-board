@@ -23,3 +23,5 @@ Listed means only a registry or module match. In review means the checklist has 
 Each catalog category has one primary delivery phase in manifest.json. Only phases with tracked entries appear. A spell granted by a feat stays in the spell catalog. Link its behavior from the feat checklist without duplicating the spell.
 
 Source scope is independent of progress. Core covers the core class list and records tagged PHB 2024 or SRD. Legacy follows the engine's 2014 and legacy tags. Other named books are supplemental. Unverified includes records with only a discovery link or no publication metadata. Check the exact edition before using these for core batches. Retain existing IDs for saved characters. For a confirmed conflict, document the discrepancy and block sign-off until corrected.
+
+The default dashboard view reads all phases from the table in docs/ROADMAP.md. Use slash-separated deliverables, earlier phase numbers for dependencies, and Complete, In progress or Planned for status. The Rules ledger tab shows the catalog and individual checks. A phase link resets the ledger filters to the selected phase.

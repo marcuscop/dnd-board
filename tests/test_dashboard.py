@@ -28,3 +28,13 @@ def test_phase_and_source_are_independent():
     assert durable["phase"] == "4 · Feats" and durable["scope"] == "Core"
     assert any(r["scope"] == "Legacy" and r["phase"] == durable["phase"] for r in ledger)
     assert all(r["scope"] == "Unverified" for r in ledger if r["source"] == "Wikidot link")
+
+
+def test_roadmap_includes_phases_without_catalog_entries():
+    from scripts.dashboard import dashboard_page, roadmap
+
+    phases = roadmap()
+    assert [p["number"] for p in phases] == list(range(16))
+    assert all(p["tasks"] and p["goal"] for p in phases)
+    assert all(int(row["phase"].split()[0]) in range(len(phases)) for row in rows())
+    assert b"__DATA__" not in dashboard_page()
