@@ -1,0 +1,641 @@
+{
+  "BLINDED": {
+    "reference": "SRD 5.2.1 · p. 177",
+    "audited": false,
+    "requirements": [
+      {
+        "rule": "Prevent seeing and account for Blindsight range and Total Cover",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Automatically fail sight-dependent checks",
+        "mode": "unsupported",
+        "status": "Missing"
+      },
+      {
+        "rule": "Grant Advantage to attackers",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incoming_attack_advantage"
+      },
+      {
+        "rule": "Impose Disadvantage on outgoing attacks",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_outgoing_attack_disadvantage"
+      }
+    ]
+  },
+  "CHARMED": {
+    "reference": "SRD 5.2.1 · p. 178",
+    "audited": false,
+    "requirements": [
+      {
+        "rule": "Prevent attacking the charmer",
+        "mode": "unsupported",
+        "status": "Missing"
+      },
+      {
+        "rule": "Prevent targeting the charmer with damaging abilities or magical effects",
+        "mode": "unsupported",
+        "status": "Missing"
+      },
+      {
+        "rule": "Grant the charmer Advantage on social checks with the subject",
+        "mode": "unsupported",
+        "status": "Missing"
+      }
+    ]
+  },
+  "DEAFENED": {
+    "reference": "SRD 5.2.1 · p. 181",
+    "audited": false,
+    "requirements": [
+      {
+        "rule": "Prevent hearing",
+        "mode": "automated",
+        "status": "Partial",
+        "test": "tests/test_inspiration_rest.py::test_musician_excludes_deafened_allies",
+        "notes": "Musician checks hearing. Other hearing-dependent actions need review."
+      },
+      {
+        "rule": "Automatically fail hearing-dependent checks",
+        "mode": "unsupported",
+        "status": "Missing"
+      }
+    ]
+  },
+  "EXHAUSTION": {
+    "reference": "SRD 5.2.1 · p. 181",
+    "audited": false,
+    "requirements": [
+      {
+        "rule": "Accumulate one level per application and end at zero",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Subtract two per level from every D20 Test",
+        "mode": "automated",
+        "status": "Partial",
+        "test": "tests/test_character_sheet.py::test_exhaustion_levels_modify_rolls_and_speed",
+        "notes": "Check all roll types and levels."
+      },
+      {
+        "rule": "Subtract 5 feet per level from Speed",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_character_sheet.py::test_exhaustion_levels_modify_rolls_and_speed"
+      },
+      {
+        "rule": "Die at level six",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_server.py::test_player_can_update_exhaustion_level_and_long_rest_reduces_it"
+      },
+      {
+        "rule": "Remove one ordinary level on Long Rest",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_server.py::test_player_can_update_exhaustion_level_and_long_rest_reduces_it"
+      },
+      {
+        "rule": "Remove one level on return from death",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Track cause-specific removal constraints and Short Rest exceptions",
+        "mode": "unsupported",
+        "status": "Unverified",
+        "notes": "See Rests and time for deprivation, suffocation, disease and Tireless."
+      }
+    ]
+  },
+  "FRIGHTENED": {
+    "reference": "SRD 5.2.1 · p. 182",
+    "audited": false,
+    "requirements": [
+      {
+        "rule": "Apply Disadvantage on attacks while the source is in sight",
+        "mode": "assisted",
+        "status": "Partial",
+        "notes": "Current modifier is unconditional."
+      },
+      {
+        "rule": "Apply Disadvantage on ability checks while the source is in sight",
+        "mode": "assisted",
+        "status": "Partial",
+        "notes": "Sight to the source is not recorded."
+      },
+      {
+        "rule": "Bar voluntary approach even when the source is unseen",
+        "mode": "unsupported",
+        "status": "Unverified",
+        "notes": "Requires DM movement guidance under decision 001."
+      }
+    ]
+  },
+  "GRAPPLED": {
+    "reference": "SRD 5.2.1 · p. 182",
+    "audited": false,
+    "requirements": [
+      {
+        "rule": "Lock Speed at zero",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_unarmed_actions.py::test_save_authority_and_persistent_hold"
+      },
+      {
+        "rule": "Apply outgoing Disadvantage except against the grappler",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_grapple_attacks.py::test_grapple_only_penalizes_attack_when_target_is_not_grappler"
+      },
+      {
+        "rule": "Enforce restrictions independently for multiple grapplers",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_grapple_attacks.py::test_second_hold_applies_against_first_grappler_and_cancels_advantage"
+      },
+      {
+        "rule": "Charge an extra foot per foot dragged or carried except Tiny or at least two sizes smaller",
+        "mode": "assisted",
+        "status": "Partial",
+        "notes": "Decision 010 tracks guidance and release. See Combat and damage for hold creation and escape."
+      },
+      {
+        "rule": "End a hold if separation exceeds the reach of the grapple",
+        "mode": "assisted",
+        "status": "Partial",
+        "notes": "DM releases the hold under decision 010. Verify the separation prompt."
+      }
+    ]
+  },
+  "INCAPACITATED": {
+    "reference": "SRD 5.2.1 · p. 184",
+    "audited": false,
+    "requirements": [
+      {
+        "rule": "Prevent Actions, Bonus Actions and Reactions",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitation_and_initiative"
+      },
+      {
+        "rule": "Apply Initiative Disadvantage",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitation_and_initiative"
+      },
+      {
+        "rule": "End ongoing Concentration",
+        "mode": "automated",
+        "status": "Partial",
+        "test": "tests/test_save_state.py::test_incapacitation_ends_concentration_without_save",
+        "notes": "Verify every inherited condition and source."
+      },
+      {
+        "rule": "Prevent speech including verbal spell components",
+        "mode": "unsupported",
+        "status": "Unverified"
+      }
+    ]
+  },
+  "INVISIBLE": {
+    "reference": "SRD 5.2.1 · p. 184 · Hide p. 183",
+    "audited": false,
+    "requirements": [
+      {
+        "rule": "Grant Initiative Advantage",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_initiative_circumstance.py::test_initiative_combines_dexterity_and_initiative_sources"
+      },
+      {
+        "rule": "Conceal worn and carried gear",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Prevent sight-required targeting unless the creator sees the subject",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Give outgoing Advantage and incoming Disadvantage except against observers who see the subject",
+        "mode": "automated",
+        "status": "Partial",
+        "test": "tests/test_character_sheet.py::test_conditions_modify_attack_roll_advantage_and_target_resolution",
+        "notes": "Review Blindsight, Truesight and observer range."
+      },
+      {
+        "rule": "Apply distinct ending triggers for hiding and other sources",
+        "mode": "assisted",
+        "status": "Partial",
+        "notes": "The generic condition ends on attacks, damage or casting. Review Hide on p. 183 and each other source."
+      },
+      {
+        "rule": "Require Heavy Obscurement or at least Three-Quarters Cover and no enemy line of sight to attempt Hide",
+        "mode": "assisted",
+        "status": "Unverified",
+        "notes": "Hide, p. 183. Check this source separately from spell invisibility."
+      },
+      {
+        "rule": "Require a successful DC 15 Dexterity (Stealth) check to become Invisible by hiding",
+        "mode": "assisted",
+        "status": "Unverified",
+        "notes": "Hide, p. 183. Check this source separately from spell invisibility."
+      },
+      {
+        "rule": "Retain the Stealth total as the Wisdom (Perception) DC for finding the hidden creature",
+        "mode": "assisted",
+        "status": "Unverified",
+        "notes": "Hide, p. 183. Check this source separately from spell invisibility."
+      },
+      {
+        "rule": "End Hide on discovery, sound louder than a whisper, an attack roll or casting a spell with a Verbal component",
+        "mode": "assisted",
+        "status": "Unverified",
+        "notes": "Hide, p. 183. Check this source separately from spell invisibility."
+      }
+    ]
+  },
+  "PARALYZED": {
+    "reference": "SRD 5.2.1 · p. 186",
+    "audited": false,
+    "requirements": [
+      {
+        "rule": "Prevent Actions, Bonus Actions and Reactions",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitation_and_initiative"
+      },
+      {
+        "rule": "Apply Initiative Disadvantage",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitation_and_initiative"
+      },
+      {
+        "rule": "End ongoing Concentration",
+        "mode": "automated",
+        "status": "Partial",
+        "test": "tests/test_save_state.py::test_incapacitation_ends_concentration_without_save",
+        "notes": "Verify every inherited condition and source."
+      },
+      {
+        "rule": "Prevent speech including verbal spell components",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Lock Speed at zero despite bonuses",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitating_conditions_are_distinct"
+      },
+      {
+        "rule": "Automatically fail Strength and Dexterity saves only",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitating_conditions_are_distinct"
+      },
+      {
+        "rule": "Grant Advantage to attackers",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitating_conditions_are_distinct"
+      },
+      {
+        "rule": "Convert hits from within 5 feet to critical hits",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_critical_range.py::test_close_range_converts_hits_only",
+        "notes": "DM confirms distance per decision 011."
+      }
+    ]
+  },
+  "PETRIFIED": {
+    "reference": "SRD 5.2.1 · p. 186",
+    "audited": false,
+    "requirements": [
+      {
+        "rule": "Prevent Actions, Bonus Actions and Reactions",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitation_and_initiative"
+      },
+      {
+        "rule": "Apply Initiative Disadvantage",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitation_and_initiative"
+      },
+      {
+        "rule": "End ongoing Concentration",
+        "mode": "automated",
+        "status": "Partial",
+        "test": "tests/test_save_state.py::test_incapacitation_ends_concentration_without_save",
+        "notes": "Verify every inherited condition and source."
+      },
+      {
+        "rule": "Prevent speech including verbal spell components",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Lock Speed at zero despite bonuses",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitating_conditions_are_distinct"
+      },
+      {
+        "rule": "Automatically fail Strength and Dexterity saves only",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitating_conditions_are_distinct"
+      },
+      {
+        "rule": "Grant Advantage to attackers",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitating_conditions_are_distinct"
+      },
+      {
+        "rule": "Do not automatically convert close hits to critical hits",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitating_conditions_are_distinct"
+      },
+      {
+        "rule": "Resist every damage type",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_petrified_resists_all_damage_and_prevents_poisoned"
+      },
+      {
+        "rule": "Prevent the Poisoned condition",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_petrified_resists_all_damage_and_prevents_poisoned"
+      },
+      {
+        "rule": "Suspend existing poison penalties without curing the condition",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_existing_poison_returns_after_petrification"
+      },
+      {
+        "rule": "Transform the subject and nonmagical worn and carried objects into inert solid matter",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Multiply weight by ten",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Stop aging",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Restore poison penalties after removal and reload unless separately suppressed",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_petrification_suppression_tracks_source_across_reload",
+        "notes": "Local interpretation in decision 013."
+      },
+      {
+        "rule": "Resume poison penalties while Petrified itself is suppressed",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_suppressed_petrification_does_not_suppress_poison",
+        "notes": "Local interpretation in decision 013."
+      }
+    ]
+  },
+  "POISONED": {
+    "reference": "SRD 5.2.1 · p. 186",
+    "audited": false,
+    "requirements": [
+      {
+        "rule": "Impose Disadvantage on outgoing attacks",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_outgoing_attack_disadvantage"
+      },
+      {
+        "rule": "Impose Disadvantage on ability checks, not saves",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_existing_poison_returns_after_petrification"
+      }
+    ]
+  },
+  "PRONE": {
+    "reference": "SRD 5.2.1 · p. 186",
+    "audited": false,
+    "requirements": [
+      {
+        "rule": "Impose Disadvantage on outgoing attacks",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_outgoing_attack_disadvantage"
+      },
+      {
+        "rule": "Apply Advantage to incoming attacks within 5 feet and Disadvantage beyond",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Require crawling or standing before other ordinary movement",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Spend half Speed rounded down to stand and end Prone, prohibited at zero Speed",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Charge one additional foot per foot crawling, two extra in Difficult Terrain",
+        "mode": "unsupported",
+        "status": "Unverified"
+      }
+    ]
+  },
+  "RESTRAINED": {
+    "reference": "SRD 5.2.1 · p. 187",
+    "audited": false,
+    "requirements": [
+      {
+        "rule": "Lock Speed at zero despite bonuses",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_restrained_speed_and_saves"
+      },
+      {
+        "rule": "Grant Advantage to attackers",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incoming_attack_advantage"
+      },
+      {
+        "rule": "Impose Disadvantage on outgoing attacks",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_outgoing_attack_disadvantage"
+      },
+      {
+        "rule": "Apply Disadvantage only on Dexterity saves",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_restrained_speed_and_saves"
+      }
+    ]
+  },
+  "STUNNED": {
+    "reference": "SRD 5.2.1 · p. 189",
+    "audited": false,
+    "requirements": [
+      {
+        "rule": "Prevent Actions, Bonus Actions and Reactions",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitation_and_initiative"
+      },
+      {
+        "rule": "Apply Initiative Disadvantage",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitation_and_initiative"
+      },
+      {
+        "rule": "End ongoing Concentration",
+        "mode": "automated",
+        "status": "Partial",
+        "test": "tests/test_save_state.py::test_incapacitation_ends_concentration_without_save",
+        "notes": "Verify every inherited condition and source."
+      },
+      {
+        "rule": "Prevent speech including verbal spell components",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Preserve Speed and bonuses unless another effect restricts movement",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitating_conditions_are_distinct"
+      },
+      {
+        "rule": "Automatically fail Strength and Dexterity saves only",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitating_conditions_are_distinct"
+      },
+      {
+        "rule": "Grant Advantage to attackers",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitating_conditions_are_distinct"
+      },
+      {
+        "rule": "Do not automatically convert close hits to critical hits",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitating_conditions_are_distinct"
+      }
+    ]
+  },
+  "UNCONSCIOUS": {
+    "reference": "SRD 5.2.1 · p. 191",
+    "audited": false,
+    "requirements": [
+      {
+        "rule": "Prevent Actions, Bonus Actions and Reactions",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitation_and_initiative"
+      },
+      {
+        "rule": "Apply Initiative Disadvantage",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitation_and_initiative"
+      },
+      {
+        "rule": "End ongoing Concentration",
+        "mode": "automated",
+        "status": "Partial",
+        "test": "tests/test_save_state.py::test_incapacitation_ends_concentration_without_save",
+        "notes": "Verify every inherited condition and source."
+      },
+      {
+        "rule": "Prevent speech including verbal spell components",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Lock Speed at zero despite bonuses",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitating_conditions_are_distinct"
+      },
+      {
+        "rule": "Automatically fail Strength and Dexterity saves only",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitating_conditions_are_distinct"
+      },
+      {
+        "rule": "Grant Advantage to attackers",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_condition_inventory.py::test_incapacitating_conditions_are_distinct"
+      },
+      {
+        "rule": "Convert hits from within 5 feet to critical hits",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_critical_range.py::test_close_range_converts_hits_only",
+        "notes": "DM confirms distance per decision 011."
+      },
+      {
+        "rule": "Apply Prone and retain it on waking",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Drop held items",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Prevent awareness of surroundings",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Wake after actual HP recovery from dying while preserving independent causes",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_ordered_hp.py::test_independent_unconscious_changes_while_dying"
+      },
+      {
+        "rule": "Apply the distinct rest and waking rules for melee knockout at 1 HP",
+        "mode": "unsupported",
+        "status": "Unverified"
+      },
+      {
+        "rule": "Apply during ordinary sleep",
+        "mode": "unsupported",
+        "status": "Unverified"
+      }
+    ]
+  }
+}

@@ -6,7 +6,7 @@ from uuid import uuid4
 from dnd_board.application.room_state import PendingRest, RestGrantPrompt, RestGrantTarget, Room
 from dnd_board.character_sheet import CharacterSheet, ConditionType, RestType, TokenKind, enum_key, enum_label, enum_value
 from dnd_board.rules.feats import GENERAL_FEATS, selected_general_feat_types
-from dnd_board.rules.rest import HitDieSpend
+from dnd_board.rules.rest import HitDieSpend, can_benefit_from_rest
 from dnd_board.rules.shared.resources import (
     RESOURCE_DEFINITIONS, ResourceId, ResourceRecoveryTrigger, RestGrantCount, RestGrantRecipient,
     rest_grant_requirements_met,
@@ -29,7 +29,7 @@ def prepare_rest(
     trigger = _trigger(rest_type)
     prompts: dict[str, RestGrantPrompt] = {}
     for source in sheets:
-        if source.kind != TokenKind.CHARACTER or source.hp.current < 1:
+        if source.kind != TokenKind.CHARACTER or not can_benefit_from_rest(source):
             continue
         for feat in sorted(selected_general_feat_types(source.features), key=enum_key):
             for grant in GENERAL_FEATS[feat].restGrants:
@@ -44,6 +44,7 @@ def prepare_rest(
                     for sheet in sheets
                     if sheet.id != source.id
                     and sheet.kind == TokenKind.CHARACTER
+                    and ConditionType.DEAD not in sheet.conditions
                     and (not grant.requiresHearing or ConditionType.DEAFENED not in sheet.conditions)
                     and resource_available(sheet, grant.resource)
                 )
@@ -113,7 +114,7 @@ def rest_ready_to_commit(rest: PendingRest) -> bool:
 
 def _self_grants(source: CharacterSheet, rest_type: RestType):
     species = enum_value(SpeciesType, source.race)
-    if species is None or source.kind != TokenKind.CHARACTER or source.hp.current < 1:
+    if species is None or source.kind != TokenKind.CHARACTER or not can_benefit_from_rest(source):
         return
     for trait in species_definition(species).traits:
         for grant in trait.restGrants:

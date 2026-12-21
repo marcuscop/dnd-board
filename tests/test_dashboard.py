@@ -48,7 +48,7 @@ def test_core_ledger_distinguishes_enum_entries_from_behavior_reviews():
         "Abilities": 6, "Skills": 18, "Damage types": 13, "Conditions": 15, "Core rules": 6,
     }
     assert all(row["status"] != "Unmatched" for row in core)
-    assert all(r.get("requirements") for r in core if r["group"] == "Core rules")
+    assert all(r.get("requirements") for r in core if r["group"] in {"Core rules", "Conditions"})
 
 
 def test_campaign_report_missing_broken_and_failed(tmp_path, monkeypatch):

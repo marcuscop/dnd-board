@@ -65,7 +65,14 @@ test("DM can rest all character sheets from the sheet overview", async ({ page }
   await expect(page.getByRole("button", { name: "Short Rest" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Long Rest" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Level up Marina" })).toBeVisible();
+  await page.getByRole("button", { name: "Long Rest" }).click();
+  const longRest = page.getByRole("dialog", { name: "Long Rest" });
+  await expect(longRest).toContainText("16 hours elapsed between the end of the previous Long Rest and the start of this one");
+  await longRest.getByText("Interruptions", { exact: true }).click();
+  await expect(longRest.getByText(/add 1 hour per interruption/)).toBeVisible();
+  await longRest.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: "Short Rest" }).click();
+  await expect(page.getByRole("dialog", { name: "Short Rest" })).toContainText("1 hour of light activity");
   await expect(page.getByRole("dialog", { name: "Short Rest" }).getByRole("spinbutton").first()).toBeVisible();
   await page.getByRole("button", { name: "Complete Rest" }).click();
 

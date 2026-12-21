@@ -1172,7 +1172,7 @@ def resolved_character_effect(
 ) -> ResolvedCharacterEffect:
     from dnd_board.rules.shared.condition_effects import suppressed_conditions
 
-    derived_suppressions = suppressed_conditions(context.conditions)
+    derived_suppressions = suppressed_conditions(context.conditions, context.suppressedConditions)
     context.suppressedConditions = list(dict.fromkeys([
         *context.suppressedConditions,
         *(condition for condition in context.conditions if condition in derived_suppressions),

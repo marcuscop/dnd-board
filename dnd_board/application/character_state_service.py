@@ -59,6 +59,7 @@ from dnd_board.rules.shared.character_effects import (
 )
 from dnd_board.rules.shared.effects import (
     ActionAllowanceEffect,
+    ConditionChangeEffect,
     ConditionOperation,
     EffectDurationType,
     EndingConditionType,
@@ -72,7 +73,7 @@ from dnd_board.rules.shared.effects import (
 )
 from dnd_board.rules.encounter import ActionAllowance, AllowanceSource, grant_action_allowance
 from dnd_board.rules.shared.resources import ResourceUpdate
-from dnd_board.rules.shared.condition_effects import normalize_conditions
+from dnd_board.rules.shared.condition_effects import normalize_conditions, suppressed_conditions
 from dnd_board.rules.equipment import valid_equipment_slots
 from dnd_board.rules.dying import DeathSaves, damage_at_zero
 
@@ -332,9 +333,30 @@ def _apply_effect_sheet_updates(
             room.temporary_hit_points[update.tokenId] = update.hp.temporary
         if update.conditions is not None:
             room.condition_overrides[update.tokenId] = update.conditions
-        if update.suppressedConditions is not None:
-            room.suppressed_conditions[update.tokenId] = update.suppressedConditions
-            persistent_effect_changed = True
+            sheet = sheets_by_id.get(update.sheetId)
+            prior_visible = sheet.suppressedConditions if sheet else []
+            reported = update.suppressedConditions if update.suppressedConditions is not None else prior_visible
+            # Only explicit suppressions survive independently of their source.
+            # The sheet also displays temporary ones derived from active conditions.
+            previous = room.suppressed_conditions.get(update.tokenId, [])
+            explicit = [c for c in previous if c in update.conditions]
+            for applied in update.appliedEffects or []:
+                effect = applied.effect
+                if not isinstance(effect, ConditionChangeEffect):
+                    continue
+                if effect.operation == ConditionOperation.REMOVE and effect.condition in explicit:
+                    explicit.remove(effect.condition)
+                if (effect.operation == ConditionOperation.SUPPRESS and effect.condition in update.conditions
+                        and effect.condition in reported
+                        and effect.condition not in explicit):
+                    explicit.append(effect.condition)
+            if explicit != previous:
+                room.suppressed_conditions[update.tokenId] = explicit
+                persistent_effect_changed = True
+            derived = suppressed_conditions(update.conditions, explicit)
+            visible = list(dict.fromkeys([*explicit, *(c for c in update.conditions if c in derived)]))
+            if visible != prior_visible or update.suppressedConditions is not None:
+                update.suppressedConditions = visible
         if update.damageResistances is not None:
             room.damage_resistances[update.tokenId] = update.damageResistances
         if update.damageVulnerabilities is not None:

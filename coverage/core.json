@@ -260,28 +260,108 @@
       ]
     },
     "Conditions and duration": {
-      "reference": "SRD 5.2.1 · Rules glossary",
+      "reference": "SRD 5.2.1 · pp. 17–18, 106, 109, 114, 137, 144, 177–191",
       "audited": false,
       "requirements": [
         {
-          "rule": "Apply movement restrictions, defenses and saves",
+          "rule": "Merge duplicate non-Exhaustion condition markers without stacking attack penalties",
           "mode": "automated",
-          "test": "tests/test_character_sheet.py::test_conditions_apply_speed_resistance_and_save_effects"
+          "status": "Complete",
+          "test": "tests/test_condition_inventory.py::test_outgoing_attack_disadvantage"
         },
         {
           "rule": "Suspend effects without deleting the condition",
           "mode": "automated",
-          "test": "tests/test_effects.py::test_suppress_condition_keeps_marker_but_disables_its_mechanics"
-        },
-        {
-          "rule": "Apply exhaustion and reduce it on rest",
-          "mode": "automated",
-          "test": "tests/test_server.py::test_player_can_update_exhaustion_level_and_long_rest_reduces_it"
+          "test": "tests/test_effects.py::test_suppress_condition_keeps_marker_but_disables_its_mechanics",
+          "status": "Complete"
         },
         {
           "rule": "End effects at the correct turn boundary",
           "mode": "automated",
-          "test": "tests/test_encounter.py::test_ongoing_effect_duration_uses_typed_turn_anchor_and_occurrence_count"
+          "test": "tests/test_encounter.py::test_ongoing_effect_duration_uses_typed_turn_anchor_and_occurrence_count",
+          "status": "Complete"
+        },
+        {
+          "rule": "Keep distinct source durations and repeat-save triggers when conditions overlap",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Use the strongest overlapping instance of one spell and newest on ties",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Respect immunity without automatically curing an existing condition",
+          "mode": "automated",
+          "status": "Partial",
+          "test": "tests/test_character_sheet.py::test_calm_emotions_immunity_blocks_charmed_and_frightened_conditions",
+          "notes": "Verify application and expiry across all sources."
+        },
+        {
+          "rule": "Count suppressed time toward durations including Antimagic Field",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "End one eligible condition with Lesser Restoration",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Remove one eligible condition or one Exhaustion level with Greater Restoration",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "End Concentration voluntarily without an action",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "End prior Concentration when starting another concentration spell or activating another concentration effect",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "End Concentration on death or Incapacitation and remove maintained effects",
+          "mode": "automated",
+          "status": "Partial",
+          "test": "tests/test_server.py::test_incapacitated_condition_breaks_concentration",
+          "notes": "Verify every source including separate effects."
+        },
+        {
+          "rule": "Set Concentration save DC to half damage rounded down between 10 and 30",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_save_state.py::test_concentration_dc_limits_and_rounding"
+        },
+        {
+          "rule": "Check Concentration for each damage event separately and end on failure",
+          "mode": "automated",
+          "status": "Partial",
+          "test": "tests/test_server.py::test_damage_triggers_concentration_save_and_clears_sourced_conditions",
+          "notes": "Individual events inside an action need separate checks."
+        },
+        {
+          "rule": "Apply Speed modifiers to special speeds",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "End Dodge benefits on Incapacitation or zero Speed",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Resolve falling on Incapacitation, Prone or zero Fly Speed unless hovering",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Apply Prone on landing after fall damage",
+          "mode": "unsupported",
+          "status": "Unverified"
         }
       ]
     },
@@ -410,32 +490,196 @@
       ]
     },
     "Rests and time": {
-      "reference": "SRD 5.2.1 · Short Rest and Long Rest glossary entries",
+      "reference": "SRD 5.2.1 · pp. 12–13, 17–18, 22–23, 25, 54, 59, 71, 85, 102–106, 180–185, 187, 189, 191–194, 242, 257",
       "audited": false,
       "requirements": [
         {
           "rule": "Apply Constitution and the minimum per Hit Die",
           "mode": "automated",
-          "test": "tests/test_rest.py::test_short_rest_hit_dice_apply_constitution_with_one_hp_minimum"
+          "test": "tests/test_rest.py::test_short_rest_hit_dice_apply_constitution_with_one_hp_minimum",
+          "status": "Complete"
         },
         {
           "rule": "Recover short and long rest pools separately",
           "mode": "automated",
-          "test": "tests/test_server.py::test_short_rest_resets_only_short_rest_resources"
+          "test": "tests/test_server.py::test_short_rest_resets_only_short_rest_resources",
+          "status": "Complete"
         },
         {
           "rule": "Recover HP and spent Hit Dice",
           "mode": "automated",
-          "test": "tests/test_server.py::test_short_rest_spends_multiclass_hit_dice_and_long_rest_restores_hp"
+          "test": "tests/test_server.py::test_short_rest_spends_multiclass_hit_dice_and_long_rest_restores_hp",
+          "status": "Complete"
         },
         {
           "rule": "Remove only matching conditions",
           "mode": "automated",
-          "test": "tests/test_server.py::test_rest_clears_only_conditions_with_matching_durations"
+          "test": "tests/test_server.py::test_rest_clears_only_conditions_with_matching_durations",
+          "status": "Complete"
         },
         {
-          "rule": "Track elapsed time, interruptions and rest eligibility at the table",
-          "mode": "manual"
+          "rule": "Skip dead characters even with positive HP and deny their Hit Die spends",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_inspiration_rest.py::test_dead_with_positive_hp_cannot_rest_but_living_allies_can"
+        },
+        {
+          "rule": "Require at least 1 actual HP at the start of either rest",
+          "mode": "automated",
+          "status": "Partial",
+          "test": "tests/test_inspiration_rest.py::test_resourceful_skips_characters_unable_to_start_long_rest",
+          "notes": "Checks current HP at completion only."
+        },
+        {
+          "rule": "Allow eligible nonplayer creatures to rest and spend available Hit Dice",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Require one hour of at most light activity for a Short Rest, including watch",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "DM guidance and Cancel in tests/e2e/board-and-sheet.spec.ts. No elapsed-time record."
+        },
+        {
+          "rule": "Deny Short Rest benefits after Initiative, a non-cantrip spell or damage",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "DM tracks interruptions. Temporary HP can absorb all damage."
+        },
+        {
+          "rule": "Limit Hit Die spending to eligible available dice",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_rest.py::test_short_rest_hit_dice_apply_constitution_with_one_hp_minimum"
+        },
+        {
+          "rule": "Pool matching class dice and keep distinct sizes separate",
+          "mode": "automated",
+          "status": "Partial",
+          "test": "tests/test_server.py::test_short_rest_spends_multiclass_hit_dice_and_long_rest_restores_hp",
+          "notes": "Check same-size multiclass pooling and one die per level."
+        },
+        {
+          "rule": "Let the character decide after each Hit Die whether to spend another",
+          "mode": "unsupported",
+          "status": "Missing"
+        },
+        {
+          "rule": "Cap Hit Die healing at maximum HP",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_inspiration_rest.py::test_spend_on_first_group_prevents_second_offer_and_caps_healing"
+        },
+        {
+          "rule": "Start a Long Rest at least 16 hours after the previous completion",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "DM tracks prior completion."
+        },
+        {
+          "rule": "Require eight hours including six asleep and no more than two lightly active",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "DM confirms sleep and watch time."
+        },
+        {
+          "rule": "Interrupt a Long Rest on Initiative, damage, a non-cantrip spell or one hour of exertion",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "Panel lists triggers. DM tracks them."
+        },
+        {
+          "rule": "Give Short Rest benefits on interruption after at least one hour of rest",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "DM can cancel and resolve a Short Rest."
+        },
+        {
+          "rule": "Add one hour per interruption when resuming immediately",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "DM tracks extensions."
+        },
+        {
+          "rule": "Restore reduced HP maximum before current HP",
+          "mode": "automated",
+          "status": "Partial",
+          "test": "tests/test_server.py::test_harm_failed_save_reduces_max_hit_points_until_long_rest",
+          "notes": "Review each reduction and expiry."
+        },
+        {
+          "rule": "Restore reduced ability scores on Long Rest",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Remove remaining temporary HP on Long Rest",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Apply ordinary sleep consequences and preserve Prone on waking",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Apply Elf Trance, magical sleep immunity and the unchanged rest interval",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Apply class and species recovery exceptions independently of ordinary pool recovery",
+          "mode": "unsupported",
+          "status": "Unverified",
+          "notes": "Check ordinary spell slots, Pact Magic, Channel Divinity, Tireless and species recovery with their content batches."
+        },
+        {
+          "rule": "Resolve identification, attunement and ending attunement as distinct rest activities",
+          "mode": "unsupported",
+          "status": "Unverified",
+          "notes": "Check contact, interruption and curse limits with magic items."
+        },
+        {
+          "rule": "Keep daily and recharge abilities distinct from dawn resets",
+          "mode": "unsupported",
+          "status": "Unverified",
+          "notes": "Check monster X/Day, die recharge and rest triggers with stat blocks."
+        },
+        {
+          "rule": "Advance six seconds per round across all turns, converting rounds, minutes and hours",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Apply minute, hour and day travel rates and mounted pace limits",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "After eight travel hours save Constitution for each additional hour against 10 plus extra hours or gain Exhaustion",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Apply dehydration at day end below half water and restrict recovery until fully supplied",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Apply DC 10 Constitution for some food below half and automatic Exhaustion daily from day five without food, restricting removal until fully fed",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Gain Exhaustion at each suffocating turn end and clear only those levels on breathing",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Apply Sewer Plague penalties to Hit Dice, Long Rest HP and Exhaustion independently of dawn saves",
+          "mode": "unsupported",
+          "status": "Unverified"
         }
       ]
     }

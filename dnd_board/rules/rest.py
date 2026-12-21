@@ -3,7 +3,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 
-from dnd_board.character_sheet import CharacterSheet, DiceType, HIT_DIE_RESOURCES, ability_modifier
+from dnd_board.character_sheet import CharacterSheet, ConditionType, DiceType, HIT_DIE_RESOURCES, ability_modifier
 from dnd_board.rules.shared.resources import ResourceId, ResourceKind
 
 
@@ -23,9 +23,14 @@ class HitDieRestResult:
     remaining: int
 
 
+def can_benefit_from_rest(sheet: CharacterSheet) -> bool:
+    # DM-authored Dead characters can still have positive HP.
+    return sheet.hp.current > 0 and ConditionType.DEAD not in sheet.conditions
+
+
 def validate_hit_die_spends(sheet: CharacterSheet, spends: list[HitDieSpend]) -> None:
-    if spends and sheet.hp.current < 1:
-        raise ValueError(f"{sheet.name} must have at least 1 Hit Point to benefit from a Short Rest")
+    if spends and not can_benefit_from_rest(sheet):
+        raise ValueError(f"{sheet.name} must be alive and have at least 1 Hit Point to benefit from a Short Rest")
     resources = {resource.resource: resource for resource in sheet.resources}
     seen: set[ResourceId] = set()
     for spend in spends:

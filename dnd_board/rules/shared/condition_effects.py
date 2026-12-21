@@ -197,16 +197,20 @@ for condition, ability in (
     define(condition, ongoing(modifier(CalculationType.ABILITY_CHECK, ModifierOperation.ADVANTAGE, abilities=(ability,))))
 
 for condition in (ConditionType.PARALYZED, ConditionType.PETRIFIED, ConditionType.STUNNED, ConditionType.UNCONSCIOUS):
-    define(condition, ongoing(
+    modifiers = [
         modifier(CalculationType.SAVING_THROW, ModifierOperation.FORCE_FAILURE, abilities=(AbilityType.STRENGTH, AbilityType.DEXTERITY)),
-        modifier(CalculationType.SPEED, ModifierOperation.SET, FixedAmount(0)),
         attack_advantage(incoming=True),
+    ]
+    if condition != ConditionType.STUNNED:
+        modifiers.append(modifier(CalculationType.SPEED, ModifierOperation.SET, FixedAmount(0)))
+    petrified = condition == ConditionType.PETRIFIED
+    define(condition, ongoing(
+        *modifiers,
+        defenses=ALL_DAMAGE_RESISTANCES if petrified else (),
+        interactions=(prevent_conditions(ConditionType.POISONED),) if petrified else (),
+        suppressions=(ConditionType.POISONED,) if petrified else (),
     ))
 
-define(
-    ConditionType.PETRIFIED,
-    ongoing(*CONDITION_DEFINITIONS[ConditionType.PETRIFIED].ongoingEffect.modifiers, defenses=ALL_DAMAGE_RESISTANCES),
-)
 
 for condition in (ConditionType.BLINDED,):
     define(condition, ongoing(attack_disadvantage(), attack_advantage(incoming=True)))
@@ -283,6 +287,7 @@ for condition in (*incapacitating_conditions, ConditionType.BANISHED, ConditionT
         *modifiers,
         interactions=(*(current.ongoingEffect.interactions if current else []), block_action()),
         defenses=tuple(current.ongoingEffect.damageDefenses if current else []),
+        suppressions=tuple(current.ongoingEffect.suppressedConditions if current else []),
     ), critical_on_close_hit=condition in (ConditionType.PARALYZED, ConditionType.UNCONSCIOUS))
 
 current_dead = CONDITION_DEFINITIONS[ConditionType.DEAD].ongoingEffect
@@ -346,7 +351,7 @@ def condition_ongoing_effects(
     conditions: list[ConditionType],
     explicit_suppressions: list[ConditionType] | None = None,
 ) -> list[tuple[ConditionType, OngoingEffect]]:
-    suppressed = suppressed_conditions(conditions) | set(explicit_suppressions or [])
+    suppressed = suppressed_conditions(conditions, explicit_suppressions) | set(explicit_suppressions or [])
     return [
         (condition, definition.ongoingEffect)
         for condition in conditions
@@ -372,7 +377,7 @@ def condition_modifiers(
     pending_conditions: list[ConditionType] | None = None,
 ) -> list[tuple[ConditionType, Modifier]]:
     matches: list[tuple[ConditionType, Modifier]] = []
-    suppressed = suppressed_conditions(conditions) | set(explicit_suppressions or [])
+    suppressed = suppressed_conditions(conditions, explicit_suppressions) | set(explicit_suppressions or [])
     for condition in conditions:
         if condition in suppressed:
             continue
@@ -397,7 +402,7 @@ def prevented_conditions(
     explicit_suppressions: list[ConditionType] | None = None,
 ) -> set[ConditionType]:
     prevented: set[ConditionType] = set()
-    suppressed = suppressed_conditions(conditions) | set(explicit_suppressions or [])
+    suppressed = suppressed_conditions(conditions, explicit_suppressions) | set(explicit_suppressions or [])
     for condition in conditions:
         if condition in suppressed:
             continue
@@ -431,7 +436,7 @@ def preventing_condition(
     prevented_condition: ConditionType,
     explicit_suppressions: list[ConditionType] | None = None,
 ) -> ConditionType | None:
-    suppressed = suppressed_conditions(conditions) | set(explicit_suppressions or [])
+    suppressed = suppressed_conditions(conditions, explicit_suppressions) | set(explicit_suppressions or [])
     for condition in conditions:
         if condition in suppressed:
             continue
@@ -450,7 +455,7 @@ def condition_damage_resistances(
     explicit_suppressions: list[ConditionType] | None = None,
 ) -> list[DamageType]:
     result: list[DamageType] = []
-    suppressed = suppressed_conditions(conditions) | set(explicit_suppressions or [])
+    suppressed = suppressed_conditions(conditions, explicit_suppressions) | set(explicit_suppressions or [])
     for condition in conditions:
         if condition in suppressed:
             continue
@@ -463,9 +468,13 @@ def condition_damage_resistances(
     return result
 
 
-def suppressed_conditions(conditions: list[ConditionType]) -> set[ConditionType]:
+def suppressed_conditions(
+    conditions: list[ConditionType], explicit_suppressions: list[ConditionType] | None = None,
+) -> set[ConditionType]:
     suppressed: set[ConditionType] = set()
     for condition in conditions:
+        if explicit_suppressions and condition in explicit_suppressions:
+            continue
         definition = condition_definition(condition)
         if definition is not None:
             suppressed.update(definition.ongoingEffect.suppressedConditions)

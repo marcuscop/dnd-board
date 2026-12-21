@@ -223,7 +223,16 @@ def rows():
         row["id"] = key
         row["phase"] = phases[row["group"]]
         row.setdefault("scope", "Core" if row["group"] == "Classes" else "Unverified")
-    reviews = manifest["reviews"]
+    conditions = json.loads((DATA / "conditions.json").read_text())
+    expected = {name.upper().replace(" ", "_") for name in core["expected"]["Conditions"]}
+    if set(conditions) != expected or len(expected) != len(core["expected"]["Conditions"]):
+        raise ValueError("Condition inventory differs from the pinned SRD list")
+    reviews = dict(manifest["reviews"])
+    for identifier, review in conditions.items():
+        key = f"Conditions.{identifier}"
+        if key in reviews:
+            raise ValueError(f"Duplicate review for {key}")
+        reviews[key] = review
     for key, selection in feat_reviews():
         details = reviews.get(key, {})
         review = {**selection, **details}

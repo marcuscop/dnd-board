@@ -234,3 +234,24 @@ def test_musician_targets_cannot_change_during_offer(party):
     path = f"{BASE}/sheet/rest/prompts/{prompt['id']}/respond?playerKey=dm"
     assert client.post(path, json={"targetSheetIds": []}).status_code == 200
     assert client.post(change).status_code == 200
+
+
+@pytest.mark.parametrize("rest", ["short", "long"])
+def test_dead_with_positive_hp_cannot_rest_but_living_allies_can(party, rest):
+    from dnd_board.character_sheet import ConditionType
+
+    client, room = party
+    room.condition_overrides["player-1"] = [ConditionType.DEAD]
+    room.party.members[0].sheet.race = "Human"
+    room.resource_uses["player-1"][INSPIRATION] = 0
+    room.temporary_hit_points["player-1"] = 4
+    invalid = client.post(REST, json=[{"sheetId": "player-1", "resourceId": "hitDieD10", "count": 1}])
+    assert invalid.status_code == 400 and room.pending_rest is None
+    assert client.post(f"{BASE}/sheet/rest?playerKey=dm&rest={rest}").is_success
+    server.rooms.clear()
+    restored = server.get_or_create_room("inspired-rest")
+    assert restored.hit_points["player-1"] == 5
+    assert restored.temporary_hit_points["player-1"] == 4
+    assert restored.resource_uses["player-1"]["secondWind"] == 0
+    assert restored.resource_uses["player-1"][INSPIRATION] == 0
+    assert restored.resource_uses["player-2"].get("secondWind", 1) > 0

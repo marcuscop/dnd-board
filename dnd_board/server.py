@@ -190,7 +190,7 @@ from dnd_board.rules.shared.resources import (
     ResourceState,
     adjust_resource,
 )
-from dnd_board.rules.rest import HitDieSpend, roll_hit_dice_for_rest, validate_hit_die_spends
+from dnd_board.rules.rest import HitDieSpend, can_benefit_from_rest, roll_hit_dice_for_rest, validate_hit_die_spends
 from dnd_board.rules.encounter import EncounterParticipant, EncounterStatus
 from dnd_board.rules.dying import DeathSaves, stabilize
 
@@ -1154,7 +1154,7 @@ async def complete_room_rest(
         return result if result is not None else sheet_state_message(room, player)
 
     for sheet in sheets:
-        if sheet.hp.current < 1:
+        if not can_benefit_from_rest(sheet):
             continue
         recovered_resources = reset_character_for_rest(room, sheet, rest_type, character_state_persistence())
         if recovered_resources:
@@ -2202,9 +2202,10 @@ def token_to_sheet(
         sheet.deathSaves = room.death_saves.get(token.id)
         from dnd_board.rules.shared.condition_effects import suppressed_conditions
 
-        derived_suppressions = suppressed_conditions(sheet.conditions)
+        explicit = room.suppressed_conditions.get(token.id, [])
+        derived_suppressions = suppressed_conditions(sheet.conditions, explicit)
         sheet.suppressedConditions = list(dict.fromkeys([
-            *room.suppressed_conditions.get(token.id, []),
+            *explicit,
             *(condition for condition in sheet.conditions if condition in derived_suppressions),
         ]))
         sheet.ongoingEffects = list(room.ongoing_effects.get(token.id, []))

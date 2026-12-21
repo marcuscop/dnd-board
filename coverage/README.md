@@ -44,7 +44,7 @@ The default dashboard view reads all phases from the table in docs/ROADMAP.md. U
 
 ## Core mechanics
 
-The independent lists in core.json cover abilities, skills, damage types and the standard conditions. Enum matches count as Listed only. D20 tests and proficiency live in d20.json. The other five batches in core.json still contain representative checks. Phase 1 design contracts live in phase1.json. Several restrictions still require table judgment, and the checklist is open until a separate source review. See [dying and recovery](../docs/decisions/003-dying.md).
+The independent lists in core.json cover abilities, skills, damage types and the standard conditions. Enum matches count as Listed only. D20 tests and proficiency live in d20.json. Individual condition checks live in conditions.json. Shared condition rules, rest and time checks, and other core batches live in core.json. See the [independent source inventories](reviews/conditions-rest-source.md) for conditions and rests. Phase 1 design contracts live in phase1.json. Several restrictions still require table judgment, and the checklist is open until a separate source review. See [dying and recovery](../docs/decisions/003-dying.md).
 
 The core rules use material from the [System Reference Document 5.2.1](https://www.dndbeyond.com/srd) by Wizards of the Coast LLC under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The ledger summarizes the rules and the implementation adapts them for a DM-led game.
 
