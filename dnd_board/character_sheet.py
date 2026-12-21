@@ -126,6 +126,7 @@ class D20Circumstance:
 
 
 class D20DisadvantageSource(Enum):
+    SURPRISE = "Surprise"
     UNTRAINED_ARMOR = "Untrained armor"
 
 

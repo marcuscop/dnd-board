@@ -17,6 +17,7 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
   const [setupOpen, setSetupOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [surprised, setSurprised] = useState<string[]>([]);
   const [participants, setParticipants] = useState<EncounterParticipant[]>([]);
   const sheetsById = useMemo(() => new Map(sheets.map((sheet) => [sheet.id, sheet])), [sheets]);
   const tokensById = useMemo(() => new Map(tokens.map((token) => [token.id, token])), [tokens]);
@@ -27,11 +28,13 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
     const initial = encounter?.participants ?? sheets
       .filter((sheet) => tokensById.get(sheet.tokenId)?.inScene)
       .map((sheet) => ({ participantId: sheet.id, initiative: 0 }));
+    setSurprised([]);
     setParticipants(initial);
     setSetupOpen(true);
   };
 
   const toggleParticipant = (participantId: string) => {
+    setSurprised((current) => current.filter((id) => id !== participantId));
     setParticipants((current) => current.some((entry) => entry.participantId === participantId)
       ? current.filter((entry) => entry.participantId !== participantId)
       : [...current, { participantId, initiative: 0 }]);
@@ -73,7 +76,9 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter/initiative?fixed=${fixed}&playerKey=${encodeURIComponent(playerKey)}`, {
+      const params = new URLSearchParams({ fixed: String(fixed), playerKey });
+      surprised.forEach((id) => params.append("surprised", id));
+      const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter/initiative?${params}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(participants.map((entry) => entry.participantId))
@@ -201,6 +206,15 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
             {participants.map((participant, index) => (
               <div key={participant.participantId}>
                 <span>{sheetsById.get(participant.participantId)?.name ?? participant.participantId}</span>
+                <label>
+                  <input type="checkbox" disabled={busy}
+                    aria-label={`Surprised — ${sheetsById.get(participant.participantId)?.name ?? participant.participantId}`}
+                    checked={surprised.includes(participant.participantId)}
+                    onChange={() => setSurprised((ids) => ids.includes(participant.participantId)
+                      ? ids.filter((id) => id !== participant.participantId)
+                      : [...ids, participant.participantId])} />
+                  Surprised
+                </label>
                 <input aria-label={`${participant.participantId} initiative`} onChange={(event) => setInitiative(participant.participantId, Number(event.target.value))} type="number" value={participant.initiative} />
                 <button aria-label="Move earlier" disabled={index === 0} onClick={() => moveParticipant(index, -1)}>↑</button>
                 <button aria-label="Move later" disabled={index === participants.length - 1} onClick={() => moveParticipant(index, 1)}>↓</button>
@@ -224,7 +238,7 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
               ))}
             </div>
           )}
-          <small>Scores start at 10 + Dexterity modifier. Advantage adds 5, Disadvantage subtracts 5, and both cancel. Edit for surprise or other rulings. Queued rulings apply only to rolls.</small>
+          <small>Scores start at 10 + Dexterity modifier. Advantage adds 5, Disadvantage subtracts 5, and both cancel. Mark surprise before using scores or rolling to apply Disadvantage. Queued rulings apply only to rolls.</small>
           <div className="encounter-setup-actions">
             <button disabled={busy || !participants.length} onClick={() => requestInitiative(true)}>Use Scores</button>
             <button disabled={busy || !participants.length} onClick={() => requestInitiative(false)}>Roll Initiative</button>

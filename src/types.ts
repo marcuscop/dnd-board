@@ -26,6 +26,7 @@ export enum D20TestType {
 }
 
 export enum D20DisadvantageSource {
+  SURPRISE = "surprise",
   UNTRAINED_ARMOR = "untrainedArmor"
 }
 

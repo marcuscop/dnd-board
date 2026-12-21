@@ -97,3 +97,30 @@ def test_skill_only_bonuses_do_not_modify_initiative(sheet, monkeypatch):
     monkeypatch.setattr(random, "randint", lambda low, high: next(draws))
     result, = roll_initiatives([sheet.id], [sheet])
     assert result["total"] == 12 + sheet.initiativeBonus
+
+
+@pytest.mark.parametrize("conditions,faces,expected,adjustment", [
+    ([], [18, 3], 3, -5),
+    ([ConditionType.INVISIBLE], [14], 14, 0),
+    ([ConditionType.INCAPACITATED], [7, 13], 7, -5),
+])
+def test_surprise_combines_once_for_scores_rolls_and_rerolls(sheet, monkeypatch, conditions, faces, expected, adjustment):
+    from dnd_board.application.encounter_service import initiative_scores
+
+    sheet.conditions = conditions
+    surprised = frozenset([sheet.id])
+    baseline = initiative_scores([sheet.id], [sheet])[0]["total"]
+    sheet.conditions = []
+    normal = initiative_scores([sheet.id], [sheet])[0]["total"]
+    sheet.conditions = conditions
+    draws = iter([*faces, 19])
+    monkeypatch.setattr(random, "randint", lambda a, b: next(draws))
+    assert initiative_scores([sheet.id], [sheet], surprised=surprised)[0]["total"] == normal + adjustment
+    rolls = {}
+    result, = roll_initiatives([sheet.id], [sheet], surprised=surprised, rolls=rolls)
+    assert result["die"] == expected
+    assert rolls[sheet.id].disadvantageSources == [D20DisadvantageSource.SURPRISE]
+    assert rolls[sheet.id].d20Disadvantage
+    replaced = reroll(rolls[sheet.id], 0)
+    assert replaced.total == sheet.initiativeBonus + min([19, *faces[1:]])
+    assert initiative_scores([sheet.id], [sheet])[0]["total"] == baseline

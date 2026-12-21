@@ -226,3 +226,37 @@ def test_fixed_score_preview_requires_dm_acceptance_and_saves_edits(client):
     server.rooms.clear()
     restored = server.get_or_create_room("rulings")
     assert restored.encounter.participants[0].initiative == edited
+
+
+def test_surprise_is_dm_only_validated_and_scoped_to_selected_roll(client, monkeypatch):
+    path = BASE + "/encounter/initiative?surprised=player-1&playerKey="
+    participants = ["player-1"]
+    fixed(monkeypatch, 15, 2, 11)
+    assert client.post(path + "player-1", json=participants).status_code == 403
+    assert rule(client, "initiative", "disadvantage").is_success
+    assert client.post(path + "dm&surprised=absent", json=participants).status_code == 400
+    assert current(client)
+    entry, = client.post(path + "dm", json=participants).json()["initiatives"]
+    assert entry["die"] == 2
+    assert not current(client)
+    entry, = client.post(BASE + "/encounter/initiative?playerKey=dm", json=participants).json()["initiatives"]
+    assert entry["die"] == 11
+
+
+@pytest.mark.parametrize("advantage", [False, True])
+def test_surprise_history_only_commits_real_rolls_and_records_cancellation(client, monkeypatch, advantage):
+    url = BASE + "/encounter/initiative?playerKey=dm&surprised=player-1"
+    if advantage:
+        assert rule(client, "initiative").is_success
+    room = server.get_or_create_room("rulings")
+    before = list(room.events)
+    fixed(monkeypatch, 17, 3)
+    assert client.post(url + "&fixed=true", json=["player-1"]).is_success
+    assert room.events == before
+    entry, = client.post(url, json=["player-1"]).json()["initiatives"]
+    assert entry["die"] == (17 if advantage else 3)
+    server.rooms.clear()
+    events = server.get_or_create_room("rulings").events
+    assert len(events) == len(before) + 1
+    assert "Surprise imposes Disadvantage" in events[-1].summary
+    assert ("canceled by Advantage" in events[-1].summary) == advantage

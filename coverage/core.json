@@ -167,10 +167,32 @@
           "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
         },
         {
-          "rule": "Apply Disadvantage for surprise and Incapacitated, and Advantage for Invisible",
+          "rule": "Apply surprise once to Initiative scores, rolls and Inspiration rerolls, canceling Advantage",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+          "status": "Complete",
+          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188",
+          "test": "tests/test_initiative_circumstance.py::test_surprise_combines_once_for_scores_rolls_and_rerolls"
+        },
+        {
+          "rule": "Persist surprise and cancellation in rolled Initiative history while keeping previews transient",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 007",
+          "test": "tests/test_circumstance.py::test_surprise_history_only_commits_real_rolls_and_records_cancellation"
+        },
+        {
+          "rule": "Limit surprise to DM-selected combatants and reject invalid selections before consuming dice or rulings",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188",
+          "test": "tests/test_circumstance.py::test_surprise_is_dm_only_validated_and_scoped_to_selected_roll"
+        },
+        {
+          "rule": "Apply Incapacitated Disadvantage and Invisible Advantage on Initiative",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188",
+          "test": "tests/test_initiative_circumstance.py::test_initiative_combines_dexterity_and_initiative_sources"
         },
         {
           "rule": "Use descending initiative order and retain it between rounds",

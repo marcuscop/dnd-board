@@ -426,6 +426,7 @@ async def roll_encounter_initiative(
     playerKey: str,
     participantIds: list[str] = Body(),
     fixed: bool = False,
+    surprised: list[str] | None = Query(default=None),
 ) -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
     player = Player("http-encounter-initiative", "DM", normalize_player_key(playerKey, room.id), None, room.id)
@@ -433,10 +434,11 @@ async def roll_encounter_initiative(
         raise HTTPException(status_code=403, detail="Only the DM can manage encounters")
     try:
         sheets = visible_sheets(room, player)
+        surprised_ids = frozenset(surprised or [])
         if fixed:
-            return {"initiatives": initiative_scores(participantIds, sheets)}
+            return {"initiatives": initiative_scores(participantIds, sheets, surprised=surprised_ids)}
         rolls = {}
-        results = roll_initiatives(participantIds, sheets, rolls=rolls)
+        results = roll_initiatives(participantIds, sheets, rolls=rolls, surprised=surprised_ids)
     except EncounterServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
     by_id = {sheet.id: sheet for sheet in sheets}
@@ -448,8 +450,12 @@ async def roll_encounter_initiative(
     def commit(entry, sheet, chosen):
         kept = chosen.total - chosen.modifier
         entry.update(die=kept, modifier=chosen.modifier, total=chosen.total)
-        if chosen.circumstance or chosen.dieReplacements:
+        if sheet.id in surprised_ids or chosen.circumstance or chosen.dieReplacements:
             summary = f"{sheet.name} · Initiative"
+            if sheet.id in surprised_ids:
+                summary += " · Surprise imposes Disadvantage"
+                if chosen.d20Advantage:
+                    summary += " (canceled by Advantage)"
             if chosen.circumstance:
                 summary += f" · DM grants {enum_label(chosen.circumstance.mode)}"
             for change in chosen.dieReplacements or []:

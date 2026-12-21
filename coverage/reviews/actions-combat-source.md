@@ -196,3 +196,9 @@ Existing checklists also apply. Help requires proficiency and sufficient proximi
 ## Independent review · 2026-12-21
 
 initiative_review verified the fixed score calculation against p. 184 and the treatment of next-roll rulings under decision 007. The reviewer ran 44 focused cases. The inventory now clarifies the trigger for knockout at zero HP, blocked teleport destinations and the simultaneous effects reference. The DM edits scores for surprise and other table rulings before accepting the order. Queued next-roll choices remain available. This review leaves the broader action and combat inventories open.
+
+### Surprise · 2026-12-21
+
+The DM selects surprised combatants before rolling or using fixed scores (pp. 13, 184). Surprise belongs to this calculation only. It never skips a turn. Manual scores remain editable. Under decision 007, fixed previews preserve queued rulings. Rolled Initiative records surprise and cancellation by Advantage once the group finishes choosing.
+
+initiative_review independently verified the source and ran 49 focused tests. The reviewer flagged missing history for surprise-only rolls and incomplete explanations when Advantage canceled surprise. After the fix the reviewer verified all three surprise endpoint cases, including reload. The browser test covers the DM selecting and clearing surprise while an inspired player is connected.
