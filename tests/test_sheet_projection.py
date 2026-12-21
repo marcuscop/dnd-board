@@ -28,7 +28,7 @@ def test_magic_missile_projection_exposes_upcast_instance_counts() -> None:
 
     controls = spell_control_projection(sheet, sheet.spells[0])
 
-    assert controls.requiresSpellSlot is False
+    assert controls.requiresSpellSlot is True
     assert [option.slotLevel for option in controls.castOptions] == [1, 2]
     assert [option.actions[0].instanceCount for option in controls.castOptions] == [3, 4]
     assert controls.castOptions[0].actions[0].kind == ActionControlKind.DAMAGE

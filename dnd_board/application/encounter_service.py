@@ -16,6 +16,8 @@ from dnd_board.character_sheet import (
 from dnd_board.rules.encounter import (
     ActionCategory,
     ActivationKey,
+    ActivationKind,
+    ActiveActionActivation,
     ActivationAuthorization,
     EncounterParticipant,
     EncounterState,
@@ -193,6 +195,7 @@ async def start_encounter(
     except ValueError as error:
         raise EncounterServiceError(400, str(error)) from error
     # Commit initiative recovery when the DM accepts the order, including table rolls.
+    room.active_casts.clear()
     for entry in ordered:
         operations.recover_resources(room, sheets_by_id[entry.participantId], ResourceRecoveryTrigger.INITIATIVE)
     room.encounter = replace(
@@ -452,6 +455,12 @@ def authorize_action(
             return ActivationAuthorization(False, "Refresh the sheet before acting in this encounter")
         if room.encounter.turnId != turn_id:
             return ActivationAuthorization(False, "That turn has already ended")
+    if room.encounter is None and activation_key is not None:
+        cast = next((part for part in room.active_casts.get(participant_id, []) if part.key == activation_key), None)
+        if cast:
+            if part_id not in cast.remainingPartIds:
+                return ActivationAuthorization(False, "This part of the spell has already been rolled")
+            return ActivationAuthorization(True, activeAction=cast, category=category, partId=part_id)
     return authorize_activation(
         room.encounter,
         participant_id,
@@ -472,9 +481,20 @@ def commit_action_authorization(
     activation_key: ActivationKey | None = None,
     part_id: int | None = None,
 ) -> None:
-    if room.encounter is None or (
-        authorization.resource is None and authorization.activeAction is None
-    ):
+    if room.encounter is None:
+        if activation_instances > 1 and activation_key is not None and activation_key.kind == ActivationKind.SPELL:
+            cast = authorization.activeAction
+            parts = cast.remainingPartIds if cast else range(activation_instances)
+            remaining = tuple(i for i in parts if i != part_id)
+            casts = [entry for entry in room.active_casts.get(participant_id, []) if entry.key != activation_key]
+            if remaining:
+                casts.append(ActiveActionActivation(activation_key, ActionCategory.MAGIC, remaining))
+            if casts:
+                room.active_casts[participant_id] = casts
+            else:
+                room.active_casts.pop(participant_id, None)
+        return
+    if authorization.resource is None and authorization.activeAction is None:
         return
     room.encounter = spend_activation(
         room.encounter,

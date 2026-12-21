@@ -795,13 +795,23 @@ def normalized_spell_entry(
     )
 
 
+def direct_repeated_spell(spell: SpellEntry) -> bool:
+    effects = spell.mechanics.activatedEffects if spell.mechanics else []
+    if len(effects) != 1:
+        return False
+    root = effects[0].effect if isinstance(effects[0], ActivatedEffect) else effects[0]
+    return isinstance(root, RepeatedEffect)
+
+
 def spell_resource_costs(spell: SpellEntry) -> tuple[ResourceCost, ...]:
     if spell.level == 0 or spell.resourceId is not None or spell.source is None:
         return ()
-    # Multiple activated controls and repeated rolls belong to one cast. They need
-    # a cast transaction before their individual UI controls can share one cost.
+    # One direct repeated damage action shares a payment across its indexed parts.
+    # Multiple independent controls and nested repetitions still require a shared cast.
     activated = spell.mechanics.activatedEffects if spell.mechanics is not None else []
-    if len(activated) != 1 or contains_repeated_effect(activated[0]):
+    if len(activated) != 1:
+        return ()
+    if not direct_repeated_spell(spell) and contains_repeated_effect(activated[0]):
         return ()
     return (ResourceCost(ResourceId.SPELL_SLOT),)
 

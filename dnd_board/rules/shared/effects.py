@@ -23,6 +23,7 @@ from dnd_board.character_sheet import (
     RollResolutionMode,
     SkillType,
     SpellId,
+    SpellStatus,
     SpellComponent,
     TimeEconomy,
     WeaponProperty,
@@ -1215,6 +1216,7 @@ class ActiveOngoingEffect:
     sourceSpellId: SpellId | None = None
     ownerSheetId: str | None = None
     installedTurnId: str | None = None
+    sourceSpellStatus: SpellStatus | None = None
 
 
 @dataclass(frozen=True)

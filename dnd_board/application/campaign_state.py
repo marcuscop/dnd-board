@@ -8,7 +8,7 @@ from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 
 from dnd_board.character_sheet import AbilityType, ConditionDuration, ConditionType, DamageType, EquipmentSlot
-from dnd_board.rules.encounter import EncounterState
+from dnd_board.rules.encounter import ActiveActionActivation, EncounterState
 from dnd_board.rules.dying import DeathSaves
 
 
@@ -43,6 +43,7 @@ class CampaignRuntime:
     damage_immunities: dict[str, list[DamageType]] = field(default_factory=dict)
     equipment_slots: dict[str, dict[str, EquipmentSlot]] = field(default_factory=dict)
     encounter: EncounterState | None = None
+    active_casts: dict[str, list[ActiveActionActivation]] = field(default_factory=dict)
     events: list[CampaignEvent] = field(default_factory=list)
     next_token_number: int = 1
     death_saves: dict[str, DeathSaves] = field(default_factory=dict)

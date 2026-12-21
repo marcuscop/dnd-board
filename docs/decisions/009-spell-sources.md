@@ -1,0 +1,11 @@
+# 009 · Spell sources and payment
+
+Accepted 2026-12-21. [SRD 5.2.1 pp. 25, 87 and 106](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=25) associates casting abilities with the class or feature that supplies a spell. The same character can prepare the same spell more than once.
+
+Each spell row selects a specific preparation. A unique spell keeps its existing identifier. The server distinguishes multiple grants by their source, casting ability and resource, and rejects ambiguous requests. An explicit ability takes priority. A known class source supplies its own default. Older untagged spells can infer an ability only when it is unambiguous. Choosing the first class would depend on class order and could spend another grant's resources.
+
+A Magic Initiate background allows Intelligence, Wisdom or Charisma. Old creation requests without a selection keep the previous background default. The level 1 spell can spend the free use or an eligible spell slot. The player chooses the payment. A spent free use never silently spends a slot.
+
+A direct spell with repeated damage controls pays on the first part. The remaining part numbers belong to that character, preparation, effect, payment and choice. The encounter tracks them during its turn. Outside combat they survive a reload until spent, a rest or starting an encounter. A saved entitlement to the remaining parts contains no unresolved roll cards. Decision 002 still applies to rolls. Earlier catalog class spells with empty costs for direct repetitions now charge a slot.
+
+Tests in tests/test_spell_sources.py and tests/e2e/spell-sources.spec.ts cover source selection, persistence and payment. Revisit the key when supporting multiple identical grants with independent pools, and review spells with separate activated effects before automating their shared costs.

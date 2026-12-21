@@ -8,6 +8,7 @@ from dnd_board.character_sheet import (
     DamageType,
     EquipmentSlot,
     SpellEntry,
+    spell_cast_key,
     enum_key,
     enum_label,
     serialize_dataclass,
@@ -41,7 +42,7 @@ from dnd_board.rules.shared.effects import (
     SelectWeaponEffect,
 )
 from dnd_board.rules.shared.weapon_effects import eligible_weapon_attacks, weapon_selection_effect
-from dnd_board.rules.shared.resources import ResourceId
+from dnd_board.rules.shared.resources import ResourceId, allows_slot_instead
 from dnd_board.rules.equipment import valid_equipment_slots
 from dnd_board.rules.inventory import catalog
 
@@ -82,6 +83,7 @@ class SpellCastOption:
 @dataclass(frozen=True)
 class SpellControlProjection:
     requiresSpellSlot: bool
+    allowsFreeCast: bool
     actions: tuple[EffectActionControl, ...]
     castOptions: tuple[SpellCastOption, ...] = ()
 
@@ -123,6 +125,7 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
     projected["spells"] = [
         {
             **serialized,
+            "castKey": spell_cast_key(sheet, spell),
             "controls": serialize_dataclass(spell_control_projection(sheet, spell)),
         }
         for spell, serialized in zip(sheet.spells, projected["spells"])
@@ -143,6 +146,7 @@ def spell_control_projection(sheet: CharacterSheet, spell: SpellEntry) -> SpellC
     requires_spell_slot = any(cost.resource == ResourceId.SPELL_SLOT for cost in (spell.resourceCosts or ()))
     return SpellControlProjection(
         requiresSpellSlot=requires_spell_slot,
+        allowsFreeCast=allows_slot_instead(spell.resourceId),
         actions=spell_action_controls(sheet, spell, None),
         castOptions=tuple(
             SpellCastOption(slot_level, spell_action_controls(sheet, spell, slot_level))
@@ -157,9 +161,10 @@ def spell_slot_levels_for_cast(sheet: CharacterSheet, spell: SpellEntry) -> tupl
         effect_scales_by_spell_slot(effect)
         for effect in (spell.mechanics.activatedEffects if spell.mechanics is not None else ())
     )
-    if not requires_spell_slot and not scales_by_spell_slot:
+    if not requires_spell_slot and not scales_by_spell_slot and not allows_slot_instead(spell.resourceId):
         return ()
-    return tuple(sorted({
+    paid = {part.slotLevel for part in sheet.spellParts if part.castKey == spell_cast_key(sheet, spell) and part.slotLevel}
+    return tuple(sorted(paid | {
         resource.spellSlotLevel
         for resource in sheet.resources
         if resource.currentUses > 0

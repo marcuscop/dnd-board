@@ -28,6 +28,7 @@ from dnd_board.character_sheet import (
     enum_label,
     enum_value,
     spell_casting_ability,
+    spell_cast_key,
 )
 from dnd_board.rules.equipment import EquipmentId
 from dnd_board.rules.shared.effects import (
@@ -362,6 +363,8 @@ def ongoing_weapon_attack(
             ),
             None,
         )
+        if source_spell is not None and active.sourceSpellStatus is not None:
+            source_spell = replace(source_spell, status=active.sourceSpellStatus)
         for modification in active.effect.weaponAttackModifications:
             effective = apply_weapon_attack_modification(sheet, effective, modification, source_spell)
         if active.effect.weaponAttackOptions:
@@ -460,7 +463,7 @@ def build_bound_weapon_spell_attack_payload(
         effect_index,
         equipment_instance_id,
         choice_index,
-        source=RollSource(SheetSectionType.SPELLS, enum_key(spell.id), f"weapon-attack-{effect_index}"),
+        source=RollSource(SheetSectionType.SPELLS, spell_cast_key(sheet, spell), f"weapon-attack-{effect_index}"),
         source_label=f"{enum_label(spell.name)}",
         label=enum_label(spell.name),
         source_spell=spell,
@@ -599,7 +602,7 @@ def build_bound_weapon_spell_effect_payload(
         sheetId=sheet.id,
         tokenId=sheet.tokenId,
         roller=roller,
-        source=RollSource(SheetSectionType.SPELLS, enum_key(spell.id), f"weapon-effect-{effect_index}"),
+        source=RollSource(SheetSectionType.SPELLS, spell_cast_key(sheet, spell), f"weapon-effect-{effect_index}"),
         sourceLabel=enum_label(spell.name),
         resolution=RollResolutionMode.NONE,
         label=enum_label(spell.name),

@@ -22,6 +22,31 @@ def seed_training_party(work: Path, campaign: str, *, mage_armor: bool = False) 
     (folder / "party.json").write_text(json.dumps(typed_json_from_value(party)))
 
 
+def seed_multiclass_party(work: Path, campaign: str, *, repeated: bool = False) -> None:
+    from dnd_board.character_sheet import (
+        AbilityScores, CharacterClassLevel, ClassType, PartyManifest, PartyMemberConfig,
+        PartyMemberSheet, SpellId, typed_json_from_value,
+    )
+    from dnd_board.character_builder import background_spell_entries, background_spell_resources
+    from dnd_board.rules.backgrounds import BackgroundType
+    from dnd_board.rules.spells import sorcerer_spell_entry, wizard_spell_entry
+
+    ids = (SpellId.MAGIC_MISSILE if repeated else SpellId.BURNING_HANDS,)
+
+    party = PartyManifest(members=[PartyMemberConfig(
+        id="player-1", name="Mara", maxHp=30, abilityScores=AbilityScores(10, 12, 14, 18, 10, 12),
+        sheet=PartyMemberSheet(
+            classes=[CharacterClassLevel(ClassType.SORCERER, 2), CharacterClassLevel(ClassType.WIZARD, 3)],
+            spells=[sorcerer_spell_entry(SpellId.FIRE_BOLT), wizard_spell_entry(SpellId.FIRE_BOLT),
+                    *background_spell_entries(BackgroundType.SAGE, ids)],
+            resources=background_spell_resources(BackgroundType.SAGE, ids),
+        ),
+    )])
+    folder = work / "campaigns" / campaign / "party"
+    folder.mkdir(parents=True)
+    (folder / "party.json").write_text(json.dumps(typed_json_from_value(party)))
+
+
 def main() -> None:
     root = Path.cwd()
     with TemporaryDirectory(prefix="dnd-e2e-") as directory:
@@ -31,7 +56,10 @@ def main() -> None:
             shutil.copytree(source, work / source, ignore=shutil.ignore_patterns("saves"))
         (work / "shared").symlink_to(root / "shared", target_is_directory=True)
         seed_training_party(work, "feat-training")
+        seed_training_party(work, "unarmed")
         seed_training_party(work, "armor-choice", mage_armor=True)
+        seed_multiclass_party(work, "spell-sources")
+        seed_multiclass_party(work, "spell-parts", repeated=True)
         os.chdir(work)
         try:
             uvicorn.run("dnd_board.server:app", host="127.0.0.1", port=18000)

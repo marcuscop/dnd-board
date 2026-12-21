@@ -3003,6 +3003,8 @@ def fighting_style_modifier_applies(
             if is_wielding_shield(equipment) != predicate.expected:
                 return False
         elif isinstance(predicate, OwnerWieldsExactlyOneOneHandedWeaponPredicate):
+            if action is not None and action.attackType == AttackActionType.UNARMED_STRIKE:
+                return False
             if not is_wielding_exactly_one_one_handed_weapon(equipment):
                 return False
         else:

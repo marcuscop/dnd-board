@@ -67,7 +67,7 @@ export function RollCard({
       }}
     >
       {!roll.voluntarySaveFailure && <span className="die-badge">
-        <img src={diceImagePath(roll.diceType)} alt="" draggable={false} />
+        {roll.dice.length > 0 && <img src={diceImagePath(roll.diceType)} alt="" draggable={false} />}
         <strong>{roll.total}</strong>
       </span>}
       <span className="roll-main">
@@ -217,7 +217,7 @@ function rollComponentMathText(component: NonNullable<RollPayload["damageCompone
   const modifiers = modifierParts.length
     ? ` ${modifierParts.map((part) => `${part.value >= 0 ? "+" : "-"} ${part.source} (${Math.abs(part.value)})`).join(" ")}`
     : component.modifier !== 0 ? ` ${formatSigned(component.modifier)}` : "";
-  return `${component.dice.join("+")}${modifiers}`;
+  return `${component.dice.length ? component.dice.join("+") : "Fixed"}${modifiers}`;
 }
 
 function rollDamageTypeLabel(roll: RollPayload) {
@@ -230,7 +230,7 @@ function rollDamageTypeLabel(roll: RollPayload) {
 function rollDieText(roll: RollPayload) {
   if (roll.dice.length === 2 && roll.die === "2d20kh1") return `${roll.dice.join(", ")} keep ${Math.max(...roll.dice)}`;
   if (roll.dice.length === 2 && roll.die === "2d20kl1") return `${roll.dice.join(", ")} keep ${Math.min(...roll.dice)}`;
-  return roll.dice.join("+");
+  return roll.dice.length ? roll.dice.join("+") : "Fixed";
 }
 
 function diceImagePath(diceType: RollPayload["diceType"]) {

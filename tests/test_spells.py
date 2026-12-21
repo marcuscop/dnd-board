@@ -170,7 +170,7 @@ def test_spell_resource_costs_only_cover_one_cast_control() -> None:
     assert acid_arrow is not None
     assert burning_hands.resourceCosts == (ResourceCost(ResourceId.SPELL_SLOT),)
     assert fire_bolt.resourceCosts == ()
-    assert magic_missile.resourceCosts == ()
+    assert magic_missile.resourceCosts == (ResourceCost(ResourceId.SPELL_SLOT),)
     assert acid_arrow.resourceCosts == ()
 
 

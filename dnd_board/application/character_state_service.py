@@ -42,12 +42,11 @@ from dnd_board.character_sheet import (
     RestType,
     SheetSectionType,
     SpellEntry,
-    SpellId,
+    spell_for_cast,
     SpellSaveOutcome,
     condition_saving_throw_forced_failure_conditions,
     enum_key,
     enum_label,
-    enum_value,
     resolve_roll_against_target as resolve_dnd_roll_against_target,
 )
 from dnd_board.rules.shared.character_effects import (
@@ -934,10 +933,7 @@ def concentration_spell_for_roll(
 ) -> SpellEntry | None:
     if source is None or roll.source.section != SheetSectionType.SPELLS:
         return None
-    spell_id = enum_value(SpellId, roll.source.sourceId)
-    if spell_id is None:
-        return None
-    spell = next((candidate for candidate in source.spells if candidate.id == spell_id), None)
+    spell = spell_for_cast(source, roll.source.sourceId)
     return spell if spell is not None and spell.concentration else None
 
 

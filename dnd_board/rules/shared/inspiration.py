@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 import random
 from typing import TypeVar
 
-from dnd_board.character_sheet import DieReplacement, RollDamageComponent, RollPayload, RollResolutionMode
+from dnd_board.character_sheet import DieReplacement, RollDamageComponent, RollPayload, RollResolutionMode, reapply_damage_minimum
 from dnd_board.rules.shared.character_effects import resolved_amount_effect_node, resolved_d20
 from dnd_board.rules.shared.resources import ResourceId
 
@@ -88,7 +88,7 @@ def reroll(roll: RollPayload, index: int) -> RollPayload:
     attack = roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS
     affected_nodes = None
     if die.component is None:
-        updated = _replace_die(updated, die, value)
+        updated = reapply_damage_minimum(_replace_die(updated, die, value))
         if attack or roll.d20TestType is not None or roll.die in ("2d20kh1", "2d20kl1"):
             if die.modifier is not None:
                 return updated
@@ -105,7 +105,7 @@ def reroll(roll: RollPayload, index: int) -> RollPayload:
         components = list(roll.damageComponents or [])
         part = components[die.component]
         affected_nodes = part.effectNodeIds
-        changed = _replace_die(part, die, value)
+        changed = reapply_damage_minimum(_replace_die(part, die, value))
         delta = changed.total - part.total
         components[die.component] = changed
         updated.damageComponents = components

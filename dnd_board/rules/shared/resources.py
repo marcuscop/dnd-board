@@ -177,6 +177,7 @@ class ResourceDefinition:
     recoveries: tuple[ResourceRecovery, ...] = ()
     proactiveReroll: ProactiveRerollPolicy | None = None
     transferableOverflow: bool = False
+    allowsSpellSlotInstead: bool = False
 
 
 @dataclass(frozen=True)
@@ -241,6 +242,12 @@ def full_recovery(trigger: ResourceRecoveryTrigger) -> ResourceRecovery:
 
 
 RESOURCE_DEFINITIONS: Mapping[ResourceId, ResourceDefinition] = {
+    ResourceId.MAGIC_INITIATE_FREE_CAST: ResourceDefinition(
+        ResourceKey(ResourceId.MAGIC_INITIATE_FREE_CAST, ResourceKind.FEATURE_USE),
+        ResourceId.MAGIC_INITIATE_FREE_CAST.value,
+        (full_recovery(ResourceRecoveryTrigger.LONG_REST),),
+        allowsSpellSlotInstead=True,
+    ),
     ResourceId.HEROIC_INSPIRATION: ResourceDefinition(
         ResourceKey(ResourceId.HEROIC_INSPIRATION, ResourceKind.INSPIRATION),
         ResourceId.HEROIC_INSPIRATION.value,
@@ -357,7 +364,6 @@ _LONG_REST_RESOURCE_IDS = {
     ResourceId.LUCK_POINTS,
     ResourceId.BOON_OF_RECOVERY,
     ResourceId.RECOVER_VITALITY,
-    ResourceId.MAGIC_INITIATE_FREE_CAST,
     ResourceId.KNOW_YOUR_ENEMY,
     ResourceId.UNWAVERING_MARK,
     ResourceId.WARDING_MANEUVER,
@@ -415,6 +421,11 @@ RESOURCE_DEFINITIONS = {
         for resource in _LONG_REST_RESOURCE_IDS
     },
 }
+
+
+def allows_slot_instead(resource: ResourceId | None) -> bool:
+    definition = RESOURCE_DEFINITIONS.get(resource) if resource is not None else None
+    return bool(definition and definition.allowsSpellSlotInstead)
 
 
 def spend_resources(states: Sequence[ResourceState], costs: Sequence[ResourceCost]) -> list[ResourceState]:

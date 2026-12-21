@@ -71,3 +71,13 @@ The independent attack_source2 inventory used [SRD 5.2.1 pp. 6–8, 50, 89–91 
 The direct attack matrix checks the 16 currently registered weapons for Fighter, Wizard and Rogue through authored equipment and inventory. It detects a new weapon lacking an expected row. The review excludes a claim of full equipment or class coverage. Full unarmed alternatives, class exceptions, source-specific spell attacks and creature training remain separate.
 
 The independent attack_review2 reviewer found that resolution reused the default melee attack on a throw and that display names affected custom proficiency. After the fixes the reviewer verified both paths and ran all 36 catalog tests. Pending rolls retain their mode for the session under decision 002. The continuous campaign also tests using a gifted dagger after a reload.
+
+### Casting sources and Unarmed Strike damage · 2026-12-21
+
+The independent casting_source audit used the [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf). Printed pages 25 and 106 tie the spellcasting modifier to the preparation. Add proficiency from total levels once, and add 8 for save DCs. The target's save ability is independent. Class defaults on pp. 32, 37, 42, 54, 58, 65, 72 and 78 group Bard, Paladin, Sorcerer and Warlock under Charisma, Cleric, Druid and Ranger under Wisdom, and Wizard under Intelligence. Feature grants can substitute a different ability. Check Blessed Warrior, species traits and Magic Initiate independently (pp. 54, 85–87).
+
+Pages 16, 49–50, 128, 179 and 190 distinguish a fixed Unarmed Strike from feature dice. A damaging strike uses Strength plus proficiency to hit. The ordinary result is 1 plus Strength modifier, with zero as the floor. A critical doubles extra attack damage dice. A flat base contributes no extra die. Martial Arts, Grapple and Shove still require separate coverage.
+
+The cast_review reviewer reproduced ability leakage from another preparation, an invalid saved spell causing a server error, and unpaid or repeatedly charged casts. Decision 009 records the resulting source and payment policy. The unarmed_review reviewer identified a missing critical die from Enlarge. Follow-up tests exercise the extra die, its replacement and the damage floor. This review covers the shared calculations and selected grants. No sign-off for all classes, species, spells or unarmed alternatives is implied.
+
+Follow-up independent verification passed all 22 spell-source cases and 9 unarmed damage cases. The casting reviewer also interleaved two different Magic Missile grants with Fire Bolt and restarted after each roll. The unarmed reviewer verified a maximum enlarged critical of 12 at Strength 16 and recalculation after Heroic Inspiration.

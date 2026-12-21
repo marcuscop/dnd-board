@@ -896,3 +896,19 @@ def test_character_builder_default_tool_and_fixed_hp_edge_branches(monkeypatch) 
 
     assert selected_tool_from_payload(BackgroundType.CRIMINAL, enum_key(ToolType.THIEVES_TOOLS)) is None
     assert fixed_hit_point_increases(ClassType.ROGUE, 3, AbilityScores(8, 14, 12, 10, 10, 10)) == [6, 6]
+
+
+@pytest.mark.parametrize("ability", [AbilityType.INTELLIGENCE, AbilityType.WISDOM, AbilityType.CHARISMA])
+def test_magic_initiate_ability_is_chosen_for_the_whole_grant(ability):
+    payload = valid_character_builder_payload()
+    payload.update(background="sage", backgroundAbilityIncreases={"intelligence": 2, "wisdom": 1},
+                   magicInitiateSpells=["mageHand", "fireBolt", "burningHands"],
+                   magicInitiateAbility=enum_key(ability))
+    options = character_builder_options()[option_key(CharacterBuilderOptionField.BACKGROUND_DETAILS)]
+    assert options["sage"]["magicInitiateSpellChoices"]["abilities"] == ["intelligence", "wisdom", "charisma"]
+    request = character_builder_request_from_payload(payload, default_member_id="player-1", default_owner="player-1")
+    spells = build_party_member_config(request).sheet.spells
+    assert len(spells) == 3 and all(spell.castingAbility == ability for spell in spells)
+    with pytest.raises(ValueError, match="Magic Initiate"):
+        character_builder_request_from_payload({**payload, "magicInitiateAbility": "strength"},
+                                               default_member_id="player-1", default_owner="player-1")

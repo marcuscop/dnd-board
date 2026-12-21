@@ -956,14 +956,7 @@ class CharacterEffectExecutionContext:
     def source_spell(self) -> SpellEntry | None:
         if self.source is None or self.roll.source.section != SheetSectionType.SPELLS:
             return None
-        return next(
-            (
-                spell
-                for spell in [*self.source.spells, *self.source.spellbook]
-                if enum_key(spell.id) == self.roll.source.sourceId
-            ),
-            None,
-        )
+        return character_sheet.spell_for_cast(self.source, self.roll.source.sourceId)
 
     def source_attack(self):
         if self.source is None:
@@ -1044,6 +1037,7 @@ class CharacterEffectExecutionContext:
             effect=effect,
             bindings=self._bindings.selections,
             sourceSpellId=source_spell.id if source_spell is not None else None,
+            sourceSpellStatus=source_spell.status if source_spell is not None else None,
             ownerSheetId=self.owner.id,
         ))
 
@@ -2158,7 +2152,7 @@ def build_direct_spell_damage_roll_payload(
             attack_roll,
             source=RollSource(
                 section=SheetSectionType.SPELLS,
-                sourceId=enum_key(spell.id),
+                sourceId=character_sheet.spell_cast_key(sheet, spell),
                 actionId=action_id,
             ),
             label=(f"{authored_label} Damage" if authored_label else enum_label(spell.name)),
@@ -2181,7 +2175,7 @@ def build_direct_spell_damage_roll_payload(
         roller=roller,
         source=RollSource(
             section=SheetSectionType.SPELLS,
-            sourceId=enum_key(spell.id),
+            sourceId=character_sheet.spell_cast_key(sheet, spell),
             actionId=action_id,
         ),
         sourceLabel=enum_label(spell.name),
@@ -2239,7 +2233,7 @@ def build_direct_spell_healing_roll_payload(
         roller=roller,
         source=RollSource(
             section=SheetSectionType.SPELLS,
-            sourceId=enum_key(spell.id),
+            sourceId=character_sheet.spell_cast_key(sheet, spell),
             actionId=spell_healing_action_id(effect_index, spell_slot_level),
         ),
         sourceLabel=enum_label(spell.name),
@@ -2287,7 +2281,7 @@ def build_direct_spell_condition_roll_payload(
         roller=roller,
         source=RollSource(
             section=SheetSectionType.SPELLS,
-            sourceId=enum_key(spell.id),
+            sourceId=character_sheet.spell_cast_key(sheet, spell),
             actionId=spell_condition_action_id(effect_index),
         ),
         sourceLabel=enum_label(spell.name),
@@ -2339,7 +2333,7 @@ def build_direct_spell_temporary_hit_points_roll_payload(
         roller=roller,
         source=RollSource(
             section=SheetSectionType.SPELLS,
-            sourceId=enum_key(spell.id),
+            sourceId=character_sheet.spell_cast_key(sheet, spell),
             actionId=f"temporary-hit-points-{effect_index}",
         ),
         sourceLabel=enum_label(spell.name),

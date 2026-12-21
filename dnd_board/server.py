@@ -1178,6 +1178,7 @@ async def complete_room_rest(
             await log_action_note(room, source, player, prompt.label, summary, DiceType.D20, [], action_operations())
     if room.pending_rest is pending_rest:
         room.pending_rest = None
+    room.active_casts.clear()
     record_event(room, player, "", "rest", enum_label(rest_type))
     save_room_to_disk(room)
     await broadcast_sheet_state(room)
@@ -2223,6 +2224,18 @@ def token_to_sheet(
     )
     from dnd_board.rules.shared.weapon_effects import projected_weapon_attack
 
+    if room:
+        from dnd_board.character_sheet import SpellParts
+        from dnd_board.rules.encounter import ActivationKind
+
+        if room.encounter:
+            casts = [cast for state in room.encounter.participantStates if state.participantId == sheet.id
+                     for cast in state.activeActions if cast.key.kind == ActivationKind.SPELL]
+        else:
+            casts = room.active_casts.get(sheet.id, [])
+        for cast in casts:
+            effect, slot, choice = map(int, cast.key.optionId.split(":"))
+            sheet.spellParts.append(SpellParts(cast.key.sourceId, effect, slot, choice, cast.remainingPartIds))
     sheet.circumstance = room.circumstances.get(sheet.id) if room else None
     sheet.attacks = [projected_weapon_attack(sheet, attack) for attack in sheet.attacks]
     return sheet

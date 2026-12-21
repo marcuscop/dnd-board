@@ -427,6 +427,7 @@ export type EffectActionControl = {
 };
 export type SpellControlProjection = {
   requiresSpellSlot: boolean;
+  allowsFreeCast: boolean;
   actions: EffectActionControl[];
   castOptions: { slotLevel: number; actions: EffectActionControl[] }[];
 };
@@ -711,6 +712,8 @@ export type CharacterBuilderSpellOption = CharacterBuilderOption & {
 };
 
 export type CharacterBuilderMagicInitiateSpellChoices = {
+  abilities: AbilityType[];
+  defaultAbility: AbilityType;
   spellList: string;
   cantripsKnown: number;
   firstLevelSpellsKnown: number;
@@ -731,6 +734,7 @@ export type CharacterBuilderDraft = {
   toolProficiency?: string;
   equipmentChoice: string;
   magicInitiateSpells: string[];
+  magicInitiateAbility?: AbilityType;
   originFeatTraining: string[];
   classSkillProficiencies: string[];
   classExpertise: string[];
@@ -875,8 +879,10 @@ export type CharacterSheet = {
     rollActions?: RollAction[];
     mechanics?: FeatureMechanics;
   }[];
+  spellParts: { castKey: string; effectIndex: number; slotLevel: number; choiceIndex: number; remaining: number[] }[];
   spells: {
     id: string;
+    castKey: string;
     name: string;
     nameLabel: string;
     source: string;

@@ -38,6 +38,7 @@ from dnd_board.character_sheet import (
     SkillType,
     SpellSaveOutcome,
     SpellEntry,
+    spell_cast_key,
     TimeEconomy,
     active_roll_modifier_breakdown,
     ability_modifier,
@@ -91,6 +92,7 @@ from dnd_board.rules.shared.condition_effects import (
 from dnd_board.rules.shared.effects import CalculationType, ChoiceEffect, EndingConditionType, RepeatedEffect, ResolutionEventType
 from dnd_board.rules.shared.resources import (
     InsufficientResourceError,
+    allows_slot_instead,
     ResourceCost,
     ResourceId,
     ResourceUpdate,
@@ -487,11 +489,14 @@ async def _create_attack_action_for(
         turn_id,
         activation_key=attack_activation_key,
     )
-    payload = (
-        build_damage_roll_payload(sheet, player.player_key, attack, weapon_option)
-        if damage_only
-        else build_combined_attack_roll_payload(sheet, player.player_key, attack, weapon_option)
-    )
+    try:
+        payload = (
+            build_damage_roll_payload(sheet, player.player_key, attack, weapon_option)
+            if damage_only
+            else build_combined_attack_roll_payload(sheet, player.player_key, attack, weapon_option)
+        )
+    except ValueError as error:
+        raise ActionServiceError(400, str(error)) from error
     await consume_action_resources(
         room,
         sheet,
@@ -615,12 +620,15 @@ async def create_spell_attack_action(
         turn_id,
     )
     await assert_spell_cast_allowed(room, sheet, player, spell, operations)
-    payload = build_spell_attack_roll_payload(sheet, player.player_key, spell)
+    try:
+        payload = build_spell_attack_roll_payload(sheet, player.player_key, spell)
+    except ValueError as error:
+        raise ActionServiceError(400, str(error)) from error
     await consume_action_resources(
         room,
         sheet,
         player,
-        spell.resourceCosts or (),
+        spell_payment(spell, spell_slot_level),
         payload,
         operations,
         spell_slot_level or spell.level,
@@ -694,10 +702,15 @@ async def create_spell_damage_action(
 ) -> dict[str, Any]:
     spell = find_spell(sheet, spell_id)
     validate_spell_slot_level(sheet, spell, spell_slot_level)
-    activation_key = _spell_activation_key(spell_id, effect_index, spell_slot_level, choice_index)
     activation_instances = _spell_effect_instance_count(
         sheet, spell, effect_index, spell_slot_level, choice_index
     )
+    if activation_instances > 1:
+        if instance_index is None:
+            instance_index = 0
+        if spell_slot_level is None and any(cost.resource == ResourceId.SPELL_SLOT for cost in spell.resourceCosts or ()):
+            spell_slot_level = spell.level
+    activation_key = _spell_activation_key(spell_cast_key(sheet, spell), effect_index, spell_slot_level, choice_index)
     activation_authorization = await assert_activation_allowed(
         room,
         sheet,
@@ -1576,18 +1589,13 @@ def find_attack(sheet: CharacterSheet, attack_id: str):
 
 
 def find_spell(sheet: CharacterSheet, spell_id: str) -> SpellEntry:
-    sanitized = sanitize_identifier(spell_id)
-    spell = next(
-        (
-            candidate
-            for candidate in sheet.spells
-            if sanitize_identifier(enum_key(candidate.id)) == sanitized
-        ),
-        None,
-    )
-    if spell is None:
-        raise ActionServiceError(404, "Spell not found")
-    return spell
+    key = spell_id.strip().lower()
+    candidates = [entry for entry in sheet.spells if spell_cast_key(sheet, entry).lower() == key]
+    if len(candidates) == 1:
+        return candidates[0]
+    if candidates or any(enum_key(entry.id).lower() == key for entry in sheet.spells):
+        raise ActionServiceError(409, "Choose a specific spell source")
+    raise ActionServiceError(404, "Spell not found")
 
 
 def validate_spell_slot_level(
@@ -1644,6 +1652,15 @@ def _spell_effect_instance_count(
     return scaled_instance_count(node.instances, sheet, spell.level, spell_slot_level)
 
 
+def spell_payment(spell: SpellEntry, slot_level: int | None) -> tuple[ResourceCost, ...]:
+    costs = spell.resourceCosts or ()
+    if spell.resourceId is None or not allows_slot_instead(spell.resourceId):
+        return costs
+    payment = spell.resourceId if slot_level is None else ResourceId.SPELL_SLOT
+    other_costs = tuple(cost for cost in costs if cost.resource not in (spell.resourceId, ResourceId.SPELL_SLOT))
+    return (*other_costs, ResourceCost(payment))
+
+
 async def _spend_spell_resources(
     room: Room,
     sheet: CharacterSheet,
@@ -1662,7 +1679,7 @@ async def _spend_spell_resources(
         room,
         sheet,
         player,
-        spell.resourceCosts or (),
+        spell_payment(spell, spell_slot_level),
         payload,
         operations,
         spell_slot_level or spell.level,

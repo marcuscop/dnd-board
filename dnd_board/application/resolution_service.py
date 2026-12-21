@@ -49,6 +49,7 @@ from dnd_board.character_sheet import (
     RollPayload,
     RollSource,
     RollModifierBreakdown,
+    reapply_damage_minimum,
     RollResolution,
     RollResolutionMode,
     SheetSectionType,
@@ -71,6 +72,7 @@ from dnd_board.character_sheet import (
     roll_resolution_to_dict,
     sanitize_identifier,
     spell_casting_ability,
+    spell_for_cast,
 )
 from dnd_board.rules.shared.character_effects import (
     CharacterEffectExecutionContext,
@@ -915,13 +917,7 @@ def runtime_attack_roll_for_effect(
 ) -> RollPayload:
     ability = attack.ability
     if ability is None and attack.attackType == AttackRollType.SPELL:
-        source_spell = next(
-            (
-                spell for spell in [*source.spells, *source.spellbook]
-                if enum_key(spell.id) == parent_roll.source.sourceId
-            ),
-            None,
-        )
+        source_spell = spell_for_cast(source, parent_roll.source.sourceId)
         if source_spell is not None:
             ability = spell_casting_ability(source, source_spell)
     ability = ability or AbilityType.STRENGTH
@@ -951,10 +947,14 @@ def _offer_critical_damage(
     # bindings so the replacement feeds both displayed and applied damage.
     originals = before.damageComponents or []
     extras = [
-        replace(part, dice=part.dice[len(base.dice):], modifierBreakdown=[])
+        replace(part, dice=part.dice[len(base.dice):],
+                modifierBreakdown=[
+                    entry if i >= len(base.modifierBreakdown) else replace(entry, dice=None)
+                    for i, entry in enumerate(part.modifierBreakdown)
+                ])
         for base, part in zip(originals, critical.damageComponents or [], strict=True)
     ]
-    if not any(part.dice for part in extras):
+    if not any(part.dice or any(mod.dice for mod in part.modifierBreakdown) for part in extras):
         return critical
     choice = replace(
         critical, resolution=RollResolutionMode.NONE, label=f"{critical.label} critical damage",
@@ -966,7 +966,11 @@ def _offer_critical_damage(
     return replace(
         critical,
         damageComponents=[
-            replace(part, dice=[*base.dice, *extra.dice], total=extra.total)
+            replace(part, dice=[*base.dice, *extra.dice], total=extra.total, modifier=extra.modifier,
+                    modifierBreakdown=[
+                        replace(mod, dice=base.modifierBreakdown[i].dice) if i < len(base.modifierBreakdown) else mod
+                        for i, mod in enumerate(extra.modifierBreakdown)
+                    ])
             for base, part, extra in zip(originals, critical.damageComponents, selected.damageComponents, strict=True)
         ],
         effectInputs=selected.effectInputs,
@@ -1771,25 +1775,25 @@ def _rerolled_pending_damage_roll(
         rerolled_dice = list(component.dice)
         for index, value in zip(rerolled_indexes, rerolled_values, strict=True):
             rerolled_dice[index] = value
-        rerolled_total = sum(rerolled_dice) + component.modifier
+        rerolled = reapply_damage_minimum(replace(
+            component, dice=rerolled_dice, total=sum(rerolled_dice) + component.modifier,
+        ))
+        rerolled_total = rerolled.total
         if reroll.selection == PendingDamageRerollSelection.HIGHER:
             keep_reroll = rerolled_total > component.total
         elif reroll.selection == PendingDamageRerollSelection.LOWER:
             keep_reroll = rerolled_total < component.total
         else:
             keep_reroll = True
-        kept_dice = rerolled_dice if keep_reroll else component.dice
-        kept_total = rerolled_total if keep_reroll else component.total
+        kept = rerolled if keep_reroll else component
         description = (
             f"Original {component.dice}; rerolled {rerolled_values}; "
             f"kept {'reroll' if keep_reroll else 'original'}"
         )
         updated = replace(
-            component,
-            dice=kept_dice,
-            total=kept_total,
+            kept,
             modifierBreakdown=[
-                *component.modifierBreakdown,
+                *kept.modifierBreakdown,
                 RollModifierBreakdown(source_label, 0, description),
             ],
         )
@@ -1800,7 +1804,7 @@ def _rerolled_pending_damage_roll(
                 if entry.effectNodeId not in component.effectNodeIds
             ]
             amount_inputs.extend(
-                EffectAmountInput(node_id, kept_total)
+                EffectAmountInput(node_id, kept.total)
                 for node_id in component.effectNodeIds
             )
     return replace(
@@ -1849,6 +1853,9 @@ def _added_weapon_damage_dice_roll(
                 RollModifierBreakdown(source_label, added_total, f"Additional weapon die {added_dice}"),
             ],
         )
+        updated = reapply_damage_minimum(updated)
+        updated_total = updated.total
+        added_total = updated_total - component.total
         updated_components.append(updated)
         if component.effectNodeIds:
             amount_inputs = [

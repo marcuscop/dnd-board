@@ -1270,7 +1270,7 @@ class AttackAction:
 
     @api_field
     def damageDie(self) -> str:
-        return dice_formula(self.damageDiceCount, self.damageDiceType)
+        return damage_die_formula(self)
 
 
 @dataclass
@@ -1305,6 +1305,7 @@ class RollModifierBreakdown:
     diceType: DiceType | None = None
     subtract: bool | None = None
     minimumDieResult: int | None = None
+    minimumDamage: int | None = None
 
 
 @dataclass(frozen=True)
@@ -1605,6 +1606,15 @@ class ArmorClassOption:
     total: int
 
 
+@dataclass(frozen=True)
+class SpellParts:
+    castKey: str
+    effectIndex: int
+    slotLevel: int
+    choiceIndex: int
+    remaining: tuple[int, ...]
+
+
 @dataclass
 class CharacterSheet:
     id: str
@@ -1654,6 +1664,7 @@ class CharacterSheet:
     armorOptions: list[ArmorClassOption] = field(default_factory=list)
     armorPreference: str | None = None
     armorBonus: int = 0
+    spellParts: list[SpellParts] = field(default_factory=list)
     askBeforeSave: bool = False
     circumstance: D20Circumstance | None = None
 
@@ -1909,7 +1920,12 @@ def build_character_sheet(
         ],
     )
     _, shield_trained = effective_armor_training(classes, configured_feats, proficiencies)
-    configured_resources = sheet_config.resources if sheet_config and sheet_config.resources else default_resources(classes, ability_scores, configured_feats, proficiency_bonus)
+    from dnd_board.rules.shared.resources import allows_slot_instead
+
+    configured_resources = sheet_config.resources if sheet_config and sheet_config.resources else []
+    # A background free cast supplements class resources. Preserve full authored resource lists.
+    if all(allows_slot_instead(resource.resource) for resource in configured_resources):
+        configured_resources = [*configured_resources, *default_resources(classes, ability_scores, configured_feats, proficiency_bonus)]
     resources = apply_resource_overrides(
         with_heroic_inspiration_resource(with_hit_die_resources(configured_resources, classes), kind),
         resource_overrides,
@@ -1949,6 +1965,13 @@ def build_character_sheet(
     attacks = sheet_config.attacks if sheet_config and sheet_config.attacks else default_attacks(kind)
     from dnd_board.rules.inventory import sheet_weapon_attacks
     attacks = default_feat_attacks(classes, equipment, list(sheet_weapon_attacks(attacks, equipment, ability_scores)), configured_feats)
+    if not any(attack.attackType == AttackActionType.UNARMED_STRIKE for attack in attacks):
+        # A zero count represents flat damage. No damage die is rolled, doubled or rerolled.
+        attacks.append(AttackAction(
+            id=enum_key(AttackActionType.UNARMED_STRIKE), name=enum_label(AttackActionType.UNARMED_STRIKE),
+            attackType=AttackActionType.UNARMED_STRIKE, ability=AbilityType.STRENGTH,
+            damageType=DamageType.BLUDGEONING, damageDiceCount=0, damageDiceType=DiceType.D4, damageBonus=1,
+        ))
     attacks = [attack_action_with_default_mechanics(attack) for attack in attacks]
     abilities.extend(default_feat_abilities(classes, configured_feats))
     speed = (sheet_config.speed if sheet_config and sheet_config.speed is not None else 30) + default_feat_speed_bonus(configured_feats)
@@ -2116,12 +2139,18 @@ def build_damage_roll_payload(
     modifier += static_bonus
     damage_total = sum(dice) + modifier
     minimum_damage = active_minimum_modifier(sheet, RollModifierEffectTarget.DAMAGE_ROLL)
-    if minimum_damage is not None and damage_total < minimum_damage[1]:
+    # A replacement die can make a previously unnecessary floor apply.
+    if minimum_damage is None and (modifier < 0 or any(part.dice for part in modifier_breakdown)):
+        minimum_damage = ("Minimum damage", 0)
+    if minimum_damage is not None:
         source_label, minimum = minimum_damage
-        floor_bonus = minimum - damage_total
-        modifier_breakdown.append(RollModifierBreakdown(source=source_label, value=floor_bonus, description=f"{source_label} damage can't be reduced below {minimum}."))
+        floor_bonus = max(0, minimum - damage_total)
+        modifier_breakdown.append(RollModifierBreakdown(
+            source=source_label, value=floor_bonus, minimumDamage=minimum,
+            description=f"{source_label} damage can't be reduced below {minimum}.",
+        ))
         modifier += floor_bonus
-        damage_total = minimum
+        damage_total += floor_bonus
     created_at = time_ns()
     return RollPayload(
         id=f"roll-{created_at}",
@@ -2138,7 +2167,7 @@ def build_damage_roll_payload(
         iconUrl=None,
         dice=dice,
         diceType=dice_type,
-        die=dice_formula(count, dice_type),
+        die=dice_formula(count, dice_type) if count else "Fixed",
         modifier=modifier,
         modifierBreakdown=modifier_breakdown,
         total=damage_total,
@@ -2178,7 +2207,7 @@ def build_combined_attack_roll_payload(
         modifierBreakdown=damage_roll.modifierBreakdown,
         total=damage_roll.total,
         effectNodeIds=effect_node_ids,
-        kind=DamageComponentKind.WEAPON_DICE,
+        kind=DamageComponentKind.WEAPON_DICE if damage_roll.dice else DamageComponentKind.OTHER,
     )
     return replace(
         attack_roll,
@@ -2304,7 +2333,7 @@ def build_spell_attack_roll_payload(sheet: CharacterSheet, roller: str, spell: S
         sheetId=sheet.id,
         tokenId=sheet.tokenId,
         roller=roller,
-        source=RollSource(section=SheetSectionType.SPELLS, sourceId=enum_key(spell.id), actionId=enum_key(RollResolutionMode.ATTACK_VS_ARMOR_CLASS)),
+        source=RollSource(section=SheetSectionType.SPELLS, sourceId=spell_cast_key(sheet, spell), actionId=enum_key(RollResolutionMode.ATTACK_VS_ARMOR_CLASS)),
         sourceLabel=enum_label(spell.name),
         resolution=RollResolutionMode.ATTACK_VS_ARMOR_CLASS,
         label="Spell Attack",
@@ -2470,26 +2499,51 @@ CLASS_SPELLCASTING_ABILITIES: dict[ClassType, AbilityType] = {
 }
 
 
+SPELL_SOURCE_ABILITIES = {
+    SpellSource.ARTIFICER: AbilityType.INTELLIGENCE,
+    SpellSource.ARCANE_TRICKSTER: AbilityType.INTELLIGENCE,
+    SpellSource.ELDRITCH_KNIGHT: AbilityType.INTELLIGENCE,
+    SpellSource.WIZARD: AbilityType.INTELLIGENCE,
+    SpellSource.BARD: AbilityType.CHARISMA,
+    SpellSource.PALADIN: AbilityType.CHARISMA,
+    SpellSource.SORCERER: AbilityType.CHARISMA,
+    SpellSource.WARLOCK: AbilityType.CHARISMA,
+    SpellSource.CLERIC: AbilityType.WISDOM,
+    SpellSource.DRUID: AbilityType.WISDOM,
+    SpellSource.RANGER: AbilityType.WISDOM,
+}
+
+
+def spell_cast_key(sheet: CharacterSheet, spell: SpellEntry) -> str:
+    """Keep legacy IDs for unique preparations. Disambiguate grants on the same sheet."""
+    key = enum_key(spell.id)
+    if sum(candidate.id == spell.id for candidate in sheet.spells) < 2:
+        return key
+    parts = (spell.source, spell.castingAbility, spell.resourceId)
+    return "-".join([key, *(enum_key(part) if part else "none" for part in parts)])
+
+
+def spell_for_cast(sheet: CharacterSheet, key: str) -> SpellEntry | None:
+    return next((entry for entry in [*sheet.spells, *sheet.spellbook]
+                 if spell_cast_key(sheet, entry) == key), None)
+
+
 def spell_casting_ability(sheet: CharacterSheet, spell: SpellEntry) -> AbilityType:
     if spell.castingAbility is not None:
         return spell.castingAbility
-    matching_spell = next((entry for entry in sheet.spells if entry.id == spell.id and entry.castingAbility is not None), None)
-    if matching_spell is not None and matching_spell.castingAbility is not None:
-        return matching_spell.castingAbility
-    matching_spellbook_spell = next((entry for entry in sheet.spellbook if entry.id == spell.id and entry.castingAbility is not None), None)
-    if matching_spellbook_spell is not None and matching_spellbook_spell.castingAbility is not None:
-        return matching_spellbook_spell.castingAbility
-    for character_class in sheet.classes:
-        ability = CLASS_SPELLCASTING_ABILITIES.get(character_class.name)
-        if ability is not None:
-            return ability
-    raise ValueError("Spell casting ability not found")
-
-
-
-
-
-
+    if spell.source in SPELL_SOURCE_ABILITIES:
+        return SPELL_SOURCE_ABILITIES[spell.source]
+    abilities = {
+        entry.castingAbility for entry in [*sheet.spells, *sheet.spellbook]
+        if entry.id == spell.id and entry.castingAbility is not None
+        and entry.source == spell.source
+    }
+    if not abilities and spell.source is None:
+        abilities = {CLASS_SPELLCASTING_ABILITIES[entry.name] for entry in sheet.classes
+                     if entry.name in CLASS_SPELLCASTING_ABILITIES}
+    if len(abilities) == 1:
+        return abilities.pop()
+    raise ValueError("Specify a spellcasting ability for this preparation")
 
 
 def build_ability_check_roll_payload(
@@ -3497,6 +3551,20 @@ def _attack_modifier_amount(sheet: CharacterSheet, label: str, modifier: Modifie
     return _rolled_modifier(label, modifier, value)
 
 
+def reapply_damage_minimum(roll: RollPayload | RollDamageComponent):
+    """Undo the previous floor adjustment before applying it to the new dice."""
+    for index, entry in enumerate(roll.modifierBreakdown):
+        if entry.minimumDamage is None:
+            continue
+        raw_total = roll.total - entry.value
+        adjustment = max(0, entry.minimumDamage - raw_total)
+        parts = list(roll.modifierBreakdown)
+        parts[index] = replace(entry, value=adjustment)
+        return replace(roll, modifierBreakdown=parts, total=raw_total + adjustment,
+                       modifier=roll.modifier - entry.value + adjustment)
+    return roll
+
+
 def attack_roll_with_critical_damage(roll: RollPayload) -> RollPayload:
     if (
         roll.resolution != RollResolutionMode.ATTACK_VS_ARMOR_CLASS
@@ -3512,12 +3580,24 @@ def attack_roll_with_critical_damage(roll: RollPayload) -> RollPayload:
     amount_inputs = list(roll.effectInputs.amounts) if roll.effectInputs is not None else []
     for component in roll.damageComponents:
         critical_dice = [random.randint(1, component.diceType.value) for _ in component.dice]
+        # Bonus damage may use a different die from the base attack, including
+        # attacks with no base die. Flat adjustments and reductions apply once.
+        extras = []
+        for part in component.modifierBreakdown:
+            if not part.dice or part.diceType is None or part.subtract:
+                continue
+            dice = [random.randint(1, part.diceType.value) for _ in part.dice]
+            extras.append(replace(part, source=f"{part.source} critical", value=sum(dice), dice=dice))
+        bonus = sum(part.value for part in extras)
         critical_component = replace(
             component,
             dice=[*component.dice, *critical_dice],
-            die=dice_formula(len(component.dice) * 2, component.diceType),
-            total=component.total + sum(critical_dice),
+            die=dice_formula(len(component.dice) * 2, component.diceType) if component.dice else component.die,
+            modifier=component.modifier + bonus,
+            modifierBreakdown=[*component.modifierBreakdown, *extras],
+            total=component.total + sum(critical_dice) + bonus,
         )
+        critical_component = reapply_damage_minimum(critical_component)
         components.append(critical_component)
         if component.effectNodeIds:
             from dnd_board.rules.shared.effects import EffectAmountInput
@@ -4178,7 +4258,7 @@ def default_spellcasting_spells(classes: list[CharacterClassLevel], spells: list
 
 
 def hydrated_spell_entries(spells: list[SpellEntry]) -> list[SpellEntry]:
-    from dnd_board.rules.spells import spell_entry, spell_resource_costs
+    from dnd_board.rules.spells import direct_repeated_spell, spell_entry, spell_resource_costs
 
     hydrated: list[SpellEntry] = []
     for spell in spells:
@@ -4196,9 +4276,12 @@ def hydrated_spell_entries(spells: list[SpellEntry]) -> list[SpellEntry]:
         hydrated.append(replace(
             hydrated_current,
             resourceCosts=(
-                spell.resourceCosts
-                if spell.resourceCosts is not None
-                else spell_resource_costs(hydrated_current)
+                # Older catalog entries stored empty costs for repeated actions.
+                spell_resource_costs(hydrated_current)
+                if spell.resourceCosts is None or (
+                    not spell.resourceCosts and spell.source in SPELL_SOURCE_ABILITIES and direct_repeated_spell(hydrated_current)
+                )
+                else spell.resourceCosts
             ),
         ))
     return hydrated
@@ -4697,6 +4780,8 @@ def enum_value(enum_type: type[Enum], value: Any) -> Any:
 
 
 def damage_die_formula(attack: AttackAction) -> str:
+    if attack.damageDiceCount == 0:
+        return str(attack.damageBonus)
     return dice_formula(attack.damageDiceCount, attack.damageDiceType)
 
 
