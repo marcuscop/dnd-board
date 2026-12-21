@@ -215,7 +215,7 @@ def save_modifier(sheet: CharacterSheet, ability: AbilityType) -> int:
 def resolve_damage_save_for_roll(
     roll: RollPayload,
     target: CharacterSheet,
-    *, voluntary_failure: bool = False,
+    *, voluntary_failure: bool = False, hide_source: bool = False,
 ) -> tuple[str | None, RollPayload | None, RollPayload]:
     if (
         (roll.resolution != RollResolutionMode.APPLY_DAMAGE and roll.pendingEffect is None)
@@ -229,14 +229,15 @@ def resolve_damage_save_for_roll(
         return _previous_save_outcome(roll, target)
 
     disadvantage = _damage_save_disadvantage_applies(roll, target)
+    source_label = "Saving throw" if hide_source else roll.label
     response_roll = voluntary_save(
-        target, roll.damageSavingThrow, roll.damageSaveDc, "Saving throw",
+        target, roll.damageSavingThrow, roll.damageSaveDc, source_label,
     ) if voluntary_failure else response_ability_roll(
         sheet=target,
         ability=roll.damageSavingThrow,
         action_id="save",
         label=f"{enum_label(roll.damageSavingThrow)} Save",
-        source_label="Saving throw",
+        source_label=source_label,
         modifier=save_modifier(target, roll.damageSavingThrow),
         disadvantage=disadvantage,
         pending_conditions=added_condition_types(roll.pendingEffect),
@@ -284,19 +285,20 @@ def resolve_damage_save_for_roll(
 def resolve_damage_save_prompt_against_target(
     roll: RollPayload,
     target: CharacterSheet,
-    *, voluntary_failure: bool = False,
+    *, voluntary_failure: bool = False, hide_source: bool = False,
 ) -> RollResolution:
     assert roll.damageSavingThrow is not None
     assert roll.damageSaveDc is not None
     disadvantage = _damage_save_disadvantage_applies(roll, target)
+    source_label = "Saving throw" if hide_source else roll.sourceLabel
     response_roll = voluntary_save(
-        target, roll.damageSavingThrow, roll.damageSaveDc, "Saving throw",
+        target, roll.damageSavingThrow, roll.damageSaveDc, source_label,
     ) if voluntary_failure else response_ability_roll(
         sheet=target,
         ability=roll.damageSavingThrow,
         action_id="save",
         label=f"{enum_label(roll.damageSavingThrow)} Save",
-        source_label="Saving throw",
+        source_label=source_label,
         modifier=save_modifier(target, roll.damageSavingThrow),
         disadvantage=disadvantage,
         pending_conditions=added_condition_types(roll.pendingEffect),

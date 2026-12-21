@@ -11,6 +11,7 @@ from dnd_board.application.action_service import (
     roll_advantage_log_label,
     save_modifier,
 )
+from dnd_board.application.history import public_subject
 from dnd_board.application.resource_service import reset_sheet_resources
 from dnd_board.application.room_state import (
     ActiveConcentration,
@@ -115,6 +116,7 @@ def apply_roll_result_flow(
     from dnd_board.application.save_choice import choose_failure
 
     prompt_only = roll.resolution == RollResolutionMode.NONE and roll.pendingEffect is None
+    hide_source = not public_subject(room, roll.tokenId)
     voluntary = False
     if (
         roll.damageSavingThrow is not None and roll.damageSaveDc is not None
@@ -125,12 +127,15 @@ def apply_roll_result_flow(
         ))
         and damage_save_can_succeed(roll, target)
     ):
-        voluntary = yield from choose_failure(target, roll.damageSavingThrow, roll.damageSaveDc, "Incoming effect")
+        label = "Incoming effect" if hide_source else (roll.sourceLabel if prompt_only else roll.label)
+        voluntary = yield from choose_failure(target, roll.damageSavingThrow, roll.damageSaveDc, label)
     if prompt_only and roll.damageSavingThrow is not None and roll.damageSaveDc is not None:
-        return resolve_damage_save_prompt_against_target(roll, target, voluntary_failure=voluntary)
+        return resolve_damage_save_prompt_against_target(
+            roll, target, voluntary_failure=voluntary, hide_source=hide_source,
+        )
 
     damage_save_outcome, damage_save_roll, resolved_roll = resolve_damage_save_for_roll(
-        roll, target, voluntary_failure=voluntary,
+        roll, target, voluntary_failure=voluntary, hide_source=hide_source,
     )
     resolution = resolve_dnd_roll_against_target(resolved_roll, target, source, effect_resolution)
     damage_triggered_condition_outcomes = yield from _resolve_damage_triggered_condition_saves(

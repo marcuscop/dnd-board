@@ -29,6 +29,7 @@ from dnd_board.application.resolution_interactions import (
     resolution_prompt_for_effect_event,
 )
 from dnd_board.application.resource_service import spend_sheet_resources
+from dnd_board.application.history import public_subject
 from dnd_board.application.save_choice import SaveRequest, choose_failure, offer_save
 from dnd_board.application.inspiration import offer_inspiration, single_die
 from dnd_board.application.encounter_service import authorize_action, commit_action_authorization
@@ -591,12 +592,13 @@ def continue_effect_resolution(
                 damageSaveOutcome=pending.roll.damageSaveOutcome or SpellSaveOutcome.PARTIAL,
                 damageSaveSucceeded=None,
             )
+            hide_source = not public_subject(room, configured.tokenId)
             can_save = damage_save_can_succeed(configured, current_target)
             voluntary = can_save and (yield from choose_failure(
-                current_target, saving_throw.ability, save_dc, "Incoming effect",
+                current_target, saving_throw.ability, save_dc, "Incoming effect" if hide_source else configured.label,
             ))
             save_outcome, save_roll, resolved_roll = resolve_damage_save_for_roll(
-                configured, current_target, voluntary_failure=voluntary,
+                configured, current_target, voluntary_failure=voluntary, hide_source=hide_source,
             )
             if save_roll is not None and can_save and not voluntary:
                 save_roll = yield current_target, replace(
