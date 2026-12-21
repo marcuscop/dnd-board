@@ -63,3 +63,11 @@ Independent first pass by limits_source using the [English SRD 5.2.1](https://me
 The core selection tests use Mage Armor and standard AC. Feature-specific formulas and expiry, monster stat blocks, and individual armor penalties require their own coverage. No class or monster catalog sign-off follows from these tests.
 
 Independent limits_review found a failed write could leave an unsaved AC preference active and a second shield could occupy the other hand. The reviewer verified both fixes and ran all ten cases in tests/test_armor_choice.py. The D20 inventory remains open.
+
+### Weapon attacks · 2026-12-21
+
+The independent attack_source2 inventory used [SRD 5.2.1 pp. 6–8, 50, 89–91 and 190](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=89). Melee weapons use Strength and ranged weapons use Dexterity by default. Proficiency contributes once when trained. Untrained attacks are legal. Monsters have proficiency with listed weapons. Finesse offers either physical ability for both attack and damage. A thrown melee weapon retains its melee ability choices. Damaging Unarmed Strikes use Strength and proficiency to hit and 1 plus Strength for damage. Grappling and shoving use a save instead. The Monk's Martial Arts feature can substitute Dexterity under its own conditions.
+
+The direct attack matrix checks the 16 currently registered weapons for Fighter, Wizard and Rogue through authored equipment and inventory. It detects a new weapon lacking an expected row. The review excludes a claim of full equipment or class coverage. Full unarmed alternatives, class exceptions, source-specific spell attacks and creature training remain separate.
+
+The independent attack_review2 reviewer found that resolution reused the default melee attack on a throw and that display names affected custom proficiency. After the fixes the reviewer verified both paths and ran all 36 catalog tests. Pending rolls retain their mode for the session under decision 002. The continuous campaign also tests using a gifted dagger after a reload.

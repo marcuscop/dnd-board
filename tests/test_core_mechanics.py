@@ -134,6 +134,15 @@ def party(monkeypatch, trace):
         after = sheet()
         verify("Only wielded dagger remains", [[i["id"], i["slot"]] for i in after["equipment"]], [[dagger["id"], "mainHand"]])
         verify("Weapon attack available", any(a["id"] == dagger["id"] for a in after["attacks"]), True)
+        with monkeypatch.context() as practice:
+            practice.setattr("random.randint", lambda low, high: 2)
+            roll = act("Practice with the gifted dagger", second + "/rolls/attack", params={
+                "playerKey": "player-2", "attackId": dagger["id"], "weaponOption": "dexterity",
+            }).json()["roll"]
+            verify("Dexterity and proficiency on attack", roll["modifier"], 3)
+            verify("Only Dexterity on damage", roll["damageComponents"][0]["modifier"], 1)
+            result = act("Resolve the practice swing", f"{room}/rolls/{roll['id']}/resolve?playerKey=dm&targetSheetId=player-1")
+            verify("Practice swing misses Fighter 1", result.json()["resolution"]["outcome"], "misses")
         merchant = client.get(room + "/sheet/" + npc + "?playerKey=player-1").json()["sheet"]
         verify("Shop stays closed", merchant["tradeOpen"], False)
         verify("Merchant can fight", bool(merchant["attacks"] and merchant["hp"]["current"]), True)

@@ -969,7 +969,14 @@ class CharacterEffectExecutionContext:
         if self.source is None:
             return None
         attack_id = self.roll.boundAttackId or self.roll.source.sourceId
-        return next((attack for attack in self.source.attacks if attack.id == attack_id), None)
+        attack = next((attack for attack in self.source.attacks if attack.id == attack_id), None)
+        if attack is None or self.roll.attackAbility is None:
+            return attack
+        return replace(
+            attack, ability=self.roll.attackAbility,
+            attackRange=self.roll.attackRange or attack.attackRange,
+            attackType=self.roll.attackType or attack.attackType,
+        )
 
     def source_time_economy(self):
         spell = self.source_spell()

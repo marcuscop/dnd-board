@@ -206,9 +206,9 @@ def catalog_attack_weapon_training(
         (item for item in equipment if item.itemType == EquipmentType.WEAPON and item.id == attack_id),
         None,
     )
-    if item is None:
+    if item is None or item.definitionId is None:
         return None
-    definition = equipment_definition(item.definitionId or item.name)
+    definition = equipment_definition(item.definitionId)
     return training.permits(definition) if definition is not None and definition.weaponTraining is not None else None
 
 

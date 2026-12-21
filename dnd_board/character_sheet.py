@@ -1706,6 +1706,10 @@ class RollPayload:
     targetCreatureTypes: list[CreatureType] | None = None
     resourcesSpent: list[ResourceUpdate] | None = None
     boundAttackId: str | None = None
+    # A pending attack can use a different mode from the weapon's sheet default.
+    attackAbility: AbilityType | None = None
+    attackRange: AttackRangeType | None = None
+    attackType: AttackActionType | None = None
     pendingEffect: EffectNode | None = None
     effectInputs: EffectResolutionInputs | None = None
     criticalHit: bool | None = None
@@ -1943,8 +1947,8 @@ def build_character_sheet(
     armor_bonus = default_armor_class_bonus(classes, equipment)
     armor_bonus += default_feat_armor_class_bonus(configured_feats, equipment, ability_scores)
     attacks = sheet_config.attacks if sheet_config and sheet_config.attacks else default_attacks(kind)
-    from dnd_board.rules.inventory import inventory_attacks
-    attacks = default_feat_attacks(classes, equipment, [*attacks, *inventory_attacks(equipment, ability_scores)], configured_feats)
+    from dnd_board.rules.inventory import sheet_weapon_attacks
+    attacks = default_feat_attacks(classes, equipment, list(sheet_weapon_attacks(attacks, equipment, ability_scores)), configured_feats)
     attacks = [attack_action_with_default_mechanics(attack) for attack in attacks]
     abilities.extend(default_feat_abilities(classes, configured_feats))
     speed = (sheet_config.speed if sheet_config and sheet_config.speed is not None else 30) + default_feat_speed_bonus(configured_feats)
@@ -2041,6 +2045,9 @@ def build_attack_roll_payload(
         roller=roller,
         source=RollSource(section=SheetSectionType.ATTACKS, sourceId=action.id, actionId=enum_key(RollResolutionMode.ATTACK_VS_ARMOR_CLASS)),
         sourceLabel=action.name,
+        attackAbility=action.ability,
+        attackRange=action.attackRange,
+        attackType=action.attackType,
         resolution=RollResolutionMode.ATTACK_VS_ARMOR_CLASS,
         label="Attack Roll",
         iconUrl=None,
@@ -2089,8 +2096,6 @@ def build_damage_roll_payload(
         action,
         ability_modifier(ability_score),
     ))
-    if action.toHitBonus:
-        modifier_breakdown.append(RollModifierBreakdown(source=f"{action.name} Attack Bonus", value=action.toHitBonus))
     if action.damageBonus:
         modifier_breakdown.append(RollModifierBreakdown(source=f"{action.name} Damage Bonus", value=action.damageBonus))
     modifier_breakdown.extend(active_roll_modifier_breakdown(sheet, RollModifierEffectTarget.DAMAGE_ROLL))
@@ -2125,6 +2130,9 @@ def build_damage_roll_payload(
         roller=roller,
         source=RollSource(section=SheetSectionType.ATTACKS, sourceId=action.id, actionId=enum_key(RollResolutionMode.APPLY_DAMAGE)),
         sourceLabel=action.name,
+        attackAbility=action.ability,
+        attackRange=action.attackRange,
+        attackType=action.attackType,
         resolution=RollResolutionMode.APPLY_DAMAGE,
         label="Damage Roll",
         iconUrl=None,

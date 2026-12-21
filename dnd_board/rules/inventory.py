@@ -1,11 +1,12 @@
 """Inventory operations for the live party. Prices always come from the catalog."""
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from enum import Enum
 from uuid import uuid4
 
 from dnd_board.character_sheet import (
     AbilityScores, AbilityType, AttackAction, AttackActionType, AttackRangeType, CurrencyUnit,
-    EquipmentSlot, EquipmentType, Purse, WeaponProperty, enum_key, enum_label,
+    EquipmentItem, EquipmentSlot, EquipmentType, Purse, WeaponProperty, enum_key, enum_label,
 )
 from dnd_board.rules.equipment import EquipmentDefinition, EquipmentId, equipment_definition, equipment_item
 from dnd_board.rules.shared.effects import WeaponAttackModification, WeaponAttackOption, WeaponAttackOptionId
@@ -110,15 +111,42 @@ def weapon_options(definition: EquipmentDefinition, scores: AbilityScores) -> li
     return options
 
 
-def inventory_attacks(equipment, scores):
-    for item in equipment:
-        if not item.inventoryManaged or item.itemType != EquipmentType.WEAPON:
-            continue
-        definition = equipment_definition(item.definitionId)
-        options = weapon_options(definition, scores)
-        default = options[0].modification
-        yield AttackAction(item.id, item.name, default.fixedAbility,
-                           definition.damageDiceCount, definition.damageDiceType, damageType=definition.damageType,
-                           properties=list(definition.properties), attackRange=default.attackRange,
-                           attackType=default.attackType, weaponCategory=definition.weaponCategory,
-                           weaponAttackOptions=options if len(options) > 1 else None)
+def catalog_attack(
+    item: EquipmentItem, definition: EquipmentDefinition, scores: AbilityScores, action: AttackAction | None = None,
+) -> AttackAction:
+    """Keep custom mechanics and spell abilities. Normalize ordinary physical attacks."""
+    if action and (action.attackType == AttackActionType.UNARMED_STRIKE or action.mechanics is not None
+                   or action.weaponAttackOptions or action.ability not in (AbilityType.STRENGTH, AbilityType.DEXTERITY)):
+        return action
+    options = weapon_options(definition, scores)
+    if action is None:
+        action = AttackAction(item.id, item.name, options[0].modification.fixedAbility,
+                              definition.damageDiceCount, definition.damageDiceType, damageType=definition.damageType)
+    else:
+        # Keep a legal authored default, including a lower Finesse ability.
+        options.sort(key=lambda option: (
+            option.modification.attackRange != action.attackRange,
+            option.modification.fixedAbility != action.ability,
+        ))
+    default = options[0].modification
+    return replace(
+        action, ability=default.fixedAbility, attackRange=default.attackRange,
+        attackType=default.attackType, weaponCategory=definition.weaponCategory,
+        properties=list(dict.fromkeys([*definition.properties, *(action.properties or [])])),
+        weaponAttackOptions=options if len(options) > 1 else None,
+    )
+
+
+def sheet_weapon_attacks(
+    attacks: list[AttackAction], equipment: list[EquipmentItem], scores: AbilityScores,
+) -> Iterator[AttackAction]:
+    weapons = {item.id: item for item in equipment if item.itemType == EquipmentType.WEAPON}
+    for action in attacks:
+        item = weapons.pop(action.id, None)
+        definition = equipment_definition(item.definitionId) if item and item.definitionId else None
+        if definition and definition.weaponTraining is not None:
+            action = catalog_attack(item, definition, scores, action)
+        yield action
+    for item in weapons.values():
+        if item.inventoryManaged:
+            yield catalog_attack(item, equipment_definition(item.definitionId), scores)

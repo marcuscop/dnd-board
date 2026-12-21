@@ -1,5 +1,5 @@
 {
-  "reference": "SRD 5.2.1 · pp. 5–9, 21, 25, 29–30, 32, 49–50, 52, 69, 86–90, 92–94, 145, 177, 182–183, 186, 190, 256 · D20 tests, proficiency, tools and Passive Perception",
+  "reference": "SRD 5.2.1 · pp. 5–9, 21, 25, 29–30, 32, 49–50, 52, 69, 86–94, 145, 177, 182–183, 186, 190, 256 · D20 tests, proficiency, tools and Passive Perception",
   "audited": false,
   "requirements": [
     {
@@ -65,8 +65,8 @@
       "rule": "Use Strength for melee and unarmed attacks and Dexterity for ranged attacks, allowing exceptions",
       "mode": "automated",
       "status": "Partial",
-      "test": "tests/test_character_sheet.py::test_attack_damage_save_and_resolution_branches",
-      "notes": "Attack definitions supply the ability. Unarmed, Finesse and thrown defaults need item-by-item checks."
+      "test": "tests/test_catalog_attacks.py::test_catalog_weapon_modes_and_training",
+      "notes": "All 16 registered weapons checked. Unarmed damage defaults and feature-specific exceptions still need review."
     },
     {
       "rule": "Use spellcasting ability and proficiency for spell attacks",
@@ -196,8 +196,8 @@
       "rule": "Add weapon proficiency when trained and permit untrained attacks without that bonus",
       "mode": "automated",
       "status": "Partial",
-      "test": "tests/test_progression.py::test_catalog_weapon_proficiency_uses_class_training",
-      "notes": "Catalog samples only. Check all weapon and training sources."
+      "test": "tests/test_catalog_attacks.py::test_catalog_weapon_modes_and_training",
+      "notes": "Fighter, Rogue and Wizard checked across the registered catalog. Review remaining class, feat and monster training sources."
     },
     {
       "rule": "Add proficiency on relevant trained tool checks",
@@ -297,8 +297,8 @@
       "rule": "Respect Finesse and Thrown ability exceptions",
       "mode": "automated",
       "status": "Partial",
-      "test": "tests/test_d20_training.py::test_dagger_choices_survive_projection_and_apply_to_both_rolls",
-      "notes": "Inventory-managed weapons support Finesse and Thrown choices. Review authored attacks and spell interactions separately."
+      "test": "tests/test_catalog_attacks.py::test_saved_authored_dagger_preserves_default_and_validates_choices",
+      "notes": "Direct attacks verified for authored and purchased catalog weapons. Choice propagation through feature-bound weapon attacks remains open."
     },
     {
       "rule": "Derive monster tool proficiency from stat block equipment",
@@ -588,6 +588,42 @@
       "mode": "automated",
       "status": "Complete",
       "test": "tests/test_proficiency_math.py::test_expertise_applies_once_to_passive_and_combined_check"
+    },
+    {
+      "rule": "Keep the same physical ability for direct attack and damage across current catalog weapon modes",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_catalog_attacks.py::test_catalog_weapon_modes_and_training"
+    },
+    {
+      "rule": "Carry a dagger’s selected melee or thrown mode into pending attack effects after loading equipment",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_catalog_attacks.py::test_saved_authored_dagger_preserves_default_and_validates_choices"
+    },
+    {
+      "rule": "Keep authored training on an unbound custom weapon when renamed",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_catalog_attacks.py::test_custom_weapon_training_is_independent_of_display_name"
+    },
+    {
+      "rule": "Apply an attack-only bonus to hit and a damage bonus to damage independently",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_character_sheet.py::test_attack_damage_save_and_resolution_branches"
+    },
+    {
+      "rule": "Apply multiclass weapon training only from the additional class grants",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_progression.py::test_multiclass_weapon_training_uses_multiclass_grants"
+    },
+    {
+      "rule": "Include the Martial Weapon Training feat when calculating weapon proficiency",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_progression.py::test_martial_weapon_training_changes_catalog_weapon_attack_proficiency"
     }
   ]
 }

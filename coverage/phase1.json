@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "59b42daf7ef6631d0b94d7c9bc5aa2177078e4bde5df066c104dad0addb9631f"
+    "digest": "5f6ba301c30691674e3a3b5c459b1806141188df5295159c5d4fb7b1d66cc47b"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "6371f1e2dd3b28ec4c19e3840fafc9dee5fbff3d0d2d8627b99e1bb9562c43d3"
+    "digest": "defda98ea3b3d938619792eaa9931e62c247c432189ef076f8368533f2df36cb"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
