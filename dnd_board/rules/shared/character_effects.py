@@ -204,11 +204,15 @@ class CharacterWorkingState:
     def take_damage(self, amount: int, attack: EffectNodeId | None, critical: bool, *, player: bool) -> None:
         from dnd_board.rules.shared.condition_effects import normalize_conditions
 
-        if amount <= 0 or ConditionType.DEAD in self.conditions:
+        if amount <= 0:
             return
         hp = self.hitPoints
         self.hitPoints = replace(hp, current=max(0, hp.current - max(0, amount - hp.temporary)),
                                  temporary=max(0, hp.temporary - amount))
+        # DM-authored conditions can coexist with positive HP. Damage still
+        # consumes those pools, but cannot restart death saves for the dead.
+        if ConditionType.DEAD in self.conditions:
+            return
         saves = self.deathSaves or DeathSaves(addedUnconscious=ConditionType.UNCONSCIOUS not in self.conditions)
         # Re-evaluate the whole hit from its original HP and counters as each
         # component lands. Unbound damage nodes are independent events.

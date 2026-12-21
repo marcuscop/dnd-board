@@ -399,6 +399,13 @@
           "mode": "unsupported",
           "status": "Partial",
           "notes": "Currently retains the larger pool automatically. Source duration and replacement choices remain open."
+        },
+        {
+          "rule": "Apply damage to remaining HP pools without restarting death saves on a character marked Dead",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_ordered_hp.py::test_preexisting_dead_condition_does_not_freeze_hp_pools",
+          "notes": "Compatibility for DM-authored states under decision 012."
         }
       ]
     },

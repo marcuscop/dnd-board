@@ -142,3 +142,11 @@ def test_independent_unconscious_changes_while_dying(add):
     healed = resolve(heal(4))
     assert healed["hp"]["current"] == 4 and not healed.get("deathSaves")
     assert ("unconscious" in healed["conditions"]) == add
+
+
+def test_preexisting_dead_condition_does_not_freeze_hp_pools():
+    start(5)
+    server.get_or_create_room("ordered-hp").condition_overrides["player-2"] = [ConditionType.DEAD]
+    target = resolve(temporary(4), damage(6), heal(20))
+    assert target["hp"]["current"] == 3 and target["hp"]["temporary"] == 0
+    assert "dead" in target["conditions"] and not target.get("deathSaves")
