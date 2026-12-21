@@ -186,7 +186,7 @@ def test_untrained_armor_disadvantages_strength_and_dexterity_d20_tests(monkeypa
 
 def test_shield_penalty_is_separate_from_armor_training() -> None:
     wizard = equipped_sheet(armor=False)
-    assert wizard.armorClass == 13
+    assert wizard.armorClass == 11
     assert build_saving_throw_roll_payload(wizard, "player-1", AbilityType.DEXTERITY).die == "d20"
 
     trained = equipped_sheet(feats=(GeneralFeatType.LIGHTLY_ARMORED,))

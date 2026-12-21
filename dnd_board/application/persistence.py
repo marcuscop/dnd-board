@@ -21,6 +21,7 @@ from dnd_board.character_sheet import (
     ConditionType,
     PartyManifest,
     RestType,
+    ResourceId,
     RollSource,
     SpellId,
     enum_key,
@@ -89,12 +90,20 @@ def load_room(path: Path) -> CampaignState | None:
         raise ValueError("Invalid saved party")
     tokens = tuple(token for token in data["tokens"] if isinstance(token, dict))
     fog = data.get("fog") if isinstance(data.get("fog"), dict) else {}
+    resources = decode(data["resources"], dict[str, dict[str, int]]) if version else _resource_uses(data.get("resources"))
+    # Early migrations lowercased tracker IDs. Preserve newer canonical entries
+    # when both spellings exist and leave custom IDs alone.
+    for entries in resources.values():
+        for resource in ResourceId:
+            key = enum_key(resource)
+            if key.lower() != key and key.lower() in entries:
+                entries.setdefault(key, entries.pop(key.lower()))
     return CampaignState(
         id=str(data.get("roomId", path.stem)), runtime=runtime, party=party,
         board_id=str(data.get("boardId", "")),
         tokens=tokens,
         fog=fog,
-        resource_uses=decode(data["resources"], dict[str, dict[str, int]]) if version else _resource_uses(data.get("resources")),
+        resource_uses=resources,
         max_hit_point_increases=_max_hit_point_increases(data.get("maxHitPointIncreases")),
         max_hit_point_reductions=_max_hit_point_reductions(data.get("maxHitPointReductions")),
         exhaustion_levels=_exhaustion_levels(data.get("exhaustionLevels")),
@@ -116,7 +125,10 @@ def _resource_uses(raw: Any) -> dict[str, dict[str, int]]:
         entries: dict[str, int] = {}
         for raw_resource_id, raw_current in raw_resources.items():
             try:
-                entries[sanitize_identifier(str(raw_resource_id))] = max(0, int(raw_current))
+                # Resource overrides use the exact case-sensitive tracker ID (e.g. secondWind).
+                key = str(raw_resource_id)
+                sanitized = sanitize_identifier(key)
+                entries[key if key.lower() == sanitized else sanitized] = max(0, int(raw_current))
             except (TypeError, ValueError):
                 continue
         if sheet_id and entries:

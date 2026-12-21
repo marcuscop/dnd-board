@@ -1659,6 +1659,21 @@ class RollPayload:
     proactiveResource: ResourceId | None = None
     testDifficultyClass: int | None = None
     dieReplacements: list[DieReplacement] | None = None
+    checkSkill: SkillType | None = None
+    automaticSaveFailure: bool | None = None
+
+    @api_field
+    def testSucceeded(self) -> bool | None:
+        # The final total can change after a reroll or an interrupt. Death saves
+        # and older saves without captured condition state resolve separately.
+        if self.d20TestType == D20TestType.SAVING_THROW:
+            if self.automaticSaveFailure is None:
+                return None
+            if self.automaticSaveFailure:
+                return False
+        elif self.d20TestType != D20TestType.ABILITY_CHECK:
+            return None
+        return self.total >= self.testDifficultyClass if self.testDifficultyClass is not None else None
 
 
 @dataclass
@@ -1917,6 +1932,7 @@ def build_character_sheet(
         activationInstances=attack_count,
         proficient=(training if (training := catalog_weapon_proficiency(sheet, attack)) is not None else attack.proficient),
     ) for attack in sheet.attacks]
+    refresh_passive_perception(sheet)
     return sheet
 
 
@@ -2376,25 +2392,38 @@ def spell_casting_ability(sheet: CharacterSheet, spell: SpellEntry) -> AbilityTy
 
 
 
-def build_ability_check_roll_payload(sheet: CharacterSheet, roller: str, ability: AbilityType) -> RollPayload:
+def build_ability_check_roll_payload(
+    sheet: CharacterSheet, roller: str, ability: AbilityType, skill: SkillType | None = None,
+) -> RollPayload:
     ability_score = getattr(sheet.abilityScores, enum_key(ability))
     modifier_breakdown = [RollModifierBreakdown(source=enum_label(ability), value=ability_modifier(ability_score))]
+    label = enum_label(ability)
+    if skill is not None:
+        label += f" ({enum_label(skill)})"
+        # The GM can pair the skill with a different ability. Reusing the
+        # sheet's combined skill modifier would import the default ability.
+        training = next((entry.proficiency for entry in sheet.skills if entry.name == enum_key(skill)), None)
+        bonus = proficiency_multiplier(training) * sheet.proficiencyBonus
+        if bonus:
+            modifier_breakdown.append(RollModifierBreakdown(source=enum_label(training), value=bonus))
     modifier_breakdown.extend(active_roll_modifier_breakdown(sheet, RollModifierEffectTarget.ABILITY_CHECK, ability))
     modifier_breakdown.extend(exhaustion_d20_modifier_breakdown(sheet))
     advantage_conditions = condition_ability_check_advantage_conditions(sheet, ability)
     disadvantage_conditions = condition_ability_check_disadvantage_conditions(sheet, ability)
-    return build_d20_roll_payload(
+    roll = build_d20_roll_payload(
         sheet=sheet,
         roller=roller,
         source=RollSource(section=SheetSectionType.ABILITY_SCORES, sourceId=enum_key(ability), actionId=enum_key(AbilityRollType.CHECK)),
-        source_label=enum_label(ability),
-        label=f"{enum_label(ability)} Check",
+        source_label=label,
+        label=f"{label} Check",
         modifier_breakdown=modifier_breakdown,
         advantage_conditions=advantage_conditions,
         disadvantage_conditions=disadvantage_conditions,
         ability=ability,
         d20_test_type=D20TestType.ABILITY_CHECK,
     )
+    roll.checkSkill = skill
+    return roll
 
 
 def build_saving_throw_roll_payload(sheet: CharacterSheet, roller: str, ability: AbilityType) -> RollPayload:
@@ -2415,7 +2444,7 @@ def build_saving_throw_roll_payload(sheet: CharacterSheet, roller: str, ability:
     forced_failure_conditions = condition_saving_throw_forced_failure_conditions(sheet, ability)
     if forced_failure_conditions:
         modifier_breakdown.append(RollModifierBreakdown(source=text_list_label([enum_label(condition) for condition in forced_failure_conditions]), value=0, description=f"Automatically fails {enum_label(ability)} saving throws."))
-    return build_d20_roll_payload(
+    roll = build_d20_roll_payload(
         sheet=sheet,
         roller=roller,
         source=RollSource(section=SheetSectionType.ABILITY_SCORES, sourceId=enum_key(ability), actionId=enum_key(AbilityRollType.SAVE)),
@@ -2427,6 +2456,8 @@ def build_saving_throw_roll_payload(sheet: CharacterSheet, roller: str, ability:
         ability=ability,
         d20_test_type=D20TestType.SAVING_THROW,
     )
+    roll.automaticSaveFailure = bool(forced_failure_conditions)
+    return roll
 
 
 def build_death_saving_throw_roll_payload(sheet: CharacterSheet, roller: str) -> RollPayload:
@@ -3271,7 +3302,7 @@ def attack_roll_with_target_condition_modifiers(
         advantage_conditions or ongoing_advantage or passive_advantage
     )
     if has_advantage or has_disadvantage:
-        dice.append(random.randint(1, 20))
+        dice.append(roll.dice[1] if len(roll.dice) > 1 else random.randint(1, 20))
     die_roll = min(dice) if has_disadvantage else max(dice)
     return replace(
         roll,
@@ -3584,7 +3615,7 @@ def base_armor_class(
     if worn_armor is not None and worn_armor.armorClass > 0:
         armor_class = armor_item_class(worn_armor, dexterity_modifier)
         return armor_class + shield_bonus
-    return 12 + min(3, dexterity_modifier) + shield_bonus
+    return 10 + dexterity_modifier + shield_bonus
 
 
 def armor_item_class(item: EquipmentItem, dexterity_modifier: int) -> int:
@@ -3693,6 +3724,16 @@ def build_skills(ability_modifiers: dict[str, int], skill_proficiencies: dict[st
         )
         for skill, ability in SKILL_ABILITIES.items()
     ]
+
+
+def refresh_passive_perception(sheet: CharacterSheet) -> None:
+    """Recompute from training after room conditions and suppressions are known."""
+    key = enum_key(SkillType.PERCEPTION)
+    perception = next(skill for skill in sheet.skills if skill.name == key)
+    advantage = bool(condition_ability_check_advantage_conditions(sheet, AbilityType.WISDOM))
+    disadvantage = bool(condition_ability_check_disadvantage_conditions(sheet, AbilityType.WISDOM))
+    perception.passive = 10 + perception.modifier + 5 * (int(advantage) - int(disadvantage))
+    sheet.passiveChecks[key] = perception.passive
 
 
 def build_passive_checks(ability_modifiers: dict[str, int], skill_proficiencies: dict[str, ProficiencyLevel], proficiency_bonus: int) -> dict[str, int]:

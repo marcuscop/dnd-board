@@ -13,6 +13,7 @@
     "test:e2e": "playwright test",
     "dev:sandbox": "bash scripts/dev-sandbox.sh",
     "test:campaign": "poetry run python -m scripts.run_campaign",
+    "audit": "poetry run python -m scripts.audit",
     "dashboard": "poetry run python -m scripts.dashboard"
   },
   "dependencies": {

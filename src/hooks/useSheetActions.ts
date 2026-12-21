@@ -92,8 +92,8 @@ export function useSheetActions(options: SheetActionOptions) {
     postJson(`${sheetPath(sheet)}/rolls/damage`, { playerKey, attackId, weaponOption, turnId })
   ), [playerKey, reloadAfter, sheetPath, turnId]);
 
-  const rollAbilityCheck = useCallback(async (sheet: CharacterSheet, ability: string, difficultyClass?: number) => {
-    try { await postJson(`${sheetPath(sheet)}/rolls/ability-check`, { playerKey, ability, difficultyClass }); } catch (error) { fail(error); }
+  const rollAbilityCheck = useCallback(async (sheet: CharacterSheet, ability: string, difficultyClass?: number, skill?: string) => {
+    try { await postJson(`${sheetPath(sheet)}/rolls/ability-check`, { playerKey, ability, difficultyClass, skill }); } catch (error) { fail(error); }
   }, [fail, playerKey, sheetPath]);
 
   const rollSavingThrow = useCallback(async (sheet: CharacterSheet, ability: string, difficultyClass?: number) => {

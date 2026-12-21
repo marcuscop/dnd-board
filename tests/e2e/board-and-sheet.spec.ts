@@ -144,3 +144,19 @@ test("sheet view shows Monster Hunter spells and restores long-rest spell uses",
   await page.getByRole("button", { name: "Open Voss" }).click();
   await expect(page.locator(".spell-row", { hasText: "Protection from Evil and Good" }).getByText("1/1")).toBeVisible();
 });
+
+test("a player can pair a skill with another ability and see the result", async ({ page }) => {
+  await page.goto("/test-campaign/player=Marina/sheet");
+  await page.getByRole("button", { name: "Open Marina" }).click();
+  await page.getByLabel("Skill for checks").selectOption("intimidation");
+  await page.getByLabel("Check or save DC").fill("0");
+  await expect(page.getByRole("button", { name: "Roll Check" }).first()).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Roll Save" }).first()).toBeDisabled();
+  await page.getByLabel("Check or save DC").fill("99");
+  const response = page.waitForResponse(r => r.url().includes("/rolls/ability-check?"));
+  await page.getByRole("button", { name: "Roll Check" }).first().click();
+  const result = await response;
+  expect(result.ok()).toBeTruthy();
+  expect(new URL(result.url()).searchParams.get("skill")).toBe("intimidation");
+  await expect(page.locator(".roll-card").filter({ hasText: /Intimidation/i }).filter({ hasText: "Failure" }).first()).toBeVisible();
+});

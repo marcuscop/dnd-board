@@ -1,5 +1,6 @@
 {
   "phases": {
+    "1 · Campaign state and history": ["Campaign"],
     "2 · Core mechanics": ["Core rules", "Abilities", "Skills", "Conditions", "Damage types"],
     "3 · Inventory": ["Equipment"],
     "4 · Feats": ["Feats", "Styles"],

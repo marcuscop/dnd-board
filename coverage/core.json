@@ -62,36 +62,6 @@
     ]
   },
   "batches": {
-    "D20 tests and proficiency": {
-      "reference": "SRD 5.2.1 · pp. 5–9",
-      "audited": false,
-      "requirements": [
-        {
-          "rule": "Resolve ability checks and saves with the relevant modifier",
-          "mode": "automated",
-          "test": "tests/test_server.py::test_player_can_roll_ability_check_and_saving_throw"
-        },
-        {
-          "rule": "Use at most two dice and cancel opposing sources",
-          "mode": "automated",
-          "test": "tests/test_core_mechanics.py::test_advantage_and_disadvantage_cancel_without_stacking"
-        },
-        {
-          "rule": "Scale proficiency by tier and double it for expertise",
-          "mode": "automated",
-          "test": "tests/test_core_mechanics.py::test_proficiency_tiers_and_expertise"
-        },
-        {
-          "rule": "Reroll the determining die only",
-          "mode": "automated",
-          "test": "tests/test_proactive_rerolls.py::test_failed_d20_rerolls_only_the_determining_die"
-        },
-        {
-          "rule": "Choose the relevant skill and difficulty for improvised tasks",
-          "mode": "manual"
-        }
-      ]
-    },
     "Actions and timing": {
       "reference": "SRD 5.2.1 · pp. 9–10, 13–14",
       "audited": false,

@@ -1,0 +1,255 @@
+{
+  "reference": "SRD 5.2.1 · pp. 5–9, 186 · D20 Tests, Proficiency and Passive Perception",
+  "audited": false,
+  "requirements": [
+    {
+      "rule": "Map scores 1–30 to modifiers",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_score_table"
+    },
+    {
+      "rule": "Choose when an uncertain task needs a check, the ability, relevant skill and DC",
+      "mode": "assisted",
+      "status": "Partial",
+      "test": "tests/test_d20_audit.py::test_skill_training_and_reload",
+      "notes": "The roller can select one skill and a DC. The table adjudicates relevance. The GM cannot assign a check directly."
+    },
+    {
+      "rule": "Compare a check or save total to the DC, including ties and natural 1 or 20",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_dc_and_natural_faces"
+    },
+    {
+      "rule": "Reject invalid or multiple skills and DCs outside the app input range of 1–99",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_invalid_inputs_do_not_roll",
+      "notes": "This range is an input constraint. Typical SRD check DCs run from 5 to 30."
+    },
+    {
+      "rule": "Include situational spell modifiers in checks and saves",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_character_sheet.py::test_spell_conditions_modify_ability_checks_saves_and_damage_rolls",
+      "notes": "Sample conditions covered. Individual spells still need separate review."
+    },
+    {
+      "rule": "Apply forced save failure despite a high total",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_automatic_failure_overrides_high_total"
+    },
+    {
+      "rule": "Choose to fail a save without rolling",
+      "mode": "unsupported",
+      "status": "Missing",
+      "notes": "No general opt-out before a forced saving throw."
+    },
+    {
+      "rule": "Use the effect or GM supplied save DC",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_character_sheet.py::test_tashas_hideous_laughter_spell_effect_roll_uses_wisdom_save_dc",
+      "notes": "Check the effect catalog and monster DCs independently."
+    },
+    {
+      "rule": "Use the six ability modifiers and add training only to matching saves",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_all_abilities"
+    },
+    {
+      "rule": "Use Strength for melee and unarmed attacks and Dexterity for ranged attacks, allowing exceptions",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_character_sheet.py::test_attack_damage_save_and_resolution_branches",
+      "notes": "Attack definitions supply the ability. Unarmed, Finesse and thrown defaults need item-by-item checks."
+    },
+    {
+      "rule": "Use spellcasting ability and proficiency for spell attacks",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_character_sheet.py::test_fire_bolt_spell_rolls_use_spellcasting_and_cantrip_scaling",
+      "notes": "One cantrip exercised. Reconcile spellcasting features and multiclass sources."
+    },
+    {
+      "rule": "Hit on an AC tie, miss on a kept 1, hit on a kept 20",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_core_mechanics.py::test_attack_kept_die_precedes_armor_class"
+    },
+    {
+      "rule": "Treat a natural 20 attack as critical",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_character_sheet.py::test_direct_vampiric_touch_skips_damage_on_miss_and_doubles_damage_dice_on_critical",
+      "notes": "Review critical propagation to all secondary damage and reaction paths."
+    },
+    {
+      "rule": "Start unarmored AC at 10 plus full Dexterity modifier unless overridden",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_unarmored_ac"
+    },
+    {
+      "rule": "Modify AC for armor, shields and magic",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_character_sheet.py::test_mage_armor_condition_uses_spell_armor_class_only_without_worn_armor",
+      "notes": "Representative spell covered. Review each armor, shield and magical adjustment separately."
+    },
+    {
+      "rule": "Choose one base AC when multiple calculations are available",
+      "mode": "unsupported",
+      "status": "Missing",
+      "notes": "A static AC override exists but no choice among competing calculations."
+    },
+    {
+      "rule": "Roll twice and retain the higher or lower die without stacking, cancel all opposing sources",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_core_mechanics.py::test_advantage_and_disadvantage_cancel_without_stacking"
+    },
+    {
+      "rule": "Let the GM grant situational Advantage or Disadvantage",
+      "mode": "unsupported",
+      "status": "Missing",
+      "notes": "No general per-roll circumstance control."
+    },
+    {
+      "rule": "Choose either die for a single reroll or replacement under Advantage or Disadvantage",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_proactive_rerolls.py::test_failed_d20_rerolls_only_the_determining_die",
+      "notes": "The proactive house rule chooses the determining die instead of asking the player."
+    },
+    {
+      "rule": "Spend Heroic Inspiration immediately after any die and keep the replacement",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_server.py::test_prepared_inspiration_rerolls_one_eligible_die_and_spends_once",
+      "notes": "House rule requires preparation and limits eligible triggers. No unrestricted post-roll choice."
+    },
+    {
+      "rule": "Award Heroic Inspiration from the GM or another rule and retain at most one",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_server.py::test_musician_rest_prompt_grants_shared_heroic_inspiration",
+      "notes": "Verify manual grants, duplicate cap and Human daily grant separately."
+    },
+    {
+      "rule": "Pass an excess Heroic Inspiration award to a party member without it",
+      "mode": "unsupported",
+      "status": "Missing",
+      "notes": "No overflow transfer prompt."
+    },
+    {
+      "rule": "Use the proficiency bonus table for character levels 1–20",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_core_mechanics.py::test_proficiency_tiers_and_expertise"
+    },
+    {
+      "rule": "Use challenge rating for monster proficiency including fractional ratings through CR 30",
+      "mode": "unsupported",
+      "status": "Missing",
+      "notes": "Creature sheets use levels or configured bonuses. No CR projection."
+    },
+    {
+      "rule": "Apply a single skill bonus, doubled once for Expertise, across a save and reload",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_skill_training_and_reload"
+    },
+    {
+      "rule": "Allow at most one multiplication and one division of proficiency per calculation",
+      "mode": "unsupported",
+      "status": "Missing",
+      "notes": "Expertise doubles the bonus but no general divisor or cross-feature stacking guard exists."
+    },
+    {
+      "rule": "Use the usual ability for each of the 18 skills on the sheet",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_skill_defaults"
+    },
+    {
+      "rule": "Support trained and untrained checks with a different ability when requested",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_skill_training_and_reload"
+    },
+    {
+      "rule": "Determine saving throw proficiencies from class training",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_d20_audit.py::test_all_abilities",
+      "notes": "Default saves exist for Fighter, Rogue and Wizard. Remaining core classes need class training."
+    },
+    {
+      "rule": "Add weapon proficiency when trained and permit untrained attacks without that bonus",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_progression.py::test_catalog_weapon_proficiency_uses_class_training",
+      "notes": "Catalog samples only. Check all weapon and training sources."
+    },
+    {
+      "rule": "Add proficiency on relevant trained tool checks",
+      "mode": "unsupported",
+      "status": "Missing",
+      "notes": "Granted tools appear on sheets but checks cannot bind tools."
+    },
+    {
+      "rule": "Grant Advantage when both relevant skill and tool are trained",
+      "mode": "unsupported",
+      "status": "Missing",
+      "notes": "Needs tool selection and training resolution. Never add proficiency twice."
+    },
+    {
+      "rule": "Apply net Advantage or Disadvantage from conditions as +5 or −5 to Passive Perception",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_passive_perception"
+    },
+    {
+      "mode": "automated",
+      "status": "Complete",
+      "rule": "Calculate base Passive Perception from Wisdom and skill training",
+      "test": "tests/test_d20_audit.py::test_passive_perception"
+    },
+    {
+      "mode": "automated",
+      "status": "Complete",
+      "rule": "Keep both original attack dice when the target grants another source of the same Advantage or Disadvantage",
+      "test": "tests/test_d20_audit.py::test_attack_dice_survive_same_direction_target_effect"
+    },
+    {
+      "mode": "automated",
+      "status": "Partial",
+      "rule": "Validate the ordinary 1–30 score range at input",
+      "test": "tests/test_d20_audit.py::test_score_table",
+      "notes": "Helper validates bounds. No production path currently uses that helper."
+    },
+    {
+      "mode": "unsupported",
+      "status": "Missing",
+      "rule": "Apply effect-specific consequences of reducing a score to zero",
+      "notes": "Requires a source-specific outcome rather than the default score floor."
+    },
+    {
+      "rule": "Determine skill training at creation and from progression",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_progression.py::test_skill_expert_grants_distinct_proficiency_and_expertise_choices",
+      "notes": "Configured skills and individual grants are available. Creation options still need class and origin audits."
+    },
+    {
+      "rule": "Read monster skills and saving throw training from stat blocks",
+      "mode": "unsupported",
+      "status": "Blocked",
+      "notes": "Needs creature templates and stat block import or authoring."
+    }
+  ]
+}

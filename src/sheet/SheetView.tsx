@@ -167,7 +167,7 @@ export type SheetViewProps = {
   onExpand: (sheetId: string | null) => void;
   onEncounterChange: (encounter: EncounterState | null) => void;
   onClearSheetRolls: (sheet: CharacterSheet) => void;
-  onRollAbilityCheck: (sheet: CharacterSheet, ability: string, difficultyClass?: number) => void;
+  onRollAbilityCheck: (sheet: CharacterSheet, ability: string, difficultyClass?: number, skill?: string) => void;
   onRollAttack: (sheet: CharacterSheet, attackId: string, weaponOption?: string) => void;
   onRollDamage: (sheet: CharacterSheet, attackId: string, weaponOption?: string) => void;
   onRollResourceAction: (sheet: CharacterSheet, abilityId: string, actionId: string) => void;
@@ -1199,7 +1199,7 @@ function FullSheet({
   onDragRollEnd: () => void;
   onDragRollStart: (rollId: string, preserveRoll: boolean) => void;
   onClose: () => void;
-  onRollAbilityCheck: (sheet: CharacterSheet, ability: string, difficultyClass?: number) => void;
+  onRollAbilityCheck: (sheet: CharacterSheet, ability: string, difficultyClass?: number, skill?: string) => void;
   onRollAttack: (sheet: CharacterSheet, attackId: string, weaponOption?: string) => void;
   onRollDamage: (sheet: CharacterSheet, attackId: string, weaponOption?: string) => void;
   onRollResourceAction: (sheet: CharacterSheet, resourceId: string, actionId: string) => void;
@@ -1225,7 +1225,9 @@ function FullSheet({
   const scores = Object.entries(sheet.abilityScores);
   const metadata = [sheet.race, sheet.background, sheet.alignment].filter(Boolean).join(" · ");
   const [selectedWeaponOptions, setSelectedWeaponOptions] = useState<Record<string, string>>({});
+  const [checkSkill, setCheckSkill] = useState("");
   const [testDc, setTestDc] = useState<number | "">("");
+  const invalidDc = testDc !== "" && (!Number.isInteger(testDc) || testDc < 1 || testDc > 99);
   const deathSaveDue = sheet.hp.current === 0 && !sheet.deathSaves?.stable && !sheet.conditions.includes("dead") &&
     (!encounter || (encounter.currentParticipantId === sheet.id && encounter.turnId !== sheet.deathSaves?.lastTurn));
   const encounterParticipant = encounter?.participantStates.find((participant) => participant.participantId === sheet.id);
@@ -1267,6 +1269,32 @@ function FullSheet({
         </div>
       )}
 
+      <section className="sheet-panel proactive-resource-panel">
+        <label className="proactive-dc-input">
+          Skill for checks
+          <select value={checkSkill} onChange={(event) => setCheckSkill(event.target.value)}>
+            <option value="">No skill</option>
+            {sheet.skills.map((skill) => (
+              <option key={skill.name} value={skill.name}>
+                {cleanName(skill.name)} ({shortAbilityName(skill.ability)}){skill.proficiency === "none" ? "" : " · " + cleanName(skill.proficiency)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="proactive-dc-input">
+          Check or save DC
+          <input
+            type="number"
+            min={1}
+            max={99}
+            value={testDc}
+            onChange={(event) => setTestDc(event.currentTarget.value === "" ? "" : Number(event.currentTarget.value))}
+          />
+        </label>
+        {invalidDc && <small role="alert">Enter a whole DC from 1 to 99 or leave it blank.</small>}
+        <small>Roll the ability the DM calls for. The suggested ability is in parentheses.</small>
+      </section>
+
       <div className="ability-grid">
         {scores.map(([ability, score]) => (
           <div key={ability}>
@@ -1274,7 +1302,7 @@ function FullSheet({
             <strong>{score}</strong>
             <small>{formatSigned(Math.floor((score - 10) / 2))}</small>
             <div className="ability-roll-actions">
-              <button disabled={!canRoll} onClick={() => onRollAbilityCheck(sheet, ability, testDc || undefined)}>
+              <button disabled={!canRoll || invalidDc} onClick={() => onRollAbilityCheck(sheet, ability, testDc || undefined, checkSkill || undefined)}>
                 Roll Check
               </button>
             </div>
@@ -1300,16 +1328,6 @@ function FullSheet({
 
       {sheet.resources.some((resource) => resource.proactiveReroll) && (
         <section className="sheet-panel proactive-resource-panel">
-          <label className="proactive-dc-input">
-            Check DC
-            <input
-              type="number"
-              min={1}
-              max={99}
-              value={testDc}
-              onChange={(event) => setTestDc(event.currentTarget.value === "" ? "" : Number(event.currentTarget.value))}
-            />
-          </label>
           {sheet.resources.filter((resource) => resource.proactiveReroll).map((resource) => (
             <div className="proactive-resource-row" key={resource.id}>
               <strong>{resource.name}</strong>
@@ -1342,7 +1360,7 @@ function FullSheet({
                 <span>
                   {cleanName(save.ability)} {save.proficient ? "*" : ""} <strong>{formatSigned(save.modifier)}</strong>
                 </span>
-                <button disabled={!canRoll} onClick={() => onRollSavingThrow(sheet, save.ability, testDc || undefined)}>
+                <button disabled={!canRoll || invalidDc} onClick={() => onRollSavingThrow(sheet, save.ability, testDc || undefined)}>
                   Roll Save
                 </button>
                 <InlineRolls

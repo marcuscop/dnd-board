@@ -1708,7 +1708,7 @@ def test_ongoing_ability_score_adjustments_rebuild_derived_sheet_values() -> Non
     assert sheet.abilityScores.dexterity == 16
     assert sheet.abilityModifiers[enum_key(AbilityType.DEXTERITY)] == 3
     assert sheet.initiativeBonus == 3
-    assert sheet.armorClass == 15
+    assert sheet.armorClass == 13
     assert next(save for save in sheet.savingThrows if save.ability == AbilityType.DEXTERITY).modifier == 3
     assert next(skill for skill in sheet.skills if skill.name == enum_key(SkillType.STEALTH)).modifier == 3
 

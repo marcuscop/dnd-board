@@ -35,6 +35,9 @@ jobs:
       - name: Install Python dependencies
         run: poetry install --with dev --no-interaction
 
+      - name: Verify declared phase completion and audited tests
+        run: poetry run python -m scripts.audit
+
       - name: Run The Hollow Keep
         run: poetry run python -m scripts.run_campaign
 

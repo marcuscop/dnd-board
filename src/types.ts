@@ -942,6 +942,8 @@ export type ActiveConcentrationStatus = {
 };
 
 export type RollPayload = {
+  checkSkill?: string;
+  testSucceeded?: boolean;
   id: string;
   sheetId: string;
   tokenId: string;

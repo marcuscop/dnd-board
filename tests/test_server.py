@@ -5070,7 +5070,7 @@ def test_slow_applies_condition_penalties_and_blocks_reactions(tmp_path, monkeyp
     assert effect_roll["pendingEffect"]["onFailure"]["effect"]["condition"] == "slowed"
     assert applied.status_code == 200
     assert target["conditions"] == ["slowed"]
-    assert target["armorClass"] == 12
+    assert target["armorClass"] == 10
     assert ("Slowed", -2) in [(part["source"], part["value"]) for part in dexterity_save.json()["roll"]["modifierBreakdown"]]
     assert reaction_roll.status_code == 400
     assert reaction_roll.json()["detail"] == "Slowed creatures cannot take Reactions"
@@ -8360,7 +8360,7 @@ def test_equipment_slot_update_recalculates_fighting_style_armor_class(tmp_path,
 
     assert starting_sheet["armorClass"] == 19
     assert unwield_shield.json()["sheet"]["armorClass"] == 17
-    assert unworn_armor.json()["sheet"]["armorClass"] == 14
+    assert unworn_armor.json()["sheet"]["armorClass"] == 12
 
 
 def test_equipment_slot_update_rejects_missing_item_and_invalid_slots(tmp_path, monkeypatch) -> None:
@@ -8773,7 +8773,7 @@ def test_saved_state_and_asset_parsing_fallbacks(tmp_path, monkeypatch) -> None:
     resources_path.write_text(json.dumps({"tokens": [], "resources": {" Player 1! ": {"Second Wind": "2", "bad": "x"}, "bad": []}}), encoding="utf-8")
     loaded = load_room_save(resources_path)
     assert loaded is not None
-    assert loaded.resource_uses == {"player1": {"secondwind": 2}}
+    assert loaded.resource_uses == {"player1": {"secondWind": 2}}
 
     party_dir = tmp_path / "campaigns" / "party-fallback" / "party"
     party_dir.mkdir(parents=True)

@@ -8,7 +8,7 @@ from pathlib import Path
 from time import time_ns
 from typing import Any
 
-from fastapi import Body, FastAPI, File, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import Body, FastAPI, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
@@ -633,12 +633,22 @@ async def roll_sheet_spell_effect(room_id: str, sheet_id: str, spell_id: str, pl
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/ability-check")
-async def roll_sheet_ability_check(room_id: str, sheet_id: str, playerKey: str, ability: str, difficultyClass: int | None = None) -> dict[str, Any]:
-    return await create_ability_check_roll(room_id, sheet_id, playerKey, ability, difficultyClass)
+async def roll_sheet_ability_check(
+    room_id: str, sheet_id: str, playerKey: str, ability: str,
+    difficultyClass: int | None = None, skill: list[str] | None = Query(None),
+) -> dict[str, Any]:
+    if skill and len(skill) > 1:
+        raise HTTPException(400, "Choose only one skill")
+    return await create_ability_check_roll(room_id, sheet_id, playerKey, ability, difficultyClass, skill[0] if skill else None)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/saving-throw")
-async def roll_sheet_saving_throw(room_id: str, sheet_id: str, playerKey: str, ability: str, difficultyClass: int | None = None) -> dict[str, Any]:
+async def roll_sheet_saving_throw(
+    room_id: str, sheet_id: str, playerKey: str, ability: str,
+    difficultyClass: int | None = None, skill: str | None = None,
+) -> dict[str, Any]:
+    if skill is not None:
+        raise HTTPException(400, "Skills apply only to ability checks")
     return await create_saving_throw_roll(room_id, sheet_id, playerKey, ability, difficultyClass)
 
 
@@ -1175,7 +1185,7 @@ async def stabilize_character(room_id: str, sheet_id: str, playerKey: str) -> di
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/hp")
-async def correct_hp(room_id: str, sheet_id: str, playerKey: str, current: StrictInt = Body(embed=True)) -> dict[str, Any]:
+async def correct_hp(room_id: str, sheet_id: str, playerKey: str, current: int = Body(embed=True, strict=True)) -> dict[str, Any]:
     if playerKey != "dm":
         raise HTTPException(403, "Only the DM can correct HP")
     room = get_or_create_room(sanitize_room_id(room_id))
@@ -1189,6 +1199,7 @@ async def correct_hp(room_id: str, sheet_id: str, playerKey: str, current: Stric
         raise HTTPException(409, "Finish pending decisions first")
     if current != sheet.hp.current:
         previous = room.hit_points.get(sheet.tokenId)
+        previous_conditions = room.condition_overrides.get(sheet.id)
         progress = room.death_saves.get(sheet.id)
         if current > 0 and progress:
             room.condition_overrides[sheet.id] = clear_death_saves(room, sheet.id, sheet.conditions)
@@ -1205,7 +1216,10 @@ async def correct_hp(room_id: str, sheet_id: str, playerKey: str, current: Stric
                 room.death_saves[sheet.id] = progress
             else:
                 room.death_saves.pop(sheet.id, None)
-            room.condition_overrides[sheet.id] = sheet.conditions
+            if previous_conditions is None:
+                room.condition_overrides.pop(sheet.id, None)
+            else:
+                room.condition_overrides[sheet.id] = previous_conditions
             if previous is None:
                 room.hit_points.pop(sheet.tokenId)
             else:
@@ -1834,7 +1848,7 @@ def token_to_sheet(
         if active_concentration is not None:
             sheet.activeConcentration = active_concentration_status(active_concentration)
         sheet.speed = base_speed
-    from dnd_board.character_sheet import apply_ongoing_ability_score_adjustments, ongoing_effect_abilities
+    from dnd_board.character_sheet import apply_ongoing_ability_score_adjustments, ongoing_effect_abilities, refresh_passive_perception
 
     sheet.abilities.extend(ongoing_effect_abilities(sheet))
     apply_ongoing_ability_score_adjustments(
@@ -1845,6 +1859,7 @@ def token_to_sheet(
             and party_member.sheet.armorClass is not None
         ),
     )
+    refresh_passive_perception(sheet)
     sheet.armorClass = condition_adjusted_armor_class(sheet)
     sheet.speed = condition_adjusted_speed_for_exhaustion(
         sheet.speed,
@@ -1986,7 +2001,10 @@ async def create_spell_condition_roll(room_id: str, sheet_id: str, player_key: s
     )
 
 
-async def create_ability_check_roll(room_id: str, sheet_id: str, player_key: str, ability_key: str, difficulty_class: int | None = None) -> dict[str, Any]:
+async def create_ability_check_roll(
+    room_id: str, sheet_id: str, player_key: str, ability_key: str,
+    difficulty_class: int | None = None, skill: str | None = None,
+) -> dict[str, Any]:
     room, player, sheet = roll_context(room_id, sheet_id, player_key)
     return await action_service_response(
         create_ability_score_action(
@@ -1995,6 +2013,7 @@ async def create_ability_check_roll(room_id: str, sheet_id: str, player_key: str
             sheet,
             ability_key,
             action_operations(),
+            skill_key=skill,
             difficulty_class=difficulty_class,
         )
     )

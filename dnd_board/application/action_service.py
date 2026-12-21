@@ -31,6 +31,7 @@ from dnd_board.character_sheet import (
     RollResolutionMode,
     RollSource,
     SheetSectionType,
+    SkillType,
     SpellSaveOutcome,
     SpellEntry,
     TimeEconomy,
@@ -812,21 +813,25 @@ async def create_ability_score_action(
     operations: ActionOperations,
     *,
     saving_throw: bool = False,
+    skill_key: str | None = None,
     difficulty_class: int | None = None,
 ) -> dict[str, Any]:
     ability = enum_value(AbilityType, ability_key)
     if ability is None:
         raise ActionServiceError(404, "Ability not found")
+    skill = enum_value(SkillType, skill_key)
+    if skill_key is not None and (skill is None or saving_throw):
+        raise ActionServiceError(400, "Choose a valid skill for an ability check")
     if difficulty_class is not None and not 1 <= difficulty_class <= 99:
         raise ActionServiceError(400, "Difficulty Class must be between 1 and 99")
     payload = (
         build_saving_throw_roll_payload(sheet, player.player_key, ability)
         if saving_throw
-        else build_ability_check_roll_payload(sheet, player.player_key, ability)
+        else build_ability_check_roll_payload(sheet, player.player_key, ability, skill)
     )
     payload.testDifficultyClass = difficulty_class
     await attach_prepared_proactive_resource(room, sheet, payload, operations)
-    if difficulty_class is not None and payload.total < difficulty_class:
+    if payload.testSucceeded is False and not payload.automaticSaveFailure:
         from dnd_board.application.proactive_roll_service import reroll_failed_test
 
         rerolled = reroll_failed_test(room, payload, sheet, operations.all_sheets, operations.save)

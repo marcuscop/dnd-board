@@ -71,7 +71,7 @@ export function RollCard({
       </span>
       <span className="roll-main">
         <strong>{roll.label}</strong>
-        <small>{rollDamageTypeLabel(roll) ? `${rollParentLabel} · ${rollDamageTypeLabel(roll)}` : rollParentLabel}</small>
+        <small>{rollDamageTypeLabel(roll) ? `${rollParentLabel} · ${rollDamageTypeLabel(roll)}` : rollParentLabel}{compact && testOutcome(roll)}</small>
       </span>
       {!compact && <span className="roll-total roll-result-number">{rollMathText(roll)}</span>}
     </li>
@@ -168,6 +168,10 @@ export function isTargetableRoll(roll: RollPayload | undefined) {
   return Boolean((roll.damageSavingThrow && roll.damageSaveDc) || roll.pendingEffect !== undefined);
 }
 
+function testOutcome(roll: RollPayload) {
+  return roll.testSucceeded == null ? "" : roll.testSucceeded ? " · Success" : " · Failure";
+}
+
 function rollMathText(roll: RollPayload) {
   const advantageText = rollAdvantageText(roll);
   const dice = rollDieText(roll);
@@ -185,7 +189,7 @@ function rollMathText(roll: RollPayload) {
     }
     return `${components} = ${roll.total}${advantageText}`;
   }
-  return `${dice} ${modifiers} = ${roll.total}${advantageText}`;
+  return `${dice} ${modifiers} = ${roll.total}${advantageText}${testOutcome(roll)}`;
 }
 
 function rollAdvantageText(roll: RollPayload) {

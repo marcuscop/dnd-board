@@ -28,11 +28,17 @@ def public_roll(room: Room, entry: RollLogEntry) -> bool:
 
 def log_outcome(room: Room, entry: RollLogEntry) -> None:
     roll = entry.roll
-    summary = f"{roll.sourceLabel} · {roll.label}"
+    summary = roll.label if roll.checkSkill else f"{roll.sourceLabel} · {roll.label}"
     if entry.resolution:
         summary += f" · {entry.resolution.targetName} · {entry.resolution.outcome}"
     elif roll.dice:
         summary += f" · {roll.total}"
+        if roll.testSucceeded is not None:
+            if roll.testDifficultyClass is not None:
+                summary += f" vs DC {roll.testDifficultyClass}"
+            summary += " · Success" if roll.testSucceeded else " · Failure"
+            if roll.automaticSaveFailure:
+                summary += " (automatic)"
     room.events.append(CampaignEvent(
         uuid4().hex, entry.createdAt, enum_key(entry.entryType), roll.roller,
         roll.tokenId, summary, not public_roll(room, entry),

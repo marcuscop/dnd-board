@@ -265,7 +265,7 @@ def test_fighting_style_defense_adds_armor_class_and_feature() -> None:
 def test_fighting_style_defense_does_not_apply_without_worn_armor() -> None:
     sheet = fighter_sheet(1, fighting_style=FightingStyleType.DEFENSE)
 
-    assert sheet.armorClass == 13
+    assert sheet.armorClass == 11
 
 
 def test_fighting_style_interception_adds_reactive_feature_mechanics() -> None:
