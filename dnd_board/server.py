@@ -236,9 +236,10 @@ async def guard_pending_roll(connection: HTTPConnection):
         ):
             raise HTTPException(409, "Finish the rest before changing the party")
         previous = room.pending_inspiration if room else None
+        awards = tuple(room.inspiration_awards) if room else ()
         yield
         room = rooms.get(room_id)
-        if room and previous is not room.pending_inspiration:
+        if room and (previous is not room.pending_inspiration or awards != tuple(room.inspiration_awards)):
             await broadcast_sheet_state(room)
 
 
@@ -1487,14 +1488,21 @@ async def respond_to_award(
     player = Player(id="http-award", name="Inspiration", player_key=normalize_player_key(playerKey, room.id),
                     websocket=None, room_id=room.id)
     sheets = all_room_sheets(room)
-    owner = room.inspiration_awards.get(decision_id)
-    source = next((s for s in sheets if s.id == owner), None)
+    award = room.inspiration_awards.get(decision_id)
+    source = next((s for s in sheets if award and s.id == award.sheet_id), None)
     if source is None:
         raise HTTPException(404, "Award expired")
     if not can_control_sheet_roll(player, source):
         raise HTTPException(403, "Only the recipient or DM can pass on an award")
     summary = f"{source.name} declined to pass on excess Heroic Inspiration"
-    if response.targetSheetId is not None:
+    if award.turn_feature:
+        if response.targetSheetId not in (None, source.id):
+            raise HTTPException(409, "This start-of-turn grant is for the active character only")
+        summary = f"{source.name} declined {award.turn_feature}"
+        if response.targetSheetId:
+            give_inspiration(room, source)
+            summary = f"{source.name} gained Heroic Inspiration from {award.turn_feature}"
+    elif response.targetSheetId is not None:
         eligible = award_targets(room, sheets)
         target = next((s for s in eligible if s.id == response.targetSheetId), None)
         if target is None:
@@ -1505,8 +1513,9 @@ async def respond_to_award(
             room.inspiration_awards.clear()
     room.inspiration_awards.pop(decision_id, None)
     record_event(room, player, source.id, "resource", summary)
+    if award.turn_feature:
+        await resume_turn_transition(room, all_room_sheets(room), encounter_operations())
     save_room_to_disk(room)
-    await broadcast_sheet_state(room)
     return sheet_state_message(room, player)
 
 

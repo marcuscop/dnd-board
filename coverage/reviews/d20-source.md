@@ -37,3 +37,5 @@ Independent review checked SRD 5.2.1 pp. 8 and 183 for timing, mandatory replace
 The grant_source reviewer independently inventoried DM discretion, the single-use cap, optional transfer of excess to an eligible PC and Human Resourceful on Long Rest completion. See SRD 5.2.1 pp. 8, 86, 183. The independent review_grants reviewer reproduced a stale hearing check during an open rest. The server now serializes changes during rest decisions. The reviewer verified the fix and ran 22 tests covering grants, eligibility, checkpoints and history.
 
 Musician is outside the SRD. Its existing rest workflow now supports excess awards and identifies the table's performance and hearing checks. Full PHB review belongs with the feat. The Champion's optional Heroic Warrior grant at level 10 (p. 49) belongs with class features and is tracked separately.
+
+The Champion follow-up implements that optional grant before other turn-start triggers. The review_grants reviewer rechecked SRD p. 49 and verified authorization and resumption with three award tests and twelve encounter tests. This covers Heroic Warrior only. Full Champion progression still needs class review.

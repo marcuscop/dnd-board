@@ -118,7 +118,7 @@ export type EncounterState = {
   turnId: string;
   status: "active" | "transitioning";
   transitionBoundary?: "start" | "end" | null;
-  transitionPhase?: "endEffects" | "advance" | "startEffects" | "complete" | null;
+  transitionPhase?: "endEffects" | "advance" | "startEffects" | "startTriggers" | "complete" | null;
   participantStates: {
     participantId: string;
     resources: { resource: ResourceId; current: number; maximum: number }[];
@@ -597,6 +597,7 @@ export type ProgressionChoice = {
 };
 
 export type InspirationAward = {
+  turnFeature?: string | null;
   id: string;
   sheetId: string;
   name: string;

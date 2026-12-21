@@ -82,10 +82,26 @@ def give_inspiration(room: Room, sheet: CharacterSheet) -> None:
     room.resource_uses.setdefault(sheet.tokenId, {})[tracker.id] = 1
 
 
+@dataclass(frozen=True)
+class InspirationAward:
+    sheet_id: str
+    turn_feature: str | None = None
+
+
+def offer_turn_award(room: Room, sheet: CharacterSheet) -> bool:
+    if not award_targets(room, [sheet]):
+        return False
+    for feature in sheet.features:
+        if feature.mechanics and feature.mechanics.optionalTurnStartInspiration:
+            room.inspiration_awards[uuid4().hex] = InspirationAward(sheet.id, feature.name)
+            return True
+    return False
+
+
 def queue_excess(room: Room, sheet: CharacterSheet, sheets: list[CharacterSheet]) -> str:
     if not award_targets(room, sheets):
         return f"{sheet.name} already has Heroic Inspiration. No eligible party member remains."
-    room.inspiration_awards[uuid4().hex] = sheet.id
+    room.inspiration_awards[uuid4().hex] = InspirationAward(sheet.id)
     return f"{sheet.name} received excess Heroic Inspiration"
 
 
@@ -94,7 +110,8 @@ def visible_awards(room: Room, sheets: list[CharacterSheet], player_key: str, dm
         return []
     targets = [dict(sheetId=s.id, name=s.name) for s in award_targets(room, sheets)]
     return [
-        dict(id=key, sheetId=sheet.id, name=sheet.name, targets=targets)
-        for key, owner in room.inspiration_awards.items()
-        for sheet in sheets if sheet.id == owner and (dm or sheet.owner == player_key)
+        dict(id=key, sheetId=sheet.id, name=sheet.name, turnFeature=award.turn_feature,
+             targets=[] if award.turn_feature else targets)
+        for key, award in room.inspiration_awards.items()
+        for sheet in sheets if sheet.id == award.sheet_id and (dm or sheet.owner == player_key)
     ]

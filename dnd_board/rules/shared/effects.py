@@ -1496,6 +1496,7 @@ class FeatureMechanics:
     passiveModifiers: list[Modifier] = field(default_factory=list)
     interactions: list[Interaction] = field(default_factory=list)
     hitDieActions: list[HitDieAction] = field(default_factory=list)
+    optionalTurnStartInspiration: bool = False
 
 
 class GrantedActionId(Enum):

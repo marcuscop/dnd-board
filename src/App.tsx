@@ -5,7 +5,7 @@ import { useBoardInteractions } from "./hooks/useBoardInteractions";
 import { useRoomConnection } from "./hooks/useRoomConnection";
 import { useSheetActions } from "./hooks/useSheetActions";
 import { getDefaultWebSocketUrl, getInitialRoute } from "./routing";
-import { InspirationPanel } from "./sheet/InspirationPanel";
+import { InspirationAwardPanel, InspirationPanel } from "./sheet/InspirationPanel";
 import { SheetView } from "./sheet/SheetView";
 
 const INITIAL_ROUTE = getInitialRoute();
@@ -111,16 +111,22 @@ export function App() {
     <BoardView
       roomId={INITIAL_ROUTE.roomId}
       {...boardInteractions}
-      inspiration={room.pendingInspiration.map((choice) => (
-        <InspirationPanel
-          key={choice.id}
-          choice={choice}
-          name={room.sheets.find((sheet) => sheet.id === choice.sheetId)?.name ?? choice.sheetId}
-          roomId={INITIAL_ROUTE.roomId}
-          playerKey={room.playerKey}
-          reload={room.loadSheets}
-        />
-      ))}
+      inspiration={<>
+        {room.inspirationAwards.map((award) => (
+          <InspirationAwardPanel key={award.id} award={award} roomId={INITIAL_ROUTE.roomId}
+            playerKey={room.playerKey} reload={room.loadSheets} />
+        ))}
+        {room.pendingInspiration.map((choice) => (
+          <InspirationPanel
+            key={choice.id}
+            choice={choice}
+            name={room.sheets.find((sheet) => sheet.id === choice.sheetId)?.name ?? choice.sheetId}
+            roomId={INITIAL_ROUTE.roomId}
+            playerKey={room.playerKey}
+            reload={room.loadSheets}
+          />
+        ))}
+      </>}
       assets={room.assets}
       board={room.board}
       boards={room.boards}

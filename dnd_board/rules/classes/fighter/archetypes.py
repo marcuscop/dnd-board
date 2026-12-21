@@ -715,7 +715,8 @@ SUBCLASS_FEATURES: tuple[SubclassFeatureProgression, ...] = (
         featureType=ChampionFeatureType.HEROIC_WARRIOR,
         minimum_level=10,
         activation=TimeEconomy.PASSIVE,
-        description="During combat, gain Heroic Inspiration when starting your turn without it.",
+        description="During combat, you may gain Heroic Inspiration when starting your turn without it.",
+        mechanics=FeatureMechanics(optionalTurnStartInspiration=True),
     ),
     SubclassFeatureProgression(
         subclass=FighterSubclassType.CHAMPION,

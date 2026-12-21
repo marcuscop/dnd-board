@@ -28,6 +28,7 @@ class EncounterTransitionPhase(Enum):
     END_EFFECTS = "endEffects"
     ADVANCE = "advance"
     START_EFFECTS = "startEffects"
+    START_TRIGGERS = "startTriggers"
     COMPLETE = "complete"
 
 

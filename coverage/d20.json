@@ -405,9 +405,10 @@
     },
     {
       "rule": "Offer a level 10 Champion without Inspiration a grant at the start of their turn in combat",
-      "mode": "unsupported",
-      "status": "Blocked",
-      "notes": "SRD p. 49 · Heroic Warrior requires Champion subclass progression and turn-start choices."
+      "mode": "automated",
+      "status": "Complete",
+      "notes": "SRD p. 49 · A Champion of level 10 or higher can decline this grant. It cannot create an excess award.",
+      "test": "tests/test_inspiration_awards.py::test_champion_can_decline_then_accept_on_own_turn_only"
     },
     {
       "rule": "Prevent a skill promotion feat from granting Expertise twice",

@@ -81,6 +81,19 @@ export function AwardInspiration(props: AwardContext & { sheetId: string; disabl
 export function InspirationAwardPanel(props: AwardContext & { award: InspirationAward }) {
   const { award } = props;
   const { busy, failed, submit } = useAwardRequest(props, `inspiration-awards/${encodeURIComponent(award.id)}`);
+  if (award.turnFeature) {
+    return (
+      <section className="sheet-panel resolution-prompt-panel" aria-label={award.turnFeature}>
+        <h2>{award.name} · {award.turnFeature}</h2>
+        <small>Gain Heroic Inspiration at the start of this turn?</small>
+        <div className="resolution-prompt-actions inspiration-actions">
+          <button disabled={busy} onClick={() => submit({ targetSheetId: award.sheetId })}>Gain Inspiration</button>
+          <button disabled={busy} onClick={() => submit({ targetSheetId: null })}>Decline</button>
+        </div>
+        {failed && <small role="alert">Couldn’t resolve the turn decision.</small>}
+      </section>
+    );
+  }
   return (
     <section className="sheet-panel resolution-prompt-panel" aria-label={`Extra Inspiration for ${award.name}`}>
       <h2>{award.name} already has Heroic Inspiration</h2>

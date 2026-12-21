@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from time import time_ns
 from typing import Any
 
+from dnd_board.application.inspiration import offer_turn_award
 from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import ActivationTiming, CharacterSheet, RollResolutionMode, TimeEconomy, enum_key
 from dnd_board.rules.encounter import (
@@ -296,7 +297,7 @@ async def resume_turn_transition(
         if encounter is None:
             raise EncounterServiceError(409, "No encounter is active")
         return encounter
-    if room.pending_inspiration or room.pending_resolution_prompts or room.pending_effect_executions:
+    if room.inspiration_awards or room.pending_inspiration or room.pending_resolution_prompts or room.pending_effect_executions:
         return encounter
     sheets_by_id = {sheet.id: sheet for sheet in sheets}
 
@@ -320,6 +321,13 @@ async def resume_turn_transition(
         encounter = room.encounter
 
     if encounter is not None and encounter.transitionPhase == EncounterTransitionPhase.START_EFFECTS:
+        room.encounter = replace(encounter, transitionPhase=EncounterTransitionPhase.START_TRIGGERS)
+        participant = sheets_by_id.get(encounter.currentParticipantId)
+        if participant is not None and offer_turn_award(room, participant):
+            return room.encounter
+        encounter = room.encounter
+
+    if encounter is not None and encounter.transitionPhase == EncounterTransitionPhase.START_TRIGGERS:
         room.encounter = replace(encounter, transitionPhase=EncounterTransitionPhase.COMPLETE)
         operations.save(room)
         participant = sheets_by_id.get(encounter.currentParticipantId)
