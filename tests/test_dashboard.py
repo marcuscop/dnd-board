@@ -38,3 +38,14 @@ def test_roadmap_includes_phases_without_catalog_entries():
     assert all(p["tasks"] and p["goal"] for p in phases)
     assert all(int(row["phase"].split()[0]) in range(len(phases)) for row in rows())
     assert b"__DATA__" not in dashboard_page()
+
+
+def test_core_ledger_distinguishes_enum_entries_from_behavior_reviews():
+    from collections import Counter
+
+    core = [row for row in rows() if row["phase"].startswith("2 · ")]
+    assert Counter(r["group"] for r in core) == {
+        "Abilities": 6, "Skills": 18, "Damage types": 13, "Conditions": 15, "Core rules": 6,
+    }
+    assert all(row["status"] != "Unmatched" for row in core)
+    assert all(r.get("requirements") for r in core if r["group"] == "Core rules")

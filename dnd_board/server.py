@@ -33,6 +33,7 @@ from dnd_board.application.room_state import (
 )
 from dnd_board.application.character_state_service import (
     CharacterStatePersistence,
+    clear_death_saves,
     active_concentration_status,
     conditions_for_exhaustion_level,
     reset_character_for_rest,
@@ -184,6 +185,7 @@ from dnd_board.rules.shared.resources import (
 )
 from dnd_board.rules.rest import HitDieSpend, roll_hit_dice_for_rest, validate_hit_die_spends
 from dnd_board.rules.encounter import EncounterParticipant, EncounterStatus
+from dnd_board.rules.dying import DeathSaves, stabilize
 
 BOARD_WIDTH = 1200
 BOARD_HEIGHT = 720
@@ -642,9 +644,12 @@ async def roll_sheet_saving_throw(room_id: str, sheet_id: str, playerKey: str, a
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/death-saving-throw")
 async def roll_sheet_death_saving_throw(room_id: str, sheet_id: str, playerKey: str) -> dict[str, Any]:
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
-    return await action_service_response(
+    response = await action_service_response(
         create_death_saving_throw_action(room, player, sheet, action_operations())
     )
+    if "roll" in response:
+        await broadcast_sheet_state(room)
+    return response
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/resources/{resource_id}/rolls/{action_id}")
@@ -1020,6 +1025,38 @@ async def campaign_events(room_id: str, playerKey: str) -> list[CampaignEvent]:
     return [e for e in room.events if not e.dmOnly or playerKey == "dm"]
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/stabilize")
+async def stabilize_character(room_id: str, sheet_id: str, playerKey: str) -> dict[str, bool]:
+    if playerKey != "dm":
+        raise HTTPException(403, "Only the DM can confirm stabilization")
+    room = get_or_create_room(sanitize_room_id(room_id))
+    player = Player("http-stabilize", "DM", "dm", None, room.id)
+    sheet = get_visible_sheet(room, player, sheet_id)
+    if sheet is None:
+        raise HTTPException(404, "Sheet not found")
+    if not checkpoint_ready(room) or sheet.hp.current or ConditionType.DEAD in sheet.conditions or sheet.kind != TokenKind.CHARACTER:
+        raise HTTPException(409, "Stabilization is unavailable")
+    state = room.death_saves.get(sheet_id)
+    if state and state.stable:
+        return {"stable": True}
+    progress = state or DeathSaves(addedUnconscious=ConditionType.UNCONSCIOUS not in sheet.conditions)
+    room.death_saves[sheet_id] = stabilize(progress)
+    room.condition_overrides[sheet_id] = list(dict.fromkeys([*sheet.conditions, ConditionType.UNCONSCIOUS]))
+    record_event(room, player, sheet_id, "stabilized", f"{sheet.name} stabilized by DM")
+    try:
+        save_room_to_disk(room)
+    except (OSError, ValueError) as exc:
+        room.events.pop()
+        room.condition_overrides[sheet_id] = sheet.conditions
+        if state:
+            room.death_saves[sheet_id] = state
+        else:
+            room.death_saves.pop(sheet_id)
+        raise HTTPException(503, "Could not save stabilization") from exc
+    await broadcast_sheet_state(room)
+    return {"stable": True}
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/hp")
 async def correct_hp(room_id: str, sheet_id: str, playerKey: str, current: StrictInt = Body(embed=True)) -> dict[str, Any]:
     if playerKey != "dm":
@@ -1035,12 +1072,23 @@ async def correct_hp(room_id: str, sheet_id: str, playerKey: str, current: Stric
         raise HTTPException(409, "Finish pending decisions first")
     if current != sheet.hp.current:
         previous = room.hit_points.get(sheet.tokenId)
+        progress = room.death_saves.get(sheet.id)
+        if current > 0 and progress:
+            room.condition_overrides[sheet.id] = clear_death_saves(room, sheet.id, sheet.conditions)
+        if current == 0 and sheet.kind == TokenKind.CHARACTER and ConditionType.DEAD not in sheet.conditions:
+            room.death_saves[sheet.id] = DeathSaves(addedUnconscious=ConditionType.UNCONSCIOUS not in sheet.conditions)
+            room.condition_overrides[sheet.id] = list(dict.fromkeys([*sheet.conditions, ConditionType.UNCONSCIOUS]))
         room.hit_points[sheet.tokenId] = current
         record_event(room, player, sheet.id, "hpCorrection", f"{sheet.name} · HP {sheet.hp.current} → {current}")
         try:
             save_room_to_disk(room)
         except (OSError, ValueError) as exc:
             room.events.pop()
+            if progress:
+                room.death_saves[sheet.id] = progress
+            else:
+                room.death_saves.pop(sheet.id, None)
+            room.condition_overrides[sheet.id] = sheet.conditions
             if previous is None:
                 room.hit_points.pop(sheet.tokenId)
             else:
@@ -1634,6 +1682,7 @@ def token_to_sheet(
         sheet.hp.temporary = room.temporary_hit_points.get(token.id, sheet.hp.temporary)
         sheet.hp = hit_points_after_max_reductions(sheet.hp, room.max_hit_point_reductions.get(token.id, []))
         sheet.conditions = room.condition_overrides.get(token.id, sheet.conditions)
+        sheet.deathSaves = room.death_saves.get(token.id)
         from dnd_board.rules.shared.condition_effects import suppressed_conditions
 
         derived_suppressions = suppressed_conditions(sheet.conditions)

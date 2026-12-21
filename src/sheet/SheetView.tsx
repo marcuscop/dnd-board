@@ -1207,6 +1207,8 @@ function FullSheet({
   const metadata = [sheet.race, sheet.background, sheet.alignment].filter(Boolean).join(" · ");
   const [selectedWeaponOptions, setSelectedWeaponOptions] = useState<Record<string, string>>({});
   const [testDc, setTestDc] = useState<number | "">("");
+  const deathSaveDue = sheet.hp.current === 0 && !sheet.deathSaves?.stable && !sheet.conditions.includes("dead") &&
+    (!encounter || (encounter.currentParticipantId === sheet.id && encounter.turnId !== sheet.deathSaves?.lastTurn));
   const encounterParticipant = encounter?.participantStates.find((participant) => participant.participantId === sheet.id);
   const actionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "action");
   const bonusActionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "bonusAction");
@@ -1240,7 +1242,7 @@ function FullSheet({
       )}
       {encounter && (
         <div className="encounter-turn-notice">
-          {encounter.currentParticipantId === sheet.id
+          {deathSaveDue ? "Death save due · Roll in Saving Throws before advancing the turn" : encounter.currentParticipantId === sheet.id
             ? `Current turn · Action ${actionBudget?.current ?? 0}/${actionBudget?.maximum ?? 0} · Bonus Action ${bonusActionBudget?.current ?? 0}/${bonusActionBudget?.maximum ?? 0} · Reaction ${reactionBudget?.current ?? 0}/${reactionBudget?.maximum ?? 0}`
             : `Waiting for ${currentParticipantName ?? "current participant"} · Reactions ${reactionBudget?.current ?? 0}/${reactionBudget?.maximum ?? 0}`}
         </div>
@@ -1334,8 +1336,15 @@ function FullSheet({
               </div>
             ))}
             <div className="saving-throw-row">
-              <span>Death Save</span>
-              <button disabled={!canRoll || sheet.hp.current > 0 || sheet.conditions.includes("dead")} onClick={() => onRollDeathSavingThrow(sheet)}>
+              <span>Death Save
+                {sheet.hp.current === 0 && !sheet.conditions.includes("dead") && (
+                  <small aria-live="polite" style={{ display: "block" }}>
+                    {sheet.deathSaves?.stable ? "Stable" :
+                      `${sheet.deathSaves?.successes ?? 0}/3 successes · ${sheet.deathSaves?.failures ?? 0}/3 failures`}
+                  </small>
+                )}
+              </span>
+              <button disabled={!canRoll || !deathSaveDue} onClick={() => onRollDeathSavingThrow(sheet)}>
                 Roll Save
               </button>
               <InlineRolls

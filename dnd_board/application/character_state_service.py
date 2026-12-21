@@ -24,6 +24,7 @@ from dnd_board.character_sheet import (
     ActiveConcentrationUpdate,
     AbilityType,
     CharacterSheet,
+    TokenKind,
     ConditionDuration,
     ConditionType,
     EquipmentItem,
@@ -55,6 +56,7 @@ from dnd_board.rules.shared.character_effects import (
 )
 from dnd_board.rules.shared.effects import (
     ActionAllowanceEffect,
+    DamageEffect,
     ConditionOperation,
     EffectDurationType,
     EndingConditionType,
@@ -70,6 +72,7 @@ from dnd_board.rules.encounter import ActionAllowance, AllowanceSource, grant_ac
 from dnd_board.rules.shared.resources import ResourceUpdate
 from dnd_board.rules.shared.condition_effects import normalize_conditions
 from dnd_board.rules.equipment import valid_equipment_slots
+from dnd_board.rules.dying import DeathSaves, damage_at_zero
 
 
 @dataclass(frozen=True)
@@ -140,7 +143,7 @@ def apply_roll_result(
     }:
         room.hit_points[target.tokenId] = resolution.targetHp.current
         room.temporary_hit_points[target.tokenId] = resolution.targetHp.temporary
-    death_outcome = _apply_dead_condition_after_damage(resolution)
+    death_outcome = _apply_zero_hp_rules(room, target, resolution)
     if death_outcome:
         resolution.outcome = f"{resolution.outcome}; {death_outcome}"
     concentration_outcome, concentration_roll = _resolve_concentration_save_after_damage(
@@ -272,6 +275,9 @@ def _apply_effect_sheet_updates(
     sheets_by_id = {sheet.id: sheet for sheet in sheets}
     for update in resolution.sheetUpdates or []:
         if update.hp is not None:
+            if update.hp.current > 0 and update.tokenId != resolution.targetTokenId and update.tokenId in room.death_saves:
+                previous = sheets_by_id[update.sheetId].conditions if update.conditions is None else update.conditions
+                update.conditions = clear_death_saves(room, update.tokenId, previous)
             room.hit_points[update.tokenId] = update.hp.current
             room.temporary_hit_points[update.tokenId] = update.hp.temporary
         if update.conditions is not None:
@@ -642,15 +648,41 @@ def _reset_exhaustion(
     persistence.persist_conditions(room.id, sheet.id, next_conditions)
 
 
-def _apply_dead_condition_after_damage(resolution: RollResolution) -> str | None:
-    if not _roll_can_apply_damage(resolution.roll):
-        return None
-    if resolution.targetHp.current > 0 or ConditionType.DEAD in resolution.targetConditions:
-        return None
-    resolution.targetConditions = normalize_conditions(
-        [*resolution.targetConditions, ConditionType.DEAD]
-    )
-    return f"{resolution.targetName} gains {enum_label(ConditionType.DEAD)}"
+def clear_death_saves(room: Room, sheet_id: str, conditions: list[ConditionType]) -> list[ConditionType]:
+    state = room.death_saves.pop(sheet_id, None)
+    if state and state.addedUnconscious:
+        return [c for c in conditions if c != ConditionType.UNCONSCIOUS]
+    return list(conditions)
+
+
+def _apply_zero_hp_rules(room: Room, target: CharacterSheet, resolution: RollResolution) -> str | None:
+    conditions = resolution.targetConditions
+    label = None
+    updates = [u for u in resolution.sheetUpdates or [] if u.tokenId == target.tokenId]
+    if resolution.targetHp.current > 0 or ConditionType.DEAD in conditions:
+        conditions = clear_death_saves(room, target.id, conditions)
+    elif _roll_can_apply_damage(resolution.roll):
+        damage = resolution.damageTaken + sum(
+            applied.amount or 0 for u in updates for applied in u.appliedEffects or []
+            if isinstance(applied.effect, DamageEffect)
+        )
+        if damage <= 0:
+            return None
+        state = room.death_saves.get(target.id, DeathSaves(addedUnconscious=ConditionType.UNCONSCIOUS not in conditions))
+        result = damage_at_zero(state, damage, target.hp.current, target.hp.temporary,
+                                target.hp.max, bool(resolution.roll.criticalHit))
+        if target.kind != TokenKind.CHARACTER or result.dead:
+            room.death_saves.pop(target.id, None)
+            conditions = normalize_conditions([*conditions, ConditionType.DEAD])
+            label = f"{target.name} gains Dead"
+        elif result.progress:
+            room.death_saves[target.id] = result.progress
+            conditions = normalize_conditions([*conditions, ConditionType.UNCONSCIOUS])
+            label = f"{target.name} is unconscious · {result.progress.failures}/3 death save failures"
+    resolution.targetConditions = conditions
+    for update in updates:
+        update.conditions = conditions
+    return label
 
 
 def _resolve_damage_triggered_condition_saves(
@@ -727,13 +759,13 @@ def _resolve_concentration_save_after_damage(
     damage_taken = _hit_point_damage_taken(target.hp, resolution.targetHp)
     if active is None or damage_taken <= 0:
         return None, None
-    if ConditionType.DEAD in resolution.targetConditions:
+    if ConditionType.DEAD in resolution.targetConditions or ConditionType.UNCONSCIOUS in resolution.targetConditions:
         removed_conditions = clear_active_concentration(room, target.id, persistence)
         removed_label = (
             f" and removes {_text_list_label(removed_conditions)}" if removed_conditions else ""
         )
         return (
-            f"{target.name} is {enum_label(ConditionType.DEAD)}; "
+            f"{target.name} loses concentration; "
             f"{active.spellName} ends{removed_label}",
             None,
         )

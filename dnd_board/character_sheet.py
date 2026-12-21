@@ -7,6 +7,7 @@ from time import time_ns
 from types import SimpleNamespace, UnionType
 from typing import TYPE_CHECKING, Any, Iterable, Union, get_args, get_origin, get_type_hints
 
+from dnd_board.rules.dying import DeathSaves
 from dnd_board.rules.shared.resources import RESOURCE_DEFINITIONS, ProactiveRerollPolicy, ResourceCost, ResourceId, ResourceKey, ResourceKind, ResourceRecovery, ResourceState, ResourceUpdate
 
 if TYPE_CHECKING:
@@ -1612,6 +1613,7 @@ class CharacterSheet:
     ongoingEffects: list[ActiveOngoingEffect] = field(default_factory=list)
     suppressedConditions: list[ConditionType] = field(default_factory=list)
     spellDamageTraits: list[SpellDamageTrait] = field(default_factory=list)
+    deathSaves: DeathSaves | None = None
 
 
 @dataclass
@@ -1686,6 +1688,7 @@ class RollResolution:
     responseRolls: list[RollPayload] | None = None
     concentrationUpdates: list[ActiveConcentrationUpdate] | None = None
     sheetUpdates: list[CharacterStateUpdate] | None = None
+    damageTaken: int = 0
 
 
 @dataclass(frozen=True)
@@ -3010,6 +3013,7 @@ def resolve_roll_against_target(
         roll = attack_roll_with_target_condition_modifiers(roll, target, source)
         roll = attack_roll_with_critical_damage(roll)
     target_conditions = list(target.conditions)
+    adjusted_damage = 0
     damage_blocked_by_creature_type = False
     if roll.pendingEffect is not None and target_creature_type_matches(roll, target):
         from dnd_board.rules.shared.character_effects import effect_targets_only_source, execute_pending_character_effect
@@ -3026,7 +3030,9 @@ def resolve_roll_against_target(
         target_hp = target.hp
         outcome = f"has no effect; target is not {creature_type_list_label(roll.targetCreatureTypes or [])}"
     elif roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS:
-        outcome = "hits" if roll.total >= target.armorClass else "misses"
+        from dnd_board.rules.shared.character_effects import attack_hits
+
+        outcome = "hits" if attack_hits(roll, target.armorClass) else "misses"
         target_hp = target.hp
     elif roll.resolution == RollResolutionMode.APPLY_DAMAGE:
         if not target_creature_type_matches(roll, target):
@@ -3068,6 +3074,7 @@ def resolve_roll_against_target(
         targetConditions=target_conditions,
         outcome=outcome,
         createdAt=time_ns(),
+        damageTaken=adjusted_damage,
         sheetUpdates=character_effect_sheet_updates(effect_resolution, target) if effect_resolution is not None else None,
     )
 
@@ -3293,8 +3300,9 @@ def attack_roll_with_critical_damage(roll: RollPayload) -> RollPayload:
         or roll.pendingEffect is None
     ):
         return roll
-    natural_roll = max(roll.dice) if roll.die == "2d20kh1" else min(roll.dice) if roll.die == "2d20kl1" else roll.dice[0]
-    if natural_roll != 20:
+    from dnd_board.rules.shared.character_effects import resolved_d20
+
+    if resolved_d20(roll) != 20:
         return roll
     components = []
     amount_inputs = list(roll.effectInputs.amounts) if roll.effectInputs is not None else []

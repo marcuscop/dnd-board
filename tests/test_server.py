@@ -5348,7 +5348,8 @@ def test_prayer_of_healing_grants_short_rest_to_resolved_target(tmp_path, monkey
     assert target["conditions"] == []
 
 
-def test_heal_removes_blinded_deafened_and_poisoned_from_resolved_target(tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize("starting_hp", [1, 0])
+def test_heal_removes_blinded_deafened_and_poisoned_from_resolved_target(tmp_path, monkeypatch, starting_hp) -> None:
     heal = spell_entry(SpellId.HEAL)
     assert heal is not None
     write_party_campaign(
@@ -5375,7 +5376,7 @@ def test_heal_removes_blinded_deafened_and_poisoned_from_resolved_target(tmp_pat
     monkeypatch.setattr(server, "CAMPAIGN_DIR", tmp_path)
     client = TestClient(server.app)
     room = server.get_or_create_room("heal-condition-removal-test")
-    room.hit_points["player-2"] = 1
+    assert client.post("/api/rooms/heal-condition-removal-test/sheet/player-2/hp?playerKey=dm", json={"current": starting_hp}).is_success
 
     healing_response = client.post("/api/rooms/heal-condition-removal-test/sheet/player-1/spells/heal/rolls/healing?playerKey=player-1")
     healing_roll = healing_response.json()["roll"]
@@ -5388,6 +5389,7 @@ def test_heal_removes_blinded_deafened_and_poisoned_from_resolved_target(tmp_pat
     assert resolution.json()["resolution"]["targetHp"] == {"current": 60, "max": 60, "temporary": 0}
     assert "loses Blinded; loses Deafened; loses Poisoned" in resolution.json()["resolution"]["outcome"]
     assert target["conditions"] == ["prone"]
+    assert "player-2" not in room.death_saves
 
 
 def test_aid_increases_current_and_max_hit_points_until_long_rest(tmp_path, monkeypatch) -> None:
@@ -7573,7 +7575,7 @@ def test_damage_roll_resolution_reduces_target_hp(monkeypatch) -> None:
     assert target_sheet["hp"]["current"] == max(0, target_starting_hp - damage["total"])
 
 
-def test_lethal_damage_marks_target_dead(tmp_path, monkeypatch) -> None:
+def test_damage_drops_character_unconscious_and_allows_death_saves(tmp_path, monkeypatch) -> None:
     write_party_campaign(
         tmp_path,
         "sheet-death-test",
@@ -7607,10 +7609,13 @@ def test_lethal_damage_marks_target_dead(tmp_path, monkeypatch) -> None:
 
     assert resolution.status_code == 200
     assert resolution.json()["resolution"]["targetHp"]["current"] == 0
-    assert "dead" in resolution.json()["resolution"]["targetConditions"]
-    assert "gains Dead" in resolution.json()["resolution"]["outcome"]
-    assert "dead" in target_sheet["conditions"]
+    assert "unconscious" in resolution.json()["resolution"]["targetConditions"]
+    assert "dead" not in target_sheet["conditions"]
+    assert "unconscious" in target_sheet["conditions"]
     assert target_sheet["speed"] == 0
+    assert client.post("/api/rooms/sheet-death-test/sheet/player-2/rolls/death-saving-throw?playerKey=player-2").status_code == 200
+    server.rooms.clear()
+    assert server.get_or_create_room("sheet-death-test").death_saves["player-2"].failures == 1
 
 
 def test_damage_roll_resolution_consumes_temporary_hp_first(monkeypatch) -> None:

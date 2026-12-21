@@ -76,6 +76,7 @@ from dnd_board.rules.shared.character_effects import (
     increased_damage_effect_node,
     reduced_damage_effect_node,
     resolved_d20,
+    attack_hits,
     start_character_effect_execution,
 )
 from dnd_board.rules.shared.effects import (
@@ -474,8 +475,7 @@ def continue_effect_resolution(
                 advanced.effectNodeId,
                 advanced.pendingEffect.attack,
             )
-            natural = resolved_d20(attack_roll)
-            missed = natural == 1 or (natural != 20 and attack_roll.total < current_target.armorClass)
+            missed = not attack_hits(attack_roll, current_target.armorClass)
             if missed and current_source.id == pending.roll.sheetId:
                 candidate = replace(attack_roll, proactiveResource=pending.roll.proactiveResource)
                 rerolled = reroll_failed_test(room, candidate, current_source, operations.all_sheets, operations.save)
@@ -488,8 +488,7 @@ def continue_effect_resolution(
                     )
                     pending.active.context.roll = pending.roll
                     pending.outcomePrefixes.append(f"{attack_roll.sourceLabel} rerolls attack die {rerolled.original} to {rerolled.replacement}")
-            natural = resolved_d20(attack_roll)
-            roll_outcome = RollOutcome.HIT if natural == 20 or (natural != 1 and attack_roll.total >= current_target.armorClass) else RollOutcome.MISS
+            roll_outcome = RollOutcome.HIT if attack_hits(attack_roll, current_target.armorClass) else RollOutcome.MISS
             pending.active.context.attackRollPayloads[advanced.effectNodeId] = attack_roll
             pending.active.context.attackRollOutcomes[advanced.effectNodeId] = roll_outcome
             pending.responseRolls.append(attack_roll)
@@ -663,8 +662,7 @@ def resolve_roll_or_prompt(
     source = operations.source_sheet(room, roll)
     working_roll = attack_roll_with_target_condition_modifiers(roll, target, source)
     if working_roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS and source is not None:
-        natural = resolved_d20(working_roll)
-        if natural == 1 or (natural != 20 and working_roll.total < target.armorClass):
+        if not attack_hits(working_roll, target.armorClass):
             rerolled = reroll_failed_test(room, working_roll, source, operations.all_sheets, operations.save)
             if rerolled is not None:
                 working_roll = rerolled.roll
@@ -1138,8 +1136,7 @@ async def _respond_to_effect_prompt(
             pending.active.context.savingThrowRollPayloads[effect_event.effectNodeId] = used_roll
         pending.active.execution.waitingFor = replace(effect_event, rollOutcome=roll_outcome)
     elif effect_event.eventType == ResolutionEventType.ATTACK_ROLLED:
-        natural = resolved_d20(used_roll)
-        hit = natural == 20 or (natural != 1 and used_roll.total >= target.armorClass)
+        hit = attack_hits(used_roll, target.armorClass)
         roll_outcome = RollOutcome.HIT if hit else RollOutcome.MISS
         if effect_event.effectNodeId is not None:
             pending.active.context.attackRollOutcomes[effect_event.effectNodeId] = roll_outcome

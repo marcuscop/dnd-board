@@ -1,0 +1,267 @@
+{
+  "expected": {
+    "Abilities": [
+      "Strength",
+      "Dexterity",
+      "Constitution",
+      "Intelligence",
+      "Wisdom",
+      "Charisma"
+    ],
+    "Skills": [
+      "Acrobatics",
+      "Animal Handling",
+      "Arcana",
+      "Athletics",
+      "Deception",
+      "History",
+      "Insight",
+      "Intimidation",
+      "Investigation",
+      "Medicine",
+      "Nature",
+      "Perception",
+      "Performance",
+      "Persuasion",
+      "Religion",
+      "Sleight of Hand",
+      "Stealth",
+      "Survival"
+    ],
+    "Conditions": [
+      "Blinded",
+      "Charmed",
+      "Deafened",
+      "Exhaustion",
+      "Frightened",
+      "Grappled",
+      "Incapacitated",
+      "Invisible",
+      "Paralyzed",
+      "Petrified",
+      "Poisoned",
+      "Prone",
+      "Restrained",
+      "Stunned",
+      "Unconscious"
+    ],
+    "Damage types": [
+      "Acid",
+      "Bludgeoning",
+      "Cold",
+      "Fire",
+      "Force",
+      "Lightning",
+      "Necrotic",
+      "Piercing",
+      "Poison",
+      "Psychic",
+      "Radiant",
+      "Slashing",
+      "Thunder"
+    ]
+  },
+  "batches": {
+    "D20 tests and proficiency": {
+      "reference": "SRD 5.2.1 · pp. 5–9",
+      "audited": false,
+      "requirements": [
+        {
+          "rule": "Resolve ability checks and saves with the relevant modifier",
+          "mode": "automated",
+          "test": "tests/test_server.py::test_player_can_roll_ability_check_and_saving_throw"
+        },
+        {
+          "rule": "Use at most two dice and cancel opposing sources",
+          "mode": "automated",
+          "test": "tests/test_core_mechanics.py::test_advantage_and_disadvantage_cancel_without_stacking"
+        },
+        {
+          "rule": "Scale proficiency by tier and double it for expertise",
+          "mode": "automated",
+          "test": "tests/test_core_mechanics.py::test_proficiency_tiers_and_expertise"
+        },
+        {
+          "rule": "Reroll the determining die only",
+          "mode": "automated",
+          "test": "tests/test_proactive_rerolls.py::test_failed_d20_rerolls_only_the_determining_die"
+        },
+        {
+          "rule": "Choose the relevant skill and difficulty for improvised tasks",
+          "mode": "manual"
+        }
+      ]
+    },
+    "Actions and timing": {
+      "reference": "SRD 5.2.1 · pp. 9–10, 13–14",
+      "audited": false,
+      "requirements": [
+        {
+          "rule": "Limit encounter actions and recover reactions",
+          "mode": "automated",
+          "test": "tests/test_encounter.py::test_turn_resources_recover_and_reactions_work_off_turn"
+        },
+        {
+          "rule": "Charge multi-part actions only once for activation",
+          "mode": "automated",
+          "test": "tests/test_encounter.py::test_continuation_pays_per_part_costs_but_not_activation_costs"
+        },
+        {
+          "rule": "Preserve active turn and outcomes across restart",
+          "mode": "automated",
+          "test": "tests/test_campaign_state.py::test_live_turn_and_roll_history_survive_restart"
+        },
+        {
+          "rule": "Adjudicate readied triggers and improvised actions",
+          "mode": "manual"
+        },
+        {
+          "rule": "Complete a fixed-dice encounter and rest across restarts",
+          "mode": "assisted",
+          "test": "tests/test_core_mechanics.py::test_campaign_check_damage_turn_recovery_and_rest"
+        }
+      ]
+    },
+    "Combat and damage": {
+      "reference": "SRD 5.2.1 · pp. 13–18",
+      "audited": false,
+      "requirements": [
+        {
+          "rule": "Honor natural attack results and ties against AC",
+          "mode": "automated",
+          "test": "tests/test_core_mechanics.py::test_attack_kept_die_precedes_armor_class"
+        },
+        {
+          "rule": "Double eligible critical dice only",
+          "mode": "automated",
+          "test": "tests/test_server.py::test_critical_attack_does_not_double_independent_scheduled_damage"
+        },
+        {
+          "rule": "Apply damage defenses",
+          "mode": "automated",
+          "test": "tests/test_server.py::test_damage_roll_resolution_applies_resistance_vulnerability_and_immunity"
+        },
+        {
+          "rule": "Consume temporary HP first",
+          "mode": "automated",
+          "test": "tests/test_server.py::test_damage_roll_resolution_consumes_temporary_hp_first"
+        },
+        {
+          "rule": "Limit healing to maximum HP",
+          "mode": "automated",
+          "test": "tests/test_character_sheet.py::test_resolution_branches_cover_miss_heal_temp_hp_and_defense_text"
+        },
+        {
+          "rule": "Adjudicate movement, cover, mounts, water and attack distance",
+          "mode": "manual"
+        }
+      ]
+    },
+    "Conditions and duration": {
+      "reference": "SRD 5.2.1 · Rules glossary",
+      "audited": false,
+      "requirements": [
+        {
+          "rule": "Apply movement restrictions, defenses and saves",
+          "mode": "automated",
+          "test": "tests/test_character_sheet.py::test_conditions_apply_speed_resistance_and_save_effects"
+        },
+        {
+          "rule": "Suspend effects without deleting the condition",
+          "mode": "automated",
+          "test": "tests/test_effects.py::test_suppress_condition_keeps_marker_but_disables_its_mechanics"
+        },
+        {
+          "rule": "Apply exhaustion and reduce it on rest",
+          "mode": "automated",
+          "test": "tests/test_server.py::test_player_can_update_exhaustion_level_and_long_rest_reduces_it"
+        },
+        {
+          "rule": "End effects at the correct turn boundary",
+          "mode": "automated",
+          "test": "tests/test_encounter.py::test_ongoing_effect_duration_uses_typed_turn_anchor_and_occurrence_count"
+        }
+      ]
+    },
+    "Dying and recovery": {
+      "reference": "SRD 5.2.1 · pp. 17–18",
+      "audited": false,
+      "requirements": [
+        {
+          "rule": "Fall unconscious at zero and persist the first save",
+          "mode": "automated",
+          "test": "tests/test_server.py::test_damage_drops_character_unconscious_and_allows_death_saves"
+        },
+        {
+          "rule": "Separate the natural die from the modified total",
+          "mode": "automated",
+          "test": "tests/test_dying.py::test_death_save_uses_natural_roll_and_modified_total"
+        },
+        {
+          "rule": "Check massive damage and damage at zero",
+          "mode": "automated",
+          "test": "tests/test_dying.py::test_damage_threshold_accounts_for_remaining_hp_and_temporary_hp"
+        },
+        {
+          "rule": "Resolve death and return to one HP",
+          "mode": "automated",
+          "test": "tests/test_dying.py::test_third_failure_and_natural_twenty"
+        },
+        {
+          "rule": "Reset both counters on stabilization or recovery",
+          "mode": "automated",
+          "test": "tests/test_dying.py::test_stabilize_and_recover_across_reload"
+        },
+        {
+          "rule": "Limit saves to the current character’s turn",
+          "mode": "automated",
+          "test": "tests/test_dying.py::test_one_death_save_per_turn"
+        },
+        {
+          "rule": "Confirm first aid after the table resolves the Medicine check",
+          "mode": "assisted",
+          "test": "tests/test_dying.py::test_dm_stabilization_requires_zero_and_survives_restart"
+        },
+        {
+          "rule": "Clear dying progress after spell healing",
+          "mode": "automated",
+          "test": "tests/test_server.py::test_heal_removes_blinded_deafened_and_poisoned_from_resolved_target"
+        },
+        {
+          "rule": "Track elapsed time to recover 1 HP at the table",
+          "mode": "manual"
+        }
+      ]
+    },
+    "Rests and time": {
+      "reference": "SRD 5.2.1 · Short Rest and Long Rest glossary entries",
+      "audited": false,
+      "requirements": [
+        {
+          "rule": "Apply Constitution and the minimum per Hit Die",
+          "mode": "automated",
+          "test": "tests/test_rest.py::test_short_rest_hit_dice_apply_constitution_with_one_hp_minimum"
+        },
+        {
+          "rule": "Recover short and long rest pools separately",
+          "mode": "automated",
+          "test": "tests/test_server.py::test_short_rest_resets_only_short_rest_resources"
+        },
+        {
+          "rule": "Recover HP and spent Hit Dice",
+          "mode": "automated",
+          "test": "tests/test_server.py::test_short_rest_spends_multiclass_hit_dice_and_long_rest_restores_hp"
+        },
+        {
+          "rule": "Remove only matching conditions",
+          "mode": "automated",
+          "test": "tests/test_server.py::test_rest_clears_only_conditions_with_matching_durations"
+        },
+        {
+          "rule": "Track elapsed time, interruptions and rest eligibility at the table",
+          "mode": "manual"
+        }
+      ]
+    }
+  }
+}
