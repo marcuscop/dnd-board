@@ -617,6 +617,7 @@ canvas.is-dragging,
 }
 
 .encounter-setup-actions {
+  flex-wrap: wrap;
   justify-content: flex-end;
 }
 

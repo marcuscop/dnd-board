@@ -123,6 +123,7 @@ from dnd_board.application.encounter_service import (
     advance_turn as advance_encounter_turn,
     encounter_to_dict,
     end_encounter as stop_encounter,
+    initiative_scores,
     roll_initiatives,
     resume_turn_transition,
     start_encounter as begin_encounter,
@@ -424,6 +425,7 @@ async def roll_encounter_initiative(
     room_id: str,
     playerKey: str,
     participantIds: list[str] = Body(),
+    fixed: bool = False,
 ) -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
     player = Player("http-encounter-initiative", "DM", normalize_player_key(playerKey, room.id), None, room.id)
@@ -431,6 +433,8 @@ async def roll_encounter_initiative(
         raise HTTPException(status_code=403, detail="Only the DM can manage encounters")
     try:
         sheets = visible_sheets(room, player)
+        if fixed:
+            return {"initiatives": initiative_scores(participantIds, sheets)}
         rolls = {}
         results = roll_initiatives(participantIds, sheets, rolls=rolls)
     except EncounterServiceError as error:

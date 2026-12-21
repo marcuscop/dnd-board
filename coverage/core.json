@@ -63,7 +63,7 @@
   },
   "batches": {
     "Actions and timing": {
-      "reference": "SRD 5.2.1 · pp. 9–10, 13–14 · Tools pp. 93–94 · Help pp. 182–183 · Initiative p. 184",
+      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105",
       "audited": false,
       "requirements": [
         {
@@ -80,10 +80,6 @@
           "rule": "Preserve active turn and outcomes across restart",
           "mode": "automated",
           "test": "tests/test_campaign_state.py::test_live_turn_and_roll_history_survive_restart"
-        },
-        {
-          "rule": "Adjudicate readied triggers and improvised actions",
-          "mode": "manual"
         },
         {
           "rule": "Complete a fixed-dice encounter and rest across restarts",
@@ -140,20 +136,394 @@
         },
         {
           "rule": "Support optional fixed initiative using 10 plus Dexterity modifier with applicable adjustments",
-          "mode": "unsupported",
-          "status": "Unverified",
-          "notes": "Independent D20 inventory §§13–15 · Review during action and timing audit."
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 184 and decision 007. Fixed scores leave next-roll choices pending.",
+          "test": "tests/test_circumstance.py::test_fixed_initiative_uses_dexterity_and_net_advantage"
         },
         {
           "rule": "Apply +5 or −5 for net Advantage or Disadvantage on fixed initiative",
-          "mode": "unsupported",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 184 and decision 007. Fixed scores leave next-roll choices pending.",
+          "test": "tests/test_circumstance.py::test_fixed_initiative_uses_dexterity_and_net_advantage"
+        },
+        {
+          "rule": "Establish positions before determining turn order",
+          "mode": "assisted",
           "status": "Unverified",
-          "notes": "Independent D20 inventory §§13–15 · Review during action and timing audit."
+          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+        },
+        {
+          "rule": "Roll a Dexterity check for each combatant with the applicable initiative modifiers",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+        },
+        {
+          "rule": "Use one initiative roll for a group of identical monsters",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+        },
+        {
+          "rule": "Apply Disadvantage for surprise and Incapacitated, and Advantage for Invisible",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+        },
+        {
+          "rule": "Use descending initiative order and retain it between rounds",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+        },
+        {
+          "rule": "Let players break player ties and the DM break monster and mixed ties",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+        },
+        {
+          "rule": "Give each participant one turn in a round representing about six seconds",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+        },
+        {
+          "rule": "Let the current turn’s controller order simultaneous events",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+        },
+        {
+          "rule": "Allow combat to end on defeat or agreement",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+        },
+        {
+          "rule": "Resolve only one action at a time including during exploration and social interactions",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+        },
+        {
+          "rule": "Support improvised actions with DM adjudication of costs and checks",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+        },
+        {
+          "rule": "Allow movement up to Speed and an action in either order with split movement",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+        },
+        {
+          "rule": "Allow passing a turn or forgoing movement or actions independently",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+        },
+        {
+          "rule": "Allow brief communication for free and charge an action for extended influence attempts",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+        },
+        {
+          "rule": "Allow one ordinary object interaction during movement or an action for free",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+        },
+        {
+          "rule": "Require Utilize for a second ordinary interaction or one requiring special care",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+        },
+        {
+          "rule": "Require explicit permission for a Bonus Action",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+        },
+        {
+          "rule": "Allow one Bonus Action on the acting creature’s own turn at a chosen or prescribed time",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+        },
+        {
+          "rule": "Prevent Bonus Actions whenever actions are unavailable",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+        },
+        {
+          "rule": "Allow triggered Reactions on any turn including alongside an action and Bonus Action",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+        },
+        {
+          "rule": "Resolve Reactions immediately after the trigger unless specific timing overrides it",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+        },
+        {
+          "rule": "Resume interrupted turns after resolving Reactions",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+        },
+        {
+          "rule": "Recover the Reaction at the start of the creature’s next turn",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+        },
+        {
+          "rule": "Block actions, Bonus Actions, Reactions, speech and Concentration while Incapacitated",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+        },
+        {
+          "rule": "Spend an action to declare a perceivable trigger and a response",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Ready · pp. 186–187"
+        },
+        {
+          "rule": "Choose either an action or movement up to Speed as the response",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Ready · pp. 186–187"
+        },
+        {
+          "rule": "Allow ignoring the trigger or spending a Reaction immediately after the trigger finishes",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Ready · pp. 186–187"
+        },
+        {
+          "rule": "Expire an unused readied response at the start of the next turn",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Ready · pp. 186–187"
+        },
+        {
+          "rule": "Restrict readied spells to those with a casting time of one action",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Ready · pp. 186–187"
+        },
+        {
+          "rule": "Pay casting costs when readying a spell and maintain Concentration until release",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Ready · pp. 186–187"
+        },
+        {
+          "rule": "Lose the readied spell when Concentration breaks or the response expires",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Ready · pp. 186–187"
+        },
+        {
+          "rule": "Grant one weapon attack or Unarmed Strike for the Attack action unless modified",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack, Dash, Disengage and Dodge · pp. 177, 180–181"
+        },
+        {
+          "rule": "Allow equipping or unequipping one weapon before or after each Attack action attack",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack, Dash, Disengage and Dodge · pp. 177, 180–181"
+        },
+        {
+          "rule": "Include drawing, picking up, stowing, sheathing and dropping without requiring use of that weapon",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack, Dash, Disengage and Dodge · pp. 177, 180–181"
+        },
+        {
+          "rule": "Allow movement between multiple attacks on one’s own turn",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack, Dash, Disengage and Dodge · pp. 177, 180–181"
+        },
+        {
+          "rule": "Grant extra movement equal to the chosen modified Speed for each Dash this turn",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack, Dash, Disengage and Dodge · pp. 177, 180–181"
+        },
+        {
+          "rule": "Allow choosing a different available movement speed for each Dash",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack, Dash, Disengage and Dodge · pp. 177, 180–181"
+        },
+        {
+          "rule": "Prevent Opportunity Attacks from movement for the remainder of a Disengage turn",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack, Dash, Disengage and Dodge · pp. 177, 180–181"
+        },
+        {
+          "rule": "Impose Disadvantage on incoming attacks only when the dodging defender sees the attacker",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack, Dash, Disengage and Dodge · pp. 177, 180–181"
+        },
+        {
+          "rule": "Grant Advantage on Dexterity saves while dodging",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack, Dash, Disengage and Dodge · pp. 177, 180–181"
+        },
+        {
+          "rule": "Expire Dodge at the start of the next turn or earlier on Incapacitated or zero Speed",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack, Dash, Disengage and Dodge · pp. 177, 180–181"
+        },
+        {
+          "rule": "Apply the Invisible checklist for Hide eligibility, Stealth, detection and ending triggers",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Hide and Influence · pp. 183–184"
+        },
+        {
+          "rule": "Let the DM determine willingness with automatic acceptance or refusal and a check only for hesitation",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Hide and Influence · pp. 183–184"
+        },
+        {
+          "rule": "Set the hesitant Influence DC to the greater of 15 or the target’s Intelligence score",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Hide and Influence · pp. 183–184"
+        },
+        {
+          "rule": "Grant Advantage for Friendly, Disadvantage for Hostile and neither for Indifferent",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Hide and Influence · pp. 183–184"
+        },
+        {
+          "rule": "Allow Deception or Persuasion when understood, Intimidation or Performance as appropriate",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Hide and Influence · pp. 183–184"
+        },
+        {
+          "rule": "Allow Wisdom (Animal Handling) for Beasts and Monstrosities",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Hide and Influence · pp. 183–184"
+        },
+        {
+          "rule": "On failure delay another identical approach for 24 hours or the DM’s chosen interval",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Hide and Influence · pp. 183–184"
+        },
+        {
+          "rule": "Use Magic for action-time spells, magic items and features with matching activation",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Magic · pp. 104–105, 185"
+        },
+        {
+          "rule": "Respect explicit Bonus Action or Reaction casting times and triggers",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Magic · pp. 104–105, 185"
+        },
+        {
+          "rule": "Limit expenditure of spell slots to cast spells to one per turn",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Magic · pp. 104–105, 185"
+        },
+        {
+          "rule": "Require Magic each turn and Concentration for casting times of at least one minute",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Magic · pp. 104–105, 185"
+        },
+        {
+          "rule": "Restart interrupted longer casting without expending a slot",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Magic · pp. 104–105, 185"
+        },
+        {
+          "rule": "Allow marching order changes outside combat for proximity, traps and detection",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Exploration, Search, Study and Utilize · pp. 11–14, 177, 187, 189, 191"
+        },
+        {
+          "rule": "Use Wisdom (Insight) to Search for a creature’s intentions",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Exploration, Search, Study and Utilize · pp. 11–14, 177, 187, 189, 191"
+        },
+        {
+          "rule": "Use Wisdom (Medicine) to Search for ailments or cause of death",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Exploration, Search, Study and Utilize · pp. 11–14, 177, 187, 189, 191"
+        },
+        {
+          "rule": "Use Wisdom (Perception) to Search nearby for concealed creatures or objects",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Exploration, Search, Study and Utilize · pp. 11–14, 177, 187, 189, 191"
+        },
+        {
+          "rule": "Use Wisdom (Survival) to Search for tracks or food",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Exploration, Search, Study and Utilize · pp. 11–14, 177, 187, 189, 191"
+        },
+        {
+          "rule": "Use Intelligence to Study through recall or research with Arcana, History, Investigation, Nature or Religion",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Exploration, Search, Study and Utilize · pp. 11–14, 177, 187, 189, 191"
+        },
+        {
+          "rule": "Honor specific item actions over default Utilize rules",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Exploration, Search, Study and Utilize · pp. 11–14, 177, 187, 189, 191"
+        },
+        {
+          "rule": "Allow automatic destruction of fragile nonmagical objects with Attack or Utilize",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Exploration, Search, Study and Utilize · pp. 11–14, 177, 187, 189, 191"
+        },
+        {
+          "rule": "Allow DM edits to previewed scores and retain the accepted order across reload",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_circumstance.py::test_fixed_score_preview_requires_dm_acceptance_and_saves_edits"
         }
       ]
     },
     "Combat and damage": {
-      "reference": "SRD 5.2.1 · pp. 13–18, 50, 182, 190",
+      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191",
       "audited": false,
       "requirements": [
         {
@@ -180,10 +550,6 @@
           "rule": "Limit healing to maximum HP",
           "mode": "automated",
           "test": "tests/test_character_sheet.py::test_resolution_branches_cover_miss_heal_temp_hp_and_defense_text"
-        },
-        {
-          "rule": "Adjudicate movement, cover, mounts, water and attack distance",
-          "mode": "manual"
         },
         {
           "rule": "For grapple or shove let the target choose a Strength or Dexterity save against 8 + Strength modifier + PB",
@@ -256,6 +622,570 @@
           "mode": "unsupported",
           "status": "Missing",
           "notes": "Monk review pending. Other feature exceptions and special anatomy need separate review."
+        },
+        {
+          "rule": "Split movement before and after an action, Bonus Action or Reaction and between attacks",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Movement · pp. 14, 177–179, 188–189"
+        },
+        {
+          "rule": "When changing movement modes subtract distance already traveled from the new Speed",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Movement · pp. 14, 177–179, 188–189"
+        },
+        {
+          "rule": "Propagate Speed adjustments to other speeds unless specifically excluded",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Movement · pp. 14, 177–179, 188–189"
+        },
+        {
+          "rule": "Charge one extra foot per foot of Difficult Terrain regardless of overlapping causes",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Movement · pp. 14, 177–179, 188–189"
+        },
+        {
+          "rule": "Charge one extra foot per foot climbed or swum unless using the matching special speed",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Movement · pp. 14, 177–179, 188–189"
+        },
+        {
+          "rule": "Charge one extra foot per foot crawled and combine with Difficult Terrain",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Movement · pp. 14, 177–179, 188–189"
+        },
+        {
+          "rule": "Offer DC 15 Athletics at DM discretion for difficult climbing or rough water",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Movement · pp. 14, 177–179, 188–189"
+        },
+        {
+          "rule": "Retain space guidance by size from four Tiny creatures per square to Gargantuan occupying at least 4×4",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Movement · pp. 14, 177–179, 188–189"
+        },
+        {
+          "rule": "Allow passage through allies, Tiny or Incapacitated creatures and those at least two sizes apart",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Movement · pp. 14, 177–179, 188–189"
+        },
+        {
+          "rule": "Treat occupied spaces as Difficult Terrain except allies or Tiny occupants",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Movement · pp. 14, 177–179, 188–189"
+        },
+        {
+          "rule": "Forbid voluntary movement ending in another creature’s space",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Movement · pp. 14, 177–179, 188–189"
+        },
+        {
+          "rule": "At turn end apply Prone for shared space unless Tiny or larger than the other creature",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Movement · pp. 14, 177–179, 188–189"
+        },
+        {
+          "rule": "Drop Prone for free on one’s turn only with positive Speed",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Movement · pp. 14, 177–179, 188–189"
+        },
+        {
+          "rule": "Require crawling while Prone or spend half Speed rounded down to stand, disallow standing with zero Speed",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Movement · pp. 14, 177–179, 188–189"
+        },
+        {
+          "rule": "Deduct jump distance from movement and halve standing jumps without the required 10-foot approach",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Jumping, flight and falling · pp. 182–185"
+        },
+        {
+          "rule": "Limit running high jumps to 3 + Strength modifier feet with a minimum of zero",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Jumping, flight and falling · pp. 182–185"
+        },
+        {
+          "rule": "Include one and a half times height for extended reach during a high jump",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Jumping, flight and falling · pp. 182–185"
+        },
+        {
+          "rule": "Limit running long jumps to Strength score in feet",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Jumping, flight and falling · pp. 182–185"
+        },
+        {
+          "rule": "Require DC 10 Acrobatics on Difficult Terrain landings to avoid Prone",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Jumping, flight and falling · pp. 182–185"
+        },
+        {
+          "rule": "Allow DM to call for DC 10 Athletics to clear obstacles up to a quarter of jump distance",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Jumping, flight and falling · pp. 182–185"
+        },
+        {
+          "rule": "Fall when flying and Prone, Incapacitated or reduced to zero Fly Speed unless hovering",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Jumping, flight and falling · pp. 182–185"
+        },
+        {
+          "rule": "Apply 1d6 Bludgeoning per full 10 feet fallen up to 20d6",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Jumping, flight and falling · pp. 182–185"
+        },
+        {
+          "rule": "Apply Prone on landing if fall damage was taken",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Jumping, flight and falling · pp. 182–185"
+        },
+        {
+          "rule": "Offer a Reaction for DC 15 Athletics or Acrobatics to halve damage when falling into liquid",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Jumping, flight and falling · pp. 182–185"
+        },
+        {
+          "rule": "Require a willing mount with suitable anatomy at least one size larger within 5 feet",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Mounted and underwater combat · pp. 15–16"
+        },
+        {
+          "rule": "Charge half Speed rounded down for mounting and dismounting",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Mounted and underwater combat · pp. 15–16"
+        },
+        {
+          "rule": "Use the rider’s initiative for a controlled trained mount and allow movement on the mounting turn",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Mounted and underwater combat · pp. 15–16"
+        },
+        {
+          "rule": "Limit controlled mount actions to Dash, Disengage or Dodge",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Mounted and underwater combat · pp. 15–16"
+        },
+        {
+          "rule": "Keep independent mount initiative and action choices separate",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Mounted and underwater combat · pp. 15–16"
+        },
+        {
+          "rule": "On forced mount movement or either party falling Prone require a DC 10 Dexterity save from the rider",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Mounted and underwater combat · pp. 15–16"
+        },
+        {
+          "rule": "On failure land the rider Prone in a vacant space within 5 feet of the mount",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Mounted and underwater combat · pp. 15–16"
+        },
+        {
+          "rule": "Apply underwater melee weapon Disadvantage unless swimming speed or Piercing damage qualifies",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Mounted and underwater combat · pp. 15–16"
+        },
+        {
+          "rule": "Apply underwater ranged weapon Disadvantage within normal range and automatic miss beyond it",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Mounted and underwater combat · pp. 15–16"
+        },
+        {
+          "rule": "Grant Fire resistance underwater",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Mounted and underwater combat · pp. 15–16"
+        },
+        {
+          "rule": "Select a legal creature, object or location before determining modifiers",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Use Strength for melee and unarmed attacks, Dexterity for ranged attacks and the casting ability for spell attacks unless overridden",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Add proficiency once for proficient weapons, unarmed strikes and spell attacks",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Choose one Armor Class calculation with 10 + Dexterity modifier as the default",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Resolve attack totals meeting or exceeding AC as hits",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Treat natural 1 as a miss regardless of modifiers",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Treat natural 20 as a critical hit regardless of modifiers",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Cancel opposing Advantage and Disadvantage without stacking multiple sources",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Apply damage and special on-hit effects or the attack’s specified alternative",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Use the strongest cover between attacker and target without stacking",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Apply Half Cover including intervening creatures for +2 AC and Dexterity saves",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Apply Three-Quarters Cover for +5 AC and Dexterity saves",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Prevent direct targeting through Total Cover",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Apply Disadvantage when attacking an unseen target",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Automatically miss if the target is absent from the guessed location",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Grant Advantage when the target cannot see the attacker",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Reveal the hidden attacker’s location on hit or miss",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Check default melee reach of 5 feet and specific reach overrides",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Impose Disadvantage beyond normal range and prohibit attacks beyond maximum range",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Apply ranged attack Disadvantage including spells if any enemy within 5 feet can see the attacker and is not Incapacitated",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Treat misused weapons as improvised and allow the DM to substitute equivalent weapons",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Use 1d4 of DM-selected damage type and no proficiency by default with improvised weapons",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Use thrown range 20/60 for improvised weapons",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+        },
+        {
+          "rule": "Require sight of a creature about to leave reach",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Opportunity Attacks · pp. 15, 185–186, 190"
+        },
+        {
+          "rule": "Spend a Reaction for one melee weapon attack or Unarmed Strike immediately before departure",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Opportunity Attacks · pp. 15, 185–186, 190"
+        },
+        {
+          "rule": "Require the departing creature to use its own movement, action, Bonus Action or Reaction",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Opportunity Attacks · pp. 15, 185–186, 190"
+        },
+        {
+          "rule": "Exclude teleportation, involuntary displacement without those costs and protected Disengage movement",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Opportunity Attacks · pp. 15, 185–186, 190"
+        },
+        {
+          "rule": "If a teleport destination is occupied or blocked by a solid obstacle, use the nearest vacant space of the traveler’s choice",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Opportunity Attacks · pp. 15, 185–186, 190"
+        },
+        {
+          "rule": "Offer damage, grapple or shove against a creature within 5 feet",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Unarmed Strikes · pp. 182, 190"
+        },
+        {
+          "rule": "Use Strength and proficiency for the damaging attack and deal 1 + Strength modifier Bludgeoning",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Unarmed Strikes · pp. 182, 190"
+        },
+        {
+          "rule": "Track one grapple per eligible body part and preserve exceptional monster anatomy",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Unarmed Strikes · pp. 182, 190"
+        },
+        {
+          "rule": "Apply Grappled movement limits and carrying costs until each hold ends as detailed in the condition inventory",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Unarmed Strikes · pp. 182, 190"
+        },
+        {
+          "rule": "Keep current HP between zero and maximum",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Identify Bloodied at or below half maximum HP without automatic penalties",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Clamp damage to zero before applying it to HP",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Apply the attacking ability modifier to rolled weapon damage and omit it from fixed damage unless explicitly granted",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Use the spell’s listed damage dice and modifiers",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Double every eligible attack damage die including riders on a critical hit",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Apply flat modifiers once on a critical hit",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Make hits against Paralyzed or Unconscious targets critical within 5 feet",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Roll damage once for simultaneous saving throws against the same effect",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Halve damage rounded down on successful saves only as specified",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Apply damage adjustments before Resistance and then Vulnerability",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Apply Resistance once per eligible damage type and round down",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Apply Vulnerability once per eligible damage type",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Block damage of immune types and application of immune conditions",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "When a melee attack would reduce a creature to 0 HP, allow knocking it out at 1 HP",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Apply Unconscious and begin a Short Rest on knockout",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "End knockout on completed rest, healing or successful DC 10 Medicine first aid as an action",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Allow Temporary HP at full health and choose between existing and new pools without stacking",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Pass damage exceeding Temporary HP through to current HP",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Expire Temporary HP on completing a Long Rest unless an exception applies",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Keep Temporary HP separate from healing and leave creatures at zero HP unconscious when granted",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Make a Constitution save on damage while concentrating with DC half damage rounded down, minimum 10 and maximum 30",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "End Concentration on a failed save, new concentration, Incapacitated, death or voluntary release without an action",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+        },
+        {
+          "rule": "Determine object AC by substance and HP by size and resilience",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Objects and thresholds · pp. 177–180"
+        },
+        {
+          "rule": "Allow Huge or larger objects to have independently tracked sections",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Objects and thresholds · pp. 177–180"
+        },
+        {
+          "rule": "Apply object immunity to Poison and Psychic damage",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Objects and thresholds · pp. 177–180"
+        },
+        {
+          "rule": "Automatically fail object saves without relevant ability scores",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Objects and thresholds · pp. 177–180"
+        },
+        {
+          "rule": "Ignore damage below a creature or object threshold per attack or effect and apply qualifying damage in full",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Objects and thresholds · pp. 177–180"
         }
       ]
     },

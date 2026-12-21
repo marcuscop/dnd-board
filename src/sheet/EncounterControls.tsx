@@ -53,7 +53,7 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
     });
   };
 
-  const applyInitiatives = useCallback((initiatives: InitiativeResult[]) => {
+  const applyInitiatives = useCallback((initiatives: Pick<InitiativeResult, "participantId" | "total">[]) => {
     const totals = new Map(initiatives.map((entry) => [entry.participantId, entry.total]));
     setParticipants((current) => current
       .map((entry) => ({ ...entry, initiative: totals.get(entry.participantId) ?? entry.initiative }))
@@ -68,21 +68,21 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
     return () => window.removeEventListener("initiative_result", onResult);
   }, [applyInitiatives, isDm, setupOpen]);
 
-  const rollInitiative = async () => {
+  const requestInitiative = async (fixed: boolean) => {
     if (!participants.length) return;
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter/initiative?playerKey=${encodeURIComponent(playerKey)}`, {
+      const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter/initiative?fixed=${fixed}&playerKey=${encodeURIComponent(playerKey)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(participants.map((entry) => entry.participantId))
       });
       if (!response.ok) throw new Error(await response.text());
-      const result = await response.json() as { initiatives: InitiativeResult[] } | { inspiration: InspirationChoice };
+      const result = await response.json() as { initiatives: Pick<InitiativeResult, "participantId" | "total">[] } | { inspiration: InspirationChoice };
       if ("initiatives" in result) applyInitiatives(result.initiatives);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to roll initiative");
+      setError(requestError instanceof Error ? requestError.message : "Unable to calculate initiative");
     } finally {
       setBusy(false);
     }
@@ -224,8 +224,10 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
               ))}
             </div>
           )}
+          <small>Scores start at 10 + Dexterity modifier. Advantage adds 5, Disadvantage subtracts 5, and both cancel. Edit for surprise or other rulings. Queued rulings apply only to rolls.</small>
           <div className="encounter-setup-actions">
-            <button disabled={busy || !participants.length} onClick={rollInitiative}>Roll Initiative</button>
+            <button disabled={busy || !participants.length} onClick={() => requestInitiative(true)}>Use Scores</button>
+            <button disabled={busy || !participants.length} onClick={() => requestInitiative(false)}>Roll Initiative</button>
             <button disabled={busy || !participants.length} onClick={saveEncounter}>{encounter ? "Apply" : "Start"}</button>
           </div>
         </div>

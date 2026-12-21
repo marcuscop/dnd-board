@@ -10,7 +10,7 @@ from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
     AbilityType, ActivationTiming, CharacterSheet, D20TestType, RollModifierBreakdown,
     RollModifierEffectTarget, RollPayload, RollResolutionMode, TimeEconomy,
-    active_roll_modifier_breakdown, armor_training_disadvantage_sources, condition_d20_roll,
+    ability_modifier, active_roll_modifier_breakdown, armor_training_disadvantage_sources, condition_d20_roll,
     d20_sources, enum_key, exhaustion_d20_modifier_breakdown, matching_circumstance, modifier_conditions,
 )
 from dnd_board.rules.encounter import (
@@ -120,7 +120,7 @@ def encounter_to_dict(encounter: EncounterState | None) -> dict[str, Any] | None
     }
 
 
-def _initiative_roll(sheet: CharacterSheet) -> RollPayload:
+def _initiative_sources(sheet: CharacterSheet):
     def sources(operation: ModifierOperation):
         return [
             condition
@@ -134,6 +134,11 @@ def _initiative_roll(sheet: CharacterSheet) -> RollPayload:
     advantages = sources(ModifierOperation.ADVANTAGE)
     disadvantages = sources(ModifierOperation.DISADVANTAGE)
     armor = armor_training_disadvantage_sources(sheet, AbilityType.DEXTERITY)
+    return advantages, disadvantages, armor
+
+
+def _initiative_roll(sheet: CharacterSheet) -> RollPayload:
+    advantages, disadvantages, armor = _initiative_sources(sheet)
     circumstance = matching_circumstance(sheet, D20TestType.INITIATIVE)
     positive, negative = d20_sources(bool(advantages), bool(disadvantages or armor), circumstance)
     breakdown = [RollModifierBreakdown("Initiative", sheet.initiativeBonus)]
@@ -149,12 +154,9 @@ def _initiative_roll(sheet: CharacterSheet) -> RollPayload:
     )
 
 
-def roll_initiatives(
-    participant_ids: Iterable[str],
-    sheets: Iterable[CharacterSheet],
-    *,
-    rolls: dict[str, RollPayload] | None = None,
-) -> list[dict[str, int | str]]:
+def _initiative_participants(
+    participant_ids: Iterable[str], sheets: Iterable[CharacterSheet],
+) -> list[CharacterSheet]:
     sheets_by_id = {sheet.id: sheet for sheet in sheets}
     participants = tuple(participant_ids)
     if len(set(participants)) != len(participants):
@@ -163,9 +165,32 @@ def roll_initiatives(
         if participant_id not in sheets_by_id:
             raise EncounterServiceError(404, f"Participant not found: {participant_id}")
 
+    return [sheets_by_id[key] for key in participants]
+
+
+def initiative_scores(
+    participant_ids: Iterable[str], sheets: Iterable[CharacterSheet],
+) -> list[dict[str, int | str]]:
+    """Preview fixed scores without rolling dice or consuming next-roll choices."""
+    scores = []
+    for sheet in _initiative_participants(participant_ids, sheets):
+        advantages, disadvantages, armor = _initiative_sources(sheet)
+        adjustment = 5 * (bool(advantages) - bool(disadvantages or armor))
+        total = 10 + ability_modifier(sheet.abilityScores.dexterity) + adjustment
+        scores.append({"participantId": sheet.id, "total": total})
+    return scores
+
+
+def roll_initiatives(
+    participant_ids: Iterable[str],
+    sheets: Iterable[CharacterSheet],
+    *,
+    rolls: dict[str, RollPayload] | None = None,
+) -> list[dict[str, int | str]]:
     results: list[dict[str, int | str]] = []
-    for participant_id in participants:
-        roll = _initiative_roll(sheets_by_id[participant_id])
+    for sheet in _initiative_participants(participant_ids, sheets):
+        participant_id = sheet.id
+        roll = _initiative_roll(sheet)
         if rolls is not None:
             rolls[participant_id] = roll
         results.append({

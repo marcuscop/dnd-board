@@ -190,3 +190,39 @@ def test_indomitable_replaces_only_the_chosen_die(client, monkeypatch, mode, ind
     assert reroll["dice"] == expected and reroll["total"] == kept + 9
     assert response["targetHp"]["current"] == (44 if kept == 19 else 38)
     assert room.resource_uses["player-1"]["indomitable"] == 0
+
+
+@pytest.mark.parametrize("conditions,expected", [
+    ([], 8), (["INVISIBLE"], 13), (["STUNNED", "PARALYZED"], 3),
+    (["INVISIBLE", "STUNNED", "PARALYZED"], 8),
+])
+def test_fixed_initiative_uses_dexterity_and_net_advantage(client, monkeypatch, conditions, expected):
+    from dnd_board.character_sheet import AbilityScores, ConditionType
+
+    room = server.get_or_create_room("rulings")
+    room.party.members[0].abilityScores = AbilityScores(10, 7, 10, 10, 10, 10)
+    room.condition_overrides["player-1"] = [ConditionType[c] for c in conditions]
+    assert rule(client, "initiative").is_success
+    assert client.post(SHEET + "/inspiration-award?playerKey=dm").is_success
+    fixed(monkeypatch)
+    url = BASE + "/encounter/initiative?fixed=true&playerKey="
+    assert client.post(url + "player-1", json=["player-1"]).status_code == 403
+    assert client.post(url + "dm", json=["player-1", "player-1"]).status_code == 400
+    assert client.post(url + "dm", json=["player-1", "absent"]).status_code == 404
+    response = client.post(url + "dm", json=["player-1"])
+    assert response.json() == {"initiatives": [{"participantId": "player-1", "total": expected}]}
+    assert current(client)
+
+
+def test_fixed_score_preview_requires_dm_acceptance_and_saves_edits(client):
+    url = BASE + "/encounter?playerKey=dm"
+    score, = client.post(BASE + "/encounter/initiative?playerKey=dm&fixed=true",
+                         json=["player-1"]).json()["initiatives"]
+    room = server.get_or_create_room("rulings")
+    assert room.encounter is None
+    edited = score["total"] - 5
+    response = client.post(url, json=[{"participantId": score["participantId"], "initiative": edited}])
+    assert response.is_success, response.text
+    server.rooms.clear()
+    restored = server.get_or_create_room("rulings")
+    assert restored.encounter.participants[0].initiative == edited

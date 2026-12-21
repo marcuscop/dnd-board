@@ -1,0 +1,198 @@
+# Actions and combat source inventory · 2026-12-21
+
+The independent actions_source and combat_source passes used the [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf) with printed page numbers. This transcription groups overlapping findings. These are requirements awaiting verification. Decision 001 reserves spatial judgments for the DM.
+
+Existing checklists also apply. Help requires proficiency and sufficient proximity for assistance on the next matching check, or distraction of an enemy within 5 feet for the next allied attack. Both expire at the start of the helper’s next turn (182–183). See the D20 inventory for tools and fixed scores (184), the conditions inventory for Hide (183) and grapple restrictions (182), and Combat and damage for grappling and shoving (190). The defender chooses Strength or Dexterity against 8 plus Strength modifier and proficiency. A target can be at most one size larger. A grapple needs a free hand. Use Athletics or Acrobatics to escape against that DC, or end by free release, separation or grappler incapacitation. A shove pushes 5 feet away or knocks Prone. Apply Temporary HP first and cap healing at maximum HP (16–18).
+
+## Combat and damage
+
+### Movement · pp. 14, 177–179, 188–189
+- Split movement before and after an action, Bonus Action or Reaction and between attacks
+- When changing movement modes subtract distance already traveled from the new Speed
+- Propagate Speed adjustments to other speeds unless specifically excluded
+- Charge one extra foot per foot of Difficult Terrain regardless of overlapping causes
+- Charge one extra foot per foot climbed or swum unless using the matching special speed
+- Charge one extra foot per foot crawled and combine with Difficult Terrain
+- Offer DC 15 Athletics at DM discretion for difficult climbing or rough water
+- Retain space guidance by size from four Tiny creatures per square to Gargantuan occupying at least 4×4
+- Allow passage through allies, Tiny or Incapacitated creatures and those at least two sizes apart
+- Treat occupied spaces as Difficult Terrain except allies or Tiny occupants
+- Forbid voluntary movement ending in another creature’s space
+- At turn end apply Prone for shared space unless Tiny or larger than the other creature
+- Drop Prone for free on one’s turn only with positive Speed
+- Require crawling while Prone or spend half Speed rounded down to stand, disallow standing with zero Speed
+
+### Jumping, flight and falling · pp. 182–185
+- Deduct jump distance from movement and halve standing jumps without the required 10-foot approach
+- Limit running high jumps to 3 + Strength modifier feet with a minimum of zero
+- Include one and a half times height for extended reach during a high jump
+- Limit running long jumps to Strength score in feet
+- Require DC 10 Acrobatics on Difficult Terrain landings to avoid Prone
+- Allow DM to call for DC 10 Athletics to clear obstacles up to a quarter of jump distance
+- Fall when flying and Prone, Incapacitated or reduced to zero Fly Speed unless hovering
+- Apply 1d6 Bludgeoning per full 10 feet fallen up to 20d6
+- Apply Prone on landing if fall damage was taken
+- Offer a Reaction for DC 15 Athletics or Acrobatics to halve damage when falling into liquid
+
+### Mounted and underwater combat · pp. 15–16
+- Require a willing mount with suitable anatomy at least one size larger within 5 feet
+- Charge half Speed rounded down for mounting and dismounting
+- Use the rider’s initiative for a controlled trained mount and allow movement on the mounting turn
+- Limit controlled mount actions to Dash, Disengage or Dodge
+- Keep independent mount initiative and action choices separate
+- On forced mount movement or either party falling Prone require a DC 10 Dexterity save from the rider
+- On failure land the rider Prone in a vacant space within 5 feet of the mount
+- Apply underwater melee weapon Disadvantage unless swimming speed or Piercing damage qualifies
+- Apply underwater ranged weapon Disadvantage within normal range and automatic miss beyond it
+- Grant Fire resistance underwater
+
+### Attack resolution · pp. 7–8, 14–15, 177, 183–184
+- Select a legal creature, object or location before determining modifiers
+- Use Strength for melee and unarmed attacks, Dexterity for ranged attacks and the casting ability for spell attacks unless overridden
+- Add proficiency once for proficient weapons, unarmed strikes and spell attacks
+- Choose one Armor Class calculation with 10 + Dexterity modifier as the default
+- Resolve attack totals meeting or exceeding AC as hits
+- Treat natural 1 as a miss regardless of modifiers
+- Treat natural 20 as a critical hit regardless of modifiers
+- Cancel opposing Advantage and Disadvantage without stacking multiple sources
+- Apply damage and special on-hit effects or the attack’s specified alternative
+- Use the strongest cover between attacker and target without stacking
+- Apply Half Cover including intervening creatures for +2 AC and Dexterity saves
+- Apply Three-Quarters Cover for +5 AC and Dexterity saves
+- Prevent direct targeting through Total Cover
+- Apply Disadvantage when attacking an unseen target
+- Automatically miss if the target is absent from the guessed location
+- Grant Advantage when the target cannot see the attacker
+- Reveal the hidden attacker’s location on hit or miss
+- Check default melee reach of 5 feet and specific reach overrides
+- Impose Disadvantage beyond normal range and prohibit attacks beyond maximum range
+- Apply ranged attack Disadvantage including spells if any enemy within 5 feet can see the attacker and is not Incapacitated
+- Treat misused weapons as improvised and allow the DM to substitute equivalent weapons
+- Use 1d4 of DM-selected damage type and no proficiency by default with improvised weapons
+- Use thrown range 20/60 for improvised weapons
+
+### Opportunity Attacks · pp. 15, 185–186, 190
+- Require sight of a creature about to leave reach
+- Spend a Reaction for one melee weapon attack or Unarmed Strike immediately before departure
+- Require the departing creature to use its own movement, action, Bonus Action or Reaction
+- Exclude teleportation, involuntary displacement without those costs and protected Disengage movement
+- If a teleport destination is occupied or blocked by a solid obstacle, use the nearest vacant space of the traveler’s choice
+
+### Unarmed Strikes · pp. 182, 190
+- Offer damage, grapple or shove against a creature within 5 feet
+- Use Strength and proficiency for the damaging attack and deal 1 + Strength modifier Bludgeoning
+- Track one grapple per eligible body part and preserve exceptional monster anatomy
+- Apply Grappled movement limits and carrying costs until each hold ends as detailed in the condition inventory
+
+### Damage and Hit Points · pp. 16–18, 179–180, 186, 191
+- Keep current HP between zero and maximum
+- Identify Bloodied at or below half maximum HP without automatic penalties
+- Clamp damage to zero before applying it to HP
+- Apply the attacking ability modifier to rolled weapon damage and omit it from fixed damage unless explicitly granted
+- Use the spell’s listed damage dice and modifiers
+- Double every eligible attack damage die including riders on a critical hit
+- Apply flat modifiers once on a critical hit
+- Make hits against Paralyzed or Unconscious targets critical within 5 feet
+- Roll damage once for simultaneous saving throws against the same effect
+- Halve damage rounded down on successful saves only as specified
+- Apply damage adjustments before Resistance and then Vulnerability
+- Apply Resistance once per eligible damage type and round down
+- Apply Vulnerability once per eligible damage type
+- Block damage of immune types and application of immune conditions
+- When a melee attack would reduce a creature to 0 HP, allow knocking it out at 1 HP
+- Apply Unconscious and begin a Short Rest on knockout
+- End knockout on completed rest, healing or successful DC 10 Medicine first aid as an action
+- Allow Temporary HP at full health and choose between existing and new pools without stacking
+- Pass damage exceeding Temporary HP through to current HP
+- Expire Temporary HP on completing a Long Rest unless an exception applies
+- Keep Temporary HP separate from healing and leave creatures at zero HP unconscious when granted
+- Make a Constitution save on damage while concentrating with DC half damage rounded down, minimum 10 and maximum 30
+- End Concentration on a failed save, new concentration, Incapacitated, death or voluntary release without an action
+
+### Objects and thresholds · pp. 177–180
+- Determine object AC by substance and HP by size and resilience
+- Allow Huge or larger objects to have independently tracked sections
+- Apply object immunity to Poison and Psychic damage
+- Automatically fail object saves without relevant ability scores
+- Ignore damage below a creature or object threshold per attack or effect and apply qualifying damage in full
+
+## Actions and timing
+
+### Initiative and rounds · pp. 13–14, 184, 187–188
+- Establish positions before determining turn order
+- Roll a Dexterity check for each combatant with the applicable initiative modifiers
+- Use one initiative roll for a group of identical monsters
+- Apply Disadvantage for surprise and Incapacitated, and Advantage for Invisible
+- Use descending initiative order and retain it between rounds
+- Let players break player ties and the DM break monster and mixed ties
+- Give each participant one turn in a round representing about six seconds
+- Let the current turn’s controller order simultaneous events
+- Allow combat to end on defeat or agreement
+
+### Turn structure · pp. 9–10, 13–14, 177, 186–188
+- Resolve only one action at a time including during exploration and social interactions
+- Support improvised actions with DM adjudication of costs and checks
+- Allow movement up to Speed and an action in either order with split movement
+- Allow passing a turn or forgoing movement or actions independently
+- Allow brief communication for free and charge an action for extended influence attempts
+- Allow one ordinary object interaction during movement or an action for free
+- Require Utilize for a second ordinary interaction or one requiring special care
+- Require explicit permission for a Bonus Action
+- Allow one Bonus Action on the acting creature’s own turn at a chosen or prescribed time
+- Prevent Bonus Actions whenever actions are unavailable
+- Allow triggered Reactions on any turn including alongside an action and Bonus Action
+- Resolve Reactions immediately after the trigger unless specific timing overrides it
+- Resume interrupted turns after resolving Reactions
+- Recover the Reaction at the start of the creature’s next turn
+- Block actions, Bonus Actions, Reactions, speech and Concentration while Incapacitated
+
+### Ready · pp. 186–187
+- Spend an action to declare a perceivable trigger and a response
+- Choose either an action or movement up to Speed as the response
+- Allow ignoring the trigger or spending a Reaction immediately after the trigger finishes
+- Expire an unused readied response at the start of the next turn
+- Restrict readied spells to those with a casting time of one action
+- Pay casting costs when readying a spell and maintain Concentration until release
+- Lose the readied spell when Concentration breaks or the response expires
+
+### Attack, Dash, Disengage and Dodge · pp. 177, 180–181
+- Grant one weapon attack or Unarmed Strike for the Attack action unless modified
+- Allow equipping or unequipping one weapon before or after each Attack action attack
+- Include drawing, picking up, stowing, sheathing and dropping without requiring use of that weapon
+- Allow movement between multiple attacks on one’s own turn
+- Grant extra movement equal to the chosen modified Speed for each Dash this turn
+- Allow choosing a different available movement speed for each Dash
+- Prevent Opportunity Attacks from movement for the remainder of a Disengage turn
+- Impose Disadvantage on incoming attacks only when the dodging defender sees the attacker
+- Grant Advantage on Dexterity saves while dodging
+- Expire Dodge at the start of the next turn or earlier on Incapacitated or zero Speed
+
+### Hide and Influence · pp. 183–184
+- Apply the Invisible checklist for Hide eligibility, Stealth, detection and ending triggers
+- Let the DM determine willingness with automatic acceptance or refusal and a check only for hesitation
+- Set the hesitant Influence DC to the greater of 15 or the target’s Intelligence score
+- Grant Advantage for Friendly, Disadvantage for Hostile and neither for Indifferent
+- Allow Deception or Persuasion when understood, Intimidation or Performance as appropriate
+- Allow Wisdom (Animal Handling) for Beasts and Monstrosities
+- On failure delay another identical approach for 24 hours or the DM’s chosen interval
+
+### Magic · pp. 104–105, 185
+- Use Magic for action-time spells, magic items and features with matching activation
+- Respect explicit Bonus Action or Reaction casting times and triggers
+- Limit expenditure of spell slots to cast spells to one per turn
+- Require Magic each turn and Concentration for casting times of at least one minute
+- Restart interrupted longer casting without expending a slot
+
+### Exploration, Search, Study and Utilize · pp. 11–14, 177, 187, 189, 191
+- Allow marching order changes outside combat for proximity, traps and detection
+- Use Wisdom (Insight) to Search for a creature’s intentions
+- Use Wisdom (Medicine) to Search for ailments or cause of death
+- Use Wisdom (Perception) to Search nearby for concealed creatures or objects
+- Use Wisdom (Survival) to Search for tracks or food
+- Use Intelligence to Study through recall or research with Arcana, History, Investigation, Nature or Religion
+- Honor specific item actions over default Utilize rules
+- Allow automatic destruction of fragile nonmagical objects with Attack or Utilize
+
+## Independent review · 2026-12-21
+
+initiative_review verified the fixed score calculation against p. 184 and the treatment of next-roll rulings under decision 007. The reviewer ran 44 focused cases. The inventory now clarifies the trigger for knockout at zero HP, blocked teleport destinations and the simultaneous effects reference. The DM edits scores for surprise and other table rulings before accepting the order. Queued next-roll choices remain available. This review leaves the broader action and combat inventories open.

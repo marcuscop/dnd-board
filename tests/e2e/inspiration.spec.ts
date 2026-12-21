@@ -67,6 +67,10 @@ test("the DM receives initiative totals after Marina keeps her die on the board"
   await setup.getByRole("checkbox", { name: "Marina" }).check();
   const initiative = setup.locator(".encounter-order > div").filter({ hasText: "Marina" }).getByRole("spinbutton");
   await initiative.fill("-100");
+  await setup.getByRole("button", { name: "Use Scores" }).click();
+  await expect(initiative).not.toHaveValue("-100");
+  await expect(setup).toBeVisible();
+  await initiative.fill("-100");
   await setup.getByRole("button", { name: "Roll Initiative" }).click();
   const panel = player.getByRole("region", { name: "Heroic Inspiration for Marina" });
   await expect(panel).toBeVisible();
