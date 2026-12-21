@@ -782,6 +782,9 @@ export type CharacterSheet = {
   abilityScores: AbilityScores;
   abilityModifiers: AbilityScores;
   armorClass: number;
+  armorOptions?: { key: string; label: string; total: number }[];
+  armorPreference?: string;
+  challengeRating?: string;
   initiativeBonus: number;
   speed: number;
   askBeforeSave?: boolean;

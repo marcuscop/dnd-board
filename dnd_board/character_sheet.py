@@ -8,6 +8,7 @@ from types import SimpleNamespace, UnionType
 from typing import TYPE_CHECKING, Any, Iterable, Union, get_args, get_origin, get_type_hints
 
 from dnd_board.rules.dying import DeathSaves
+from dnd_board.rules.proficiency import ProficiencyAdjustment, adjusted_proficiency
 from dnd_board.rules.shared.tool_types import SELECTABLE_TOOL_TYPES, ToolType
 from dnd_board.rules.shared.resources import RESOURCE_DEFINITIONS, ProactiveRerollPolicy, ResourceCost, ResourceId, ResourceKey, ResourceKind, ResourceRecovery, ResourceState, ResourceUpdate
 
@@ -1229,6 +1230,12 @@ class AbilityScores:
     wisdom: int
     charisma: int
 
+    def __post_init__(self) -> None:
+        for field in fields(self):
+            score = getattr(self, field.name)
+            if type(score) is not int or not 1 <= score <= 30:
+                raise ValueError(f"{field.name} must be an integer between 1 and 30")
+
 
 @dataclass
 class HitPoints:
@@ -1591,6 +1598,13 @@ class ActiveConcentrationUpdate:
     activeConcentration: ActiveConcentrationStatus | None = None
 
 
+@dataclass(frozen=True)
+class ArmorClassOption:
+    key: str
+    label: str
+    total: int
+
+
 @dataclass
 class CharacterSheet:
     id: str
@@ -1636,6 +1650,10 @@ class CharacterSheet:
     spellDamageTraits: list[SpellDamageTrait] = field(default_factory=list)
     deathSaves: DeathSaves | None = None
     tradeOpen: bool | None = None
+    challengeRating: str | None = None
+    armorOptions: list[ArmorClassOption] = field(default_factory=list)
+    armorPreference: str | None = None
+    armorBonus: int = 0
     askBeforeSave: bool = False
     circumstance: D20Circumstance | None = None
 
@@ -1853,6 +1871,7 @@ def build_character_sheet(
     current_hp: int | None,
     resource_overrides: dict[str, int],
     equipment_slot_overrides: dict[str, EquipmentSlot] | None = None,
+    challenge_rating: str | None = None,
 ) -> CharacterSheet:
     ability_scores = party_member.abilityScores if party_member and party_member.abilityScores else generated_ability_scores(token_id)
     max_hp = party_member.maxHp if party_member and party_member.maxHp is not None else generated_max_hp(token_id, ability_scores)
@@ -1862,6 +1881,10 @@ def build_character_sheet(
     total_level = sum(character_class.level for character_class in classes) or 1
     primary_class = classes[0]
     proficiency_bonus = sheet_config.proficiencyBonus if sheet_config and sheet_config.proficiencyBonus is not None else proficiency_bonus_for_level(total_level)
+    if challenge_rating is not None and kind == TokenKind.ASSET:
+        from dnd_board.rules.proficiency import proficiency_bonus_for_cr
+
+        proficiency_bonus = proficiency_bonus_for_cr(challenge_rating)
     ability_modifiers = ability_modifier_map(ability_scores)
     skill_proficiencies = sheet_config.skills if sheet_config else {}
     save_proficiencies = set(sheet_config.savingThrowProficiencies if sheet_config and sheet_config.savingThrowProficiencies else default_save_proficiencies(classes))
@@ -1917,8 +1940,8 @@ def build_character_sheet(
     equipment = apply_equipment_slot_overrides(sheet_config.equipment if sheet_config and sheet_config.equipment else [], equipment_slot_overrides or {})
     purse = sheet_config.purse if sheet_config and sheet_config.purse else Purse()
     armor_class = base_armor_class(sheet_config, equipment, dexterity_modifier, shield_trained=shield_trained)
-    armor_class += default_armor_class_bonus(classes, equipment)
-    armor_class += default_feat_armor_class_bonus(configured_feats, equipment, ability_scores)
+    armor_bonus = default_armor_class_bonus(classes, equipment)
+    armor_bonus += default_feat_armor_class_bonus(configured_feats, equipment, ability_scores)
     attacks = sheet_config.attacks if sheet_config and sheet_config.attacks else default_attacks(kind)
     from dnd_board.rules.inventory import inventory_attacks
     attacks = default_feat_attacks(classes, equipment, [*attacks, *inventory_attacks(equipment, ability_scores)], configured_feats)
@@ -1942,7 +1965,9 @@ def build_character_sheet(
         hp=HitPoints(current=clamp_int(current_hp, 0, max_hp) if current_hp is not None else max_hp, max=max_hp, temporary=0),
         abilityScores=ability_scores,
         abilityModifiers=ability_modifiers,
-        armorClass=armor_class,
+        armorClass=armor_class + armor_bonus,
+        armorBonus=armor_bonus,
+        challengeRating=challenge_rating,
         initiativeBonus=dexterity_modifier + default_feat_initiative_bonus(configured_feats, proficiency_bonus),
         speed=speed,
         savingThrows=build_saving_throws(ability_modifiers, save_proficiencies, proficiency_bonus),
@@ -2478,7 +2503,7 @@ def build_ability_check_roll_payload(
     combined = tool_trained and training != ProficiencyLevel.NONE
     if tool_trained and not combined:
         training = ProficiencyLevel.PROFICIENT
-    bonus = proficiency_multiplier(training) * sheet.proficiencyBonus
+    bonus = skill_proficiency_bonus(training, sheet.proficiencyBonus)
     if bonus:
         modifier_breakdown.append(RollModifierBreakdown(source=enum_label(training), value=bonus))
     modifier_breakdown.extend(active_roll_modifier_breakdown(sheet, RollModifierEffectTarget.ABILITY_CHECK, ability))
@@ -2813,30 +2838,38 @@ def condition_adjusted_armor_class(sheet: CharacterSheet) -> int:
     from dnd_board.rules.shared.effects import CalculationType, ModifierOperation
 
     entries = [
-        (enum_label(condition), modifier)
+        (enum_key(condition), enum_label(condition), modifier)
         for condition, modifier in condition_modifiers(sheet.conditions, CalculationType.ARMOR_CLASS, explicit_suppressions=sheet.suppressedConditions)
     ] + [
-        (active.sourceLabel, modifier)
+        (f"effect-{active.id.resolutionSeed}-{active.id.effectNodeId.path}", active.sourceLabel, modifier)
         for active, modifier in active_ongoing_modifiers(sheet, CalculationType.ARMOR_CLASS)
     ]
-    armor_class = sheet.armorClass
-    for _condition, entry in entries:
+    bases = {"standard": ("Standard", sheet.armorClass)}
+    minimum = None
+    adjustment = 0
+    for key, label, entry in entries:
         if not static_owner_modifier_applies(sheet, entry.predicates):
             continue
         amount = condition_modifier_amount(sheet, entry.amount)
-        if entry.operation == ModifierOperation.MINIMUM:
-            armor_class = max(armor_class, amount)
+        if entry.operation == ModifierOperation.BASE_FORMULA:
+            bases[key] = (label, amount + sheet.armorBonus)
+        elif entry.operation == ModifierOperation.MINIMUM:
+            minimum = amount if minimum is None else max(minimum, amount)
         elif entry.operation == ModifierOperation.SET:
-            armor_class = amount
-    for _condition, entry in entries:
-        if not static_owner_modifier_applies(sheet, entry.predicates):
-            continue
-        amount = condition_modifier_amount(sheet, entry.amount)
-        if entry.operation == ModifierOperation.ADD:
-            armor_class += amount
+            bases = {"standard": ("Fixed", amount)}
+        elif entry.operation == ModifierOperation.ADD:
+            adjustment += amount
         elif entry.operation == ModifierOperation.SUBTRACT:
-            armor_class -= amount
-    return armor_class
+            adjustment -= amount
+
+    sheet.armorOptions = [
+        ArmorClassOption(key, label, (max(base, minimum) if minimum is not None else base) + adjustment)
+        for key, (label, base) in bases.items()
+    ]
+    if sheet.armorPreference not in bases:
+        sheet.armorPreference = None
+    return next((option.total for option in sheet.armorOptions if option.key == sheet.armorPreference),
+                max(option.total for option in sheet.armorOptions))
 
 
 def static_owner_modifier_applies(sheet: CharacterSheet, predicates: list[object]) -> bool:
@@ -2947,7 +2980,8 @@ def armor_training_disadvantage_sources(
 def equipped_shield_bonus(equipment: list[EquipmentItem], *, shield_trained: bool = True) -> int:
     if not shield_trained:
         return 0
-    return sum(item.armorClassBonus for item in equipment if item.itemType == EquipmentType.SHIELD and item.slot in {EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND})
+    return max((item.armorClassBonus for item in equipment
+                if item.itemType == EquipmentType.SHIELD and item.slot in {EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND}), default=0)
 
 
 def matching_circumstance(sheet: CharacterSheet, test: D20TestType) -> D20Circumstance | None:
@@ -3837,16 +3871,15 @@ def build_saving_throws(ability_modifiers: dict[str, int], proficient_abilities:
 
 
 def build_skills(ability_modifiers: dict[str, int], skill_proficiencies: dict[str, ProficiencyLevel], proficiency_bonus: int) -> list[SkillBonus]:
-    return [
-        SkillBonus(
-            name=skill,
-            ability=ability,
-            proficiency=skill_proficiencies.get(skill, ProficiencyLevel.NONE),
-            modifier=ability_modifiers[enum_key(ability)] + proficiency_multiplier(skill_proficiencies.get(skill, ProficiencyLevel.NONE)) * proficiency_bonus,
-            passive=10 + ability_modifiers[enum_key(ability)] + proficiency_multiplier(skill_proficiencies.get(skill, ProficiencyLevel.NONE)) * proficiency_bonus,
-        )
-        for skill, ability in SKILL_ABILITIES.items()
-    ]
+    skills = []
+    for skill, ability in SKILL_ABILITIES.items():
+        training = skill_proficiencies.get(skill, ProficiencyLevel.NONE)
+        modifier = ability_modifiers[enum_key(ability)] + skill_proficiency_bonus(training, proficiency_bonus)
+        skills.append(SkillBonus(
+            name=skill, ability=ability, proficiency=training,
+            modifier=modifier, passive=10 + modifier,
+        ))
+    return skills
 
 
 def refresh_passive_perception(sheet: CharacterSheet) -> None:
@@ -3865,10 +3898,19 @@ def build_passive_checks(ability_modifiers: dict[str, int], skill_proficiencies:
     return {skill.name: skill.passive for skill in skills if skill.name in passive_skill_keys}
 
 
-def proficiency_multiplier(level: ProficiencyLevel | None) -> int:
+def skill_proficiency_bonus(
+    level: ProficiencyLevel | None, bonus: int, adjustments: Iterable[ProficiencyAdjustment] = (),
+) -> int:
     if level == ProficiencyLevel.EXPERTISE:
-        return 2
-    return 1 if level == ProficiencyLevel.PROFICIENT else 0
+        adjustments = (*adjustments, ProficiencyAdjustment.DOUBLE)
+    return adjusted_proficiency(
+        bonus, proficient=level in (ProficiencyLevel.PROFICIENT, ProficiencyLevel.EXPERTISE),
+        adjustments=adjustments,
+    )
+
+
+def proficiency_multiplier(level: ProficiencyLevel | None) -> int:
+    return skill_proficiency_bonus(level, 1)
 
 
 def default_save_proficiencies(classes: list[CharacterClassLevel]) -> list[AbilityType]:
@@ -4339,7 +4381,12 @@ def typed_dataclass_from_json(model_type: type[Any], node: dict[str, Any]) -> An
         if field.name not in raw_fields:
             continue
         raw_value = raw_fields[field.name]
-        converted = typed_json_to_value(raw_value, type_hints.get(field.name, field.type))
+        expected_type = type_hints.get(field.name, field.type)
+        converted = typed_json_to_value(raw_value, expected_type)
+        # Missing scores can be generated. Never regenerate a saved set that failed validation.
+        if non_null_type(expected_type) is AbilityScores and raw_value not in (None, typed_json_from_value(None)):
+            if not isinstance(converted, AbilityScores):
+                raise ValueError(f"Invalid saved {field.name}: expected six integer scores between 1 and 30")
         if converted is not None:
             kwargs[field.name] = converted
 
@@ -4649,8 +4696,20 @@ def dice_formula(count: int, dice_type: DiceType) -> str:
     return f"{count}d{dice_type.value}"
 
 
+def score_integer(value: Any, error: str) -> int:
+    # Form controls can send integer strings. Never truncate decimals or treat a checkbox as a point.
+    if type(value) is int:
+        return value
+    if isinstance(value, str) and value.strip().isdecimal():
+        try:
+            return int(value)
+        except ValueError:
+            pass
+    raise ValueError(error)
+
+
 def clamped_ability_score(value: Any) -> int:
-    score = int(value)
+    score = score_integer(value, "Ability scores must be integers")
     if score < 1 or score > 30:
         raise ValueError("Ability scores must be between 1 and 30")
     return score

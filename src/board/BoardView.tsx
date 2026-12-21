@@ -61,6 +61,7 @@ type BoardViewProps = {
 
 function AddNpc({ roomId, playerKey }: { roomId: string; playerKey: string }) {
   const [name, setName] = useState("");
+  const [rating, setRating] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   return <form className="asset-loader" onSubmit={async event => {
@@ -69,9 +70,10 @@ function AddNpc({ roomId, playerKey }: { roomId: string; playerKey: string }) {
     setBusy(true);
     setMessage("");
     try {
-      await postJson("/api/rooms/" + encodeURIComponent(roomId) + "/npcs", { playerKey }, { name: name.trim() });
+      await postJson("/api/rooms/" + encodeURIComponent(roomId) + "/npcs", { playerKey }, { name: name.trim(), challengeRating: rating || undefined });
       setMessage(name.trim() + " added. Enable trading from their NPC sheet.");
       setName("");
+      setRating("");
     } catch {
       setMessage("Could not add NPC. Check the map and finish any pending decisions.");
     } finally {
@@ -79,6 +81,13 @@ function AddNpc({ roomId, playerKey }: { roomId: string; playerKey: string }) {
     }
   }}>
     <label>NPC name<input type="text" maxLength={40} disabled={busy} value={name} onChange={e => setName(e.target.value)} /></label>
+    <label>Challenge rating
+      <select value={rating} disabled={busy} onChange={event => setRating(event.target.value)}>
+        <option value="">Unspecified</option>
+        {["0", "1/8", "1/4", "1/2", ...Array.from({ length: 30 }, (_, i) => String(i + 1))].map(cr =>
+          <option key={cr} value={cr}>{cr}</option>)}
+      </select>
+    </label>
     <button disabled={busy || !name.trim()}>Add NPC</button>
     {message && <small className="hint" role="status">{message}</small>}
   </form>;

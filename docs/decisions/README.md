@@ -10,3 +10,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [005 · Heroic Inspiration](005-heroic-inspiration.md) — accepted
 - [006 · Saving throw preferences](006-saving-throws.md) — accepted
 - [007 · DM circumstances](007-dm-circumstances.md) — accepted
+- [008 · Choosing an Armor Class calculation](008-armor-class.md) — accepted

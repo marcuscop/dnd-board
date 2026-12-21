@@ -55,7 +55,7 @@ class CampaignState:
     @classmethod
     def from_room(cls, room: Room) -> CampaignState:
         runtime = CampaignRuntime(**{f.name: getattr(room, f.name) for f in fields(CampaignRuntime)})
-        tokens = tuple(token_to_dict(token) for token in room.tokens.values())
+        tokens = tuple(token_to_dict(token, saving=True) for token in room.tokens.values())
         for token in tokens:
             token.pop("lockedBy", None)
         return cls(
@@ -323,8 +323,11 @@ def campaign_data(state: CampaignState) -> dict[str, Any]:
     }
 
 
-def token_to_dict(token: Token) -> dict[str, Any]:
+def token_to_dict(token: Token, *, saving: bool = False) -> dict[str, Any]:
     data = asdict(token)
+    for key in ("armorPreference", "challengeRating"):
+        if not saving or data[key] is None:
+            data.pop(key)
     if token.tradeOpen is None:
         data.pop("tradeOpen")
     data["kind"] = enum_key(token.kind)

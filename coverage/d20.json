@@ -1,5 +1,5 @@
 {
-  "reference": "SRD 5.2.1 · pp. 5–9, 49, 86, 89–90, 93–94, 182–183, 186, 190 · D20 tests, proficiency, tools and Passive Perception",
+  "reference": "SRD 5.2.1 · pp. 5–9, 21, 25, 29–30, 32, 49–50, 52, 69, 86–90, 92–94, 145, 177, 182–183, 186, 190, 256 · D20 tests, proficiency, tools and Passive Perception",
   "audited": false,
   "requirements": [
     {
@@ -99,13 +99,14 @@
       "mode": "automated",
       "status": "Partial",
       "test": "tests/test_character_sheet.py::test_mage_armor_condition_uses_spell_armor_class_only_without_worn_armor",
-      "notes": "Representative spell covered. Review each armor, shield and magical adjustment separately."
+      "notes": "Armor category and shield calculations covered below. Review individual magic effects, including ending Mage Armor on donning armor. Currently wearing armor suspends that formula."
     },
     {
       "rule": "Choose one base AC when multiple calculations are available",
-      "mode": "unsupported",
-      "status": "Missing",
-      "notes": "A static AC override exists but no choice among competing calculations."
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_armor_choice.py::test_armor_choice_is_exclusive_and_persistent",
+      "notes": "Controller chooses an eligible formula. Standard and Mage Armor exercise the core mechanism. Class formulas require their own reviews."
     },
     {
       "rule": "Roll twice and retain the higher or lower die without stacking, cancel all opposing sources",
@@ -154,9 +155,10 @@
     },
     {
       "rule": "Use challenge rating for monster proficiency including fractional ratings through CR 30",
-      "mode": "unsupported",
-      "status": "Missing",
-      "notes": "Creature sheets use levels or configured bonuses. No CR projection."
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_proficiency_math.py::test_challenge_rating_proficiency_table",
+      "notes": "SRD pp. 8, 256. Stat block training and equipment are separate requirements."
     },
     {
       "rule": "Apply a single skill bonus, doubled once for Expertise, across a save and reload",
@@ -166,9 +168,10 @@
     },
     {
       "rule": "Allow at most one multiplication and one division of proficiency per calculation",
-      "mode": "unsupported",
-      "status": "Missing",
-      "notes": "Expertise doubles the bonus but no general divisor or cross-feature stacking guard exists."
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_proficiency_math.py::test_proficiency_adjustments_apply_once_before_rounding",
+      "notes": "Generic arithmetic and Expertise. No current feature supplies half proficiency. Audit Jack of All Trades separately."
     },
     {
       "rule": "Use the usual ability for each of the 18 skills on the sheet",
@@ -230,10 +233,9 @@
     },
     {
       "mode": "automated",
-      "status": "Partial",
+      "status": "Complete",
       "rule": "Validate the ordinary 1–30 score range at input",
-      "test": "tests/test_d20_audit.py::test_score_table",
-      "notes": "Helper validates bounds. No production path currently uses that helper."
+      "test": "tests/test_score_limits.py::test_score_inputs_reject_invalid_values"
     },
     {
       "mode": "unsupported",
@@ -268,9 +270,10 @@
     },
     {
       "rule": "Enforce ordinary adventurer score cap and allow specific increases beyond it",
-      "mode": "unsupported",
-      "status": "Unverified",
-      "notes": "SRD p. 6 · Independent inventory, evidence review pending."
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_score_limits.py::test_ordinary_improvement_and_epic_boon_use_their_own_caps",
+      "notes": "Ordinary ASI and an Epic Boon exercise the cap policy. Individual class exceptions remain with those classes."
     },
     {
       "rule": "Require prior proficiency and prevent repeated Expertise on one skill",
@@ -543,6 +546,48 @@
       "mode": "automated",
       "status": "Complete",
       "test": "tests/test_circumstance.py::test_initiative_waits_for_entire_party_to_save"
+    },
+    {
+      "rule": "Reject malformed saved scores while preserving exceptional scores through 30",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_score_limits.py::test_legacy_save_preserves_exceptional_and_missing_scores_but_rejects_corruption"
+    },
+    {
+      "rule": "Accept integer creation rolls through 18 and apply background increases up to 20",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_score_limits.py::test_random_creation_maximum_and_integer_form_inputs"
+    },
+    {
+      "rule": "Apply an explicit score replacement even when it lowers an exceptional score",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_score_limits.py::test_explicit_replacement_can_still_lower_an_exceptional_score"
+    },
+    {
+      "rule": "Use full, capped or no Dexterity for light, medium or heavy armor and count one trained shield",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_armor_choice.py::test_armor_dex_and_one_shield"
+    },
+    {
+      "rule": "Stow the previous shield when wielding a second shield in the opposite hand",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_armor_choice.py::test_equipping_second_shield_stows_first_after_reload"
+    },
+    {
+      "rule": "Use the DM-selected NPC challenge rating on the sheet after saving and reloading",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_armor_choice.py::test_npc_rating_drives_sheet_after_reload"
+    },
+    {
+      "rule": "Apply Expertise once on a passive score and a check with matching tool training",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_proficiency_math.py::test_expertise_applies_once_to_passive_and_combined_check"
     }
   ]
 }

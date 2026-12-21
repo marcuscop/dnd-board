@@ -13,7 +13,7 @@ function useSaveRequest({ roomId, playerKey, reload }: SaveContext) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const submit = async (path: string, choice: { enabled: boolean } | { fail: boolean }) => {
+  const submit = async (path: string, choice: { enabled: boolean } | { fail: boolean } | { formula: string }) => {
     setBusy(true);
     setFailed(false);
     try {
@@ -26,6 +26,27 @@ function useSaveRequest({ roomId, playerKey, reload }: SaveContext) {
     }
   };
   return { busy, failed, submit };
+}
+
+export function ArmorPreference(props: SaveContext & { sheet: CharacterSheet; disabled: boolean }) {
+  const { busy, failed, submit } = useSaveRequest(props);
+  const { sheet } = props;
+  if (!sheet.armorOptions || sheet.armorOptions.length < 2) return null;
+  return (
+    <div className="save-preference">
+      <label>Armor Class calculation
+        <select disabled={busy || props.disabled} value={sheet.armorPreference ?? "auto"}
+          onChange={event => submit(`sheet/${encodeURIComponent(sheet.id)}/armor-preference`, {
+            formula: event.currentTarget.value,
+          })}>
+          <option value="auto">Highest available</option>
+          {sheet.armorOptions.map(option =>
+            <option key={option.key} value={option.key}>{option.label} · AC {option.total}</option>)}
+        </select>
+      </label>
+      {failed && <small role="alert">Couldn’t change Armor Class. Check available options and try again.</small>}
+    </div>
+  );
 }
 
 export function SavePreference(props: SaveContext & { sheet: CharacterSheet; disabled: boolean }) {

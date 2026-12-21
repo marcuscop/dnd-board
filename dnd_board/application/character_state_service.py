@@ -542,8 +542,12 @@ def set_equipment_slot(
         conflicting = {slot, EquipmentSlot.TWO_HANDS}
     else:
         conflicting = set()
+    hands = {EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND}
+    equipping_shield = slot in hands and any(
+        item.id == item_id and item.itemType == EquipmentType.SHIELD for item in sheet.equipment
+    )
     for item in sheet.equipment:
-        if item.slot in conflicting:
+        if item.slot in conflicting or (equipping_shield and item.itemType == EquipmentType.SHIELD and item.slot in hands):
             token_slots[item.id] = EquipmentSlot.CARRIED
     token_slots[item_id] = slot
     wielded_slots = {

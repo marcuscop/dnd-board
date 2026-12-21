@@ -750,6 +750,26 @@ async def set_circumstance(
     return sheet_state_message(room, player)
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/armor-preference")
+async def set_armor_preference(room_id: str, sheet_id: str, playerKey: str, formula: str) -> dict[str, Any]:
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    if formula != "auto" and formula not in {option.key for option in sheet.armorOptions}:
+        raise HTTPException(400, "Choose an available Armor Class calculation")
+    staged = copy(room)
+    token = copy(room.tokens[sheet.tokenId])
+    token.armorPreference = None if formula == "auto" else formula
+    staged.tokens = {**room.tokens, token.id: token}
+    try:
+        save_room_to_disk(staged)
+    except (OSError, ValueError) as error:
+        raise HTTPException(503, "Armor Class choice could not be saved") from error
+    room.tokens = staged.tokens
+    await broadcast_sheet_state(room)
+    return sheet_state_message(room, player)
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/save-preference")
 async def set_save_preference(room_id: str, sheet_id: str, playerKey: str, enabled: bool) -> dict[str, Any]:
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
@@ -1173,8 +1193,18 @@ def add_npc(room: Room, board: Board, name: str, *, legacy_shop: bool = False) -
     return token
 
 
+RATINGS = {"0", "1/8", "1/4", "1/2", *(str(i) for i in range(1, 31))}
+
+
+def validated_rating(value: str | None) -> str | None:
+    if value is not None and (not isinstance(value, str) or value not in RATINGS):
+        raise ValueError("Invalid challenge rating")
+    return value
+
+
 class NpcRequest(BaseModel):
     name: str
+    challengeRating: str | None = None
 
 
 class TradeSettings(BaseModel):
@@ -1206,6 +1236,10 @@ async def update_npc(room_id: str, player_key: str, request: NpcRequest | TradeS
         if not 1 <= len(name) <= 40:
             raise HTTPException(400, "Enter a name of up to 40 characters")
         npc = add_npc(staged, get_room_board(room), name)
+        try:
+            npc.challengeRating = validated_rating(request.challengeRating)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
         summary = f"{npc.name} joined the scene"
         kind = "npc"
     else:
@@ -1963,6 +1997,7 @@ def merge_saved_tokens_with_party(saved_tokens: list[Token], campaign_id: str | 
             token.y = saved.y
             token.radius = saved.radius
             token.inScene = saved.inScene
+            token.armorPreference = saved.armorPreference
         tokens.append(token)
 
     tokens.extend(token for token in saved_tokens if token.kind != TokenKind.CHARACTER)
@@ -2126,6 +2161,7 @@ def token_to_sheet(
         current_hp=current_hp,
         resource_overrides=resource_overrides,
         equipment_slot_overrides=equipment_slot_overrides,
+        challenge_rating=token.challengeRating,
     )
     if room is not None:
         base_speed = sheet.speed
@@ -2176,6 +2212,7 @@ def token_to_sheet(
         ),
     )
     refresh_passive_perception(sheet)
+    sheet.armorPreference = token.armorPreference
     sheet.armorClass = condition_adjusted_armor_class(sheet)
     sheet.speed = condition_adjusted_speed_for_exhaustion(
         sheet.speed,
@@ -2626,6 +2663,8 @@ def token_from_dict(data: dict[str, Any], board: Board | None = None, campaign_i
         y=clamp(to_float(data["y"]), 0, active_board.height),
         radius=clamp(to_float(data["radius"]), MIN_TOKEN_RADIUS, MAX_TOKEN_RADIUS),
         inScene=bool(data["inScene"]),
+        armorPreference=data.get("armorPreference") if isinstance(data.get("armorPreference"), str) else None,
+        challengeRating=validated_rating(data.get("challengeRating")),
         tradeOpen=data.get("tradeOpen") if type(data.get("tradeOpen")) is bool else None,
         avatarUrl=str(data["avatarUrl"]) if data.get("avatarUrl") else None,
         lockedBy=None,

@@ -309,7 +309,7 @@ define(ConditionType.PROTECTION_FROM_POISON, ongoing(
 define(ConditionType.BARKSKIN, ongoing(modifier(CalculationType.ARMOR_CLASS, ModifierOperation.MINIMUM, FixedAmount(17))))
 define(ConditionType.MAGE_ARMOR, ongoing(Modifier(
     calculation=CalculationType.ARMOR_CLASS,
-    operation=ModifierOperation.MINIMUM,
+    operation=ModifierOperation.BASE_FORMULA,
     amount=CombinedAmount([
         FixedAmount(13),
         CalculatedAmount(AmountCalculation.SOURCE_ABILITY_MODIFIER, ability=AbilityType.DEXTERITY),

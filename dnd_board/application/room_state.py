@@ -58,6 +58,8 @@ class Token:
     avatarUrl: str | None = None
     lockedBy: str | None = None
     tradeOpen: bool | None = None
+    challengeRating: str | None = None
+    armorPreference: str | None = None
 
 
 @dataclass

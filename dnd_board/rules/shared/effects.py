@@ -93,11 +93,12 @@ class AbilityScoreAdjustment:
 
 
 def adjusted_ability_score(current: int, adjustment: AbilityScoreAdjustment) -> int:
-    value = (
-        current + adjustment.amount
-        if adjustment.operation == AbilityScoreAdjustmentOperation.ADD
-        else adjustment.amount
-    )
+    value = adjustment.amount
+    if adjustment.operation == AbilityScoreAdjustmentOperation.ADD:
+        # Replaying a capped increase must preserve a higher score granted by another source.
+        if current >= adjustment.maximum:
+            return current
+        value += current
     return max(adjustment.minimum, min(adjustment.maximum, value))
 
 
@@ -692,6 +693,7 @@ class ModifierOperation(Enum):
     MULTIPLY = auto()
     SET = auto()
     MINIMUM = auto()
+    BASE_FORMULA = auto()
 
 
 class ModifierScope(Enum):

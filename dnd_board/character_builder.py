@@ -22,9 +22,11 @@ from dnd_board.character_sheet import (
     SpellSource,
     SpellStatus,
     TimeEconomy,
+    ability_modifier,
     enum_key,
     enum_label,
     enum_value,
+    score_integer,
     serialize_dataclass,
 )
 from dnd_board.rules.backgrounds import (
@@ -430,12 +432,7 @@ def base_ability_scores_from_payload(method: AbilityScoreGenerationMethod, value
         raise ValueError("Assign base scores to all abilities")
     scores: dict[AbilityType, int] = {}
     for ability in AbilityType:
-        raw_score = value.get(enum_key(ability))
-        try:
-            score = int(raw_score)
-        except (TypeError, ValueError):
-            raise ValueError("Assign base scores to all abilities") from None
-        scores[ability] = score
+        scores[ability] = score_integer(value.get(enum_key(ability)), "Assign base scores to all abilities")
     validate_base_ability_scores(method, scores, rolled_value)
     return scores
 
@@ -468,10 +465,7 @@ def validate_point_buy_scores(scores: dict[AbilityType, int]) -> None:
 def validate_random_scores(scores: dict[AbilityType, int], rolled_value: Any) -> None:
     if not isinstance(rolled_value, list):
         raise ValueError("Random scores must include the rolled score pool")
-    try:
-        rolled_scores = [int(score) for score in rolled_value]
-    except (TypeError, ValueError):
-        raise ValueError("Random scores must include valid rolled values") from None
+    rolled_scores = [score_integer(score, "Random scores must include valid rolled values") for score in rolled_value]
     if len(rolled_scores) != len(tuple(AbilityType)) or any(score < RANDOM_SCORE_MINIMUM or score > RANDOM_SCORE_MAXIMUM for score in rolled_scores):
         raise ValueError("Random scores must include six scores from 3 to 18")
     if sorted(scores.values(), reverse=True) != sorted(rolled_scores, reverse=True):
@@ -484,11 +478,7 @@ def background_ability_increases_from_payload(value: Any, background: Background
     allowed = set(background_ability_options(background))
     increases: dict[AbilityType, int] = {}
     for ability in AbilityType:
-        raw_increase = value.get(enum_key(ability), 0)
-        try:
-            increase = int(raw_increase)
-        except (TypeError, ValueError):
-            raise ValueError("Choose valid background ability score increases") from None
+        increase = score_integer(value.get(enum_key(ability), 0), "Choose valid background ability score increases")
         if increase < 0 or increase > BACKGROUND_ABILITY_INCREASE_MAX:
             raise ValueError("Background ability increases must be 0, 1, or 2")
         if increase and ability not in allowed:
@@ -925,10 +915,6 @@ def fixed_hit_point_increases(class_type: ClassType, level: int, ability_scores:
     constitution = ability_modifier(ability_scores.constitution)
     bump = max(1, (hit_die // 2 + 1) + constitution)
     return [bump for _level in range(2, level + 1)]
-
-
-def ability_modifier(score: int) -> int:
-    return (score - 10) // 2
 
 
 def clean_text(value: Any, fallback: str, limit: int) -> str:

@@ -33,7 +33,7 @@ import { EncounterControls } from "./EncounterControls";
 import { ResolutionPromptPanel } from "./ResolutionPromptPanel";
 import { AwardInspiration, InspirationAwardPanel, InspirationPanel } from "./InspirationPanel";
 import { CircumstanceControl, QueuedRuling } from "./Circumstance";
-import { SaveChoicePanel, SavePreference } from "./SaveChoicePanel";
+import { ArmorPreference, SaveChoicePanel, SavePreference } from "./SaveChoicePanel";
 import { RestGrantPromptPanel } from "./RestGrantPromptPanel";
 import { RestControls } from "./RestControls";
 import type { RestHitDieSelection } from "./RestControls";
@@ -349,6 +349,10 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
             <CircumstanceControl key={expandedSheet.id} sheet={expandedSheet} playerKey={playerKey}
               roomId={roomId} disabled={pendingDecision} reload={onReloadSheets} />
           ) : <QueuedRuling ruling={expandedSheet.circumstance} />}
+          armorPreference={canRollSheet(expandedSheet, playerKey, isDm) && (
+            <ArmorPreference key={expandedSheet.id} roomId={roomId} playerKey={playerKey} sheet={expandedSheet}
+              reload={onReloadSheets} disabled={pendingDecision} />
+          )}
           savePreference={expandedSheet.kind === TokenKind.CHARACTER && canRollSheet(expandedSheet, playerKey, isDm) && (
             <SavePreference key={expandedSheet.id} roomId={roomId} playerKey={playerKey} sheet={expandedSheet}
               reload={onReloadSheets} disabled={pendingDecision} />
@@ -1198,6 +1202,7 @@ function ResourceStepper({
 function FullSheet({
   inventory,
   circumstance,
+  armorPreference,
   savePreference,
   awardInspiration,
   pendingDecision,
@@ -1237,6 +1242,7 @@ function FullSheet({
   preparedProactiveResource
 }: {
   circumstance: React.ReactNode;
+  armorPreference: React.ReactNode;
   savePreference: React.ReactNode;
   awardInspiration: React.ReactNode;
   pendingDecision: boolean;
@@ -1431,6 +1437,9 @@ function FullSheet({
         <SheetStat label="HP" value={formatHp(sheet.hp)} />
         <SheetStat label="Temp HP" value={String(sheet.hp.temporary)} />
       </div>
+
+      {sheet.challengeRating && <small>Challenge rating {sheet.challengeRating}</small>}
+      {armorPreference}
 
       {(inspiration || proactiveResources.length > 0) && (
         <section className="sheet-panel proactive-resource-panel">

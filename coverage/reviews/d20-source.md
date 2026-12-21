@@ -51,3 +51,15 @@ The voluntary_review reviewer checked authority, privacy and checkpoints. The in
 The independent circ_review source inventory covered SRD 5.2.1 pp. 7–8, initiative, conditions and death saves. Decision 007 records the scope and lifetime of a DM ruling. The review_ruling reviewer found that separate projections could apply a ruling to both a spell and its follow-up concentration save, contests skipped opposing conditions and interrupted initiative batches saved partial history. Follow-up review verified the fixes, including nested Indomitable and Heroic Inspiration, and ran 61 tests.
 
 Follow-up review also found that a reroll could reverse an automatic Dexterity save failure during paralysis. The engine now blocks die changes for an automatic failure while retaining outcome overrides. Regression coverage includes both dice choices and paralysis. The batch remains open for independent review of other feature-specific replacements, Guidance skill selection, and further checklist gaps.
+
+### Scores, proficiency and AC · 2026-12-21
+
+Independent first pass by limits_source using the [English SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf), without code or ledger context.
+
+- Pages 5–6, 21, 30, 52 and 87–88. Adventurer scores normally range from 1 to 20. Background increases and ordinary Ability Score Improvement stop at 20. Specific features can exceed this, including level 20 Barbarian and Monk increases to 25 and Epic Boons up to 30. A score of zero depends on the reducing effect.
+- Pages 8, 25, 32 and 256. Determine proficiency from total levels or CR, including fractional ratings. Published stat block totals already include applicable proficiency. Add the bonus once, multiplying and dividing at most once each. Expertise doubles it. Jack of All Trades halves it for eligible untrained skill checks without other proficiency, rounding down.
+- Pages 7, 25, 29, 50, 69, 92, 145 and 177. Choose one eligible base AC. Unarmored Defense has different shield restrictions for Barbarian and Monk. Draconic Sorcery uses Charisma alongside Dexterity. Mage Armor ends on donning armor. Light armor uses full Dexterity, medium caps the bonus at two and heavy ignores Dexterity. Only one suit and one trained shield count. Check armor training penalties, Strength requirements and monster stat block AC separately.
+
+The core selection tests use Mage Armor and standard AC. Feature-specific formulas and expiry, monster stat blocks, and individual armor penalties require their own coverage. No class or monster catalog sign-off follows from these tests.
+
+Independent limits_review found a failed write could leave an unsaved AC preference active and a second shield could occupy the other hand. The reviewer verified both fixes and ran all ten cases in tests/test_armor_choice.py. The D20 inventory remains open.
