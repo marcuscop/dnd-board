@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import asyncio
 from copy import copy, deepcopy
-from dataclasses import asdict, fields
+from dataclasses import asdict, fields, replace
 from io import BytesIO
 from pathlib import Path
 from time import time_ns
@@ -1578,7 +1578,8 @@ async def update_sheet_damage_defense(room_id: str, sheet_id: str, defense: str,
 
 
 @app.post("/api/rooms/{room_id}/rolls/{roll_id}/resolve")
-async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId: str, preserveRoll: bool = False) -> dict[str, Any]:
+async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId: str,
+                       preserveRoll: bool = False, withinFiveFeet: bool = False) -> dict[str, Any]:
     sanitized_room_id = sanitize_room_id(room_id)
     room = get_or_create_room(sanitized_room_id)
     player = Player(id="http-roll-resolve", name="DM", player_key=normalize_player_key(playerKey, room.id), websocket=None, room_id=room.id)
@@ -1593,6 +1594,9 @@ async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId
     if target is None:
         raise HTTPException(status_code=404, detail="Target sheet not found")
 
+    if roll.containsAttack:
+        # A preserved card can be applied to another target at a different distance.
+        roll = replace(roll, withinFiveFeet=withinFiveFeet)
     try:
         return await resolve_pending_roll(room, roll, target, preserveRoll, resolution_operations())
     except ResolutionServiceError as error:

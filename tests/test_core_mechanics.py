@@ -9,10 +9,10 @@ from dnd_board.rules.shared.character_effects import attack_hits
 
 
 def test_attack_kept_die_precedes_armor_class():
-    assert not attack_hits(SimpleNamespace(die="2d20kl1", dice=[20, 1], total=25), 10)
-    assert attack_hits(SimpleNamespace(die="2d20kh1", dice=[1, 20], total=17), 22)
-    assert attack_hits(SimpleNamespace(die="d20", dice=[10], total=15), 15)
-    assert not attack_hits(SimpleNamespace(die="d20", dice=[10], total=15), 16)
+    assert not attack_hits(SimpleNamespace(criticalMinimum=20, die="2d20kl1", dice=[20, 1], total=25), 10)
+    assert attack_hits(SimpleNamespace(criticalMinimum=20, die="2d20kh1", dice=[1, 20], total=17), 22)
+    assert attack_hits(SimpleNamespace(criticalMinimum=20, die="d20", dice=[10], total=15), 15)
+    assert not attack_hits(SimpleNamespace(criticalMinimum=20, die="d20", dice=[10], total=15), 16)
 
 
 def test_advantage_and_disadvantage_cancel_without_stacking(monkeypatch):

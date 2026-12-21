@@ -692,6 +692,7 @@ SUBCLASS_FEATURES: tuple[SubclassFeatureProgression, ...] = (
     SubclassFeatureProgression(
         subclass=FighterSubclassType.CHAMPION,
         featureType=ChampionFeatureType.IMPROVED_CRITICAL,
+        mechanics=FeatureMechanics(weaponAndUnarmedCriticalMinimum=19),
         minimum_level=3,
         activation=TimeEconomy.PASSIVE,
         description="Weapon and Unarmed Strike attacks score a Critical Hit on a d20 roll of 19 or 20.",
@@ -721,6 +722,7 @@ SUBCLASS_FEATURES: tuple[SubclassFeatureProgression, ...] = (
     SubclassFeatureProgression(
         subclass=FighterSubclassType.CHAMPION,
         featureType=ChampionFeatureType.SUPERIOR_CRITICAL,
+        mechanics=FeatureMechanics(weaponAndUnarmedCriticalMinimum=18),
         minimum_level=15,
         activation=TimeEconomy.PASSIVE,
         description="Weapon and Unarmed Strike attacks score a Critical Hit on a d20 roll of 18-20.",

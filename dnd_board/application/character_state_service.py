@@ -62,6 +62,7 @@ from dnd_board.rules.shared.effects import (
     DamageEffect,
     ConditionOperation,
     EffectDurationType,
+    EffectNodeId,
     EndingConditionType,
     MaximumHitPointsEffect,
     MaximumHitPointsOperation,
@@ -712,15 +713,28 @@ def _apply_zero_hp_rules(room: Room, target: CharacterSheet, resolution: RollRes
     if resolution.targetHp.current > 0 or ConditionType.DEAD in conditions:
         conditions = clear_death_saves(room, target.id, conditions)
     elif _roll_can_apply_damage(resolution.roll):
-        damage = resolution.damageTaken + sum(
-            applied.amount or 0 for u in updates for applied in u.appliedEffects or []
-            if isinstance(applied.effect, DamageEffect)
-        )
-        if damage <= 0:
+        # Sum damage components of one hit, preserving the order of separate attacks.
+        hits: dict[EffectNodeId | None, tuple[int, bool]] = {}
+        if resolution.damageTaken:
+            hits[None] = (resolution.damageTaken, bool(resolution.roll.criticalHit))
+        for update in updates:
+            for applied in update.appliedEffects or []:
+                if not isinstance(applied.effect, DamageEffect) or not applied.amount:
+                    continue
+                key = applied.owningAttackNodeId
+                total, critical = hits.get(key, (0, False))
+                hits[key] = (total + applied.amount, critical or applied.criticalDamage)
+        if not hits:
             return None
         state = room.death_saves.get(target.id, DeathSaves(addedUnconscious=ConditionType.UNCONSCIOUS not in conditions))
-        result = damage_at_zero(state, damage, target.hp.current, target.hp.temporary,
-                                target.hp.max, bool(resolution.roll.criticalHit))
+        current, temporary = target.hp.current, target.hp.temporary
+        for damage, critical in hits.values():
+            result = damage_at_zero(state, damage, current, temporary, target.hp.max, critical)
+            if result.dead or result.progress is None:
+                break
+            state = result.progress
+            current = max(0, current - max(0, damage - temporary))
+            temporary = max(0, temporary - damage)
         if target.kind != TokenKind.CHARACTER or result.dead:
             room.death_saves.pop(target.id, None)
             conditions = normalize_conditions([*conditions, ConditionType.DEAD])

@@ -1501,6 +1501,7 @@ class FeatureMechanics:
     interactions: list[Interaction] = field(default_factory=list)
     hitDieActions: list[HitDieAction] = field(default_factory=list)
     optionalTurnStartInspiration: bool = False
+    weaponAndUnarmedCriticalMinimum: int | None = None
 
 
 class GrantedActionId(Enum):
@@ -1534,6 +1535,8 @@ class AppliedEffectResult:
     amount: int | None = None
     effectNodeId: EffectNodeId | None = None
     bindings: EffectParticipantBindings | None = None
+    owningAttackNodeId: EffectNodeId | None = None
+    criticalDamage: bool = False
 
 
 @dataclass(frozen=True)

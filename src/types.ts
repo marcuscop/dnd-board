@@ -787,6 +787,7 @@ export type CharacterSheet = {
   abilityScores: AbilityScores;
   abilityModifiers: AbilityScores;
   armorClass: number;
+  criticalOnCloseHit?: boolean;
   armorOptions?: { key: string; label: string; total: number }[];
   armorPreference?: string;
   challengeRating?: string;
@@ -1071,6 +1072,7 @@ export type RollPayload = {
     amounts: { effectNodeId: { path: number[] }; amount: number }[];
   };
   criticalHit?: boolean;
+  containsAttack?: boolean;
   d20TestType?: D20TestType;
   proactiveResource?: ResourceId;
   testDifficultyClass?: number;

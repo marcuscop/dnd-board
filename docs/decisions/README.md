@@ -13,3 +13,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [008 · Choosing an Armor Class calculation](008-armor-class.md) — accepted
 - [009 · Spell sources and payment](009-spell-sources.md) — accepted
 - [010 · Grapples and shoves](010-grapples.md) — accepted
+- [011 · Critical hits and distance](011-critical-hits.md) — accepted

@@ -15,6 +15,7 @@ from dnd_board.character_sheet import (
     attack_requires_wielded_weapon,
     weapon_attack_is_wielded,
 )
+from dnd_board.rules.shared.condition_effects import critical_on_close_hit
 from dnd_board.rules.shared.character_effects import (
     activated_effect_label,
     activated_effect_node,
@@ -90,6 +91,7 @@ class SpellControlProjection:
 
 def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
     projected = serialize_dataclass(sheet)
+    projected["criticalOnCloseHit"] = critical_on_close_hit(sheet.conditions, sheet.suppressedConditions)
     projected["attacks"] = [
         {
             **serialized,

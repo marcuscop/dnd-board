@@ -93,3 +93,15 @@ Independent first pass by grapple_source, given only the scope and [SRD 5.2.1](h
 Reconciled with section 7 and Combat and damage in core.json. Decision 010 describes the two-hand and public-sheet scope. The independent hold_review reviewer identified automatic failure prompts, loss of an existing manual condition and incomplete reroll history. Regression tests cover all three. Size enforcement and class exceptions remain open.
 
 On re-review on 2026-12-21 hold_review ran the 14 focused cases and flagged attacker Action ownership on a defender's roll and missing DC evidence in the linked equipment test. Both tests passed independent recheck after assigning the spend to the initiator and checking DC after reload. The Hollow Keep exercises a failed Dexterity save, saved hold and successful Athletics escape at the gate independently and during the journey.
+
+## Critical hit inventory · 2026-12-21
+
+Independent first pass by crit_source with only the [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf) and scope.
+
+- Pages 7–8, 16 and 179 use the final retained attack d20, including for spells. A 1 misses, a 20 hits regardless of AC and scores a critical. Double all attack damage dice including additional dice. Apply flat modifiers once. Independent save damage has no critical rule.
+- Page 49 expands Champion weapon and Unarmed Strike criticals to 19–20 at Fighter 3 and 18–20 at Fighter 15. The AC bypass is explicit for 20. The interaction below AC needs a recorded interpretation.
+- Pages 186 and 191 grant advantage against Paralyzed and Unconscious targets. Hits within five feet become critical, including ranged attacks. Misses remain misses.
+- Pages 17 and 209 distinguish immunity to damage or conditions from Adamantine Armor converting a critical to a normal hit.
+- Pages 18, 49, 175 and 343–344 connect critical damage at zero HP to two failed death saves, Champion movement, Wish rerolls and the Undead Fortitude exception.
+
+Reconciled the inventory with d20.json and decision 011. The independent crit_review reviewer reproduced missing distance conversion and a single death save failure for nested critical damage, then found that distinct hits were grouped and that a follow-up attack missed the transition to Unconscious. The fixes retain the DM's answer for the same attacker and target, attach damage to its attack, and check current HP before the next attack. The reviewer reran all 22 critical-range cases successfully, including both distances and a reload. The wider batch stays open for the separate exceptions and damage timing checks in the ledger.

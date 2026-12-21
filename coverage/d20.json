@@ -1,5 +1,5 @@
 {
-  "reference": "SRD 5.2.1 · pp. 5–9, 16, 21, 25, 29–30, 32, 37, 42, 49–50, 52, 54, 58, 65, 69, 72, 78, 85–94, 106, 128, 145, 177, 179, 182–183, 186, 190, 256 · D20 tests, proficiency, tools and Passive Perception",
+  "reference": "SRD 5.2.1 · pp. 5–9, 16–18, 21, 25, 29–30, 32, 37, 42, 49–50, 52, 54, 58, 65, 69, 72, 78, 85–94, 106, 128, 145, 175, 177, 179, 182–183, 186, 190–191, 209, 256, 343–344 · D20 tests, proficiency, tools and Passive Perception",
   "audited": false,
   "requirements": [
     {
@@ -86,7 +86,7 @@
       "mode": "automated",
       "status": "Partial",
       "test": "tests/test_character_sheet.py::test_direct_vampiric_touch_skips_damage_on_miss_and_doubles_damage_dice_on_critical",
-      "notes": "Review critical propagation to all secondary damage and reaction paths."
+      "notes": "Direct and triggered attacks covered. Remaining interaction checks include mixed damage sources and critical negation."
     },
     {
       "rule": "Start unarmored AC at 10 plus full Dexterity modifier unless overridden",
@@ -708,6 +708,92 @@
       "mode": "automated",
       "status": "Complete",
       "test": "tests/test_unarmed_damage.py::test_explicit_unarmed_attack_keeps_its_own_ability_and_die"
+    },
+    {
+      "rule": "Expand Champion weapon criticals at Fighter levels 3 and 15 and retain fixed modifiers once",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_critical_range.py::test_weapon_range_through_resolution_and_reload",
+      "notes": "Decision 011 records the below-AC ruling."
+    },
+    {
+      "rule": "Include Unarmed Strikes and exclude spell attacks from the expanded range",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_critical_range.py::test_unarmed_and_spell_scope"
+    },
+    {
+      "rule": "Apply expanded range after retaining the final d20 and replacing a die",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_critical_range.py::test_retained_face_and_inspiration"
+    },
+    {
+      "rule": "Recompute ordinary and expanded criticals after Protection changes the retained die",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_server.py::test_protection_removes_critical_damage_when_disadvantage_selects_noncritical_roll"
+    },
+    {
+      "rule": "Convert a hit within 5 feet against Paralyzed or Unconscious targets, including ranged attacks",
+      "mode": "assisted",
+      "status": "Complete",
+      "test": "tests/test_critical_range.py::test_close_range_converts_hits_only",
+      "notes": "DM confirms distance per attack card under decision 011. See tests/e2e/close-hit.spec.ts."
+    },
+    {
+      "rule": "Count two failures for critical damage at zero HP and recheck distance for a preserved attack",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_critical_range.py::test_close_hit_at_zero_and_preserved_card"
+    },
+    {
+      "rule": "Report triggered attack criticals and double mixed attack dice before rerolls",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_saves.py::test_triggered_attack_decline_then_replace_one_mixed_damage_die"
+    },
+    {
+      "rule": "Preserve close-hit conversion and critical damage at zero for nested attacks on the selected target",
+      "mode": "assisted",
+      "status": "Complete",
+      "test": "tests/test_critical_range.py::test_nested_damage_at_zero"
+    },
+    {
+      "rule": "Group damage components by attack and count separate hits at zero HP independently",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_critical_range.py::test_damage_components_share_a_hit_but_separate_attacks_do_not"
+    },
+    {
+      "rule": "Turn incoming criticals into ordinary hits while wearing Adamantine Armor",
+      "mode": "unsupported",
+      "status": "Unverified",
+      "notes": "Cross-reference from the critical hit inventory. Requires separate source review and tests."
+    },
+    {
+      "rule": "Surface the Champion movement option after scoring a critical hit",
+      "mode": "unsupported",
+      "status": "Unverified",
+      "notes": "Cross-reference from the critical hit inventory. Requires separate source review and tests."
+    },
+    {
+      "rule": "Exclude critical damage from Undead Fortitude",
+      "mode": "unsupported",
+      "status": "Unverified",
+      "notes": "Cross-reference from the critical hit inventory. Requires separate source review and tests."
+    },
+    {
+      "rule": "Apply Wish rerolls to a prior critical hit",
+      "mode": "unsupported",
+      "status": "Unverified",
+      "notes": "Cross-reference from the critical hit inventory. Requires separate source review and tests."
+    },
+    {
+      "rule": "Check separate non-attack damage sources and interleaved healing within a resolution",
+      "mode": "unsupported",
+      "status": "Unverified",
+      "notes": "Unbound damage is still aggregated at zero HP."
     }
   ]
 }

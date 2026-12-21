@@ -3720,7 +3720,8 @@ def test_lucky_advantage_can_turn_failed_spell_save_into_success(tmp_path, monke
     assert next(resource for resource in target["resources"] if resource["id"] == "luckPoints")["currentUses"] == 1
 
 
-def test_protection_removes_critical_damage_when_disadvantage_selects_noncritical_roll(tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize("face", [20, 19])
+def test_protection_removes_critical_damage_when_disadvantage_selects_noncritical_roll(tmp_path, monkeypatch, face) -> None:
     longsword = AttackAction(
         id="longsword",
         name="Longsword",
@@ -3737,7 +3738,10 @@ def test_protection_removes_critical_damage_when_disadvantage_selects_noncritica
             name="Attacker",
             maxHp=30,
             abilityScores=AbilityScores(strength=16, dexterity=10, constitution=14, intelligence=10, wisdom=10, charisma=10),
-            sheet=PartyMemberSheet(classes=[CharacterClassLevel(name=ClassType.FIGHTER, level=1)], attacks=[longsword]),
+            sheet=PartyMemberSheet(classes=[CharacterClassLevel(
+                name=ClassType.FIGHTER, level=3 if face == 19 else 1,
+                subclass=FighterSubclassType.CHAMPION if face == 19 else None,
+            )], attacks=[longsword]),
         ),
         PartyMemberConfig(
             id="player-2",
@@ -3758,7 +3762,7 @@ def test_protection_removes_critical_damage_when_disadvantage_selects_noncritica
         ),
     )
     monkeypatch.setattr(server, "CAMPAIGN_DIR", tmp_path)
-    rolls = iter([20, 3, 15])
+    rolls = iter([face, 3, 15])
     monkeypatch.setattr(random, "randint", lambda minimum, maximum: next(rolls))
     client = TestClient(server.app)
 
@@ -3775,7 +3779,7 @@ def test_protection_removes_critical_damage_when_disadvantage_selects_noncritica
         "/api/rooms/protection-critical-test/sheet/player-3?playerKey=player-3"
     ).json()["sheet"]
 
-    assert resolution["roll"]["dice"] == [20, 15]
+    assert resolution["roll"]["dice"] == [face, 15]
     assert resolution["roll"]["criticalHit"] is False
     assert resolution["roll"]["damageComponents"][0]["dice"] == [3]
     assert resolution["roll"]["damageComponents"][0]["total"] == 6

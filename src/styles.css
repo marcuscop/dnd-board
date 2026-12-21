@@ -1898,6 +1898,7 @@ canvas.is-dragging,
 }
 .inventory summary { cursor: pointer; color: #ebc88b; }
 .trade-launch { margin: 4px 6px 4px 0; }
+.attack-distance,
 .trade-dialog {
   width: min(500px, 94vw);
   color: #f7dfaa;
@@ -1907,7 +1908,9 @@ canvas.is-dragging,
   padding: 22px;
   font: 17px/1.5 system-ui;
 }
+.attack-distance h2,
 .trade-dialog h2 { margin: 0 0 10px; overflow-wrap: anywhere; }
+.attack-distance::backdrop,
 .trade-dialog::backdrop { background: #100905ad; }
 .trade-close { float: right; }
 .trade-dialog label input { width: 12rem; }

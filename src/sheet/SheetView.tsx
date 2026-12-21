@@ -232,16 +232,29 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
   const draggingRoll = useMemo(() => rolls.find((roll) => roll.id === draggingRollId), [draggingRollId, rolls]);
   const canDropRoll = isDm && isTargetableRoll(draggingRoll);
 
+  const distanceDialog = useRef<HTMLDialogElement>(null);
+  const [distanceChoice, setDistanceChoice] = useState<{
+    rollId: string;
+    target: CharacterSheet;
+    preserveRoll: boolean;
+  } | null>(null);
+
   const applyRollToSheet = useCallback(
-    async (rollId: string, target: CharacterSheet, preserveRoll = false) => {
-      if (!isTargetableRoll(rolls.find((roll) => roll.id === rollId))) {
-        setDraggingRollId(null);
-        preserveDraggingRollRef.current = false;
-        setDropTargetSheetId(null);
+    async (rollId: string, target: CharacterSheet, preserveRoll = false, withinFiveFeet?: boolean) => {
+      setDraggingRollId(null);
+      preserveDraggingRollRef.current = false;
+      setDropTargetSheetId(null);
+      const roll = rolls.find((candidate) => candidate.id === rollId);
+      if (!isDm || !isTargetableRoll(roll)) return;
+      if (withinFiveFeet === undefined && roll?.containsAttack &&
+          (target.criticalOnCloseHit || roll.resolution !== RollResolutionMode.ATTACK_VS_ARMOR_CLASS)) {
+        setDistanceChoice({ rollId, target, preserveRoll });
+        distanceDialog.current?.showModal();
         return;
       }
       try {
         const params = new URLSearchParams({ playerKey, targetSheetId: target.id, preserveRoll: String(preserveRoll) });
+        if (withinFiveFeet !== undefined) params.set("withinFiveFeet", String(withinFiveFeet));
         const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/rolls/${encodeURIComponent(rollId)}/resolve?${params}`, {
           method: "POST"
         });
@@ -251,14 +264,18 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
         await onReloadSheets();
       } catch (error) {
         console.error(error);
-      } finally {
-        setDraggingRollId(null);
-        preserveDraggingRollRef.current = false;
-        setDropTargetSheetId(null);
       }
     },
-    [onReloadSheets, playerKey, rolls]
+    [isDm, onReloadSheets, playerKey, rolls, roomId]
   );
+
+  function chooseDistance(withinFiveFeet: boolean) {
+    distanceDialog.current?.close();
+    if (!distanceChoice) return;
+    const { rollId, target, preserveRoll } = distanceChoice;
+    void applyRollToSheet(rollId, target, preserveRoll, withinFiveFeet);
+  }
+
   useEffect(() => {
     const handleShiftRollDrop = (event: Event) => {
       const detail = (event as CustomEvent<{ rollId?: string; targetSheetId?: string }>).detail;
@@ -281,6 +298,16 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
 
   return (
     <main className="sheet-shell">
+      <dialog ref={distanceDialog} className="attack-distance" aria-labelledby="attack-distance-title"
+        onClose={() => setDistanceChoice(null)}>
+        <h2 id="attack-distance-title">Is the attacker within 5 feet of {distanceChoice?.target.name}?</h2>
+        <p>The attack still has to hit. Within 5 feet, hits against a Paralyzed or Unconscious target become critical hits.</p>
+        <div className="roll-action-buttons">
+          <button onClick={() => chooseDistance(true)}>Within 5 feet</button>
+          <button onClick={() => chooseDistance(false)}>Farther away</button>
+          <button onClick={() => distanceDialog.current?.close()}>Cancel</button>
+        </div>
+      </dialog>
       <header className="sheet-header">
         <div>
           <h1>Character Sheets</h1>

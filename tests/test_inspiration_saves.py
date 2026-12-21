@@ -135,6 +135,7 @@ def test_triggered_attack_decline_then_replace_one_mixed_damage_die(spell_save, 
     result = client.post(f"{url}/inspiration/{damage['id']}?playerKey=player-2&dieIndex={index}").json()["resolution"]
     assert result["targetHp"]["current"] == hp
     assert result["responseRolls"][0]["dice"] == [attack_die]
+    assert result["responseRolls"][0]["criticalHit"] is bool(critical)
 
 
 def _targeted_club(spell_save, monkeypatch, condition, rolls):

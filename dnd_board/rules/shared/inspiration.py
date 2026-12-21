@@ -5,7 +5,7 @@ import random
 from typing import TypeVar
 
 from dnd_board.character_sheet import DieReplacement, RollDamageComponent, RollPayload, RollResolutionMode, reapply_damage_minimum
-from dnd_board.rules.shared.character_effects import resolved_amount_effect_node, resolved_d20
+from dnd_board.rules.shared.character_effects import attack_scores_critical, resolved_amount_effect_node, resolved_d20
 from dnd_board.rules.shared.resources import ResourceId
 
 
@@ -96,7 +96,7 @@ def reroll(roll: RollPayload, index: int) -> RollPayload:
             updated.total = natural + roll.modifier
             if attack:
                 # Resolution prepares extra damage dice once the attack is final.
-                updated.criticalHit = natural == 20
+                updated.criticalHit = attack_scores_critical(updated)
             return updated
         delta = updated.total - roll.total
         if roll.pendingEffect is not None and not (roll.effectInputs and roll.effectInputs.amounts):

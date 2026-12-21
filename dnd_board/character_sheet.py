@@ -1732,6 +1732,9 @@ class RollPayload:
     pendingEffect: EffectNode | None = None
     effectInputs: EffectResolutionInputs | None = None
     criticalHit: bool | None = None
+    criticalMinimum: int = 20
+    withinFiveFeet: bool = False
+    criticalOnHit: bool = False
     d20TestType: D20TestType | None = None
     circumstance: D20Circumstance | None = None
     # Retain both sources when they cancel. A later reaction cannot break that tie.
@@ -1745,6 +1748,13 @@ class RollPayload:
     toolAdvantage: bool | None = None
     automaticSaveFailure: bool | None = None
     voluntarySaveFailure: bool | None = None
+
+    @api_field
+    def containsAttack(self) -> bool:
+        from dnd_board.rules.shared.character_effects import first_attack_roll_effect
+
+        return (self.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS
+                or first_attack_roll_effect(self.pendingEffect) is not None)
 
     @api_field
     def testSucceeded(self) -> bool | None:
@@ -2079,6 +2089,10 @@ def build_attack_roll_payload(
         attackAbility=action.ability,
         attackRange=action.attackRange,
         attackType=action.attackType,
+        criticalMinimum=min((
+            feature.mechanics.weaponAndUnarmedCriticalMinimum for feature in sheet.features
+            if feature.mechanics and feature.mechanics.weaponAndUnarmedCriticalMinimum is not None
+        ), default=20),
         resolution=RollResolutionMode.ATTACK_VS_ARMOR_CLASS,
         label="Attack Roll",
         iconUrl=None,
@@ -3278,9 +3292,12 @@ def resolve_roll_against_target(
     source: CharacterSheet | None = None,
     effect_resolution: ResolvedCharacterEffect | None = None,
 ) -> RollResolution:
+    from dnd_board.rules.shared.character_effects import attack_hits
+
     if effect_resolution is None:
         roll = attack_roll_with_target_condition_modifiers(roll, target, source)
-        roll = attack_roll_with_critical_damage(roll)
+        if roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS:
+            roll = attack_roll_with_critical_damage(roll, hit=attack_hits(roll, target.armorClass))
     target_conditions = list(target.conditions)
     adjusted_damage = 0
     damage_blocked_by_creature_type = False
@@ -3299,8 +3316,6 @@ def resolve_roll_against_target(
         target_hp = target.hp
         outcome = f"has no effect; target is not {creature_type_list_label(roll.targetCreatureTypes or [])}"
     elif roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS:
-        from dnd_board.rules.shared.character_effects import attack_hits
-
         outcome = "hits" if attack_hits(roll, target.armorClass) else "misses"
         target_hp = target.hp
     elif roll.resolution == RollResolutionMode.APPLY_DAMAGE:
@@ -3435,6 +3450,11 @@ def attack_roll_with_target_condition_modifiers(
 
     if roll.resolution != RollResolutionMode.ATTACK_VS_ARMOR_CLASS:
         return roll
+    from dnd_board.rules.shared.condition_effects import critical_on_close_hit
+
+    close_critical = roll.withinFiveFeet and critical_on_close_hit(target.conditions, target.suppressedConditions)
+    if roll.criticalOnHit != close_critical:
+        roll = replace(roll, criticalOnHit=close_critical)
     advantage_conditions = unique_conditions([*(roll.advantageConditions or []), *condition_incoming_attack_advantage_conditions(target)])
     disadvantages = condition_incoming_attack_disadvantage_conditions(target)
     if source is not None and _grapple_disadvantage(source, target):
@@ -3589,16 +3609,16 @@ def reapply_damage_minimum(roll: RollPayload | RollDamageComponent):
     return roll
 
 
-def attack_roll_with_critical_damage(roll: RollPayload) -> RollPayload:
+def attack_roll_with_critical_damage(roll: RollPayload, *, hit: bool = False) -> RollPayload:
     if (
         roll.resolution != RollResolutionMode.ATTACK_VS_ARMOR_CLASS
         or not roll.damageComponents
         or roll.pendingEffect is None
     ):
         return roll
-    from dnd_board.rules.shared.character_effects import resolved_d20
+    from dnd_board.rules.shared.character_effects import attack_scores_critical
 
-    if resolved_d20(roll) != 20:
+    if not attack_scores_critical(roll, hit=hit):
         return roll
     components = []
     amount_inputs = list(roll.effectInputs.amounts) if roll.effectInputs is not None else []

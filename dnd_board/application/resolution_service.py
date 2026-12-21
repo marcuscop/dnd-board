@@ -39,6 +39,8 @@ from dnd_board.character_sheet import (
     AttackAction,
     CharacterSheet,
     ClassType,
+    ConditionType,
+    TokenKind,
     DamageType,
     DamageComponentKind,
     DiceType,
@@ -82,7 +84,7 @@ from dnd_board.rules.shared.character_effects import (
     first_contested_check_effect,
     increased_damage_effect_node,
     reduced_damage_effect_node,
-    resolved_d20,
+    attack_scores_critical,
     attack_hits,
     start_character_effect_execution,
 )
@@ -568,12 +570,21 @@ def continue_effect_resolution(
             and advanced.effectNodeId is not None
             and isinstance(advanced.pendingEffect, AttackRollEffect)
         ):
+            # Death save counters commit after the sequence. Later attacks still
+            # see a character knocked unconscious by an earlier hit.
+            if (current_target.kind == TokenKind.CHARACTER and current_target.hp.current == 0
+                    and pending.active.context.sheets[current_target.id].hp.current > 0
+                    and ConditionType.UNCONSCIOUS not in current_target.conditions
+                    and ConditionType.DEAD not in current_target.conditions):
+                current_target = replace(current_target, conditions=[*current_target.conditions, ConditionType.UNCONSCIOUS])
             attack_roll = runtime_attack_roll_for_effect(
                 pending.roll,
                 current_source,
                 current_target,
                 advanced.effectNodeId,
                 advanced.pendingEffect.attack,
+                within_five_feet=(pending.roll.withinFiveFeet and current_source.id == pending.roll.sheetId
+                                  and current_target.id == pending.targetSheetId),
             )
             consume_circumstance(room, current_source, attack_roll)
             attack_roll = yield current_source, attack_roll
@@ -914,6 +925,7 @@ def runtime_attack_roll_for_effect(
     target: CharacterSheet,
     node_id: EffectNodeId,
     attack: AttackRoll,
+    *, within_five_feet: bool = False,
 ) -> RollPayload:
     ability = attack.ability
     if ability is None and attack.attackType == AttackRollType.SPELL:
@@ -935,6 +947,8 @@ def runtime_attack_roll_for_effect(
         source=parent_roll.source,
         sourceLabel=parent_roll.sourceLabel,
         label="Spell Attack" if attack.attackType == AttackRollType.SPELL else "Attack Roll",
+        withinFiveFeet=within_five_feet,
+        criticalMinimum=20 if attack.attackType == AttackRollType.SPELL else attack_roll.criticalMinimum,
     )
     return attack_roll_with_target_condition_modifiers(attack_roll, target, source)
 
@@ -985,8 +999,9 @@ def finalize_attack_roll_event(
     attack_roll = pending.active.context.attackRollPayloads.get(node_id)
     if attack_roll is None:
         return
-    finalized = attack_roll_with_critical_damage(attack_roll)
-    if resolved_d20(finalized) == 20:
+    hit = pending.active.context.attackRollOutcomes.get(node_id) == RollOutcome.HIT
+    finalized = attack_roll_with_critical_damage(attack_roll, hit=hit)
+    if attack_scores_critical(finalized, hit=hit):
         if finalized is not attack_roll:
             finalized = yield from _offer_critical_damage(owner, attack_roll, finalized)
         finalized = replace(finalized, criticalHit=True)
@@ -1000,6 +1015,8 @@ def finalize_attack_roll_event(
         finalized = replace(finalized, criticalHit=False)
         pending.active.context.criticalAttackNodes.discard(node_id)
     pending.active.context.attackRollPayloads[node_id] = finalized
+    # Nested attacks are reported separately from the roll that triggered them.
+    pending.responseRolls = [finalized if r.id == finalized.id else r for r in pending.responseRolls]
     if finalized.id == pending.roll.id:
         pending.roll = finalized
         pending.active.context.roll = finalized

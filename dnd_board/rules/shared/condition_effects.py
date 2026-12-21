@@ -44,6 +44,7 @@ class ConditionDefinition:
     condition: ConditionType
     ongoingEffect: OngoingEffect
     replacesConditions: tuple[ConditionType, ...] = ()
+    criticalOnCloseHit: bool = False
 
 
 def modifier(
@@ -132,8 +133,9 @@ def define(
     effect: OngoingEffect,
     *,
     replaces: tuple[ConditionType, ...] = (),
+    critical_on_close_hit: bool = False,
 ) -> None:
-    CONDITION_DEFINITIONS[condition] = ConditionDefinition(condition, effect, replaces)
+    CONDITION_DEFINITIONS[condition] = ConditionDefinition(condition, effect, replaces, critical_on_close_hit)
 
 
 for condition, die, calculations, operation in (
@@ -281,7 +283,7 @@ for condition in (*incapacitating_conditions, ConditionType.BANISHED, ConditionT
         *modifiers,
         interactions=(*(current.ongoingEffect.interactions if current else []), block_action()),
         defenses=tuple(current.ongoingEffect.damageDefenses if current else []),
-    ))
+    ), critical_on_close_hit=condition in (ConditionType.PARALYZED, ConditionType.UNCONSCIOUS))
 
 current_dead = CONDITION_DEFINITIONS[ConditionType.DEAD].ongoingEffect
 define(ConditionType.DEAD, ongoing(
@@ -351,6 +353,13 @@ def condition_ongoing_effects(
         if condition not in suppressed
         and (definition := condition_definition(condition)) is not None
     ]
+
+
+def critical_on_close_hit(conditions: list[ConditionType], suppressed: list[ConditionType]) -> bool:
+    return any(
+        CONDITION_DEFINITIONS[condition].criticalOnCloseHit
+        for condition, _ in condition_ongoing_effects(conditions, suppressed)
+    )
 
 
 def condition_modifiers(

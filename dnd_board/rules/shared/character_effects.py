@@ -541,7 +541,12 @@ class CharacterEffectExecutionContext:
                     ignores_resistance=ignores_resistance,
                 )
             )
-            return AppliedEffectResult(effect=effect, amount=adjusted_damage, effectNodeId=node_id)
+            pending = self.pendingDamages.get(node_id)
+            return AppliedEffectResult(
+                effect=effect, amount=adjusted_damage, effectNodeId=node_id,
+                owningAttackNodeId=pending.owningAttackNodeId if pending else None,
+                criticalDamage=bool(adjusted_damage and pending and pending.owningAttackNodeId in self.criticalAttackNodes),
+            )
         if isinstance(effect, HealingEffect) and isinstance(effect.amount, (FixedAmount, DerivedAmount)):
             healing = max(0, resolved_applied_amount(effect.amount, previous_results))
             if effect.target == EffectTarget.SOURCE:
@@ -1321,9 +1326,14 @@ def resolved_d20(roll: RollPayload) -> int:
     return roll.dice[0]
 
 
-def attack_hits(roll: RollPayload, armor_class: int) -> bool:
+def attack_scores_critical(roll: RollPayload, *, hit: bool = False) -> bool:
+    """Use the retained face, including changes made by reactions or rerolls."""
     natural = resolved_d20(roll)
-    return natural == 20 or (natural != 1 and roll.total >= armor_class)
+    return natural == 20 or (natural > 1 and (natural >= roll.criticalMinimum or (hit and roll.criticalOnHit)))
+
+
+def attack_hits(roll: RollPayload, armor_class: int) -> bool:
+    return attack_scores_critical(roll) or (resolved_d20(roll) != 1 and roll.total >= armor_class)
 
 
 def direct_damage_effect_at(mechanics: FeatureMechanics, effect_index: int) -> DamageEffect | None:
