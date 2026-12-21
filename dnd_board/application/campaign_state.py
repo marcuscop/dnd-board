@@ -32,6 +32,7 @@ class CampaignEvent:
 
 @dataclass(kw_only=True)
 class CampaignRuntime:
+    merchant_open: bool = False
     hit_points: dict[str, int] = field(default_factory=dict)
     temporary_hit_points: dict[str, int] = field(default_factory=dict)
     condition_overrides: dict[str, list[ConditionType]] = field(default_factory=dict)

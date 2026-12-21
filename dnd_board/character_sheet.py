@@ -1497,6 +1497,8 @@ class EquipmentItem:
     armorCategory: ArmorCategory | None = None
     armorClass: int = 0
     armorClassBonus: int = 0
+    charges: int | None = None
+    inventoryManaged: bool = False
 
 
 @dataclass
@@ -1614,6 +1616,7 @@ class CharacterSheet:
     suppressedConditions: list[ConditionType] = field(default_factory=list)
     spellDamageTraits: list[SpellDamageTrait] = field(default_factory=list)
     deathSaves: DeathSaves | None = None
+    merchantOpen: bool = False
 
 
 @dataclass
@@ -1857,7 +1860,8 @@ def build_character_sheet(
     armor_class += default_armor_class_bonus(classes, equipment)
     armor_class += default_feat_armor_class_bonus(configured_feats, equipment, ability_scores)
     attacks = sheet_config.attacks if sheet_config and sheet_config.attacks else default_attacks(kind)
-    attacks = default_feat_attacks(classes, equipment, attacks, configured_feats)
+    from dnd_board.rules.inventory import inventory_attacks
+    attacks = default_feat_attacks(classes, equipment, [*attacks, *inventory_attacks(equipment, ability_scores)], configured_feats)
     attacks = [attack_action_with_default_mechanics(attack) for attack in attacks]
     abilities.extend(default_feat_abilities(classes, configured_feats))
     speed = (sheet_config.speed if sheet_config and sheet_config.speed is not None else 30) + default_feat_speed_bonus(configured_feats)
@@ -3873,6 +3877,8 @@ def apply_equipment_slot_overrides(equipment: list[EquipmentItem], overrides: di
             id=item.id,
             name=item.name,
             definitionId=item.definitionId,
+            charges=item.charges,
+            inventoryManaged=item.inventoryManaged,
             equipped=overrides.get(item.id, item.slot) != EquipmentSlot.CARRIED,
             quantity=item.quantity,
             weight=item.weight,

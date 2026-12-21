@@ -7,7 +7,7 @@ Each phase includes tests, visible player feedback and DM controls where relevan
 | 0 | Development tools | Complete | - | Rules ledger / Batch verification / Disposable test campaigns | Inspect catalog gaps, trace one rule to evidence, run isolated browser tests |
 | 1 | Campaign state and history | Complete | 0 | Save migration / Event visibility / DM corrections / Restart recovery | Load old saves, apply a DM correction, restart, verify state and visibility for two players |
 | 2 | Core mechanics | Complete | 1 | D20 tests and proficiency / Actions and timing / Combat and damage / Conditions / Dying and recovery / Rest and time | Resolve checks, turns, damage, conditions, death and rests with fixed dice |
-| 3 | Inventory | Planned | 1, 2 | Currency and quantities / Equipment slots / Consumable charges / Trading | Buy, transfer, equip and consume items across reloads |
+| 3 | Inventory | Complete | 1, 2 | Currency and quantities / Equipment slots / Consumable charges / Trading | Buy, transfer, equip and consume items across reloads |
 | 4 | Core feats | Planned | 2, 3 | Eligibility / Choice grants / Passive effects / Limited uses | Audit prerequisites, choices and effects by mechanic |
 | 5 | Character creation | Planned | 3, 4 | Species / Backgrounds / Languages and skills / Starting loadouts | Combine species, background, abilities, languages and starting gear |
 | 6 | Spellcasting | Planned | 2, 3 | Components / Preparation / Slot costs / Concentration and interruptions | Prepare, upcast, interrupt and end concentration |

@@ -1,0 +1,14 @@
+# 004 · Who owns items and sets prices?
+
+Accepted for the Phase 3 merchant chapter. See the [2024 equipment rules](https://www.dndbeyond.com/sources/dnd/br-2024/equipment) for coin values, weapon properties, adventuring gear and costs.
+
+The party in the campaign save owns the purse and item instances. The catalog owns prices and use definitions. Editing quantities in a second inventory overlay could duplicate gear during character progression. Each grant or purchase creates an instance. Moving a whole item preserves its ID and remaining charges. Splitting a stack assigns a fresh ID to the separated portion. Attacks follow acquired weapons. Save both sides and the event together before publishing changes.
+
+## Table decisions
+
+- The merchant starts closed. The DM opens a shared shop with unlimited stock at listed prices, grants goods or sets a character’s total funds. Trading occurs outside encounters. Players can give items and coins independently. Agree on prices at the table. There is no escrow or automatic resale.
+- Account in integer copper and return change in gold, silver and copper. The purse does not track physical coin identity, electrum or platinum.
+- Keep original equipment usable through the existing slot controls. Template equipment may be tied to custom attacks by ID. Only purchased or granted instances participate in the new transfer and use controls until those links have a migration path.
+- Consuming food records a quantity change. The table handles hunger and time. A healer’s kit spends a use and, in combat, an action. The table decides physical reach.
+
+Revisit when starting gear is generated in Phase 5, or when a campaign needs finite merchants or conditional exchanges. Regression evidence lives in tests/test_inventory.py and tests/test_core_mechanics.py::test_merchant.

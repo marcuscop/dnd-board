@@ -1,0 +1,143 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from dnd_board import server
+from dnd_board.rules.inventory import STOCK, balance, change, price
+
+ROOM = "/api/rooms/test-campaign"
+FIRST = ROOM + "/sheet/player-1"
+SECOND = ROOM + "/sheet/player-2"
+
+
+@pytest.fixture
+def client():
+    return TestClient(server.app)
+
+
+def read(client, path=FIRST):
+    return client.get(path + "?playerKey=dm").json()["sheet"]
+
+
+def command(client, action, who="dm", status=200, **args):
+    response = client.post(FIRST + "/inventory?playerKey=" + who, json=dict(action=action, **args))
+    assert response.status_code == status, response.text
+
+
+def test_stock_and_change():
+    assert {k.name: price(k, 1) for k in STOCK} == {"DAGGER": 200, "RATIONS": 50, "HEALERS_KIT": 500}
+    assert balance(change(129)) == 129
+    assert vars(change(129)) == dict(gold=1, silver=2, copper=9)
+    with pytest.raises(ValueError):
+        change(-1)
+
+
+def test_payment_and_rejections(client):
+    command(client, "set", quantity=129)
+    command(client, "set", "player-1", 403, quantity=900)
+    command(client, "open", "player-1", 403)
+    command(client, "grant", "player-1", 403, item="dagger")
+    command(client, "buy", "player-1", 409, item="rations")
+    command(client, "open")
+    command(client, "buy", "player-1", 409, item="dagger")
+    command(client, "buy", "player-1", 409, item="unknown")
+    command(client, "buy", "player-1", 409, item="rations", quantity=-1)
+    command(client, "pay", "player-2", 403, target="player-2")
+    command(client, "pay", "player-1", 409, target="player-1")
+    command(client, "pay", "player-1", 422, target="player-2", quantity=True)
+    before = read(client, SECOND)["purse"]
+    command(client, "pay", "player-1", target="player-2", quantity=17)
+    server.rooms.clear()
+    assert read(client)["purse"] == dict(gold=1, silver=1, copper=2)
+    after = read(client, SECOND)["purse"]
+    assert sum((after[k] - before[k]) * v for k, v in zip(("gold", "silver", "copper"), (100, 10, 1))) == 17
+
+
+def test_failed_transfer_is_atomic(client, monkeypatch):
+    command(client, "grant", item="rations", quantity=3)
+    before = [read(client, path)["equipment"] for path in (FIRST, SECOND)]
+    events = client.get(ROOM + "/events?playerKey=dm").json()
+    args = dict(item=before[0][-1]["id"], target="player-2")
+    command(client, "give", "player-1", 409, quantity=4, **args)
+
+    def fail(*args):
+        raise OSError("storage unavailable")
+
+    monkeypatch.setattr(server, "save_room_to_disk", fail)
+    command(client, "give", "player-1", 503, **args)
+    for _ in range(2):
+        assert [read(client, path)["equipment"] for path in (FIRST, SECOND)] == before
+        assert client.get(ROOM + "/events?playerKey=dm").json() == events
+        server.rooms.clear()
+
+
+def test_kit_stabilizes_and_spends_action(client):
+    command(client, "grant", item="healersKit")
+    kit = read(client)["equipment"][-1]
+    assert kit["charges"] == 10
+    args = dict(item=kit["id"], target="player-3")
+    command(client, "use", "player-1", 409, **args)
+    assert client.post(ROOM + "/sheet/player-3/hp?playerKey=dm", json={"current": 0}).is_success
+    order = [{"participantId": "player-1", "initiative": 16}, {"participantId": "player-3", "initiative": 9}]
+    start = client.post(ROOM + "/encounter?playerKey=dm", json=order).json()["encounter"]
+    command(client, "use", "player-1", 409, turnId="stale", **args)
+    command(client, "use", "player-1", turnId=start["turnId"], **args)
+    server.rooms.clear()
+    assert read(client, ROOM + "/sheet/player-3")["deathSaves"]["stable"]
+    assert read(client)["equipment"][-1]["charges"] == 9
+    for hp in [1, 0]:
+        assert client.post(ROOM + "/sheet/player-3/hp?playerKey=dm", json={"current": hp}).is_success
+    command(client, "use", "player-1", 409, turnId=start["turnId"], **args)
+    assert read(client)["equipment"][-1]["charges"] == 9
+
+
+def test_weapon_needs_free_transfer_and_wielding(client):
+    command(client, "grant", item="dagger")
+    item = read(client)["equipment"][-1]["id"]
+    slot = FIRST + "/equipment/" + item + "/slot?playerKey=player-1&slot="
+    attack = FIRST + "/rolls/attack?playerKey=player-1&attackId=" + item
+    assert not client.post(attack).is_success
+    assert client.post(slot + "twoHands").status_code == 400
+    assert client.post(slot + "mainHand").is_success
+    command(client, "give", "player-1", 409, item=item, target="player-2")
+    server.rooms.clear()
+    assert client.post(attack).is_success
+    assert client.post(slot + "carried").is_success
+    command(client, "give", "player-1", item=item, target="player-2")
+    assert all(a["id"] != item for a in read(client)["attacks"])
+    assert read(client, SECOND)["equipment"][-1]["id"] == item
+
+
+def test_empty_kit_stays_empty_after_transfer(client):
+    command(client, "grant", item="healersKit")
+    room = server.get_or_create_room("test-campaign")
+    kit = room.party.members[0].sheet.equipment[-1]
+    kit.charges = 0
+    assert client.post(ROOM + "/sheet/player-3/hp?playerKey=dm", json={"current": 0}).is_success
+    command(client, "use", "player-1", 409, item=kit.id, target="player-3")
+    command(client, "give", "player-1", item=kit.id, target="player-2")
+    server.rooms.clear()
+    assert read(client, SECOND)["equipment"][-1]["charges"] == 0
+
+
+def test_slot_save_failure_leaves_weapon_carried(client, monkeypatch):
+    command(client, "grant", item="dagger")
+    item = read(client)["equipment"][-1]["id"]
+
+    def fail(*args):
+        raise OSError("storage unavailable")
+
+    monkeypatch.setattr(server, "save_room_to_disk", fail)
+    slot = FIRST + "/equipment/" + item + "/slot?playerKey=player-1&slot=mainHand"
+    assert client.post(slot).status_code == 503
+    assert read(client)["equipment"][-1]["slot"] == "carried"
+
+
+def test_kit_cannot_be_used_on_another_turn(client):
+    command(client, "grant", item="healersKit")
+    item = read(client)["equipment"][-1]["id"]
+    assert client.post(ROOM + "/sheet/player-3/hp?playerKey=dm", json={"current": 0}).is_success
+    order = [{"participantId": "player-3", "initiative": 16}, {"participantId": "player-1", "initiative": 9}]
+    start = client.post(ROOM + "/encounter?playerKey=dm", json=order).json()["encounter"]
+    command(client, "use", "player-1", 409, turnId=start["turnId"], target="player-3", item=item)
+    assert read(client)["equipment"][-1]["charges"] == 10
+    assert not read(client, ROOM + "/sheet/player-3")["deathSaves"]["stable"]

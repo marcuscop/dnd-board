@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import asdict, fields
 from io import BytesIO
 from pathlib import Path
@@ -15,6 +15,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictInt
 
+from dnd_board.application import inventory_service
 from dnd_board.application.campaign_state import CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
 from dnd_board.application.room_state import (
@@ -949,6 +950,40 @@ async def complete_room_rest(room: Room, player: Player, pending_rest: PendingRe
     return sheet_state_message(room, player)
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/inventory")
+async def inventory_command(room_id: str, sheet_id: str, playerKey: str, command: inventory_service.Command):
+    room = get_or_create_room(sanitize_room_id(room_id))
+    player = Player("inventory", "Inventory", normalize_player_key(playerKey, room.id), None, room.id)
+    source = get_visible_sheet(room, player, sheet_id)
+    if source is None or source.kind != TokenKind.CHARACTER:
+        raise HTTPException(404, "Character not found")
+    if not can_control_sheet_roll(player, source) or command.action in inventory_service.DM_ONLY and not is_dm(player):
+        raise HTTPException(403, "Cannot perform this inventory action")
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    target = get_visible_sheet(room, player, command.target) if command.target else None
+    staged = copy(room)
+    staged.party = deepcopy(room.party)
+    staged.events = list(room.events)
+    staged.death_saves = dict(room.death_saves)
+    staged.equipment_slots = deepcopy(room.equipment_slots)
+    members = {normalize_party_member_id(m.id, f"player-{i}"): m
+               for i, m in enumerate(staged.party.members if staged.party else [], 1)}
+    try:
+        summary = inventory_service.apply(staged, command, source, target, members, all_room_sheets(room))
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    record_event(staged, player, source.id, "inventory", summary)
+    try:
+        save_room_to_disk(staged)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(503, "Inventory changes could not be saved") from exc
+    for field in ("party", "events", "death_saves", "equipment_slots", "merchant_open", "encounter"):
+        setattr(room, field, getattr(staged, field))
+    await broadcast_sheet_state(room)
+    return {"summary": summary}
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/equipment/{item_id}/slot")
 async def update_sheet_equipment_slot(room_id: str, sheet_id: str, item_id: str, playerKey: str, slot: str) -> dict[str, Any]:
     sanitized_room_id = sanitize_room_id(room_id)
@@ -970,9 +1005,21 @@ async def update_sheet_equipment_slot(room_id: str, sheet_id: str, item_id: str,
     if equipment_slot not in valid_equipment_slots(item):
         raise HTTPException(status_code=400, detail="Invalid slot for equipment item")
 
-    set_equipment_slot(room, sheet, item.id, equipment_slot)
-    record_event(room, player, sheet.id, "equipment", f"{sheet.name} · {item.name} · {enum_label(equipment_slot)}")
-    save_room_to_disk(room)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    staged = copy(room)
+    staged.equipment_slots = deepcopy(room.equipment_slots)
+    staged.ongoing_effects = dict(room.ongoing_effects)
+    staged.events = list(room.events)
+    set_equipment_slot(staged, sheet, item.id, equipment_slot)
+    record_event(staged, player, sheet.id, "equipment", f"{sheet.name} · {item.name} · {enum_label(equipment_slot)}")
+    try:
+        save_room_to_disk(staged)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(503, "Equipment changes could not be saved") from exc
+    room.equipment_slots = staged.equipment_slots
+    room.ongoing_effects = staged.ongoing_effects
+    room.events = staged.events
     await broadcast_room_state(room)
     updated = get_visible_sheet(room, player, sheet.id)
     return {"roomId": room.id, "sheet": project_sheet(updated) if updated else project_sheet(sheet)}
@@ -1682,6 +1729,7 @@ def token_to_sheet(
         sheet.hp.temporary = room.temporary_hit_points.get(token.id, sheet.hp.temporary)
         sheet.hp = hit_points_after_max_reductions(sheet.hp, room.max_hit_point_reductions.get(token.id, []))
         sheet.conditions = room.condition_overrides.get(token.id, sheet.conditions)
+        sheet.merchantOpen = room.merchant_open
         sheet.deathSaves = room.death_saves.get(token.id)
         from dnd_board.rules.shared.condition_effects import suppressed_conditions
 

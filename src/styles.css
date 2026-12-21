@@ -1795,3 +1795,32 @@ canvas.is-dragging,
 .campaign-history ol { list-style: none; padding: 0; }
 .campaign-history li { border-top: 1px solid #745733; padding: 9px 0; overflow-wrap: anywhere; }
 .campaign-history small { color: #c3af8a; }
+
+.inventory fieldset {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  margin: 12px 0;
+  min-width: 0;
+  border: none;
+}
+.inventory fieldset > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.inventory strong { margin-right: auto; }
+.inventory input, .inventory select, .inventory button {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid #946d3a;
+  border-radius: 6px;
+  padding: 7px;
+  color: #f7dfaa;
+  background: #291a10;
+}
+.inventory input { width: 6rem; }
+.inventory button { background: #5f3919; cursor: pointer; }
+.inventory button:disabled { opacity: .55; cursor: default; }
+.inventory small, .inventory output { color: #ebc88b; }

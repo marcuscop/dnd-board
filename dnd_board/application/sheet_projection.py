@@ -43,6 +43,7 @@ from dnd_board.rules.shared.effects import (
 from dnd_board.rules.shared.weapon_effects import eligible_weapon_attacks, weapon_selection_effect
 from dnd_board.rules.shared.resources import ResourceId
 from dnd_board.rules.equipment import valid_equipment_slots
+from dnd_board.rules.inventory import catalog
 
 
 class ActionControlKind(Enum):
@@ -100,6 +101,7 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
         }
         for attack, serialized in zip(sheet.attacks, projected["attacks"])
     ]
+    projected["stock"] = catalog()
     projected["equipment"] = [
         {
             **serialized,

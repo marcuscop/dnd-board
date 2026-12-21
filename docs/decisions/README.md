@@ -6,3 +6,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 
 - [002 · Campaign snapshots and history](002-campaign-state.md) — accepted for a single writer
 - [003 · Dying and recovery](003-dying.md) — accepted for the core session
+- [004 · Inventory and merchant prices](004-inventory.md) — accepted for the merchant chapter

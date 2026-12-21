@@ -1,3 +1,4 @@
+import { Inventory } from "./Inventory";
 import { CampaignHistory } from "./CampaignHistory";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
@@ -302,6 +303,9 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
 
       {expandedSheet ? (
         <FullSheet
+          inventory={expandedSheet.stock && expandedSheet.kind === TokenKind.CHARACTER && canRollSheet(expandedSheet, playerKey, isDm) ?
+            <Inventory key={roomId + "/" + expandedSheet.id} sheet={expandedSheet} party={partySheets} roomId={roomId}
+              isDm={isDm} playerKey={playerKey} turnId={encounter?.turnId} reload={onReloadSheets} /> : null}
           sheet={expandedSheet}
           encounter={encounter}
           currentParticipantName={sheets.find((sheet) => sheet.id === encounter?.currentParticipantId)?.name}
@@ -1133,6 +1137,7 @@ function ResourceStepper({
 }
 
 function FullSheet({
+  inventory,
   sheet,
   encounter,
   currentParticipantName,
@@ -1168,6 +1173,7 @@ function FullSheet({
   onPrepareProactiveResource,
   preparedProactiveResource
 }: {
+  inventory: React.ReactNode;
   sheet: CharacterSheet;
   encounter: EncounterState | null;
   currentParticipantName?: string;
@@ -1479,6 +1485,7 @@ function FullSheet({
         </div>
       </section>
 
+      {inventory}
       {(sheet.features.length > 0 || sheet.proficiencies.length > 0 || sheet.equipment.length > 0 || hasPurseCoins(sheet)) && (
         <div className="sheet-columns">
           {sheet.features.length > 0 && (
@@ -1517,7 +1524,7 @@ function FullSheet({
             </section>
           )}
 
-          {hasPurseCoins(sheet) && (
+          {!inventory && hasPurseCoins(sheet) && (
             <section className="sheet-panel">
               <h2>Purse</h2>
               <div className="purse-list">

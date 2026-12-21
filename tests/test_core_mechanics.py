@@ -93,6 +93,35 @@ def party(monkeypatch, trace):
         act(f"DM sets Fighter 2 to {value} HP", second + "/hp?playerKey=dm", json={"current": value})
         verify("HP visible to Fighter 1", sheet()["hp"]["current"], value)
 
+    def merchant():
+        def trade(label, path, who, action, **options):
+            act(label, path + "/inventory?playerKey=" + who, json=dict(action=action, **options))
+
+        trade("DM funds the purse", first, "dm", "set", quantity=300)
+        trade("Open shop", first, "dm", "open")
+        trade("Buy dagger", first, "player-1", "buy", item="dagger")
+        trade("Buy two rations", first, "player-1", "buy", item="rations", quantity=2)
+        one = client.get(first + "?playerKey=player-1").json()["sheet"]
+        verify("Spent exactly 3 GP", [one["purse"][k] for k in ("gold", "silver", "copper")], [0, 0, 0])
+        dagger, food = one["equipment"]
+        for item in (dagger, food):
+            trade("Give " + item["name"], first, "player-1", "give", target="player-2", item=item["id"])
+        trade("Close shop", first, "dm", "close")
+        reload_room()
+        verify("One ration retained", client.get(first + "?playerKey=player-1").json()["sheet"]["equipment"][0]["quantity"], 1)
+        received = sheet()["equipment"]
+        verify("Two items received", len(received), 2)
+        act("Wield received dagger", second + "/equipment/" + dagger["id"] + "/slot?playerKey=player-2&slot=mainHand")
+        trade("Eat ration", second, "player-2", "use", item=received[1]["id"])
+        reload_room()
+        after = sheet()
+        verify("Only wielded dagger remains", [[i["id"], i["slot"]] for i in after["equipment"]], [[dagger["id"], "mainHand"]])
+        verify("Weapon attack available", any(a["id"] == dagger["id"] for a in after["attacks"]), True)
+        verify("Shop stays closed", after["merchantOpen"], False)
+        denied = client.post(first + "/inventory?playerKey=player-2", json={"action": "pay", "target": "player-2"})
+        verify("Cannot spend another player’s coins", denied.status_code, 403)
+        return dagger["id"]
+
     def sentries():
         monkeypatch.setattr("random.randint", lambda low, high: min(4, high))
         check = act("Strength check", first + "/rolls/ability-check?playerKey=player-1&ability=strength")
@@ -132,13 +161,19 @@ def party(monkeypatch, trace):
         reload_room()
         verify("Dead after three failures", "dead" in sheet()["conditions"], True)
 
-    return SimpleNamespace(hp=hp, sentries=sentries, recovery=recovery, camp=camp, fatal=fatal)
+    def check_weapon(weapon):
+        verify("Dagger still equipped after combat and rest",
+               [(i["id"], i["slot"]) for i in sheet()["equipment"]], [(weapon, "mainHand")])
+
+    return SimpleNamespace(check_weapon=check_weapon, merchant=merchant, hp=hp, sentries=sentries, recovery=recovery, camp=camp, fatal=fatal)
 
 
 def test_campaign_check_damage_turn_recovery_and_rest(party):
+    weapon = party.merchant()
     party.sentries()
     party.recovery()
     party.camp()
+    party.check_weapon(weapon)
 
 
 def test_sentries(party):
@@ -157,3 +192,7 @@ def test_camp(party):
 
 def test_fatal_outcome(party):
     party.fatal()
+
+
+def test_merchant(party):
+    party.merchant()
