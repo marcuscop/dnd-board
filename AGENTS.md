@@ -3,7 +3,7 @@
 Read DESIGN.md for rules contracts and docs/ROADMAP.md for scope. Check docs/decisions before changing behavior. Keep personal preferences local.
 
 - Inspect the working tree first. Keep existing work and generated party data out of unrelated commits.
-- Follow coverage/README.md for content batches. Freeze source scope before claiming coverage. Enumerate each rule and exception, implement gaps, and test success, denial and relevant persistence paths. Have a reviewer independently compare the source, implementation and evidence.
+- Follow coverage/README.md for content batches. Freeze source scope before claiming coverage. Enumerate each rule and exception, implement gaps, and test success, denial and relevant persistence paths. Use the three separate roles in coverage/README.md. Give the source auditor a fresh context with only the scope and source references. Require independent review before sign-off.
 - Run npm run audit -- --phase N before closing a gameplay phase. Resolve every incomplete or unverified requirement. Treat campaign scenarios as integration tests only. Keep later phases on hold while dependencies are open.
 - Use Poetry for Python 3.11 and npm for the React client. Run targeted pytest files, npm run check for TypeScript and npm run test:e2e for browser flows. CI runs the backend suite and frontend build.
 - Use temporary campaign data for tests. The development sandbox resets on launch.

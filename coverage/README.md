@@ -16,6 +16,14 @@ Each requirement has a status independent of how it runs. Complete means the beh
 
 Use `npm run audit -- --phase 2` to check readiness for Phase 2. CI runs `npm run audit` to enforce declared completion, reviewed inventories, dependency order and passing audited pytest nodes, including every parameter case. A skip or expected failure blocks the audit. No automated check can detect a rule the reviewer omitted from the inventory. Compare directly with the source on every review.
 
+## Independent review
+
+Use three separate people or agent contexts for each batch, including work already in the ledger.
+
+1. The source auditor reads only the pinned sources and scope. Before viewing existing checklists, code or tests, save a dated list of requirements with source locations, exceptions and cross-references. Keep this first pass in the repository or PR so the reviewer can compare it later.
+2. The implementer reconciles that list with the ledger in both directions, records discrepancies and implements and tests the reconciled requirements. Keep original rules visible alongside any house rules.
+3. A separate reviewer rereads the source, checks both lists against the actual gameplay paths and runs the linked tests. Record the reviewer, date, findings and resolutions. Reopen any disputed requirement and repeat review after fixes. An inaccessible source leaves the affected work blocked.
+
 ## Batch checklist
 
 1. Freeze the expected IDs and source references. Compare both ways against the registry. Resolve aliases, duplicates and exclusions explicitly. Unmatched entries need investigation.
