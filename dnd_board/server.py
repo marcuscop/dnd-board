@@ -636,17 +636,28 @@ async def roll_sheet_spell_effect(room_id: str, sheet_id: str, spell_id: str, pl
 async def roll_sheet_ability_check(
     room_id: str, sheet_id: str, playerKey: str, ability: str,
     difficultyClass: int | None = None, skill: list[str] | None = Query(None),
+    tool: list[str] | None = Query(None), task: list[int] | None = Query(None), turnId: str | None = None,
 ) -> dict[str, Any]:
     if skill and len(skill) > 1:
         raise HTTPException(400, "Choose only one skill")
-    return await create_ability_check_roll(room_id, sheet_id, playerKey, ability, difficultyClass, skill[0] if skill else None)
+    if tool and len(tool) > 1:
+        raise HTTPException(400, "Choose only one tool")
+    if task and len(task) > 1:
+        raise HTTPException(400, "Choose only one task per Utilize action")
+    return await create_ability_check_roll(
+        room_id, sheet_id, playerKey, ability, difficultyClass, skill[0] if skill else None,
+        tool[0] if tool else None, task[0] if task else None, turnId,
+    )
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/saving-throw")
 async def roll_sheet_saving_throw(
     room_id: str, sheet_id: str, playerKey: str, ability: str,
-    difficultyClass: int | None = None, skill: str | None = None,
+    difficultyClass: int | None = None, skill: str | None = None, tool: str | None = None,
+    task: int | None = None,
 ) -> dict[str, Any]:
+    if tool is not None or task is not None:
+        raise HTTPException(400, "Tools apply only to ability checks")
     if skill is not None:
         raise HTTPException(400, "Skills apply only to ability checks")
     return await create_saving_throw_roll(room_id, sheet_id, playerKey, ability, difficultyClass)
@@ -2003,7 +2014,8 @@ async def create_spell_condition_roll(room_id: str, sheet_id: str, player_key: s
 
 async def create_ability_check_roll(
     room_id: str, sheet_id: str, player_key: str, ability_key: str,
-    difficulty_class: int | None = None, skill: str | None = None,
+    difficulty_class: int | None = None, skill: str | None = None, tool: str | None = None,
+    task: int | None = None, turn_id: str | None = None,
 ) -> dict[str, Any]:
     room, player, sheet = roll_context(room_id, sheet_id, player_key)
     return await action_service_response(
@@ -2014,6 +2026,9 @@ async def create_ability_check_roll(
             ability_key,
             action_operations(),
             skill_key=skill,
+            tool_key=tool,
+            task_index=task,
+            turn_id=turn_id,
             difficulty_class=difficulty_class,
         )
     )

@@ -1,0 +1,29 @@
+# D20 source inventory · 2026-12-20
+
+Independent first pass by the source_checks agent with no repository context. Based on [SRD 5.2.1, printed pages 5–9 and cross-references](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=5). PB means proficiency bonus.
+
+1. **General precedence** (pp. 5–6). Explicit exceptions prevail. Round fractional products and quotients down unless directed otherwise. For the six abilities, modifier = floor((score − 10)/2) for scores 1–30. Adventurers normally cap at 20. The effect reducing a score to 0 defines the consequences.
+2. **Resolution** (p. 6). Resolve uncertain outcomes as checks, saves or attacks. Add the relevant ability modifier, applicable PB and situational adjustments to the selected d20. Equality succeeds. Checks and saves compare against DC, attacks against AC.
+3. **Checks** (pp. 6, 8–9). Require meaningful uncertainty for ordinary nonattack tasks. The GM determines relevant ability, skill or tool and final DC. Typical DCs run from 5 through 30 in steps of 5. Allow untrained skill attempts without skill PB. Any qualifying listed proficiency suffices.
+4. **Default skills** (pp. 6, 9). Strength uses Athletics. Dexterity uses Acrobatics, Sleight of Hand and Stealth. Intelligence uses Arcana, History, Investigation, Nature and Religion. Wisdom uses Animal Handling, Insight, Medicine, Perception and Survival. Charisma uses Deception, Intimidation, Performance and Persuasion. Constitution has no default skill. Permit other pairings when called for.
+5. **Saves** (pp. 7, 9). The threat or GM supplies DC and the effect defines outcomes. Apply PB for proficiency in the specified save ability. A creature can choose failure without rolling. Death saves have special die-face rules (pp. 17–18, 181).
+6. **Attacks** (pp. 7–9, 89–90, 190). Default to Strength for melee weapons and damaging unarmed strikes, Dexterity for ranged weapons and the casting feature’s ability for spells. Respect Finesse, Thrown and feature overrides. Weapon attacks require proficiency for PB, while spells and damaging unarmed strikes include PB automatically. Spell save DCs also use PB.
+7. **Unarmed alternatives** (p. 190). Grapple and shove instead require the target’s choice of Strength or Dexterity save against 8 + attacker Strength modifier + PB. Default reach is 5 feet and targets can be at most one size larger. Grappling requires a free hand and uses the same DC for escape.
+8. **AC and natural rolls** (p. 7). Default AC is 10 + Dexterity modifier. Select one base calculation before adjustments. A selected natural 20 on an attack critically hits and a natural 1 misses regardless of totals. Ordinary checks and saves follow the total.
+9. **Advantage and Disadvantage** (pp. 7–8). Rules or GM circumstances may supply either. Same-direction sources never accumulate. Any opposing sources cancel completely regardless of counts. Roll one die when neutral, otherwise keep the higher or lower of two respectively. A reroll or replacement affects one die of the roller’s choice.
+10. **Heroic Inspiration** (pp. 8, 183). GM or rules can grant one stored use. A duplicate can pass to another group PC lacking it or is lost. Spend immediately after rolling any die and accept its replacement.
+11. **PB progression** (p. 8). Use character level or monster CR. Through 4 grant +2, then increase by 1 at 5, 9, 13, 17, 21, 25 and 29, reaching +9 at 29–30.
+12. **PB limits and Expertise** (pp. 8, 182). Apply PB once per result, allowing at most one multiplication and one division. Expertise selects an already proficient skill and doubles PB on corresponding checks. Prevent duplicate Expertise or further doubling.
+13. **Tools** (pp. 9, 93). Tool proficiency grants PB on checks using it. Concurrent applicable skill and tool proficiency grants Advantage and a single PB. Use the tool’s ability and listed DC for one chosen Utilize task per action. Track variants and artisan tools separately. Monsters have proficiency with tools in their stat blocks.
+14. **Help** (pp. 182–183). Choose a helper-proficient skill or tool and an ally close enough to assist, subject to GM judgment. Grant Advantage on that ally’s next matching check. Alternatively distract an enemy within 5 feet for the next allied attack against it. Both expire at the helper’s next turn start.
+15. **Derived scores** (pp. 184, 186). Passive Perception uses 10 + full Wisdom (Perception) bonus. Optional fixed Initiative uses 10 + Dexterity modifier. Apply +5 or −5 for relevant Advantage or Disadvantage respectively.
+
+## Reconciliation · 2026-12-20
+
+The implementer compared sections 1–6 and 8–13 with d20.json. Added open checks for precedence, score caps, Expertise eligibility, attack exceptions, spell DCs, unarmed proficiency and monster tools. App input limits and house rules remain labeled separately. The source inventory also identified cross-references for the other core.json batches.
+
+- Section 5 links to Dying and recovery for death saves.
+- Section 7 adds grapple and shove requirements to Combat and damage.
+- Sections 13–15 add Utilize tasks, Help and fixed initiative to Actions and timing. Passive Perception stays in d20.json.
+
+The independent review agent rechecked tool training, single PB, Expertise, cancellation and the abilities and DCs of 58 task entries across 37 tools against pp. 9 and 93–94. The reviewer ran 17 D20 cases and checked the Phase 1 server and history changes. A subsequent regression test exercises the 58 entries through the API. Skill and tool selection on ordinary improvised checks represents a DM ruling. Listed Utilize actions use their catalog ability and DC. Availability, task prerequisites, follow-up effects and monster tool training remain open. The D20 batch awaits further review.

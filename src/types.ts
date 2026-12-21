@@ -141,6 +141,11 @@ export type EncounterState = {
   }[];
 };
 
+export type AbilityCheckRequest = { skill?: string } & (
+  | { ability: string; difficultyClass?: number; tool?: string; task?: never }
+  | { ability: AbilityType; difficultyClass: number; tool: string; task: number }
+);
+
 export type AbilityType = "strength" | "dexterity" | "constitution" | "intelligence" | "wisdom" | "charisma";
 export type ConditionType =
   | "bane"
@@ -753,6 +758,13 @@ export type CharacterSheet = {
     modifier: number;
     passive: number;
   }[];
+  checkTools: {
+    id: string;
+    name: string;
+    trained: boolean;
+    ability: AbilityType;
+    tasks: { description: string; dc: number }[];
+  }[];
   passiveChecks: Record<string, number>;
   pendingChoices: ProgressionChoice[];
   spellDamageTraits: {
@@ -943,6 +955,8 @@ export type ActiveConcentrationStatus = {
 
 export type RollPayload = {
   checkSkill?: string;
+  checkTool?: string;
+  toolAdvantage?: boolean;
   testSucceeded?: boolean;
   id: string;
   sheetId: string;

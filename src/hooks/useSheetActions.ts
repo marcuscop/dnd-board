@@ -5,6 +5,7 @@ import { postJson } from "../api/client";
 import type { DamageDefenseType } from "../sheet/SheetView";
 import type { RestHitDieSelection } from "../sheet/RestControls";
 import type {
+  AbilityCheckRequest,
   CharacterBuilderDraft,
   CharacterSheet,
   ConditionType,
@@ -92,9 +93,13 @@ export function useSheetActions(options: SheetActionOptions) {
     postJson(`${sheetPath(sheet)}/rolls/damage`, { playerKey, attackId, weaponOption, turnId })
   ), [playerKey, reloadAfter, sheetPath, turnId]);
 
-  const rollAbilityCheck = useCallback(async (sheet: CharacterSheet, ability: string, difficultyClass?: number, skill?: string) => {
-    try { await postJson(`${sheetPath(sheet)}/rolls/ability-check`, { playerKey, ability, difficultyClass, skill }); } catch (error) { fail(error); }
-  }, [fail, playerKey, sheetPath]);
+  const rollAbilityCheck = useCallback(async (sheet: CharacterSheet, check: AbilityCheckRequest) => {
+    const path = `${sheetPath(sheet)}/rolls/ability-check`;
+    if (check.task !== undefined) {
+      return reloadAfter(postJson(path, { playerKey, ...check, turnId }));
+    }
+    try { await postJson(path, { playerKey, ...check }); } catch (error) { fail(error); }
+  }, [fail, playerKey, reloadAfter, sheetPath, turnId]);
 
   const rollSavingThrow = useCallback(async (sheet: CharacterSheet, ability: string, difficultyClass?: number) => {
     try { await postJson(`${sheetPath(sheet)}/rolls/saving-throw`, { playerKey, ability, difficultyClass }); } catch (error) { fail(error); }

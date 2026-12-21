@@ -160,3 +160,57 @@ test("a player can pair a skill with another ability and see the result", async 
   expect(new URL(result.url()).searchParams.get("skill")).toBe("intimidation");
   await expect(page.locator(".roll-card").filter({ hasText: /Intimidation/i }).filter({ hasText: "Failure" }).first()).toBeVisible();
 });
+
+test("tool and skill training grant Advantage until cancelled by a condition", async ({ page }) => {
+  await page.goto("/test-campaign/player=Marina/sheet");
+  await page.getByRole("button", { name: "Open Marina" }).click();
+  const tools = page.getByLabel("Tool for checks");
+  await expect(tools.locator('option[value="diceSet"]')).toHaveText(/Dice Set · Trained/i);
+  await expect(tools.locator('option[value="herbalismKit"]')).toHaveText(/Herbalism Kit · Untrained/i);
+  await tools.selectOption("diceSet");
+  await expect(page.getByText(/Confirm with the DM that the tool is available/)).toBeVisible();
+  await page.getByLabel("Skill for checks").selectOption("intimidation");
+
+  const roll = async () => {
+    const response = page.waitForResponse(r => r.url().includes("/rolls/ability-check?"));
+    await page.getByRole("button", { name: "Roll Check" }).first().click();
+    const result = await response;
+    expect(result.ok()).toBeTruthy();
+    expect(new URL(result.url()).searchParams.get("tool")).toBe("diceSet");
+    expect(new URL(result.url()).searchParams.has("task")).toBe(false);
+    return (await result.json()).roll;
+  };
+  const trained = await roll();
+  expect(trained.toolAdvantage).toBe(true);
+  expect(trained.dice).toHaveLength(2);
+  const logs = page.locator(".roll-log-row").filter({ hasText: "Advantage from skill and tool proficiency" });
+  await expect(logs.first()).toBeVisible();
+
+  const poisoned = page.getByRole("button", { name: "Poisoned", exact: true });
+  await poisoned.click();
+  try {
+    await expect(poisoned).toHaveClass(/active/);
+    expect((await roll()).dice).toHaveLength(1);
+    await expect(logs.filter({ hasText: "Disadvantage from Poisoned" }).first()).toContainText("Advantage and Disadvantage cancel");
+  } finally {
+    await poisoned.click();
+    await expect(poisoned).not.toHaveClass(/active/);
+  }
+  const response = page.waitForResponse(r => r.url().includes("/rolls/saving-throw?"));
+  await page.getByRole("button", { name: "Roll Save" }).first().click();
+  const params = new URL((await response).url()).searchParams;
+  expect(params.has("skill")).toBe(false);
+  expect(params.has("tool")).toBe(false);
+
+  await expect(page.getByText("Utilize · 1 Action")).toBeVisible();
+  await expect(page.getByText("The DM resolves the effects of each task.")).toBeVisible();
+  await page.getByLabel("Check or save DC").fill("99");
+  const taskResponse = page.waitForResponse(r => r.url().includes("/rolls/ability-check?"));
+  await page.getByRole("button", { name: "Win the game · Wisdom DC 20" }).click();
+  const taskResult = await taskResponse;
+  expect(taskResult.ok()).toBeTruthy();
+  expect(Object.fromEntries(new URL(taskResult.url()).searchParams)).toMatchObject({
+    ability: "wisdom", difficultyClass: "20", skill: "intimidation", tool: "diceSet", task: "1"
+  });
+  await expect(page.locator(".roll-log-row").filter({ hasText: "Win the game" }).first()).toBeVisible();
+});

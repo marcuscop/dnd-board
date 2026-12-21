@@ -28,7 +28,7 @@ def public_roll(room: Room, entry: RollLogEntry) -> bool:
 
 def log_outcome(room: Room, entry: RollLogEntry) -> None:
     roll = entry.roll
-    summary = roll.label if roll.checkSkill else f"{roll.sourceLabel} · {roll.label}"
+    summary = roll.label if roll.checkSkill or roll.checkTool else f"{roll.sourceLabel} · {roll.label}"
     if entry.resolution:
         summary += f" · {entry.resolution.targetName} · {entry.resolution.outcome}"
     elif roll.dice:

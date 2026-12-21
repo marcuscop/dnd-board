@@ -1,5 +1,5 @@
 {
-  "reference": "SRD 5.2.1 · pp. 5–9, 186 · D20 Tests, Proficiency and Passive Perception",
+  "reference": "SRD 5.2.1 · pp. 5–9, 93, 182, 186 · D20 tests, proficiency, tools and Passive Perception",
   "audited": false,
   "requirements": [
     {
@@ -197,15 +197,17 @@
     },
     {
       "rule": "Add proficiency on relevant trained tool checks",
-      "mode": "unsupported",
-      "status": "Missing",
-      "notes": "Granted tools appear on sheets but checks cannot bind tools."
+      "mode": "automated",
+      "status": "Complete",
+      "notes": "SRD p. 9 · General ability checks. Listed Utilize tasks tracked separately.",
+      "test": "tests/test_d20_audit.py::test_tool_training_and_variants"
     },
     {
       "rule": "Grant Advantage when both relevant skill and tool are trained",
-      "mode": "unsupported",
-      "status": "Missing",
-      "notes": "Needs tool selection and training resolution. Never add proficiency twice."
+      "mode": "automated",
+      "status": "Complete",
+      "notes": "SRD p. 9 · General ability checks. Listed Utilize tasks tracked separately.",
+      "test": "tests/test_d20_audit.py::test_tool_advantage_uses_one_bonus_and_cancels"
     },
     {
       "rule": "Apply net Advantage or Disadvantage from conditions as +5 or −5 to Passive Perception",
@@ -250,6 +252,54 @@
       "mode": "unsupported",
       "status": "Blocked",
       "notes": "Needs creature templates and stat block import or authoring."
+    },
+    {
+      "rule": "Reject tool categories, duplicate tools, unknown tools and tools on saving throws",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_reject_bad_tool_inputs_before_rolling"
+    },
+    {
+      "rule": "Apply explicit exceptions over general rules and round fractional results down unless specified",
+      "mode": "unsupported",
+      "status": "Unverified",
+      "notes": "SRD pp. 5–6 · Independent inventory, evidence review pending."
+    },
+    {
+      "rule": "Enforce ordinary adventurer score cap and allow specific increases beyond it",
+      "mode": "unsupported",
+      "status": "Unverified",
+      "notes": "SRD p. 6 · Independent inventory, evidence review pending."
+    },
+    {
+      "rule": "Require prior proficiency and prevent repeated Expertise on one skill",
+      "mode": "unsupported",
+      "status": "Unverified",
+      "notes": "SRD p. 182 · Independent inventory, evidence review pending."
+    },
+    {
+      "rule": "Include proficiency in spell save DCs",
+      "mode": "unsupported",
+      "status": "Unverified",
+      "notes": "SRD pp. 7–9 · Independent inventory, evidence review pending."
+    },
+    {
+      "rule": "Use proficiency for damaging unarmed strikes independent of weapon training",
+      "mode": "unsupported",
+      "status": "Unverified",
+      "notes": "SRD p. 190 · Independent inventory, evidence review pending."
+    },
+    {
+      "rule": "Respect Finesse and Thrown ability exceptions",
+      "mode": "unsupported",
+      "status": "Unverified",
+      "notes": "SRD pp. 89–90 · Independent inventory, evidence review pending."
+    },
+    {
+      "rule": "Derive monster tool proficiency from stat block equipment",
+      "mode": "unsupported",
+      "status": "Blocked",
+      "notes": "SRD p. 93 · Needs creature stat block equipment bindings."
     }
   ]
 }

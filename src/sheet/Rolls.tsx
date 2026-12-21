@@ -193,15 +193,20 @@ function rollMathText(roll: RollPayload) {
 }
 
 function rollAdvantageText(roll: RollPayload) {
+  const advantageReasons = [
+    ...(roll.advantageConditionsLabel ?? []),
+    ...(roll.toolAdvantage ? ["skill and tool proficiency"] : []),
+  ];
   const disadvantageReasons = [
     ...(roll.disadvantageConditionsLabel ?? []),
     ...(roll.disadvantageSourcesLabel ?? []),
   ];
   const parts = [
-    roll.advantageConditionsLabel?.length ? `Advantage: ${roll.advantageConditionsLabel.join(", ")}` : "",
-    disadvantageReasons.length ? `Disadvantage: ${disadvantageReasons.join(", ")}` : "",
+    advantageReasons.length ? `Advantage from ${advantageReasons.join(", ")}` : "",
+    disadvantageReasons.length ? `Disadvantage from ${disadvantageReasons.join(", ")}` : "",
+    advantageReasons.length && disadvantageReasons.length ? "Advantage and Disadvantage cancel" : "",
   ].filter(Boolean);
-  return parts.length ? ` (${parts.join("; ")})` : "";
+  return parts.length ? ` (${parts.join(" · ")})` : "";
 }
 
 function rollComponentMathText(component: NonNullable<RollPayload["damageComponents"]>[number]) {

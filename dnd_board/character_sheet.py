@@ -8,6 +8,7 @@ from types import SimpleNamespace, UnionType
 from typing import TYPE_CHECKING, Any, Iterable, Union, get_args, get_origin, get_type_hints
 
 from dnd_board.rules.dying import DeathSaves
+from dnd_board.rules.shared.tool_types import SELECTABLE_TOOL_TYPES, ToolType
 from dnd_board.rules.shared.resources import RESOURCE_DEFINITIONS, ProactiveRerollPolicy, ResourceCost, ResourceId, ResourceKey, ResourceKind, ResourceRecovery, ResourceState, ResourceUpdate
 
 if TYPE_CHECKING:
@@ -1618,6 +1619,21 @@ class CharacterSheet:
     deathSaves: DeathSaves | None = None
     tradeOpen: bool | None = None
 
+    @property
+    def trained_tools(self) -> set[ToolType]:
+        # Both builder and progression store proficiency labels on the sheet.
+        labels = {label.strip().casefold().replace("’", "'") for label in self.proficiencies}
+        return {tool for tool in SELECTABLE_TOOL_TYPES if tool.value.casefold() in labels}
+
+    @api_field
+    def checkTools(self) -> list[dict[str, Any]]:
+        from dnd_board.rules.tools import tool_definition, utilize_actions
+
+        trained = self.trained_tools
+        return [dict(id=enum_key(tool), name=tool.value, trained=tool in trained,
+                     ability=tool_definition(tool).ability, tasks=utilize_actions(tool))
+                for tool in SELECTABLE_TOOL_TYPES]
+
 
 @dataclass
 class RollPayload:
@@ -1660,6 +1676,8 @@ class RollPayload:
     testDifficultyClass: int | None = None
     dieReplacements: list[DieReplacement] | None = None
     checkSkill: SkillType | None = None
+    checkTool: ToolType | None = None
+    toolAdvantage: bool | None = None
     automaticSaveFailure: bool | None = None
 
     @api_field
@@ -2394,18 +2412,26 @@ def spell_casting_ability(sheet: CharacterSheet, spell: SpellEntry) -> AbilityTy
 
 def build_ability_check_roll_payload(
     sheet: CharacterSheet, roller: str, ability: AbilityType, skill: SkillType | None = None,
+    tool: ToolType | None = None,
 ) -> RollPayload:
     ability_score = getattr(sheet.abilityScores, enum_key(ability))
     modifier_breakdown = [RollModifierBreakdown(source=enum_label(ability), value=ability_modifier(ability_score))]
     label = enum_label(ability)
+    bindings = [enum_label(value) for value in (skill, tool) if value is not None]
+    if bindings:
+        label += f" ({' + '.join(bindings)})"
+    # Use only the selected ability. A second proficiency grants advantage,
+    # while expertise still supplies the single largest proficiency bonus.
+    training = ProficiencyLevel.NONE
     if skill is not None:
-        label += f" ({enum_label(skill)})"
-        # The GM can pair the skill with a different ability. Reusing the
-        # sheet's combined skill modifier would import the default ability.
-        training = next((entry.proficiency for entry in sheet.skills if entry.name == enum_key(skill)), None)
-        bonus = proficiency_multiplier(training) * sheet.proficiencyBonus
-        if bonus:
-            modifier_breakdown.append(RollModifierBreakdown(source=enum_label(training), value=bonus))
+        training = next((entry.proficiency for entry in sheet.skills if entry.name == enum_key(skill)), training)
+    tool_trained = tool is not None and tool in sheet.trained_tools
+    combined = tool_trained and training != ProficiencyLevel.NONE
+    if tool_trained and not combined:
+        training = ProficiencyLevel.PROFICIENT
+    bonus = proficiency_multiplier(training) * sheet.proficiencyBonus
+    if bonus:
+        modifier_breakdown.append(RollModifierBreakdown(source=enum_label(training), value=bonus))
     modifier_breakdown.extend(active_roll_modifier_breakdown(sheet, RollModifierEffectTarget.ABILITY_CHECK, ability))
     modifier_breakdown.extend(exhaustion_d20_modifier_breakdown(sheet))
     advantage_conditions = condition_ability_check_advantage_conditions(sheet, ability)
@@ -2421,8 +2447,11 @@ def build_ability_check_roll_payload(
         disadvantage_conditions=disadvantage_conditions,
         ability=ability,
         d20_test_type=D20TestType.ABILITY_CHECK,
+        extra_advantage=combined,
     )
     roll.checkSkill = skill
+    roll.checkTool = tool
+    roll.toolAdvantage = combined if tool else None
     return roll
 
 
@@ -2862,9 +2891,12 @@ def condition_d20_roll(
     advantage_conditions: list[ConditionType] | None = None,
     disadvantage_conditions: list[ConditionType] | None = None,
     disadvantage_sources: list[D20DisadvantageSource] | None = None,
+    *, extra_advantage: bool = False,
 ) -> tuple[list[int], int, str]:
-    has_advantage = bool(advantage_conditions) and not disadvantage_conditions and not disadvantage_sources
-    has_disadvantage = bool(disadvantage_conditions or disadvantage_sources) and not advantage_conditions
+    positive = bool(advantage_conditions) or extra_advantage
+    negative = bool(disadvantage_conditions or disadvantage_sources)
+    has_advantage = positive and not negative
+    has_disadvantage = negative and not positive
     dice = [random.randint(1, 20)]
     if has_advantage or has_disadvantage:
         dice.append(random.randint(1, 20))
@@ -2885,10 +2917,12 @@ def build_d20_roll_payload(
     disadvantage_conditions: list[ConditionType] | None = None,
     d20_test_type: D20TestType,
     ability: AbilityType | None = None,
+    extra_advantage: bool = False,
 ) -> RollPayload:
     modifier = sum(part.value for part in modifier_breakdown)
     disadvantage_sources = armor_training_disadvantage_sources(sheet, ability)
-    dice, die_roll, die = condition_d20_roll(advantage_conditions, disadvantage_conditions, disadvantage_sources)
+    dice, die_roll, die = condition_d20_roll(advantage_conditions, disadvantage_conditions, disadvantage_sources,
+                                             extra_advantage=extra_advantage)
     created_at = time_ns()
     return RollPayload(
         id=f"roll-{created_at}",

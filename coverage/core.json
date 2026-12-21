@@ -63,7 +63,7 @@
   },
   "batches": {
     "Actions and timing": {
-      "reference": "SRD 5.2.1 · pp. 9–10, 13–14",
+      "reference": "SRD 5.2.1 · pp. 9–10, 13–14 · Tools pp. 93–94 · Help pp. 182–183 · Initiative p. 184",
       "audited": false,
       "requirements": [
         {
@@ -89,11 +89,71 @@
           "rule": "Complete a fixed-dice encounter and rest across restarts",
           "mode": "assisted",
           "test": "tests/test_core_mechanics.py::test_campaign_check_damage_turn_recovery_and_rest"
+        },
+        {
+          "rule": "Offer each reviewed Utilize task with its listed ability and DC across 37 concrete tools",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_d20_audit.py::test_all_reviewed_tool_tasks"
+        },
+        {
+          "rule": "Inherit variant tasks and reject unknown tasks, multiple tasks, mismatched abilities and incorrect DCs",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_d20_audit.py::test_utilize_inherits_variant_tasks_and_enforces_catalog"
+        },
+        {
+          "rule": "Spend one action per listed tool task in an encounter and retain the cost after reload",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_d20_audit.py::test_utilize_spends_one_action_and_rejects_stale_or_spent_turn"
+        },
+        {
+          "rule": "Confirm tool availability, relevance and specific prerequisites",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "The sheet asks for DM confirmation. Check each prerequisite against carried items, targets and materials."
+        },
+        {
+          "rule": "Resolve individual Utilize outcomes and expiration",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "The roll reports success or failure. Review each task for mechanical effects such as footwear benefits and temporary repairs."
+        },
+        {
+          "rule": "Help a nearby ally with a proficient skill or tool, subject to GM judgment",
+          "mode": "unsupported",
+          "status": "Unverified",
+          "notes": "Independent D20 inventory §§13–15 · Review during action and timing audit."
+        },
+        {
+          "rule": "Apply Help to the next matching check and expire it at the start of the helper’s next turn",
+          "mode": "unsupported",
+          "status": "Unverified",
+          "notes": "Independent D20 inventory §§13–15 · Review during action and timing audit."
+        },
+        {
+          "rule": "Allow Help by distracting an enemy within 5 feet for the next allied attack before the helper’s next turn",
+          "mode": "unsupported",
+          "status": "Unverified",
+          "notes": "Independent D20 inventory §§13–15 · Review during action and timing audit."
+        },
+        {
+          "rule": "Support optional fixed initiative using 10 plus Dexterity modifier with applicable adjustments",
+          "mode": "unsupported",
+          "status": "Unverified",
+          "notes": "Independent D20 inventory §§13–15 · Review during action and timing audit."
+        },
+        {
+          "rule": "Apply +5 or −5 for net Advantage or Disadvantage on fixed initiative",
+          "mode": "unsupported",
+          "status": "Unverified",
+          "notes": "Independent D20 inventory §§13–15 · Review during action and timing audit."
         }
       ]
     },
     "Combat and damage": {
-      "reference": "SRD 5.2.1 · pp. 13–18",
+      "reference": "SRD 5.2.1 · pp. 13–18 · Unarmed Strike p. 190",
       "audited": false,
       "requirements": [
         {
@@ -124,6 +184,24 @@
         {
           "rule": "Adjudicate movement, cover, mounts, water and attack distance",
           "mode": "manual"
+        },
+        {
+          "rule": "For grapple or shove let the target choose a Strength or Dexterity save against 8 + Strength modifier + PB",
+          "mode": "unsupported",
+          "status": "Unverified",
+          "notes": "Independent D20 inventory §7 · Review during combat audit."
+        },
+        {
+          "rule": "Surface reach and enforce applicable size limits for grapple and shove",
+          "mode": "unsupported",
+          "status": "Unverified",
+          "notes": "Independent D20 inventory §7 · Review during combat audit."
+        },
+        {
+          "rule": "Require a free hand to grapple and retain the escape DC",
+          "mode": "unsupported",
+          "status": "Unverified",
+          "notes": "Independent D20 inventory §7 · Review during combat audit."
         }
       ]
     },

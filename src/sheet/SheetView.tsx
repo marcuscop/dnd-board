@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { AbilityRollType, RollResolutionMode, SheetSectionType, TokenKind } from "../types";
 import type {
+  AbilityCheckRequest,
   AbilityType,
   CharacterBuilderDraft,
   CharacterSheet,
@@ -167,7 +168,7 @@ export type SheetViewProps = {
   onExpand: (sheetId: string | null) => void;
   onEncounterChange: (encounter: EncounterState | null) => void;
   onClearSheetRolls: (sheet: CharacterSheet) => void;
-  onRollAbilityCheck: (sheet: CharacterSheet, ability: string, difficultyClass?: number, skill?: string) => void;
+  onRollAbilityCheck: (sheet: CharacterSheet, check: AbilityCheckRequest) => void;
   onRollAttack: (sheet: CharacterSheet, attackId: string, weaponOption?: string) => void;
   onRollDamage: (sheet: CharacterSheet, attackId: string, weaponOption?: string) => void;
   onRollResourceAction: (sheet: CharacterSheet, abilityId: string, actionId: string) => void;
@@ -1199,7 +1200,7 @@ function FullSheet({
   onDragRollEnd: () => void;
   onDragRollStart: (rollId: string, preserveRoll: boolean) => void;
   onClose: () => void;
-  onRollAbilityCheck: (sheet: CharacterSheet, ability: string, difficultyClass?: number, skill?: string) => void;
+  onRollAbilityCheck: (sheet: CharacterSheet, check: AbilityCheckRequest) => void;
   onRollAttack: (sheet: CharacterSheet, attackId: string, weaponOption?: string) => void;
   onRollDamage: (sheet: CharacterSheet, attackId: string, weaponOption?: string) => void;
   onRollResourceAction: (sheet: CharacterSheet, resourceId: string, actionId: string) => void;
@@ -1226,12 +1227,16 @@ function FullSheet({
   const metadata = [sheet.race, sheet.background, sheet.alignment].filter(Boolean).join(" · ");
   const [selectedWeaponOptions, setSelectedWeaponOptions] = useState<Record<string, string>>({});
   const [checkSkill, setCheckSkill] = useState("");
+  const [checkTool, setCheckTool] = useState("");
+  const selectedTool = sheet.checkTools.find((tool) => tool.id === checkTool);
   const [testDc, setTestDc] = useState<number | "">("");
   const invalidDc = testDc !== "" && (!Number.isInteger(testDc) || testDc < 1 || testDc > 99);
   const deathSaveDue = sheet.hp.current === 0 && !sheet.deathSaves?.stable && !sheet.conditions.includes("dead") &&
     (!encounter || (encounter.currentParticipantId === sheet.id && encounter.turnId !== sheet.deathSaves?.lastTurn));
   const encounterParticipant = encounter?.participantStates.find((participant) => participant.participantId === sheet.id);
   const actionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "action");
+  const canUtilize = canRoll && (!encounter ||
+    (encounter.currentParticipantId === sheet.id && (actionBudget?.current ?? 0) > 0));
   const bonusActionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "bonusAction");
   const reactionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "reaction");
 
@@ -1282,6 +1287,46 @@ function FullSheet({
           </select>
         </label>
         <label className="proactive-dc-input">
+          Tool for checks
+          <select value={checkTool} onChange={(event) => setCheckTool(event.target.value)}>
+            <option value="">No tool</option>
+            {sheet.checkTools.map((tool) => (
+              <option key={tool.id} value={tool.id}>
+                {tool.name} · {tool.trained ? "Trained" : "Untrained"}
+              </option>
+            ))}
+          </select>
+        </label>
+        {selectedTool && (
+          <div className="tool-tasks">
+            <small>Confirm with the DM that the tool is available, applies to the task and meets any special requirements.</small>
+            {selectedTool.tasks.length > 0 && (
+              <>
+                <strong>Utilize · 1 Action</strong>
+                <div className="tool-task-buttons">
+                  {selectedTool.tasks.map((task, index) => (
+                    <button
+                      key={index}
+                      type="button"
+                      disabled={!canUtilize}
+                      onClick={() => onRollAbilityCheck(sheet, {
+                        ability: selectedTool.ability,
+                        difficultyClass: task.dc,
+                        skill: checkSkill || undefined,
+                        tool: selectedTool.id,
+                        task: index,
+                      })}
+                    >
+                      {task.description} · {cleanName(selectedTool.ability)} DC {task.dc}
+                    </button>
+                  ))}
+                </div>
+                <small>The DM resolves the effects of each task.</small>
+              </>
+            )}
+          </div>
+        )}
+        <label className="proactive-dc-input">
           Check or save DC
           <input
             type="number"
@@ -1292,7 +1337,7 @@ function FullSheet({
           />
         </label>
         {invalidDc && <small role="alert">Enter a whole DC from 1 to 99 or leave it blank.</small>}
-        <small>Roll the ability the DM calls for. The suggested ability is in parentheses.</small>
+        <small>For an improvised check, use Roll Check under the ability the DM calls for. The suggested ability is in parentheses.</small>
       </section>
 
       <div className="ability-grid">
@@ -1302,7 +1347,12 @@ function FullSheet({
             <strong>{score}</strong>
             <small>{formatSigned(Math.floor((score - 10) / 2))}</small>
             <div className="ability-roll-actions">
-              <button disabled={!canRoll || invalidDc} onClick={() => onRollAbilityCheck(sheet, ability, testDc || undefined, checkSkill || undefined)}>
+              <button disabled={!canRoll || invalidDc} onClick={() => onRollAbilityCheck(sheet, {
+                ability,
+                difficultyClass: testDc || undefined,
+                skill: checkSkill || undefined,
+                tool: selectedTool?.id,
+              })}>
                 Roll Check
               </button>
             </div>

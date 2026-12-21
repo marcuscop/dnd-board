@@ -1411,11 +1411,32 @@ canvas.is-dragging,
   white-space: nowrap;
 }
 
+.tool-tasks {
+  display: grid;
+  gap: 6px;
+}
+
+.tool-task-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tool-task-buttons button {
+  white-space: normal;
+}
+
 .proactive-dc-input {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   width: max-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.proactive-dc-input select {
+  max-width: 100%;
 }
 
 .proactive-dc-input input {

@@ -14,6 +14,7 @@ from dnd_board.application.resource_service import payable_resource_costs, spend
 from dnd_board.application.resolution_interactions import resolution_prompt_for_d20_test
 from dnd_board.application.encounter_service import authorize_action, commit_action_authorization
 from dnd_board.application.room_state import Player, Room
+from dnd_board.rules.shared.tool_types import SELECTABLE_TOOL_TYPES, ToolType
 from dnd_board.character_sheet import (
     ActivationTiming,
     AbilityRollType,
@@ -814,21 +815,48 @@ async def create_ability_score_action(
     *,
     saving_throw: bool = False,
     skill_key: str | None = None,
+    tool_key: str | None = None,
+    task_index: int | None = None,
+    turn_id: str | None = None,
     difficulty_class: int | None = None,
 ) -> dict[str, Any]:
     ability = enum_value(AbilityType, ability_key)
     if ability is None:
         raise ActionServiceError(404, "Ability not found")
+    tool = enum_value(ToolType, tool_key)
+    if tool_key is not None and (tool not in SELECTABLE_TOOL_TYPES or saving_throw):
+        raise ActionServiceError(400, "Choose a specific tool for an ability check")
     skill = enum_value(SkillType, skill_key)
     if skill_key is not None and (skill is None or saving_throw):
         raise ActionServiceError(400, "Choose a valid skill for an ability check")
     if difficulty_class is not None and not 1 <= difficulty_class <= 99:
         raise ActionServiceError(400, "Difficulty Class must be between 1 and 99")
+    task = None
+    if task_index is not None:
+        from dnd_board.rules.tools import tool_definition, utilize_actions
+
+        tasks = utilize_actions(tool) if tool else ()
+        if tool is None or not 0 <= task_index < len(tasks):
+            raise ActionServiceError(400, "Select a listed task for this tool")
+        task = tasks[task_index]
+        if ability != tool_definition(tool).ability or difficulty_class not in (None, task.dc):
+            raise ActionServiceError(400, "Use the listed ability and DC for this task")
+        difficulty_class = task.dc
+        await assert_activation_allowed(
+            room, sheet, player, TimeEconomy.ACTION, tool.value, task.description, operations,
+            category=ActionCategory.ITEM, turn_id=turn_id,
+        )
     payload = (
         build_saving_throw_roll_payload(sheet, player.player_key, ability)
         if saving_throw
-        else build_ability_check_roll_payload(sheet, player.player_key, ability, skill)
+        else build_ability_check_roll_payload(sheet, player.player_key, ability, skill, tool)
     )
+    if task is not None:
+        payload.label = f"{task.description} · {payload.label}"
+        await consume_action_resources(
+            room, sheet, player, (), payload, operations,
+            activation=TimeEconomy.ACTION, category=ActionCategory.ITEM, turn_id=turn_id,
+        )
     payload.testDifficultyClass = difficulty_class
     await attach_prepared_proactive_resource(room, sheet, payload, operations)
     if payload.testSucceeded is False and not payload.automaticSaveFailure:

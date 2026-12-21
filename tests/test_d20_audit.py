@@ -18,6 +18,7 @@ def roll(monkeypatch):
         abilityScores=AbilityScores(16, 14, 15, 10, 12, 8),
         sheet=PartyMemberSheet(
             classes=[CharacterClassLevel(ClassType.FIGHTER, 5)],
+            proficiencies=["Dice set", "Thieves’ Tools", "Smith's Tools"],
             baseSkills={"intimidation": ProficiencyLevel.EXPERTISE, "athletics": ProficiencyLevel.PROFICIENT},
         ),
     )])
@@ -122,6 +123,7 @@ def test_all_abilities(roll):
         assert roll(ability)["modifier"] == modifier
         assert roll(ability, save=True)["modifier"] == modifier + (3 if trained else 0)
 
+
 def test_passive_perception(roll):
     roll()
     room = server.get_or_create_room("audit-d20")
@@ -132,6 +134,7 @@ def test_passive_perception(roll):
         _, _, sheet = server.roll_context("audit-d20", "player-1", "player-1")
         assert sheet.passiveChecks["perception"] == expected
         assert next(skill.passive for skill in sheet.skills if skill.name == "perception") == expected
+
 
 @pytest.mark.parametrize(("attacker_condition", "target_condition", "kept"), [
     (ConditionType.INVISIBLE, ConditionType.BLINDED, 20),
@@ -154,3 +157,116 @@ def test_attack_dice_survive_same_direction_target_effect(roll, monkeypatch, att
     result = attack_roll_with_target_condition_modifiers(attack, target, sheet)
     assert attack.dice == result.dice == [2, 20]
     assert result.total == kept + attack.modifier
+
+
+def test_tool_training_and_variants(roll):
+    result = roll("dexterity", tool="thievesTools")
+    assert result["checkTool"] == "thievesTools"
+    assert result["modifier"] == 5 and result["dice"] == [10]
+    assert roll(tool="diceSet")["modifier"] == 6
+    assert roll(tool="dragonchessSet")["modifier"] == 3
+    assert roll(tool="smithsTools")["modifier"] == 6
+    assert roll(tool="masonsTools")["modifier"] == 3
+    assert roll(skill="acrobatics", tool="diceSet")["dice"] == [10]
+    assert roll(skill="athletics", tool="flute")["modifier"] == 6
+    server.rooms.clear()
+    room = server.get_or_create_room("audit-d20")
+    assert "Athletics + Flute" in room.events[-1].summary
+    assert roll(tool="diceSet")["modifier"] == 6
+
+
+def test_tool_advantage_uses_one_bonus_and_cancels(roll, monkeypatch):
+    room = server.get_or_create_room("audit-d20")
+    for skill, modifier in [("athletics", 6), ("intimidation", 9)]:
+        check = roll(tool="diceSet", skill=skill)
+        assert check["toolAdvantage"] and check["dice"] == [10, 10]
+        assert check["modifier"] == modifier and check["die"] == "2d20kh1"
+    good = ConditionType.ENHANCE_ABILITY_STRENGTH
+    bad = ConditionType.POISONED
+    for conditions, count in [([good], 2), ([bad], 1), ([good, bad], 1)]:
+        room.condition_overrides["player-1"] = conditions
+        assert len(roll(tool="diceSet", skill="athletics")["dice"]) == count
+    room.condition_overrides.clear()
+    dice = iter([3, 17])
+    monkeypatch.setattr("random.randint", lambda a, b: next(dice))
+    client = TestClient(server.app)
+    response = client.post("/api/rooms/audit-d20/sheet/player-1/rolls/ability-check",
+                           params=dict(playerKey="player-1", ability="strength", tool="diceSet", skill="athletics"))
+    assert response.json()["roll"]["total"] == 23
+
+
+def test_reject_bad_tool_inputs_before_rolling(roll):
+    for tool in ("bogus", "gamingSet", "artisansTools", "musicalInstrument", ["diceSet", "flute"]):
+        roll(tool=tool, status=400)
+    roll(save=True, tool="diceSet", status=400)
+    room = server.get_or_create_room("audit-d20")
+    assert not room.roll_history and not room.events
+
+
+def test_utilize_inherits_variant_tasks_and_enforces_catalog(roll):
+    for params in [
+        dict(task=0), dict(tool="diceSet", task=-1), dict(tool="diceSet", task=2),
+        dict(tool="diceSet", task=[0, 1]), dict(tool="diceSet", task=0, difficultyClass=1),
+    ]:
+        roll("wisdom", status=400, **params)
+    roll("strength", tool="diceSet", task=0, status=400)
+    roll("wisdom", save=True, task=1, status=400)
+    assert not server.get_or_create_room("audit-d20").roll_history
+    result = roll("wisdom", tool="diceSet", task=1)
+    assert result["testDifficultyClass"] == 20 and not result["testSucceeded"]
+    assert result["label"].startswith("Win the game")
+    assert roll("dexterity", tool="thievesTools", task=0)["testDifficultyClass"] == 15
+    server.rooms.clear()
+    assert "Pick a lock" in server.get_or_create_room("audit-d20").events[-1].summary
+
+
+def test_utilize_spends_one_action_and_rejects_stale_or_spent_turn(roll):
+    client = TestClient(server.app)
+    encounter = client.post("/api/rooms/audit-d20/encounter?playerKey=dm",
+                            json=[{"participantId": "player-1", "initiative": 16}])
+    turn = encounter.json()["encounter"]["turnId"]
+    params = dict(tool="diceSet", task=0)
+    roll("wisdom", status=409, turnId="stale", **params)
+    roll("wisdom", status=409, **params)
+    result = roll("wisdom", turnId=turn, **params)
+    assert result["resourcesSpent"][0]["current"] == 0
+    server.rooms.clear()
+    roll("wisdom", status=409, tool="diceSet", task=1, turnId=turn)
+
+
+def test_all_reviewed_tool_tasks(roll):
+    # SRD 5.2.1 pp. 93–94. Freeze the reviewed targets independently of
+    # the catalog so editing the catalog cannot change expected results.
+    groups = [
+        ("intelligence", [15, 15], "alchemistsSupplies"),
+        ("intelligence", [15, 10], "brewersSupplies"),
+        ("intelligence", [15], "glassblowersTools jewelersTools pottersTools"),
+        ("intelligence", [10], "herbalismKit poisonersKit"),
+        ("dexterity", [15], "calligraphersSupplies"),
+        ("dexterity", [10], "cobblersTools leatherworkersTools woodcarversTools"),
+        ("dexterity", [20], "tinkersTools"),
+        ("dexterity", [10, 10], "weaversTools"),
+        ("dexterity", [15, 20], "forgeryKit"),
+        ("dexterity", [15, 15], "thievesTools"),
+        ("strength", [20], "carpentersTools smithsTools"),
+        ("strength", [10], "masonsTools"),
+        ("wisdom", [15], "cartographersTools"),
+        ("wisdom", [10], "paintersSupplies"),
+        ("wisdom", [10, 15], "cooksUtensils navigatorsTools"),
+        ("wisdom", [10, 20], "diceSet dragonchessSet playingCardSet threeDragonAnteSet"),
+        ("charisma", [10], "disguiseKit"),
+        ("charisma", [10, 15], "bagpipes drum dulcimer flute lute lyre horn panFlute shawm viol"),
+    ]
+    response = TestClient(server.app).get("/api/rooms/audit-d20/sheet/player-1?playerKey=player-1")
+    options = response.json()["sheet"]["checkTools"]
+    expected = {key: (ability, dcs) for ability, dcs, keys in groups for key in keys.split()}
+    assert len(options) == len(expected) == 37
+    assert sum(len(t["tasks"]) for t in options) == 58
+    for tool in options:
+        ability, dcs = expected[tool["id"]]
+        assert tool["ability"] == ability
+        assert [task["dc"] for task in tool["tasks"]] == dcs
+        for index, dc in enumerate(dcs):
+            result = roll(ability, tool=tool["id"], task=index)
+            assert result["testDifficultyClass"] == dc
+            assert result["label"].startswith(tool["tasks"][index]["description"])
