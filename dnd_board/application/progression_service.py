@@ -10,6 +10,7 @@ from dnd_board.application.character_state_service import (
     clear_active_concentration,
 )
 from dnd_board.application.room_state import Room
+from dnd_board.rules.shared.resources import ResourceId
 from dnd_board.character_sheet import (
     AbilityScores,
     AbilityType,
@@ -131,20 +132,30 @@ def apply_progression_selection(
     choice_id: ProgressionChoiceId,
     values: list[str],
     operations: ProgressionOperations,
+    chosen_die: int | None = None,
 ) -> PartyMemberConfig:
-    updater = progression_choice_updater(choice_id, values)
+    updater = progression_choice_updater(choice_id, values, chosen_die)
     updated_member = operations.update_member(room.id, sheet_id, updater)
     if updated_member is None:
         raise ProgressionServiceError(status_code=404, detail="Sheet not found")
-    room.resource_uses.pop(updated_member.id, None)
+    reset_progression_resources(room, updated_member.id)
     return updated_member
+
+
+def reset_progression_resources(room: Room, member_id: str) -> None:
+    # Training never grants or refills an independently awarded Inspiration.
+    previous = room.resource_uses.pop(member_id, {})
+    key = enum_key(ResourceId.HEROIC_INSPIRATION)
+    if key in previous:
+        room.resource_uses[member_id] = {key: previous[key]}
 
 
 def progression_choice_updater(
     choice_id: ProgressionChoiceId,
     values: list[str],
+    chosen_die: int | None = None,
 ) -> MemberUpdate:
-    return lambda member: apply_member_progression_rule(member, choice_id, values)
+    return lambda member: apply_member_progression_rule(member, choice_id, values, chosen_die)
 
 
 def clear_progression_runtime_state(
@@ -152,7 +163,7 @@ def clear_progression_runtime_state(
     member_id: str,
     operations: ProgressionOperations,
 ) -> None:
-    room.resource_uses.pop(member_id, None)
+    reset_progression_resources(room, member_id)
     room.hit_points.pop(member_id, None)
     room.temporary_hit_points.pop(member_id, None)
     room.max_hit_point_increases.pop(member_id, None)
@@ -197,6 +208,7 @@ def apply_member_progression_rule(
     member: PartyMemberConfig,
     choice_id: ProgressionChoiceId,
     values: list[str],
+    chosen_die: int | None = None,
 ) -> None:
     classes = member_sheet_classes(member)
     if member.sheet is None:
@@ -223,7 +235,7 @@ def apply_member_progression_rule(
             else None
         )
         hit_die_result = (
-            random.randint(1, choice.hitDie)
+            (chosen_die if chosen_die is not None else random.randint(1, choice.hitDie))
             if isinstance(choice, HitPointChoiceDefinition)
             and hit_point_option == HitPointChoiceOption.ROLL
             else None

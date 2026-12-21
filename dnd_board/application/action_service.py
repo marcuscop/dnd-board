@@ -8,6 +8,7 @@ from time import time_ns
 from typing import Any, TYPE_CHECKING
 
 from dnd_board.application.history import log_outcome
+from dnd_board.application.inspiration import offer_inspiration
 from dnd_board.rules.dying import death_save, DeathSaves
 from dnd_board.rules.shared.condition_effects import normalize_conditions
 from dnd_board.application.resource_service import payable_resource_costs, spend_sheet_resources
@@ -858,20 +859,7 @@ async def create_ability_score_action(
             activation=TimeEconomy.ACTION, category=ActionCategory.ITEM, turn_id=turn_id,
         )
     payload.testDifficultyClass = difficulty_class
-    await attach_prepared_proactive_resource(room, sheet, payload, operations)
-    if payload.testSucceeded is False and not payload.automaticSaveFailure:
-        from dnd_board.application.proactive_roll_service import reroll_failed_test
-
-        rerolled = reroll_failed_test(room, payload, sheet, operations.all_sheets, operations.save)
-        if rerolled is not None:
-            payload = rerolled.roll
-    prompt = resolution_prompt_for_d20_test(payload, sheet)
-    if prompt is not None:
-        room.pending_resolution_prompts[prompt.id] = prompt
-        prompt_data = resolution_interceptor_prompt_to_dict(prompt)
-        await operations.broadcast(room, {"type": "resolution_prompt_created", "prompt": prompt_data})
-        return {"roomId": room.id, "prompt": prompt_data}
-    return await store_roll(room, payload, operations)
+    return await finish_test(room, sheet, payload, operations)
 
 
 async def create_death_saving_throw_action(
@@ -894,13 +882,17 @@ async def create_death_saving_throw_action(
         raise ActionServiceError(409, "Resolve the pending decision first")
     payload = build_death_saving_throw_roll_payload(sheet, player.player_key)
     payload.testDifficultyClass = 10
-    await attach_prepared_proactive_resource(room, sheet, payload, operations)
-    if payload.total < 10:
-        from dnd_board.application.proactive_roll_service import reroll_failed_test
+    return await finish_test(room, sheet, payload, operations)
 
-        rerolled = reroll_failed_test(room, payload, sheet, operations.all_sheets, operations.save)
-        if rerolled is not None:
-            payload = rerolled.roll
+
+async def finish_test(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations):
+    async def resume(chosen: RollPayload):
+        return await finalize_test(room, sheet, chosen, operations)
+
+    return await offer_inspiration(room, sheet, payload, resume) or await resume(payload)
+
+
+async def finalize_test(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations):
     prompt = resolution_prompt_for_d20_test(payload, sheet)
     if prompt is not None:
         room.pending_resolution_prompts[prompt.id] = prompt
@@ -1024,6 +1016,18 @@ async def create_ad_hoc_dice_action(
         total=sum(rolls),
         createdAt=created_at,
     )
+    sheet = next((s for s in operations.all_sheets(room) if s.id == player.player_key), None)
+    if sheet is not None:
+        async def resume(chosen: RollPayload):
+            return await log_dice(room, chosen, operations)
+
+        pending = await offer_inspiration(room, sheet, payload, resume)
+        if pending:
+            return pending
+    return await log_dice(room, payload, operations)
+
+
+async def log_dice(room: Room, payload: RollPayload, operations: ActionOperations):
     log_entry = append_roll_log_entry(room, _created_log_entry(payload), operations.history_limit)
     operations.save(room)
     await operations.broadcast(
@@ -1047,7 +1051,13 @@ async def store_outgoing_roll(
     payload: RollPayload,
     operations: ActionOperations,
 ) -> dict[str, Any]:
-    await attach_prepared_proactive_resource(room, sheet, payload, operations)
+    async def resume(chosen: RollPayload):
+        return await finalize_outgoing_roll(room, sheet, chosen, operations)
+
+    return await offer_inspiration(room, sheet, payload, resume) or await resume(payload)
+
+
+async def finalize_outgoing_roll(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations):
     response = await store_roll(room, payload, operations)
     state_changed = clear_conditions_after_outgoing_roll(room, sheet, payload, operations)
     if payload.resourcesSpent or state_changed:

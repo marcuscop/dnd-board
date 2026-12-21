@@ -41,16 +41,30 @@ def validate_hit_die_spends(sheet: CharacterSheet, spends: list[HitDieSpend]) ->
             raise ValueError(f"{sheet.name} has only {resource.currentUses} {resource.name} remaining")
 
 
-def roll_hit_dice_for_rest(sheet: CharacterSheet, spends: list[HitDieSpend]) -> tuple[int, list[HitDieRestResult]]:
+_HIT_DICE = {resource: DiceType(size) for size, resource in HIT_DIE_RESOURCES.items()}
+
+
+def draw_hit_dice(spend: HitDieSpend) -> tuple[DiceType, tuple[int, ...]]:
+    die = _HIT_DICE[spend.resource]
+    return die, tuple(random.randint(1, die.value) for _ in range(spend.count))
+
+
+def roll_hit_dice_for_rest(
+    sheet: CharacterSheet,
+    spends: list[HitDieSpend],
+    *,
+    rolled: dict[ResourceId, tuple[int, ...]] | None = None,
+) -> tuple[int, list[HitDieRestResult]]:
     validate_hit_die_spends(sheet, spends)
     resources = {resource.resource: resource for resource in sheet.resources}
-    die_sizes = {resource: size for size, resource in HIT_DIE_RESOURCES.items()}
     constitution_modifier = ability_modifier(sheet.abilityScores.constitution)
     current_hp = sheet.hp.current
     results: list[HitDieRestResult] = []
     for spend in spends:
-        die = DiceType(die_sizes[spend.resource])
-        rolls = tuple(random.randint(1, die.value) for _ in range(spend.count))
+        die = _HIT_DICE[spend.resource]
+        rolls = rolled[spend.resource] if rolled is not None else draw_hit_dice(spend)[1]
+        if len(rolls) != spend.count or any(not 1 <= value <= die.value for value in rolls):
+            raise ValueError("Hit Dice results do not match the selected dice")
         healing = sum(max(1, roll + constitution_modifier) for roll in rolls)
         next_hp = min(sheet.hp.max, current_hp + healing)
         results.append(HitDieRestResult(

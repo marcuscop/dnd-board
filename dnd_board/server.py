@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import asyncio
 from copy import copy, deepcopy
 from dataclasses import asdict, fields
 from io import BytesIO
@@ -8,7 +9,8 @@ from pathlib import Path
 from time import time_ns
 from typing import Any
 
-from fastapi import Body, FastAPI, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
+from starlette.requests import HTTPConnection
+from fastapi import Depends, Body, FastAPI, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
@@ -178,6 +180,7 @@ from dnd_board.rules.shared.effects import (
     EffectNodeId,
     OngoingEffectId,
 )
+from dnd_board.application.inspiration import available, finish_inspiration, offer_inspiration, single_die
 from dnd_board.rules.shared.resources import (
     RESOURCE_DEFINITIONS,
     ResourceId,
@@ -214,7 +217,26 @@ register_heif_opener()
 Image.MAX_IMAGE_PIXELS = MAX_AVATAR_PIXELS
 
 
-app = FastAPI()
+async def guard_pending_roll(connection: HTTPConnection):
+    """Serialize gameplay writes while an unresolved roll owns the next decision."""
+    room_id = connection.path_params.get("room_id")
+    if not room_id or connection.scope.get("method") in (None, "GET", "HEAD", "OPTIONS"):
+        yield
+        return
+    room_id = sanitize_room_id(room_id)
+    async with write_locks.setdefault(room_id, asyncio.Lock()):
+        room = rooms.get(room_id)
+        if room and room.pending_inspiration and connection.scope["endpoint"] != respond_to_inspiration:
+            raise HTTPException(409, "Finish the Heroic Inspiration decision first")
+        previous = room.pending_inspiration if room else None
+        yield
+        room = rooms.get(room_id)
+        if room and previous is not room.pending_inspiration:
+            await broadcast_sheet_state(room)
+
+
+write_locks: dict[str, asyncio.Lock] = {}
+app = FastAPI(dependencies=[Depends(guard_pending_roll)])
 rooms: dict[str, Room] = {}
 next_connection_id = 1
 
@@ -396,7 +418,32 @@ async def roll_encounter_initiative(
         results = roll_initiatives(participantIds, visible_sheets(room, player))
     except EncounterServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
-    return {"roomId": room.id, "initiatives": results}
+    by_id = {sheet.id: sheet for sheet in visible_sheets(room, player)}
+    remaining = iter(results)
+
+    async def advance(delayed=False):
+        for entry in remaining:
+            sheet = by_id[entry["participantId"]]
+            if not available(room, sheet):
+                continue
+            roll = single_die(sheet, "Initiative", 20, entry["die"], entry["modifier"])
+
+            async def resume(chosen):
+                entry.update(die=chosen.dice[0], total=chosen.total)
+                if chosen.dieReplacements:
+                    record_event(room, player, sheet.id, "inspiration",
+                                 f"{sheet.name} · Initiative {roll.dice[0]} → {chosen.dice[0]}")
+                    save_room_to_disk(room)
+                return await advance(True)
+
+            return await offer_inspiration(room, sheet, roll, resume)
+        if delayed:
+            for viewer in list(room.players.values()):
+                if is_dm(viewer):
+                    await send(viewer, {"type": "initiative_result", "initiatives": results})
+        return {"roomId": room.id, "initiatives": results}
+
+    return await advance()
 
 
 @app.post("/api/rooms/{room_id}/encounter")
@@ -719,6 +766,8 @@ async def update_sheet_resource(room_id: str, sheet_id: str, resource_id: str, p
     if resource is None:
         raise HTTPException(status_code=404, detail="Resource not found")
 
+    if resource.resource == ResourceId.HEROIC_INSPIRATION and not is_dm(player):
+        raise HTTPException(403, "Only the DM can adjust Heroic Inspiration")
     adjusted = adjust_resource(
         ResourceState(resource.resource, resource.currentUses, resource.maxUses),
         currentUses,
@@ -815,26 +864,47 @@ async def update_sheet_progression_choice(room_id: str, sheet_id: str, choice_id
     choice = parse_progression_choice_id(choice_id)
     if choice is None:
         raise HTTPException(status_code=400, detail="Invalid progression choice")
-    try:
-        updated_member = apply_progression_selection(
-            room,
-            sanitize_identifier(sheet_id),
-            choice,
-            [str(value) for value in values],
-            progression_operations(),
-        )
-    except ProgressionServiceError as error:
-        raise HTTPException(status_code=error.status_code, detail=error.detail) from error
+    async def commit(roll=None):
+        try:
+            updated_member = apply_progression_selection(
+                room,
+                sanitize_identifier(sheet_id),
+                choice,
+                [str(value) for value in values],
+                progression_operations(),
+                chosen_die=roll.dice[0] if roll else None,
+            )
+        except ProgressionServiceError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.detail) from error
 
-    pending = next((c for c in sheet.pendingChoices if c.id == enum_key(choice)), None)
-    label = pending.label if pending else enum_label(choice)
-    options = {option.value: option.label for option in pending.options} if pending else {}
-    selected = [options.get(str(value).removeprefix("feat:")) for value in values]
-    detail = " · " + ", ".join(selected) if selected and all(selected) else ""
-    record_event(room, player, updated_member.id, "progression", f"{updated_member.name} · {label}{detail}")
-    save_room_to_disk(room)
-    updated_sheet = get_visible_sheet(room, player, updated_member.id)
-    return {"roomId": room.id, "sheet": project_sheet(updated_sheet) if updated_sheet else None}
+        pending = next((c for c in sheet.pendingChoices if c.id == enum_key(choice)), None)
+        label = pending.label if pending else enum_label(choice)
+        options = {option.value: option.label for option in pending.options} if pending else {}
+        selected = [options.get(str(value).removeprefix("feat:")) for value in values]
+        detail = " · " + ", ".join(selected) if selected and all(selected) else ""
+        if roll:
+            detail += f" · {roll.die} rolled {roll.dice[0]}"
+            if roll.dieReplacements:
+                detail += f" (Heroic Inspiration replaced {roll.dieReplacements[0].original})"
+        record_event(room, player, updated_member.id, "progression", f"{updated_member.name} · {label}{detail}")
+        save_room_to_disk(room)
+        updated_sheet = get_visible_sheet(room, player, updated_member.id)
+        return {"roomId": room.id, "sheet": project_sheet(updated_sheet) if updated_sheet else None}
+
+    from dnd_board.rules.progression import HitPointChoiceOption, ProgressionChoiceId, progression_rule
+    if (choice == ProgressionChoiceId.HIT_POINT_INCREASE and len(values) == 1
+            and enum_value(HitPointChoiceOption, values[0]) == HitPointChoiceOption.ROLL
+            and available(room, sheet)):
+        import random
+
+        member = next((m for m in room.party.members if m.id == sheet.id), None) if room.party else None
+        if member and member.sheet:
+            rule = progression_rule(choice, sheet.classes, {}, member.sheet.progressionGrants)
+            if rule is not None:
+                sides = rule.choices[0].hitDie
+                roll = single_die(sheet, "Level-up Hit Points", sides, random.randint(1, sides))
+                return await offer_inspiration(room, sheet, roll, commit)
+    return await commit()
 
 
 class RestHitDieRequest(BaseModel):
@@ -916,12 +986,16 @@ async def respond_to_rest_grant_prompt(
     if rest_ready_to_commit(pending):
         pending.committing = True
         initiator = Player(id="http-sheet-rest", name="DM", player_key=pending.initiatorPlayerKey, websocket=None, room_id=room.id)
-        return await complete_room_rest(room, initiator, pending)
+        await complete_room_rest(room, initiator, pending)
+        return sheet_state_message(room, player)
     await broadcast_rest_prompts(room)
     return sheet_state_message(room, player)
 
 
-async def complete_room_rest(room: Room, player: Player, pending_rest: PendingRest) -> dict[str, Any]:
+async def complete_room_rest(
+    room: Room, player: Player, pending_rest: PendingRest,
+    rolls: dict[str, dict[ResourceId, RollPayload]] | None = None,
+) -> dict[str, Any]:
     rest_type = pending_rest.restType
     sheets = [sheet for sheet in visible_sheets(room, player) if sheet.kind == TokenKind.CHARACTER]
     try:
@@ -931,6 +1005,14 @@ async def complete_room_rest(room: Room, player: Player, pending_rest: PendingRe
         room.pending_rest = None
         await broadcast_rest_prompts(room)
         raise HTTPException(status_code=409, detail=f"Rest state changed; start the rest again: {error}") from error
+
+    if rest_type == RestType.SHORT_REST and pending_rest.hitDiceBySheet and rolls is None:
+        from dnd_board.application.inspiration_rest import stage_hit_dice
+
+        result = await stage_hit_dice(
+            room, sheets, pending_rest, lambda selected: complete_room_rest(room, player, pending_rest, selected),
+        )
+        return result if result is not None else sheet_state_message(room, player)
 
     for sheet in sheets:
         if sheet.hp.current < 1:
@@ -953,15 +1035,21 @@ async def complete_room_rest(room: Room, player: Player, pending_rest: PendingRe
                 DiceType.D20, [], action_operations(),
             )
             continue
-        next_hp, die_results = roll_hit_dice_for_rest(sheet, pending_rest.hitDiceBySheet.get(sheet.id, []))
+        selected = (rolls or {}).get(sheet.id, {})
+        next_hp, die_results = roll_hit_dice_for_rest(
+            sheet, pending_rest.hitDiceBySheet.get(sheet.id, []),
+            rolled={key: tuple(roll.dice) for key, roll in selected.items()},
+        )
         if die_results:
             room.hit_points[sheet.tokenId] = next_hp
         for result in die_results:
             resource = next(resource for resource in sheet.resources if resource.resource == result.resource)
             room.resource_uses.setdefault(sheet.tokenId, {})[resource.id] = result.remaining
+            replacements = selected[result.resource].dieReplacements or []
+            note = "".join(f" (Heroic Inspiration: {r.original} → {r.replacement})" for r in replacements)
             await log_action_note(
                 room, sheet, player, enum_label(rest_type),
-                f"{resource.name}: {result.healing} healing, {result.hitPointsRestored} HP restored; {result.remaining} remaining",
+                f"{resource.name}: {result.healing} healing, {result.hitPointsRestored} HP restored; {result.remaining} remaining{note}",
                 result.die, list(result.rolls), action_operations(),
             )
     for prompt, summary in apply_rest_grants(room, pending_rest, sheets):
@@ -1353,6 +1441,35 @@ async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
 
 
+@app.post("/api/rooms/{room_id}/inspiration/{decision_id}")
+async def respond_to_inspiration(
+    room_id: str, decision_id: str, playerKey: str, dieIndex: list[int] | None = Query(None),
+) -> dict[str, Any]:
+    room = get_or_create_room(sanitize_room_id(room_id))
+    pending = room.pending_inspiration
+    if pending is None or pending.id != decision_id:
+        raise HTTPException(404, "Inspiration choice expired")
+    key = normalize_player_key(playerKey, room.id)
+    if key not in ("dm", pending.sheet.owner):
+        raise HTTPException(403, "Cannot choose another player's die")
+    if dieIndex and (len(dieIndex) != 1 or not 0 <= dieIndex[0] < len(pending.public()["dice"])):
+        raise HTTPException(400, "Choose one rolled die or keep the roll")
+    sheet = next((s for s in all_room_sheets(room) if s.id == pending.sheet.id), None)
+    if sheet is None or (dieIndex and not available(room, sheet)):
+        raise HTTPException(409, "Heroic Inspiration is unavailable")
+    try:
+        result = await finish_inspiration(room, pending, sheet, dieIndex[0] if dieIndex else None)
+        if (room.encounter and room.encounter.status == EncounterStatus.TRANSITIONING
+                and not room.pending_inspiration and not room.pending_resolution_prompts):
+            await resume_turn_transition(room, all_room_sheets(room), encounter_operations())
+        if key != "dm" and ("initiatives" in result or result.get("type") == "sheet_state"
+                            or "inspiration" in result or "prompt" in result):
+            return sheet_state_message(room, Player("choice", key, key, None, room.id))
+        return result
+    except (ActionServiceError, ResolutionServiceError) as error:
+        raise HTTPException(error.status_code, error.detail) from error
+
+
 @app.post("/api/rooms/{room_id}/resolution-prompts/{prompt_id}/respond")
 async def respond_to_resolution_prompt(room_id: str, prompt_id: str, playerKey: str, use: bool | None = None, choice: str | None = None) -> dict[str, Any]:
     sanitized_room_id = sanitize_room_id(room_id)
@@ -1372,12 +1489,14 @@ async def respond_to_resolution_prompt(room_id: str, prompt_id: str, playerKey: 
 
     try:
         result = await respond_to_prompt(room, prompt, player, target, bool(use), resolution_operations(), choice=choice)
-        if room.encounter is not None and room.encounter.status == EncounterStatus.TRANSITIONING:
+        if not room.pending_inspiration and room.encounter is not None and room.encounter.status == EncounterStatus.TRANSITIONING:
             await resume_turn_transition(
                 room,
                 visible_sheets(room, Player("encounter-dm", "DM", "dm", None, room.id)),
                 encounter_operations(),
             )
+        if "inspiration" in result and not is_dm(player):
+            return sheet_state_message(room, player)
         return result
     except ResolutionServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
@@ -1486,6 +1605,9 @@ async def handle_message(player: Player, message: dict[str, Any]) -> None:
 
     if message_type == "load_asset":
         await load_asset_token(room, player, str(message.get("assetKind", "")), str(message.get("assetId", "")))
+        return
+
+    if room.pending_inspiration and message_type in {"delete_token", "clear_scene"}:
         return
 
     if message_type == "delete_token":
@@ -1748,6 +1870,9 @@ def sheet_state_message(room: Room, player: Player) -> dict[str, Any]:
         "roomId": room.id,
         "playerKey": player.player_key,
         "sheets": [project_sheet(sheet) for sheet in sheets],
+        "pendingInspiration": [
+            room.pending_inspiration.public()
+        ] if room.pending_inspiration and can_control_sheet_roll(player, room.pending_inspiration.sheet) else [],
         "pendingRolls": [roll_payload_to_dict(roll) for roll in visible_pending_rolls(room, player)],
         "pendingResolutionPrompts": [resolution_interceptor_prompt_to_dict(prompt) for prompt in visible_resolution_prompts(room, player)],
         "pendingRestPrompts": [serialize_dataclass(prompt) for prompt in visible_rest_prompts(room.pending_rest, player.player_key, is_dm(player))],
@@ -2247,7 +2372,7 @@ def save_room_to_disk(room: Room) -> None:
 
 
 def checkpoint_ready(room: Room) -> bool:
-    return not (room.pending_effect_executions or room.pending_resolution_prompts or room.pending_rest
+    return not (room.pending_inspiration or room.pending_effect_executions or room.pending_resolution_prompts or room.pending_rest
                 or room.encounter and room.encounter.status == EncounterStatus.TRANSITIONING)
 
 

@@ -1,0 +1,70 @@
+"""Hold a rolled result before it changes the world or triggers another reaction."""
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, replace
+from typing import Any, TYPE_CHECKING
+from uuid import uuid4
+
+from dnd_board.application.resource_service import spend_sheet_resources
+from dnd_board.character_sheet import CharacterSheet, RollPayload
+from dnd_board.rules.shared import inspiration
+from dnd_board.rules.shared.resources import ResourceCost, ResourceId
+
+if TYPE_CHECKING:
+    from dnd_board.application.room_state import Room
+
+
+Resume = Callable[[RollPayload], Awaitable[dict[str, Any]]]
+
+
+@dataclass
+class PendingInspiration:
+    id: str
+    sheet: CharacterSheet
+    roll: RollPayload
+    resume: Resume
+
+    def public(self) -> dict[str, Any]:
+        return dict(id=self.id, sheetId=self.sheet.id, label=self.roll.label,
+                    dice=inspiration.options(self.roll))
+
+
+def available(room: Room, sheet: CharacterSheet) -> bool:
+    tracker = next((t for t in sheet.resources if t.resource == ResourceId.HEROIC_INSPIRATION), None)
+    return tracker is not None and room.resource_uses.get(sheet.tokenId, {}).get(tracker.id, tracker.currentUses) > 0
+
+
+async def offer_inspiration(room: Room, sheet: CharacterSheet, roll: RollPayload, resume: Resume):
+    if not available(room, sheet) or not inspiration.options(roll):
+        return None
+    if room.pending_inspiration is not None:
+        raise RuntimeError("Finish the pending Inspiration decision first")
+    pending = PendingInspiration(uuid4().hex, sheet, roll, resume)
+    room.pending_inspiration = pending
+    return {"roomId": room.id, "inspiration": pending.public()}
+
+
+async def finish_inspiration(room: Room, pending: PendingInspiration, sheet: CharacterSheet, index: int | None):
+    roll = pending.roll
+    if index is not None:
+        roll = inspiration.reroll(roll, index)
+        spent = spend_sheet_resources(room, sheet, (ResourceCost(ResourceId.HEROIC_INSPIRATION),))
+        roll.resourcesSpent = [*(roll.resourcesSpent or []),
+                               *(replace(update, ownerSheetId=sheet.id) for update in spent)]
+    # The continuation can produce another roll for a different character.
+    room.pending_inspiration = None
+    return await pending.resume(roll)
+
+
+def single_die(sheet: CharacterSheet, label: str, sides: int, value: int, modifier: int = 0) -> RollPayload:
+    from time import time_ns
+    from dnd_board.character_sheet import DiceType, RollResolutionMode, RollSource, SheetSectionType
+
+    return RollPayload(
+        id=uuid4().hex, sheetId=sheet.id, tokenId=sheet.tokenId, roller=sheet.owner,
+        source=RollSource(SheetSectionType.ABILITY_SCORES, sheet.id, "roll"),
+        sourceLabel=sheet.name, label=label, iconUrl=None, resolution=RollResolutionMode.NONE,
+        dice=[value], diceType=DiceType(sides), die=f"d{sides}", modifier=modifier, modifierBreakdown=[],
+        total=value + modifier, createdAt=time_ns(),
+    )

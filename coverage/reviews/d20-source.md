@@ -27,3 +27,7 @@ The implementer compared sections 1–6 and 8–13 with d20.json. Added open che
 - Sections 13–15 add Utilize tasks, Help and fixed initiative to Actions and timing. Passive Perception stays in d20.json.
 
 The independent review agent rechecked tool training, single PB, Expertise, cancellation and the abilities and DCs of 58 task entries across 37 tools against pp. 9 and 93–94. The reviewer ran 17 D20 cases and checked the Phase 1 server and history changes. A subsequent regression test exercises the 58 entries through the API. Skill and tool selection on ordinary improvised checks represents a DM ruling. Listed Utilize actions use their catalog ability and DC. Availability, task prerequisites, follow-up effects and monster tool training remain open. The D20 batch awaits further review.
+
+### Heroic Inspiration · 2026-12-20
+
+Independent review checked SRD 5.2.1 pp. 8 and 183 for timing, mandatory replacement and choice of either d20. The implementation now offers a choice after rolling, including successful rolls. Review identified a defensive Lucky ownership error. Follow-up regression tests check that the attacker alone can spend their use, that only newly eligible dice are offered after targeting changes, and that replacement dice retain applicable modifiers and minimums. These fixes still need independent sign-off. Other feature-specific dice, overflow awards and Human recovery remain open.

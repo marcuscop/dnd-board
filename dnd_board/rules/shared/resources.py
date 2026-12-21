@@ -239,13 +239,6 @@ RESOURCE_DEFINITIONS: Mapping[ResourceId, ResourceDefinition] = {
     ResourceId.HEROIC_INSPIRATION: ResourceDefinition(
         ResourceKey(ResourceId.HEROIC_INSPIRATION, ResourceKind.INSPIRATION),
         ResourceId.HEROIC_INSPIRATION.value,
-        proactiveReroll=ProactiveRerollPolicy(
-            (
-                ProactiveRerollTrigger.FAILED_D20_TEST,
-                ProactiveRerollTrigger.MINIMUM_DAMAGE_DIE,
-            ),
-            "House rule: declare before one roll. Replace the first failed test die; otherwise replace the first damage die showing 1. Spend only when a die is replaced.",
-        ),
     ),
     **{
         resource: ResourceDefinition(

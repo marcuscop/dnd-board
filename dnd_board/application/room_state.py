@@ -3,6 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .inspiration import PendingInspiration
 
 from fastapi import WebSocket
 
@@ -221,5 +225,6 @@ class Room(CampaignRuntime):
     scheduled_effects: dict[str, list[ActiveScheduledEffect]]
     pending_effect_executions: dict[int, PendingCharacterResolution]
     pending_rest: PendingRest | None = None
+    pending_inspiration: PendingInspiration | None = None
     prepared_proactive_resources: dict[str, ResourceId] = field(default_factory=dict)
     party: PartyManifest | None = None

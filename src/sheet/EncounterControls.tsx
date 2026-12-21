@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
-import type { CharacterSheet, EncounterParticipant, EncounterState, ResourceId, Token } from "../types";
+import type { CharacterSheet, EncounterParticipant, EncounterState, InitiativeResult, InspirationChoice, ResourceId, Token } from "../types";
 
 type EncounterControlsProps = {
   encounter: EncounterState | null;
   isDm: boolean;
+  inspirationPending: boolean;
   playerKey: string;
   roomId: string;
   sheets: CharacterSheet[];
@@ -12,7 +13,7 @@ type EncounterControlsProps = {
   onEncounterChange: (encounter: EncounterState | null) => void;
 };
 
-export function EncounterControls({ encounter, isDm, playerKey, roomId, sheets, tokens, onEncounterChange }: EncounterControlsProps) {
+export function EncounterControls({ encounter, isDm, inspirationPending, playerKey, roomId, sheets, tokens, onEncounterChange }: EncounterControlsProps) {
   const [setupOpen, setSetupOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +53,21 @@ export function EncounterControls({ encounter, isDm, playerKey, roomId, sheets, 
     });
   };
 
+  const applyInitiatives = useCallback((initiatives: InitiativeResult[]) => {
+    const totals = new Map(initiatives.map((entry) => [entry.participantId, entry.total]));
+    setParticipants((current) => current
+      .map((entry) => ({ ...entry, initiative: totals.get(entry.participantId) ?? entry.initiative }))
+      .sort((left, right) => right.initiative - left.initiative));
+  }, []);
+
+  useEffect(() => {
+    if (!isDm || !setupOpen) return;
+    // A player can resolve the pending die on another device.
+    const onResult = (event: Event) => applyInitiatives((event as CustomEvent<InitiativeResult[]>).detail);
+    window.addEventListener("initiative_result", onResult);
+    return () => window.removeEventListener("initiative_result", onResult);
+  }, [applyInitiatives, isDm, setupOpen]);
+
   const rollInitiative = async () => {
     if (!participants.length) return;
     setBusy(true);
@@ -63,11 +79,8 @@ export function EncounterControls({ encounter, isDm, playerKey, roomId, sheets, 
         body: JSON.stringify(participants.map((entry) => entry.participantId))
       });
       if (!response.ok) throw new Error(await response.text());
-      const result = await response.json() as { initiatives: { participantId: string; total: number }[] };
-      const totals = new Map(result.initiatives.map((entry) => [entry.participantId, entry.total]));
-      setParticipants((current) => current
-        .map((entry) => ({ ...entry, initiative: totals.get(entry.participantId) ?? entry.initiative }))
-        .sort((left, right) => right.initiative - left.initiative));
+      const result = await response.json() as { initiatives: InitiativeResult[] } | { inspiration: InspirationChoice };
+      if ("initiatives" in result) applyInitiatives(result.initiatives);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to roll initiative");
     } finally {
@@ -166,10 +179,10 @@ export function EncounterControls({ encounter, isDm, playerKey, roomId, sheets, 
           {canEndTurn && <button disabled={busy || encounter.status !== "active"} onClick={advance}>End Turn</button>}
         </div>
       )}
-      {isDm && <button disabled={busy} onClick={openSetup}>{encounter ? "Edit Encounter" : "Encounter"}</button>}
+      {isDm && <button disabled={busy || inspirationPending} onClick={openSetup}>{encounter ? "Edit Encounter" : "Encounter"}</button>}
       {isDm && encounter && <button className="danger-button" disabled={busy} onClick={end}>End Encounter</button>}
       {error && !setupOpen && <div className="encounter-error" role="alert">{error}</div>}
-      {setupOpen && isDm && (
+      {setupOpen && isDm && !inspirationPending && (
         <div className="encounter-setup" role="dialog" aria-label="Encounter setup">
           {error && <div className="encounter-error" role="alert">{error}</div>}
           <div className="encounter-setup-heading">

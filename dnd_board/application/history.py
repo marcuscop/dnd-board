@@ -39,6 +39,10 @@ def log_outcome(room: Room, entry: RollLogEntry) -> None:
             summary += " · Success" if roll.testSucceeded else " · Failure"
             if roll.automaticSaveFailure:
                 summary += " (automatic)"
+    for result in [roll, *((entry.resolution.responseRolls or []) if entry.resolution else [])]:
+        for change in result.dieReplacements or []:
+            if change.sourceResource:
+                summary += f" · {change.sourceResource.value} {change.original} → {change.replacement}"
     room.events.append(CampaignEvent(
         uuid4().hex, entry.createdAt, enum_key(entry.entryType), roll.roller,
         roll.tokenId, summary, not public_roll(room, entry),

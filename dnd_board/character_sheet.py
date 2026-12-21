@@ -12,7 +12,7 @@ from dnd_board.rules.shared.tool_types import SELECTABLE_TOOL_TYPES, ToolType
 from dnd_board.rules.shared.resources import RESOURCE_DEFINITIONS, ProactiveRerollPolicy, ResourceCost, ResourceId, ResourceKey, ResourceKind, ResourceRecovery, ResourceState, ResourceUpdate
 
 if TYPE_CHECKING:
-    from dnd_board.rules.shared.effects import AbilityScoreAdjustment, ActiveOngoingEffect, ActiveScheduledEffect, AppliedEffectResult, CalculationType, DiceAmount, EffectNode, EffectNodeId, EffectResolutionInputs, FeatureMechanics, Interaction, ModifierOperation, SpellDamageTrait, WeaponAttackOption
+    from dnd_board.rules.shared.effects import AbilityScoreAdjustment, ActiveOngoingEffect, ActiveScheduledEffect, AppliedEffectResult, CalculationType, DiceAmount, EffectNode, EffectNodeId, EffectResolutionInputs, FeatureMechanics, Interaction, Modifier, ModifierOperation, SpellDamageTrait, WeaponAttackOption
     from dnd_board.rules.shared.character_effects import ResolvedCharacterEffect
     from dnd_board.rules.equipment import EquipmentId
     from dnd_board.rules.progression import ProgressionGrantRecord
@@ -1281,6 +1281,10 @@ class RollModifierBreakdown:
     source: str
     value: int
     description: str = ""
+    dice: list[int] | None = None
+    diceType: DiceType | None = None
+    subtract: bool | None = None
+    minimumDieResult: int | None = None
 
 
 @dataclass(frozen=True)
@@ -2548,6 +2552,21 @@ DAMAGE_RESISTANCE_CONDITIONS: dict[ConditionType, DamageType] = {
 }
 
 
+def _rolled_modifier(source: str, modifier: Modifier, value: int) -> RollModifierBreakdown:
+    from dnd_board.rules.shared.effects import DiceAmount, ModifierOperation
+
+    amount = modifier.amount
+    subtract = modifier.operation == ModifierOperation.SUBTRACT
+    sign = -1 if subtract else 1
+    if isinstance(amount, DiceAmount):
+        dice = [random.randint(1, amount.diceType.value) for _ in range(amount.diceCount)]
+        return RollModifierBreakdown(
+            source, sign * (sum(dice) + amount.staticBonus), modifier.description,
+            dice=dice, diceType=amount.diceType, subtract=subtract,
+        )
+    return RollModifierBreakdown(source, sign * value, modifier.description)
+
+
 def active_roll_modifier_breakdown(
     sheet: CharacterSheet,
     target: RollModifierEffectTarget,
@@ -2555,7 +2574,7 @@ def active_roll_modifier_breakdown(
 ) -> list[RollModifierBreakdown]:
     from dnd_board.rules.shared.character_effects import active_ongoing_modifiers
     from dnd_board.rules.shared.condition_effects import condition_modifiers
-    from dnd_board.rules.shared.effects import CalculationType, DiceAmount, FixedAmount, ModifierOperation
+    from dnd_board.rules.shared.effects import CalculationType, FixedAmount, ModifierOperation
 
     calculations = {
         RollModifierEffectTarget.ATTACK_ROLL: CalculationType.ATTACK_ROLL,
@@ -2577,11 +2596,7 @@ def active_roll_modifier_breakdown(
         if effect.operation not in {ModifierOperation.ADD, ModifierOperation.SUBTRACT}:
             continue
         value = effect.amount.value if isinstance(effect.amount, FixedAmount) else 0
-        if isinstance(effect.amount, DiceAmount):
-            value += effect.amount.staticBonus + sum(random.randint(1, effect.amount.diceType.value) for _ in range(effect.amount.diceCount))
-        if effect.operation == ModifierOperation.SUBTRACT:
-            value = -value
-        modifiers.append(RollModifierBreakdown(source=source_label, value=value, description=effect.description))
+        modifiers.append(_rolled_modifier(source_label, effect, value))
     return modifiers
 
 
@@ -3292,11 +3307,7 @@ def attack_roll_with_target_condition_modifiers(
             if modifier.operation in {ModifierOperation.ADVANTAGE, ModifierOperation.DISADVANTAGE}
         ],
         *[
-            RollModifierBreakdown(
-                label,
-                _attack_modifier_amount(owner, modifier),
-                modifier.description,
-            )
+            _attack_modifier_amount(owner, label, modifier)
             for owner, label, modifier in passive_entries_with_owner
             if modifier.operation in {ModifierOperation.ADD, ModifierOperation.SUBTRACT}
         ],
@@ -3350,16 +3361,14 @@ def attack_roll_with_target_condition_modifiers(
     )
 
 
-def _attack_modifier_amount(sheet: CharacterSheet, modifier: object) -> int:
-    from dnd_board.rules.shared.effects import AmountCalculation, CalculatedAmount, DiceAmount, ModifierOperation
+def _attack_modifier_amount(sheet: CharacterSheet, label: str, modifier: Modifier) -> RollModifierBreakdown:
+    from dnd_board.rules.shared.effects import AmountCalculation, CalculatedAmount
 
-    amount = getattr(modifier, "amount", None)
+    amount = modifier.amount
     value = condition_modifier_amount(sheet, amount)
     if isinstance(amount, CalculatedAmount) and amount.calculation == AmountCalculation.SOURCE_PROFICIENCY_BONUS:
         value = sheet.proficiencyBonus * amount.multiplier
-    elif isinstance(amount, DiceAmount):
-        value = amount.staticBonus + sum(random.randint(1, amount.diceType.value) for _ in range(amount.diceCount))
-    return -value if getattr(modifier, "operation", None) == ModifierOperation.SUBTRACT else value
+    return _rolled_modifier(label, modifier, value)
 
 
 def attack_roll_with_critical_damage(roll: RollPayload) -> RollPayload:
@@ -3405,7 +3414,7 @@ def target_incoming_attack_modifier_breakdown(
 ) -> list[RollModifierBreakdown]:
     from dnd_board.rules.shared.character_effects import CharacterEffectExecutionContext, active_ongoing_modifiers
     from dnd_board.rules.shared.condition_effects import condition_modifiers
-    from dnd_board.rules.shared.effects import AmountCalculation, CalculatedAmount, CalculationType, DiceAmount, EffectNodeId, FixedAmount, ModifierOperation, ModifierScope
+    from dnd_board.rules.shared.effects import AmountCalculation, CalculatedAmount, CalculationType, EffectNodeId, FixedAmount, ModifierOperation, ModifierScope
 
     entries = [
         (enum_label(condition), modifier)
@@ -3435,11 +3444,7 @@ def target_incoming_attack_modifier_breakdown(
             and modifier.amount.calculation == AmountCalculation.SOURCE_PROFICIENCY_BONUS
         ):
             value = target.proficiencyBonus * modifier.amount.multiplier
-        if isinstance(modifier.amount, DiceAmount):
-            value = modifier.amount.staticBonus + sum(random.randint(1, modifier.amount.diceType.value) for _ in range(modifier.amount.diceCount))
-        if modifier.operation == ModifierOperation.SUBTRACT:
-            value = -value
-        breakdown.append(RollModifierBreakdown(source_label, value, modifier.description))
+        breakdown.append(_rolled_modifier(source_label, modifier, value))
     return breakdown
 
 

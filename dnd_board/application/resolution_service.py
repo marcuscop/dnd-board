@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import random
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Generator
 from dataclasses import dataclass, replace
 from time import time_ns
-from typing import Any
+from typing import Any, TypeVar
 
 from dnd_board.application.action_service import (
     ActionOperations,
@@ -29,7 +29,7 @@ from dnd_board.application.resolution_interactions import (
     resolution_prompt_for_effect_event,
 )
 from dnd_board.application.resource_service import spend_sheet_resources
-from dnd_board.application.proactive_roll_service import reroll_failed_test, reroll_minimum_damage, reroll_runtime_damage
+from dnd_board.application.inspiration import offer_inspiration, single_die
 from dnd_board.application.encounter_service import authorize_action, commit_action_authorization
 from dnd_board.application.room_state import CharacterRuntimeSnapshot, InteractionEventKey, PendingCharacterResolution, Player, Room
 from dnd_board.character_sheet import (
@@ -40,6 +40,8 @@ from dnd_board.character_sheet import (
     DamageType,
     DamageComponentKind,
     DiceType,
+    D20TestType,
+    RollDamageComponent,
     RollLogEntry,
     RollLogEntryType,
     RollPayload,
@@ -70,6 +72,7 @@ from dnd_board.character_sheet import (
 )
 from dnd_board.rules.shared.character_effects import (
     CharacterEffectExecutionContext,
+    PendingDamage,
     ResolvedCharacterEffect,
     advance_character_effect_execution,
     first_contested_check_effect,
@@ -128,6 +131,8 @@ from dnd_board.rules.encounter import (
 
 
 ResolutionResult = RollResolution | ResolutionInterceptorPrompt
+NestedRoll = tuple[CharacterSheet, RollPayload]
+ResolutionFlow = Generator[NestedRoll, RollPayload, ResolutionResult]
 AppliedInterceptorResult = tuple[RollPayload, list[str], list[RollPayload], RollResolution | None]
 
 
@@ -192,6 +197,30 @@ async def resolve_turn_boundary_event(
     )
 
 
+_Outcome = TypeVar("_Outcome")
+
+
+async def _run_resolution(
+    room: Room,
+    flow: Generator[NestedRoll, RollPayload, _Outcome],
+    publish: Callable[[_Outcome], Awaitable[dict[str, Any]]],
+) -> dict[str, Any]:
+    # A nested roll pauses the interpreter at its precise effect node. Sending the
+    # chosen roll back continues that frame without replaying dice or payments.
+    async def resume(updated: RollPayload | None = None) -> dict[str, Any]:
+        while True:
+            try:
+                owner, original = next(flow) if updated is None else flow.send(updated)
+            except StopIteration as finished:
+                return await publish(finished.value)
+            prompt = await offer_inspiration(room, owner, original, resume)
+            if prompt is not None:
+                return prompt
+            updated = original
+
+    return await resume()
+
+
 async def resolve_pending_roll(
     room: Room,
     roll: RollPayload,
@@ -200,13 +229,25 @@ async def resolve_pending_roll(
     operations: ResolutionOperations,
     declaration_event_type: ResolutionEventType | None = None,
 ) -> dict[str, Any]:
-    resolution_or_prompt = resolve_roll_or_prompt(
+    flow = resolve_roll_or_prompt(
         room,
         roll,
         target,
         operations,
         declaration_event_type=declaration_event_type,
     )
+    return await _run_resolution(
+        room, flow, lambda result: _publish_resolution(room, roll, preserve_roll, result, operations),
+    )
+
+
+async def _publish_resolution(
+    room: Room,
+    roll: RollPayload,
+    preserve_roll: bool,
+    resolution_or_prompt: ResolutionResult,
+    operations: ResolutionOperations,
+) -> dict[str, Any]:
     if isinstance(resolution_or_prompt, ResolutionInterceptorPrompt):
         if not preserve_roll:
             room.pending_rolls.pop(roll_queue_key(roll), None)
@@ -255,26 +296,31 @@ async def respond_to_prompt(
     if prompt.continuation == ResolutionPromptContinuation.STORE_ROLL:
         return await _respond_to_d20_test_prompt(room, prompt, player, target, use, operations)
 
+    await _claim_prompt(room, prompt, player, target, use, operations)
+    return await _publish_prompt_result(room, prompt, _resume_prompt(room, prompt, target, use, operations), operations)
+
+
+def _resume_prompt(room, prompt, target, use, operations) -> ResolutionFlow:
     response_rolls = list(prompt.responseRolls or [])
     outcome_prefixes = [_decision_summary(prompt, use)]
     next_roll = prompt.pendingRoll
     ignored = [*prompt.ignoredInterceptors, resolution_interceptor_key(prompt)]
-    await _claim_prompt(room, prompt, player, target, use, operations)
     if use:
         owner = _sheet_by_id(operations.all_sheets(room), prompt.ownerSheetId) or target
-        used_roll, used_outcomes, used_response_rolls, canceled_resolution = apply_resolution_interceptor(
+        used_roll, used_outcomes, used_response_rolls, canceled_resolution = yield from apply_resolution_interceptor(
             prompt,
             target,
             owner,
+            roller=_sheet_by_id(operations.all_sheets(room), prompt.pendingRoll.sheetId),
         )
         outcome_prefixes.extend(used_outcomes)
         response_rolls.extend(used_response_rolls)
         if canceled_resolution is not None:
             resolution = attach_resolution_context(canceled_resolution, outcome_prefixes, response_rolls)
-            return await _publish_prompt_result(room, prompt, resolution, operations)
+            return resolution
         next_roll = used_roll
 
-    resolution_or_prompt = resolve_roll_or_prompt(
+    return (yield from resolve_roll_or_prompt(
         room,
         next_roll,
         target,
@@ -282,8 +328,7 @@ async def respond_to_prompt(
         ignored,
         response_rolls,
         outcome_prefixes,
-    )
-    return await _publish_prompt_result(room, prompt, resolution_or_prompt, operations)
+    ))
 
 
 async def _respond_to_effect_choice(
@@ -332,16 +377,22 @@ async def _respond_to_d20_test_prompt(
     operations: ResolutionOperations,
 ) -> dict[str, Any]:
     await _claim_prompt(room, prompt, player, owner, use, operations)
-    roll = prompt.pendingRoll
-    if use:
-        roll, _outcomes, _response_rolls, canceled = apply_resolution_interceptor(
-            prompt,
-            owner,
-            owner,
-        )
+    async def publish(roll: RollPayload):
+        return await _finish_d20_prompt(room, prompt, owner, roll, operations)
+
+    if not use:
+        return await publish(prompt.pendingRoll)
+
+    async def applied(result: AppliedInterceptorResult):
+        roll, _, _, canceled = result
         if canceled is not None:
             raise ResolutionServiceError(409, "A D20 Test interaction cannot cancel the roll")
+        return await publish(roll)
 
+    return await _run_resolution(room, apply_resolution_interceptor(prompt, owner, owner), applied)
+
+
+async def _finish_d20_prompt(room, prompt, owner, roll, operations):
     ignored = {*prompt.ignoredInterceptors, resolution_interceptor_key(prompt)}
     next_prompt = resolution_prompt_for_d20_test(roll, owner, ignored)
     await operations.broadcast(
@@ -356,13 +407,55 @@ async def _respond_to_d20_test_prompt(
     return await store_roll(room, roll, operations.action_operations)
 
 
+def _offer_runtime_damage(
+    pending: PendingCharacterResolution, owner: CharacterSheet, damage: PendingDamage,
+) -> Generator[NestedRoll, RollPayload, None]:
+    # A damage event can be revisited by several interceptors. Consume only the
+    # newly rolled dice once, leaving prepared amounts and prior choices intact.
+    context = pending.active.context
+    runtime_dice = context.runtimeDamageDice.pop(damage.nodeId, None)
+    if not runtime_dice:
+        return
+    components = [
+        RollDamageComponent(damage.effect.damageType, [value], DiceType(sides), f"d{sides}", 0, [], value)
+        for sides, value in runtime_dice
+    ]
+    first = components[0]
+    created = time_ns()
+    roll = RollPayload(
+        id=f"damage-{created}", sheetId=owner.id, tokenId=owner.tokenId,
+        roller=owner.owner, source=pending.roll.source, sourceLabel=pending.roll.sourceLabel,
+        label=f"{pending.roll.label} damage", iconUrl=None, resolution=RollResolutionMode.NONE,
+        dice=first.dice, diceType=first.diceType, die=first.die, modifier=0, modifierBreakdown=[],
+        total=sum(part.total for part in components), createdAt=created, damageComponents=components,
+    )
+    updated = yield owner, roll
+    if not updated.dieReplacements:
+        return
+    change = updated.dieReplacements[-1]
+    from dnd_board.character_sheet import spell_damage_trait
+    trait = spell_damage_trait(owner, damage.effect.damageType) if context.source_spell() else None
+    minimum = trait.minimumDieResult if trait else 1
+    difference = max(minimum, change.replacement) - max(minimum, change.original)
+    damage.currentAmount += difference
+    damage.rolledAmount += difference
+    context.amountInputs[damage.nodeId] = damage.currentAmount
+    pending.roll = replace(
+        pending.roll,
+        resourcesSpent=[*(pending.roll.resourcesSpent or []), *(updated.resourcesSpent or [])],
+        dieReplacements=[*(pending.roll.dieReplacements or []), change],
+    )
+    context.roll = pending.roll
+    pending.outcomePrefixes.append(f"{owner.name} rerolls damage die {change.original} to {change.replacement}")
+
+
 def continue_effect_resolution(
     room: Room,
     pending: PendingCharacterResolution,
     target: CharacterSheet,
     operations: ResolutionOperations,
     response: ResolutionEventResponse | None = None,
-) -> ResolutionResult:
+) -> ResolutionFlow:
     while True:
         advanced = advance_character_effect_execution(pending.active, response)
         response = None
@@ -427,26 +520,13 @@ def continue_effect_resolution(
 
         current_target = pending.active.context.current_target()
         current_source = pending.active.context.source or current_target
-        if advanced.eventType == ResolutionEventType.DAMAGE_PENDING and advanced.effectNodeId is not None and current_source.id == pending.roll.sheetId:
-            rerolled = reroll_minimum_damage(room, pending.roll, current_source, advanced.effectNodeId, operations.all_sheets, operations.save)
-            if rerolled is None:
-                runtime_dice = pending.active.context.runtimeDamageDice.get(advanced.effectNodeId, [])
-                rerolled = reroll_runtime_damage(room, pending.roll, current_source, runtime_dice, operations.all_sheets, operations.save)
-            if rerolled is not None:
-                pending.roll = rerolled.roll
-                pending.active.context.roll = rerolled.roll
-                pending_damage_to_update = pending.active.context.pendingDamages.get(advanced.effectNodeId)
-                if pending_damage_to_update is not None:
-                    difference = rerolled.replacement - rerolled.original
-                    pending_damage_to_update.currentAmount += difference
-                    pending_damage_to_update.rolledAmount += difference
-                    pending.active.context.amountInputs[advanced.effectNodeId] = pending_damage_to_update.currentAmount
-                pending.outcomePrefixes.append(f"{rerolled.roll.sourceLabel} rerolls damage die {rerolled.original} to {rerolled.replacement}")
         pending_damage = (
             pending.active.context.pendingDamages.get(advanced.effectNodeId)
             if advanced.effectNodeId is not None
             else None
         )
+        if advanced.eventType == ResolutionEventType.DAMAGE_PENDING and pending_damage is not None:
+            yield from _offer_runtime_damage(pending, current_source, pending_damage)
         event_amount = (
             pending_damage.currentAmount
             if pending_damage is not None
@@ -475,19 +555,12 @@ def continue_effect_resolution(
                 advanced.effectNodeId,
                 advanced.pendingEffect.attack,
             )
-            missed = not attack_hits(attack_roll, current_target.armorClass)
-            if missed and current_source.id == pending.roll.sheetId:
-                candidate = replace(attack_roll, proactiveResource=pending.roll.proactiveResource)
-                rerolled = reroll_failed_test(room, candidate, current_source, operations.all_sheets, operations.save)
-                if rerolled is not None:
-                    attack_roll = rerolled.roll
-                    pending.roll = replace(
-                        pending.roll,
-                        proactiveResource=None,
-                        resourcesSpent=[*(pending.roll.resourcesSpent or []), *(attack_roll.resourcesSpent or [])],
-                    )
-                    pending.active.context.roll = pending.roll
-                    pending.outcomePrefixes.append(f"{attack_roll.sourceLabel} rerolls attack die {rerolled.original} to {rerolled.replacement}")
+            attack_roll = yield current_source, attack_roll
+            if attack_roll.resourcesSpent:
+                pending.roll = replace(
+                    pending.roll, resourcesSpent=[*(pending.roll.resourcesSpent or []), *attack_roll.resourcesSpent],
+                )
+                pending.active.context.roll = pending.roll
             roll_outcome = RollOutcome.HIT if attack_hits(attack_roll, current_target.armorClass) else RollOutcome.MISS
             pending.active.context.attackRollPayloads[advanced.effectNodeId] = attack_roll
             pending.active.context.attackRollOutcomes[advanced.effectNodeId] = roll_outcome
@@ -515,30 +588,26 @@ def continue_effect_resolution(
                 damageSaveSucceeded=None,
             )
             save_outcome, save_roll, resolved_roll = resolve_damage_save_for_roll(configured, current_target)
-            if (
-                save_roll is not None
-                and not resolved_roll.damageSaveSucceeded
-                and save_roll.total < save_dc
-                and damage_save_can_succeed(configured, current_target)
-            ):
-                prepared_resource = room.prepared_proactive_resources.pop(current_target.id, None)
-                if prepared_resource is not None:
-                    candidate = replace(save_roll, proactiveResource=prepared_resource)
-                    rerolled = reroll_failed_test(room, candidate, current_target, operations.all_sheets, operations.save)
-                    if rerolled is not None:
-                        save_roll = rerolled.roll
-                        succeeded = save_roll.total >= save_dc
-                        resolved_roll = replace(
-                            resolved_roll,
-                            damageSaveSucceeded=succeeded,
-                            resourcesSpent=[*(resolved_roll.resourcesSpent or []), *(save_roll.resourcesSpent or [])],
-                        )
-                        save_outcome = (
-                            f"{current_target.name} {'passes' if succeeded else 'fails'} DC {save_dc} "
-                            f"{enum_label(saving_throw.ability)} save after rerolling {rerolled.original} to {rerolled.replacement}"
-                        )
-                    else:
-                        room.prepared_proactive_resources[current_target.id] = prepared_resource
+            if save_roll is not None and damage_save_can_succeed(configured, current_target):
+                save_roll = yield current_target, replace(
+                    save_roll, d20TestType=D20TestType.SAVING_THROW, testDifficultyClass=save_dc, automaticSaveFailure=False,
+                )
+                if save_roll.dieReplacements:
+                    succeeded = save_roll.total >= save_dc
+                    # A successful NEGATES save strips damage components. Rebuild
+                    # from the original amounts if a reroll reverses that result.
+                    resolved_roll = replace(
+                        configured,
+                        damageSaveSucceeded=succeeded,
+                        resourcesSpent=[*(configured.resourcesSpent or []), *(save_roll.resourcesSpent or [])],
+                    )
+                    if succeeded and configured.damageSaveOutcome == SpellSaveOutcome.NEGATES:
+                        resolved_roll = replace(resolved_roll, total=0, damageComponents=None)
+                    change = save_roll.dieReplacements[-1]
+                    save_outcome = (
+                        f"{current_target.name} {'passes' if succeeded else 'fails'} DC {save_dc} "
+                        f"{enum_label(saving_throw.ability)} save after rerolling {change.original} to {change.replacement}"
+                    )
             roll_outcome = RollOutcome.SUCCESS if resolved_roll.damageSaveSucceeded else RollOutcome.FAILURE
             inputs = resolved_roll.effectInputs or EffectResolutionInputs()
             pending.roll = replace(
@@ -621,7 +690,7 @@ def continue_effect_resolution(
             return replace(prompt, effectExecutionId=execution_id)
 
         if advanced.eventType == ResolutionEventType.ATTACK_ROLLED and advanced.effectNodeId is not None:
-            finalize_attack_roll_event(pending, advanced.effectNodeId)
+            yield from finalize_attack_roll_event(pending, advanced.effectNodeId, current_source)
         response = default_effect_event_response(advanced)
         if pending.pendingBoundEffects:
             response = replace(response, boundEffects=list(pending.pendingBoundEffects))
@@ -654,25 +723,32 @@ def resolve_roll_or_prompt(
     response_rolls: list[RollPayload] | None = None,
     outcome_prefixes: list[str] | None = None,
     declaration_event_type: ResolutionEventType | None = None,
-) -> ResolutionResult:
+) -> ResolutionFlow:
     ignored = set(ignored_interceptors or [])
     prefixes = list(outcome_prefixes or [])
     pre_response_rolls = list(response_rolls or [])
 
     source = operations.source_sheet(room, roll)
     working_roll = attack_roll_with_target_condition_modifiers(roll, target, source)
-    if working_roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS and source is not None:
-        if not attack_hits(working_roll, target.armorClass):
-            rerolled = reroll_failed_test(room, working_roll, source, operations.all_sheets, operations.save)
-            if rerolled is not None:
-                working_roll = rerolled.roll
-                prefixes.append(f"{source.name} rerolls attack die {rerolled.original} to {rerolled.replacement}")
-    working_roll, contest_outcome, contest_rolls = resolve_contested_check_for_roll(
-        room,
-        working_roll,
-        target,
-        source,
-        operations,
+    if source and working_roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS:
+        added_die = len(working_roll.dice) > len(roll.dice)
+        modifiers = working_roll.modifierBreakdown[len(roll.modifierBreakdown):]
+        if added_die or modifiers:
+            # The target may introduce a new d20 pair or new rolled modifiers.
+            # Previously rolled damage and modifiers have already had a choice.
+            offered = replace(
+                working_roll, damageComponents=None, modifierBreakdown=modifiers,
+                dice=working_roll.dice if added_die else [],
+            )
+            chosen = yield source, offered
+            if chosen is not offered:
+                working_roll = replace(
+                    chosen, damageComponents=working_roll.damageComponents,
+                    dice=chosen.dice if added_die else working_roll.dice,
+                    modifierBreakdown=[*roll.modifierBreakdown, *chosen.modifierBreakdown],
+                )
+    working_roll, contest_outcome, contest_rolls = yield from resolve_contested_check_for_roll(
+        working_roll, target, source,
     )
     if contest_outcome is not None:
         prefixes.append(contest_outcome)
@@ -697,7 +773,7 @@ def resolve_roll_or_prompt(
                 if sheet is not None
             },
         )
-        return continue_effect_resolution(room, active, target, operations)
+        return (yield from continue_effect_resolution(room, active, target, operations))
 
     for response_roll in pre_response_rolls:
         room.pending_rolls[roll_queue_key(response_roll)] = response_roll
@@ -714,12 +790,10 @@ def resolve_roll_or_prompt(
 
 
 def resolve_contested_check_for_roll(
-    room: Room,
     roll: RollPayload,
     target: CharacterSheet,
     source: CharacterSheet | None,
-    operations: ResolutionOperations,
-) -> tuple[RollPayload, str | None, list[RollPayload]]:
+) -> Generator[NestedRoll, RollPayload, tuple[RollPayload, str | None, list[RollPayload]]]:
     found = first_contested_check_effect(roll.pendingEffect)
     if found is None:
         return roll, None, []
@@ -744,6 +818,7 @@ def resolve_contested_check_for_roll(
         saving_throw_conditions=False,
         modifier_target=RollModifierEffectTarget.ABILITY_CHECK,
     )
+    source_response = yield source, source_response
     target_response = response_ability_roll(
         sheet=target,
         ability=target_check.ability,
@@ -754,32 +829,11 @@ def resolve_contested_check_for_roll(
         saving_throw_conditions=False,
         modifier_target=RollModifierEffectTarget.ABILITY_CHECK,
     )
-    if source_response.total <= target_response.total:
-        rerolled = reroll_failed_test(
-            room,
-            replace(source_response, proactiveResource=roll.proactiveResource),
-            source,
-            operations.all_sheets,
-            operations.save,
-        )
-        if rerolled is not None:
-            source_response = rerolled.roll
-            roll = replace(roll, proactiveResource=None, resourcesSpent=[*(roll.resourcesSpent or []), *(source_response.resourcesSpent or [])])
-    if target_response.total < source_response.total:
-        prepared_resource = room.prepared_proactive_resources.pop(target.id, None)
-        if prepared_resource is not None:
-            rerolled = reroll_failed_test(
-                room,
-                replace(target_response, proactiveResource=prepared_resource),
-                target,
-                operations.all_sheets,
-                operations.save,
-            )
-            if rerolled is not None:
-                target_response = rerolled.roll
-                roll = replace(roll, resourcesSpent=[*(roll.resourcesSpent or []), *(target_response.resourcesSpent or [])])
-            else:
-                room.prepared_proactive_resources[target.id] = prepared_resource
+    target_response = yield target, target_response
+    if source_response.resourcesSpent or target_response.resourcesSpent:
+        roll = replace(roll, resourcesSpent=[
+            *(roll.resourcesSpent or []), *(source_response.resourcesSpent or []), *(target_response.resourcesSpent or []),
+        ])
     source_won = source_response.total > target_response.total
     outcome = RollOutcome.SUCCESS if source_won else RollOutcome.FAILURE
     verb = "wins" if source_won else "fails"
@@ -858,12 +912,48 @@ def runtime_attack_roll_for_effect(
     return attack_roll_with_target_condition_modifiers(attack_roll, target, source)
 
 
-def finalize_attack_roll_event(pending: PendingCharacterResolution, node_id: EffectNodeId) -> None:
+def _offer_critical_damage(
+    owner: CharacterSheet, before: RollPayload, critical: RollPayload,
+) -> Generator[NestedRoll, RollPayload, RollPayload]:
+    # Critical damage appends one die per original damage die to each component.
+    # Only these new dice are eligible. Preserve the original modifiers and node
+    # bindings so the replacement feeds both displayed and applied damage.
+    originals = before.damageComponents or []
+    extras = [
+        replace(part, dice=part.dice[len(base.dice):], modifierBreakdown=[])
+        for base, part in zip(originals, critical.damageComponents or [], strict=True)
+    ]
+    if not any(part.dice for part in extras):
+        return critical
+    choice = replace(
+        critical, resolution=RollResolutionMode.NONE, label=f"{critical.label} critical damage",
+        dice=extras[0].dice, diceType=extras[0].diceType, modifierBreakdown=[], damageComponents=extras,
+    )
+    selected = yield owner, choice
+    if selected is choice:
+        return critical
+    return replace(
+        critical,
+        damageComponents=[
+            replace(part, dice=[*base.dice, *extra.dice], total=extra.total)
+            for base, part, extra in zip(originals, critical.damageComponents, selected.damageComponents, strict=True)
+        ],
+        effectInputs=selected.effectInputs,
+        dieReplacements=selected.dieReplacements,
+        resourcesSpent=selected.resourcesSpent,
+    )
+
+
+def finalize_attack_roll_event(
+    pending: PendingCharacterResolution, node_id: EffectNodeId, owner: CharacterSheet,
+) -> Generator[NestedRoll, RollPayload, None]:
     attack_roll = pending.active.context.attackRollPayloads.get(node_id)
     if attack_roll is None:
         return
     finalized = attack_roll_with_critical_damage(attack_roll)
     if resolved_d20(finalized) == 20:
+        if finalized is not attack_roll:
+            finalized = yield from _offer_critical_damage(owner, attack_roll, finalized)
         finalized = replace(finalized, criticalHit=True)
         pending.active.context.criticalAttackNodes.add(node_id)
         pending.active.context.criticalDamagePreparedNodes.update(
@@ -976,7 +1066,7 @@ async def _respond_to_effect_prompt(
     target: CharacterSheet,
     use: bool,
     operations: ResolutionOperations,
-) -> ResolutionResult:
+) -> ResolutionResult | ResolutionFlow:
     execution_id = prompt.effectExecutionId
     assert execution_id is not None
     pending = room.pending_effect_executions.get(execution_id)
@@ -1000,6 +1090,14 @@ async def _respond_to_effect_prompt(
     if not use:
         return continue_effect_resolution(room, pending, target, operations)
 
+    return _resume_effect_prompt(room, pending, prompt, target, effect_event, operations)
+
+
+def _resume_effect_prompt(
+    room: Room, pending: PendingCharacterResolution, prompt: ResolutionInterceptorPrompt,
+    target: CharacterSheet, effect_event: ResolutionEvent, operations: ResolutionOperations,
+) -> ResolutionFlow:
+    execution_id = prompt.effectExecutionId
     live_pending_damage = (
         pending.active.context.pendingDamages.get(effect_event.effectNodeId)
         if effect_event.eventType == ResolutionEventType.DAMAGE_PENDING
@@ -1015,13 +1113,19 @@ async def _respond_to_effect_prompt(
         isinstance(operation, AddPendingWeaponDamageDice)
         for operation in prompt.interaction.operations
     )
-    used_roll, used_outcomes, used_response_rolls, canceled_resolution = apply_resolution_interceptor(
+    used_roll, used_outcomes, used_response_rolls, canceled_resolution = yield from apply_resolution_interceptor(
         prompt,
         target,
         owner,
+        roller=_sheet_by_id(operations.all_sheets(room), prompt.pendingRoll.sheetId),
         modify_damage_roll=live_pending_damage is None or rerolls_pending_damage or adds_weapon_damage_dice,
         append_applied_effects=False,
     )
+    # Carry any newly paid reaction reroll through to the original attack log.
+    if used_roll.id == pending.roll.id and used_roll.dieReplacements:
+        pending.roll = replace(pending.roll, dieReplacements=used_roll.dieReplacements,
+                               resourcesSpent=used_roll.resourcesSpent)
+        pending.active.context.roll = pending.roll
     pending.outcomePrefixes.extend(used_outcomes)
     replaced_response_roll_ids = {roll.id for roll in used_response_rolls}
     if replaced_response_roll_ids:
@@ -1073,7 +1177,8 @@ async def _respond_to_effect_prompt(
         and effect_event.effectNodeId is not None
         and pending_damage_modifications
     ):
-        apply_pending_damage_modifications(
+        yield from apply_pending_damage_modifications(
+            pending.roll, prompt.label,
             pending.active.context,
             effect_event.effectNodeId,
             pending_damage_modifications,
@@ -1157,7 +1262,7 @@ async def _respond_to_effect_prompt(
         pending.active.execution.waitingFor = replace(effect_event, rollOutcome=roll_outcome)
     else:
         pending.active.execution.waitingFor = replace(effect_event, pendingEffect=used_roll.pendingEffect)
-    return continue_effect_resolution(room, pending, target, operations)
+    return (yield from continue_effect_resolution(room, pending, target, operations))
 
 
 async def _claim_prompt(
@@ -1272,9 +1377,13 @@ async def _claim_prompt(
 async def _publish_prompt_result(
     room: Room,
     answered_prompt: ResolutionInterceptorPrompt,
-    resolution_or_prompt: ResolutionResult,
+    resolution_or_prompt: ResolutionResult | ResolutionFlow,
     operations: ResolutionOperations,
 ) -> dict[str, Any]:
+    if isinstance(resolution_or_prompt, Generator):
+        return await _run_resolution(
+            room, resolution_or_prompt, lambda result: _publish_prompt_result(room, answered_prompt, result, operations),
+        )
     if isinstance(resolution_or_prompt, ResolutionInterceptorPrompt):
         room.pending_resolution_prompts[resolution_or_prompt.id] = resolution_or_prompt
         prompt_data = resolution_interceptor_prompt_to_dict(resolution_or_prompt)
@@ -1383,9 +1492,10 @@ def apply_resolution_interceptor(
     prompt: ResolutionInterceptorPrompt,
     target: CharacterSheet,
     owner: CharacterSheet,
+    roller: CharacterSheet | None = None,
     modify_damage_roll: bool = True,
     append_applied_effects: bool = True,
-) -> AppliedInterceptorResult:
+) -> Generator[NestedRoll, RollPayload, AppliedInterceptorResult]:
     roll_outcome = RollOutcome.FAILURE if _failed_save_ability(prompt.pendingRoll) is not None else None
     operation_result = apply_interaction_operations(
         ResolutionEvent(
@@ -1396,11 +1506,12 @@ def apply_resolution_interceptor(
         ),
         prompt.interaction.operations,
     )
-    modified_roll = _roll_after_interaction_operations(
+    modified_roll = yield from _roll_after_interaction_operations(
         prompt.pendingRoll,
         operation_result,
         owner,
         prompt.label,
+        roller=roller or owner,
         modify_damage=modify_damage_roll,
         append_applied_effects=append_applied_effects,
     )
@@ -1447,6 +1558,8 @@ def apply_resolution_interceptor(
             source_label=modified_roll.sourceLabel,
             modifier=save_modifier(target, saving_throw) + reroll_bonus,
         )
+        reroll = yield target, replace(reroll, d20TestType=D20TestType.SAVING_THROW,
+                                      testDifficultyClass=save_dc, automaticSaveFailure=False)
         succeeded = save_dc is not None and reroll.total >= save_dc
         outcome = (
             f"{target.name} rerolls with {prompt.label} and "
@@ -1474,18 +1587,19 @@ def apply_resolution_interceptor(
 
 
 def apply_pending_damage_modifications(
+    roll: RollPayload, source_label: str,
     context: CharacterEffectExecutionContext,
     node_id: EffectNodeId,
     modifications: list[ModifyPendingDamage],
     owner: CharacterSheet,
-) -> None:
+) -> Generator[NestedRoll, RollPayload, None]:
     pending = context.pendingDamages.get(node_id)
     if pending is None:
         return
     amount = pending.currentAmount
     for modification in modifications:
         if modification.modification == PendingDamageModificationType.INCREASE:
-            amount += _interaction_amount(owner, modification.amount)
+            amount += (yield from _interaction_amount(owner, modification.amount, roll, source_label))
         elif modification.modification == PendingDamageModificationType.PREVENT:
             amount = 0
         elif modification.modification == PendingDamageModificationType.MULTIPLY:
@@ -1493,7 +1607,7 @@ def apply_pending_damage_modifications(
                 raise ValueError("Damage multiplier denominator cannot be zero")
             amount = max(0, amount * modification.numerator // modification.denominator)
         elif modification.modification == PendingDamageModificationType.REDUCE:
-            amount = max(0, amount - _interaction_amount(owner, modification.amount))
+            amount = max(0, amount - (yield from _interaction_amount(owner, modification.amount, roll, source_label)))
     pending.currentAmount = amount
     pending.effect = replace(pending.effect, amount=FixedAmount(amount), scaling=[])
     context.amountInputs[node_id] = amount
@@ -1504,9 +1618,10 @@ def _roll_after_interaction_operations(
     operation_result: Any,
     owner: CharacterSheet,
     source_label: str,
+    roller: CharacterSheet,
     modify_damage: bool = True,
     append_applied_effects: bool = True,
-) -> RollPayload:
+) -> Generator[NestedRoll, RollPayload, RollPayload]:
     pending_effect = operation_result.pendingEffect
     appended_effects = [
         *(operation_result.additionalEffects if append_applied_effects else []),
@@ -1522,7 +1637,7 @@ def _roll_after_interaction_operations(
             if modification.modification == PendingDamageModificationType.INCREASE:
                 updated = _increased_damage_roll(
                     updated,
-                    _interaction_amount(owner, modification.amount),
+                    (yield from _interaction_amount(owner, modification.amount, updated, source_label)),
                     source_label,
                 )
             elif modification.modification == PendingDamageModificationType.PREVENT:
@@ -1530,13 +1645,13 @@ def _roll_after_interaction_operations(
             elif modification.modification == PendingDamageModificationType.MULTIPLY:
                 updated = _scaled_damage_roll(updated, modification.numerator, modification.denominator)
             elif modification.modification == PendingDamageModificationType.REDUCE:
-                updated = _reduced_damage_roll(updated, _interaction_amount(owner, modification.amount))
+                updated = _reduced_damage_roll(updated, (yield from _interaction_amount(owner, modification.amount, updated, source_label)))
         for reroll in operation_result.pendingDamageRerolls:
-            updated = _rerolled_pending_damage_roll(updated, reroll, source_label)
+            updated = yield from _rerolled_pending_damage_roll(owner, updated, reroll, source_label)
         for addition in operation_result.pendingWeaponDamageDice:
-            updated = _added_weapon_damage_dice_roll(updated, addition.count, source_label)
+            updated = yield from _added_weapon_damage_dice_roll(owner, updated, addition.count, source_label)
     for modification in operation_result.rollModifications:
-        updated = _modified_d20_roll(updated, modification, owner, source_label)
+        updated = yield from _modified_d20_roll(updated, modification, owner, source_label, roller)
     return updated
 
 
@@ -1591,10 +1706,11 @@ def _increased_damage_roll(
 
 
 def _rerolled_pending_damage_roll(
+    owner: CharacterSheet,
     roll: RollPayload,
     reroll: RerollPendingDamage,
     source_label: str,
-) -> RollPayload:
+) -> Generator[NestedRoll, RollPayload, RollPayload]:
     components = list(roll.damageComponents or [])
     if not components:
         return roll
@@ -1609,7 +1725,7 @@ def _rerolled_pending_damage_roll(
             range(len(component.dice)),
             key=lambda index: component.dice[index],
         )[:reroll_count]
-        rerolled_values = [random.randint(1, component.diceType.value) for _ in rerolled_indexes]
+        rerolled_values = yield from _reaction_dice(owner, roll, source_label, component.diceType, len(rerolled_indexes))
         rerolled_dice = list(component.dice)
         for index, value in zip(rerolled_indexes, rerolled_values, strict=True):
             rerolled_dice[index] = value
@@ -1662,10 +1778,11 @@ def _rerolled_pending_damage_roll(
 
 
 def _added_weapon_damage_dice_roll(
+    owner: CharacterSheet,
     roll: RollPayload,
     count: int,
     source_label: str,
-) -> RollPayload:
+) -> Generator[NestedRoll, RollPayload, RollPayload]:
     components = list(roll.damageComponents or [])
     amount_inputs = list(roll.effectInputs.amounts) if roll.effectInputs is not None else []
     pending_effect = roll.pendingEffect
@@ -1676,7 +1793,7 @@ def _added_weapon_damage_dice_roll(
         if added or component.kind != DamageComponentKind.WEAPON_DICE:
             updated_components.append(component)
             continue
-        added_dice = [random.randint(1, component.diceType.value) for _ in range(count)]
+        added_dice = yield from _reaction_dice(owner, roll, source_label, component.diceType, count)
         added_total = sum(added_dice)
         updated_total = component.total + added_total
         updated_dice = [*component.dice, *added_dice]
@@ -1783,15 +1900,30 @@ def _reduced_damage_roll(roll: RollPayload, amount: int) -> RollPayload:
     )
 
 
-def _interaction_amount(owner: CharacterSheet, amount: Any) -> int:
+def _reaction_dice(owner, roll, label, die, count) -> Generator[NestedRoll, RollPayload, list[int]]:
+    if count == 0:
+        return []
+    dice = [random.randint(1, die.value) for _ in range(count)]
+    group = single_die(owner, label, die.value, dice[0])
+    group.dice, group.total = dice, sum(dice)
+    chosen = yield owner, group
+    if chosen.dieReplacements:
+        roll.dieReplacements = [*(roll.dieReplacements or []), *chosen.dieReplacements]
+        roll.resourcesSpent = [*(roll.resourcesSpent or []), *(chosen.resourcesSpent or [])]
+    return chosen.dice
+
+
+def _interaction_amount(owner, amount, roll, label) -> Generator[NestedRoll, RollPayload, int]:
     if isinstance(amount, CombinedAmount):
-        return sum(_interaction_amount(owner, part) for part in amount.amounts)
+        total = 0
+        for part in amount.amounts:
+            total += yield from _interaction_amount(owner, part, roll, label)
+        return total
     if isinstance(amount, FixedAmount):
         return amount.value
     if isinstance(amount, DiceAmount):
-        return amount.staticBonus + sum(
-            random.randint(1, amount.diceType.value) for _ in range(amount.diceCount)
-        )
+        dice = yield from _reaction_dice(owner, roll, label, amount.diceType, amount.diceCount)
+        return amount.staticBonus + sum(dice)
     if isinstance(amount, CalculatedAmount):
         if amount.calculation == AmountCalculation.SOURCE_CLASS_LEVEL and amount.characterClass is not None:
             value = _class_level(owner, amount.characterClass)
@@ -1813,9 +1945,10 @@ def _modified_d20_roll(
     modification: ModifyRoll,
     owner: CharacterSheet,
     source_label: str,
-) -> RollPayload:
+    roller: CharacterSheet,
+) -> Generator[NestedRoll, RollPayload, RollPayload]:
     if modification.modification in {RollModificationType.ADD, RollModificationType.SUBTRACT}:
-        amount = _interaction_amount(owner, modification.amount)
+        amount = yield from _interaction_amount(owner, modification.amount, roll, source_label)
         value = amount if modification.modification == RollModificationType.ADD else -amount
         return replace(
             roll,
@@ -1829,7 +1962,10 @@ def _modified_d20_roll(
     dice = [roll.dice[0], extra]
     selected = max(dice) if modification.modification == RollModificationType.ADVANTAGE else min(dice)
     die = "2d20kh1" if modification.modification == RollModificationType.ADVANTAGE else "2d20kl1"
-    return replace(roll, dice=dice, die=die, total=selected + roll.modifier)
+    pair = replace(roll, dice=dice, die=die, total=selected + roll.modifier, damageComponents=None, modifierBreakdown=[])
+    # A defender may impose Disadvantage, but the attacker rolled the dice.
+    chosen = yield roller, pair
+    return replace(chosen, damageComponents=roll.damageComponents, modifierBreakdown=roll.modifierBreakdown)
 
 
 def _interaction_reroll_bonus(sheet: CharacterSheet, reroll: RerollSavingThrow) -> int:

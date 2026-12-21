@@ -14,6 +14,7 @@ import type {
   DiceType,
   EncounterState,
   EquipmentSlot,
+  InspirationChoice,
   ProgressionChoice,
   ResolutionInterceptorPrompt,
   RestGrantPrompt,
@@ -28,6 +29,7 @@ import { CharacterBuilderPanel, shouldShowCharacterBuilder } from "../builder/Ch
 import { AdHocDiceRoller } from "./AdHocDiceRoller";
 import { EncounterControls } from "./EncounterControls";
 import { ResolutionPromptPanel } from "./ResolutionPromptPanel";
+import { InspirationPanel } from "./InspirationPanel";
 import { RestGrantPromptPanel } from "./RestGrantPromptPanel";
 import { RestControls } from "./RestControls";
 import type { RestHitDieSelection } from "./RestControls";
@@ -197,6 +199,7 @@ export type SheetViewProps = {
   roomId: string;
   resolutionPrompts: ResolutionInterceptorPrompt[];
   restPrompts: RestGrantPrompt[];
+  pendingInspiration: InspirationChoice[];
   preparedProactiveResources: Record<string, ResourceId>;
   rollHistory: RollLogEntry[];
   rolls: RollPayload[];
@@ -205,7 +208,7 @@ export type SheetViewProps = {
   tokens: Token[];
 };
 
-export function SheetView({ connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToResolutionPrompt, onRespondToRestGrantPrompt, playerKey, roomId, resolutionPrompts, restPrompts, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
+export function SheetView({ connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToResolutionPrompt, onRespondToRestGrantPrompt, playerKey, roomId, resolutionPrompts, restPrompts, pendingInspiration, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
   const expandedSheet = expandedSheetId ? sheets.find((sheet) => sheet.id === expandedSheetId) : null;
   const partySheets = useMemo(() => sheets.filter((sheet) => sheet.kind === TokenKind.CHARACTER), [sheets]);
   const otherSheets = useMemo(() => sheets.filter((sheet) => sheet.kind !== TokenKind.CHARACTER), [sheets]);
@@ -291,6 +294,7 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
         {!expandedSheet && (
           <EncounterControls
             encounter={encounter}
+            inspirationPending={pendingInspiration.length > 0}
             isDm={isDm}
             onEncounterChange={onEncounterChange}
             playerKey={playerKey}
@@ -301,12 +305,26 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
         )}
       </header>
 
-      <ResolutionPromptPanel
-        isDm={isDm}
-        prompts={resolutionPrompts}
-        onRespond={onRespondToResolutionPrompt}
-      />
-      <RestGrantPromptPanel prompts={restPrompts} onRespond={onRespondToRestGrantPrompt} />
+      {(pendingInspiration.length > 0 || resolutionPrompts.length > 0 || restPrompts.length > 0) && (
+        <div className="sheet-prompts">
+          {pendingInspiration.map((choice) => (
+            <InspirationPanel
+              key={choice.id}
+              choice={choice}
+              name={sheets.find((sheet) => sheet.id === choice.sheetId)?.name ?? choice.sheetId}
+              roomId={roomId}
+              playerKey={playerKey}
+              reload={onReloadSheets}
+            />
+          ))}
+          <ResolutionPromptPanel
+            isDm={isDm}
+            prompts={resolutionPrompts}
+            onRespond={onRespondToResolutionPrompt}
+          />
+          <RestGrantPromptPanel prompts={restPrompts} onRespond={onRespondToRestGrantPrompt} />
+        </div>
+      )}
 
       {expandedSheet ? (
         <FullSheet
@@ -314,6 +332,7 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
             <Inventory key={roomId + "/" + expandedSheet.id} sheet={expandedSheet} party={partySheets} roomId={roomId}
               isDm={isDm} playerKey={playerKey} turnId={encounter?.turnId} reload={onReloadSheets} /> : null}
           sheet={expandedSheet}
+          pendingInspirationForSheet={pendingInspiration.some((choice) => choice.sheetId === expandedSheet.id)}
           encounter={encounter}
           currentParticipantName={sheets.find((sheet) => sheet.id === encounter?.currentParticipantId)?.name}
           canRoll={canRollSheet(expandedSheet, playerKey, isDm)}
@@ -1152,6 +1171,7 @@ function ResourceStepper({
 
 function FullSheet({
   inventory,
+  pendingInspirationForSheet,
   sheet,
   encounter,
   currentParticipantName,
@@ -1187,6 +1207,7 @@ function FullSheet({
   onPrepareProactiveResource,
   preparedProactiveResource
 }: {
+  pendingInspirationForSheet: boolean;
   inventory: React.ReactNode;
   sheet: CharacterSheet;
   encounter: EncounterState | null;
@@ -1226,6 +1247,8 @@ function FullSheet({
   const scores = Object.entries(sheet.abilityScores);
   const metadata = [sheet.race, sheet.background, sheet.alignment].filter(Boolean).join(" · ");
   const [selectedWeaponOptions, setSelectedWeaponOptions] = useState<Record<string, string>>({});
+  const inspiration = sheet.resources.find((resource) => resource.resource === "heroicInspiration");
+  const proactiveResources = sheet.resources.filter((resource) => resource !== inspiration && resource.proactiveReroll);
   const [checkSkill, setCheckSkill] = useState("");
   const [checkTool, setCheckTool] = useState("");
   const selectedTool = sheet.checkTools.find((tool) => tool.id === checkTool);
@@ -1376,9 +1399,25 @@ function FullSheet({
         <SheetStat label="Temp HP" value={String(sheet.hp.temporary)} />
       </div>
 
-      {sheet.resources.some((resource) => resource.proactiveReroll) && (
+      {(inspiration || proactiveResources.length > 0) && (
         <section className="sheet-panel proactive-resource-panel">
-          {sheet.resources.filter((resource) => resource.proactiveReroll).map((resource) => (
+          {inspiration && (
+            <div className="proactive-resource-row" role="group" aria-label="Heroic Inspiration">
+              <strong>{inspiration.name}</strong>
+              <small>After rolling, you can spend it to reroll one die. You must use the new result.</small>
+              {isDm ? (
+                <ResourceStepper
+                  canRoll={!pendingInspirationForSheet}
+                  currentUses={inspiration.currentUses}
+                  maxUses={inspiration.maxUses}
+                  onUpdate={(currentUses) => onUpdateResource(sheet, inspiration.id, currentUses)}
+                />
+              ) : (
+                <span>{inspiration.currentUses}/{inspiration.maxUses}</span>
+              )}
+            </div>
+          )}
+          {proactiveResources.map((resource) => (
             <div className="proactive-resource-row" key={resource.id}>
               <strong>{resource.name}</strong>
               <ResourceStepper

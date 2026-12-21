@@ -97,6 +97,13 @@ export type Asset = {
   avatarUrl: string;
 };
 
+export type InitiativeResult = {
+  participantId: string;
+  die: number;
+  modifier: number;
+  total: number;
+};
+
 export type EncounterParticipant = {
   participantId: string;
   initiative: number;
@@ -587,6 +594,13 @@ export type ProgressionChoice = {
   }[];
   sourceClass?: string | null;
   sourceLevel?: number | null;
+};
+
+export type InspirationChoice = {
+  id: string;
+  sheetId: string;
+  label: string;
+  dice: { sides: number; value: number; label: string }[];
 };
 
 export type RestGrantPrompt = {
@@ -1135,13 +1149,14 @@ export type ServerMessage =
   | { type: "token_deleted"; tokenId: string }
   | { type: "fog_updated"; fog: FogState }
   | { type: "board_updated"; board: Board }
+  | { type: "initiative_result"; initiatives: InitiativeResult[] }
   | { type: "roll_created"; roll: RollPayload; logEntry: RollLogEntry }
   | { type: "roll_resolved"; rollId: string; tokenId: string; preserveRoll?: boolean; resolution: RollResolution; logEntry: RollLogEntry }
   | { type: "resolution_prompt_created"; prompt: ResolutionInterceptorPrompt }
   | { type: "resolution_prompt_resolved"; promptId: string }
   | { type: "rest_prompts_updated"; prompts: RestGrantPrompt[] }
   | { type: "proactive_resource_prepared"; sheetId: string; resource: ResourceId | null }
-  | { type: "sheet_state"; sheets: CharacterSheet[]; pendingRolls: RollPayload[]; pendingResolutionPrompts: ResolutionInterceptorPrompt[]; pendingRestPrompts: RestGrantPrompt[]; preparedProactiveResources: Record<string, ResourceId>; rollHistory: RollLogEntry[] }
+  | { type: "sheet_state"; sheets: CharacterSheet[]; pendingRolls: RollPayload[]; pendingResolutionPrompts: ResolutionInterceptorPrompt[]; pendingRestPrompts: RestGrantPrompt[]; pendingInspiration: InspirationChoice[]; preparedProactiveResources: Record<string, ResourceId>; rollHistory: RollLogEntry[] }
   | { type: "roll_blocked"; logEntry: RollLogEntry }
   | { type: "roll_logged"; logEntry: RollLogEntry }
   | { type: "token_lock_denied"; tokenId: string; lockedBy?: string }

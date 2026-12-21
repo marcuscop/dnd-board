@@ -1513,11 +1513,21 @@ def test_resolved_attack_log_contains_target_condition_roll_breakdown(tmp_path, 
     assert log_entry["resolution"]["roll"]["disadvantageConditionsLabel"] == ["Invisible"]
 
 
+def choose_inspiration(client, response, player="player-1", index=0):
+    assert response.status_code == 200, response.text
+    data = response.json()
+    choice = data["inspiration"]
+    params = {"playerKey": player}
+    if index is not None:
+        params["dieIndex"] = index
+    return client.post(f"/api/rooms/{data['roomId']}/inspiration/{choice['id']}", params=params)
+
+
 @pytest.mark.parametrize(
     ("dice", "expected_attack_die", "expected_damage_die"),
     [([1, 4, 15], 15, 4), ([15, 1, 6], 15, 6)],
 )
-def test_prepared_inspiration_rerolls_one_eligible_die_and_spends_once(
+def test_post_roll_inspiration_rerolls_one_eligible_die_and_spends_once(
     tmp_path, monkeypatch, dice, expected_attack_die, expected_damage_die,
 ) -> None:
     attack = AttackAction("longsword", "Longsword", AbilityType.STRENGTH, 1, DiceType.D8, damageType=DamageType.SLASHING)
@@ -1532,7 +1542,7 @@ def test_prepared_inspiration_rerolls_one_eligible_die_and_spends_once(
                 attacks=[attack],
                 resources=[ResourceTracker(
                     enum_key(ResourceId.HEROIC_INSPIRATION), ResourceId.HEROIC_INSPIRATION.value,
-                    1, 1, TimeEconomy.SPECIAL, "Prepared reroll", ResourceId.HEROIC_INSPIRATION,
+                    1, 1, TimeEconomy.SPECIAL, "Post-roll reroll", ResourceId.HEROIC_INSPIRATION,
                 )],
             ),
         ),
@@ -1547,12 +1557,11 @@ def test_prepared_inspiration_rerolls_one_eligible_die_and_spends_once(
     armed = client.post(
         f"/api/rooms/prepared-inspiration-test/sheet/player-1/resources/{resource_key}/prepare?playerKey=player-1&prepared=true"
     )
-    assert armed.status_code == 200
-    assert armed.json()["preparedProactiveResources"] == {"player-1": resource_key}
-    created = client.post("/api/rooms/prepared-inspiration-test/sheet/player-1/rolls/attack?playerKey=player-1")
+    assert armed.status_code == 400
+    offer = client.post("/api/rooms/prepared-inspiration-test/sheet/player-1/rolls/attack?playerKey=player-1")
+    assert [option["value"] for option in offer.json()["inspiration"]["dice"]] == dice[:2]
+    created = choose_inspiration(client, offer, index=dice.index(1))
     assert created.status_code == 200
-    assert created.json()["roll"]["proactiveResource"] == resource_key
-    assert client.get("/api/rooms/prepared-inspiration-test/sheet?playerKey=player-1").json()["preparedProactiveResources"] == {}
 
     resolved = client.post(
         f"/api/rooms/prepared-inspiration-test/rolls/{created.json()['roll']['id']}/resolve?playerKey=dm&targetSheetId=player-2"
@@ -1568,7 +1577,7 @@ def test_prepared_inspiration_rerolls_one_eligible_die_and_spends_once(
     assert next(item for item in resources if item["resource"] == resource_key)["currentUses"] == 0
 
 
-def test_prepared_inspiration_uses_declared_check_dc_without_prompting(tmp_path, monkeypatch) -> None:
+def test_post_roll_inspiration_uses_declared_check_dc(tmp_path, monkeypatch) -> None:
     write_party_campaign(
         tmp_path,
         "prepared-check-test",
@@ -1578,7 +1587,7 @@ def test_prepared_inspiration_uses_declared_check_dc_without_prompting(tmp_path,
                 classes=[CharacterClassLevel(name=ClassType.ROGUE, level=1)],
                 resources=[ResourceTracker(
                     enum_key(ResourceId.HEROIC_INSPIRATION), ResourceId.HEROIC_INSPIRATION.value,
-                    1, 1, TimeEconomy.SPECIAL, "Prepared reroll", ResourceId.HEROIC_INSPIRATION,
+                    1, 1, TimeEconomy.SPECIAL, "Post-roll reroll", ResourceId.HEROIC_INSPIRATION,
                 )],
             ),
         ),
@@ -1588,10 +1597,10 @@ def test_prepared_inspiration_uses_declared_check_dc_without_prompting(tmp_path,
     monkeypatch.setattr(random, "randint", lambda _minimum, _maximum: next(dice))
     client = TestClient(server.app)
     resource_key = enum_key(ResourceId.HEROIC_INSPIRATION)
-    client.post(f"/api/rooms/prepared-check-test/sheet/player-1/resources/{resource_key}/prepare?playerKey=player-1&prepared=true")
 
     result = client.post("/api/rooms/prepared-check-test/sheet/player-1/rolls/ability-check?playerKey=player-1&ability=strength&difficultyClass=15")
 
+    result = choose_inspiration(client, result)
     assert result.status_code == 200
     assert result.json()["roll"]["dice"] == [18]
     assert result.json()["roll"]["dieReplacements"][0]["original"] == 2
@@ -1599,7 +1608,7 @@ def test_prepared_inspiration_uses_declared_check_dc_without_prompting(tmp_path,
     assert client.get("/api/rooms/prepared-check-test/sheet?playerKey=dm").json()["rollHistory"][-1]["roll"]["dieReplacements"][0]["replacement"] == 18
 
 
-def test_prepared_inspiration_without_check_dc_does_not_spend(tmp_path, monkeypatch) -> None:
+def test_post_roll_inspiration_without_check_dc_does_not_spend(tmp_path, monkeypatch) -> None:
     write_party_campaign(
         tmp_path, "inspired-unknown-dc-test",
         PartyMemberConfig(
@@ -1608,7 +1617,7 @@ def test_prepared_inspiration_without_check_dc_does_not_spend(tmp_path, monkeypa
                 classes=[CharacterClassLevel(name=ClassType.ROGUE, level=1)],
                 resources=[ResourceTracker(
                     enum_key(ResourceId.HEROIC_INSPIRATION), ResourceId.HEROIC_INSPIRATION.value,
-                    1, 1, TimeEconomy.SPECIAL, "Prepared reroll", ResourceId.HEROIC_INSPIRATION,
+                    1, 1, TimeEconomy.SPECIAL, "Post-roll reroll", ResourceId.HEROIC_INSPIRATION,
                 )],
             ),
         ),
@@ -1617,10 +1626,10 @@ def test_prepared_inspiration_without_check_dc_does_not_spend(tmp_path, monkeypa
     monkeypatch.setattr(random, "randint", lambda _minimum, _maximum: 1)
     client = TestClient(server.app)
     resource_key = enum_key(ResourceId.HEROIC_INSPIRATION)
-    client.post(f"/api/rooms/inspired-unknown-dc-test/sheet/player-1/resources/{resource_key}/prepare?playerKey=player-1&prepared=true")
 
     result = client.post("/api/rooms/inspired-unknown-dc-test/sheet/player-1/rolls/ability-check?playerKey=player-1&ability=strength")
 
+    result = choose_inspiration(client, result, index=None)
     assert result.status_code == 200
     assert result.json()["roll"]["dice"] == [1]
     assert result.json()["roll"].get("dieReplacements") is None
@@ -1628,7 +1637,7 @@ def test_prepared_inspiration_without_check_dc_does_not_spend(tmp_path, monkeypa
     assert next(item for item in sheet["resources"] if item["resource"] == resource_key)["currentUses"] == 1
 
 
-def test_prepared_inspiration_rerolls_failed_death_save(tmp_path, monkeypatch) -> None:
+def test_post_roll_inspiration_rerolls_failed_death_save(tmp_path, monkeypatch) -> None:
     write_party_campaign(
         tmp_path, "inspired-death-save-test",
         PartyMemberConfig(
@@ -1637,7 +1646,7 @@ def test_prepared_inspiration_rerolls_failed_death_save(tmp_path, monkeypatch) -
                 classes=[CharacterClassLevel(name=ClassType.FIGHTER, level=1)],
                 resources=[ResourceTracker(
                     enum_key(ResourceId.HEROIC_INSPIRATION), ResourceId.HEROIC_INSPIRATION.value,
-                    1, 1, TimeEconomy.SPECIAL, "Prepared reroll", ResourceId.HEROIC_INSPIRATION,
+                    1, 1, TimeEconomy.SPECIAL, "Post-roll reroll", ResourceId.HEROIC_INSPIRATION,
                 )],
             ),
         ),
@@ -1649,17 +1658,17 @@ def test_prepared_inspiration_rerolls_failed_death_save(tmp_path, monkeypatch) -
     room = server.get_or_create_room("inspired-death-save-test")
     room.hit_points["player-1"] = 0
     resource_key = enum_key(ResourceId.HEROIC_INSPIRATION)
-    client.post(f"/api/rooms/inspired-death-save-test/sheet/player-1/resources/{resource_key}/prepare?playerKey=player-1&prepared=true")
 
     result = client.post("/api/rooms/inspired-death-save-test/sheet/player-1/rolls/death-saving-throw?playerKey=player-1")
 
+    result = choose_inspiration(client, result)
     assert result.status_code == 200
     assert result.json()["roll"]["dice"] == [16]
     assert result.json()["roll"]["dieReplacements"][0]["original"] == 2
     assert result.json()["roll"]["resourcesSpent"][-1]["current"] == 0
 
 
-def test_prepared_inspiration_rerolls_target_owned_spell_save(tmp_path, monkeypatch) -> None:
+def test_post_roll_inspiration_rerolls_target_owned_spell_save(tmp_path, monkeypatch) -> None:
     tasha = wizard_spell_entry(SpellId.TASHA_S_HIDEOUS_LAUGHTER)
     assert tasha is not None
     write_party_campaign(
@@ -1677,7 +1686,7 @@ def test_prepared_inspiration_rerolls_target_owned_spell_save(tmp_path, monkeypa
                 classes=[CharacterClassLevel(name=ClassType.FIGHTER, level=5)],
                 resources=[ResourceTracker(
                     enum_key(ResourceId.HEROIC_INSPIRATION), ResourceId.HEROIC_INSPIRATION.value,
-                    1, 1, TimeEconomy.SPECIAL, "Prepared reroll", ResourceId.HEROIC_INSPIRATION,
+                    1, 1, TimeEconomy.SPECIAL, "Post-roll reroll", ResourceId.HEROIC_INSPIRATION,
                 )],
             ),
         ),
@@ -1687,11 +1696,11 @@ def test_prepared_inspiration_rerolls_target_owned_spell_save(tmp_path, monkeypa
     monkeypatch.setattr(random, "randint", lambda _minimum, _maximum: next(dice))
     client = TestClient(server.app)
     resource_key = enum_key(ResourceId.HEROIC_INSPIRATION)
-    client.post(f"/api/rooms/inspired-spell-save-test/sheet/player-2/resources/{resource_key}/prepare?playerKey=player-2&prepared=true")
 
     effect = client.post("/api/rooms/inspired-spell-save-test/sheet/player-1/spells/tashaSHideousLaughter/rolls/effect?playerKey=player-1")
     resolved = client.post(f"/api/rooms/inspired-spell-save-test/rolls/{effect.json()['roll']['id']}/resolve?playerKey=dm&targetSheetId=player-2")
 
+    resolved = choose_inspiration(client, resolved, "player-2")
     assert resolved.status_code == 200
     resolution = resolved.json()["resolution"]
     assert resolution["responseRolls"][0]["dieReplacements"][0]["replacement"] == 20
@@ -2255,7 +2264,8 @@ def test_protection_fighting_style_can_impose_disadvantage_on_attack_against_all
     assert "misses" in final["outcome"]
 
 
-def test_lucky_can_impose_disadvantage_on_attack_against_owner(tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize("inspired", [False, True])
+def test_lucky_can_impose_disadvantage_on_attack_against_owner(tmp_path, monkeypatch, inspired) -> None:
     longsword = AttackAction(
         id="longsword",
         name="Longsword",
@@ -2289,19 +2299,35 @@ def test_lucky_can_impose_disadvantage_on_attack_against_owner(tmp_path, monkeyp
     monkeypatch.setattr(random, "randint", lambda minimum, maximum: next(rolls, 1))
     client = TestClient(server.app)
 
-    attack_roll = client.post(
+    base = "/api/rooms/lucky-attack-interceptor-test"
+    if inspired:
+        for key in ("player-1", "player-2"):
+            assert client.post(f"{base}/sheet/{key}/resources/heroicInspiration?playerKey=dm&currentUses=1").is_success
+    created = client.post(
         "/api/rooms/lucky-attack-interceptor-test/sheet/player-1/rolls/attack?playerKey=player-1&attackId=longsword"
-    ).json()["roll"]
+    )
+    if inspired:
+        created = choose_inspiration(client, created, index=None)
+    attack_roll = created.json()["roll"]
     prompt = client.post(
         f"/api/rooms/lucky-attack-interceptor-test/rolls/{attack_roll['id']}/resolve?playerKey=dm&targetSheetId=player-2"
     ).json()["prompt"]
-    final = client.post(
+    answer = client.post(
         f"/api/rooms/lucky-attack-interceptor-test/resolution-prompts/{prompt['id']}/respond?playerKey=player-2&use=true"
-    ).json()["resolution"]
+    )
+    if inspired:
+        assert answer.json()["pendingInspiration"] == []
+        pending = client.get(base + "/sheet?playerKey=player-1").json()["pendingInspiration"][0]
+        assert pending["sheetId"] == "player-1"
+        answer = client.post(f"{base}/inspiration/{pending['id']}?playerKey=player-1&dieIndex=1")
+        assert server.rooms["lucky-attack-interceptor-test"].resource_uses["player-1"]["heroicInspiration"] == 0
+    final = answer.json()["resolution"]
     target = client.get(
         "/api/rooms/lucky-attack-interceptor-test/sheet/player-2?playerKey=player-2"
     ).json()["sheet"]
 
+    if inspired:
+        assert next(r for r in target["resources"] if r["id"] == "heroicInspiration")["currentUses"] == 1
     assert prompt["label"] == "Lucky"
     assert prompt["ownerSheetId"] == "player-2"
     assert final["roll"]["dice"] == [15, 1]
@@ -3878,7 +3904,7 @@ def test_interception_fighting_style_reduces_damage_to_ally(tmp_path, monkeypatc
     assert server.get_or_create_room("interception-interceptor-test").pending_effect_executions == {}
 
 
-def test_prepared_inspiration_rerolls_engine_rolled_damage(tmp_path, monkeypatch) -> None:
+def test_post_roll_inspiration_rerolls_engine_rolled_damage(tmp_path, monkeypatch) -> None:
     write_party_campaign(
         tmp_path,
         "inspired-runtime-damage-test",
@@ -3888,7 +3914,7 @@ def test_prepared_inspiration_rerolls_engine_rolled_damage(tmp_path, monkeypatch
                 classes=[CharacterClassLevel(name=ClassType.WIZARD, level=1)],
                 resources=[ResourceTracker(
                     enum_key(ResourceId.HEROIC_INSPIRATION), ResourceId.HEROIC_INSPIRATION.value,
-                    1, 1, TimeEconomy.SPECIAL, "Prepared reroll", ResourceId.HEROIC_INSPIRATION,
+                    1, 1, TimeEconomy.SPECIAL, "Post-roll reroll", ResourceId.HEROIC_INSPIRATION,
                 )],
             ),
         ),
@@ -3913,7 +3939,6 @@ def test_prepared_inspiration_rerolls_engine_rolled_damage(tmp_path, monkeypatch
         resolution=RollResolutionMode.NONE, label="Trigger", iconUrl=None, dice=[], diceType=DiceType.D20,
         die="", modifier=0, modifierBreakdown=[], total=0, createdAt=50,
         pendingEffect=ApplyEffect(ConditionChangeEffect(ConditionType.PRONE, ConditionOperation.ADD)),
-        proactiveResource=ResourceId.HEROIC_INSPIRATION,
     )
     room.pending_rolls[server.roll_queue_key(trigger)] = trigger
 
@@ -3921,6 +3946,7 @@ def test_prepared_inspiration_rerolls_engine_rolled_damage(tmp_path, monkeypatch
         "/api/rooms/inspired-runtime-damage-test/rolls/inspired-runtime-trigger/resolve?playerKey=dm&targetSheetId=player-2"
     )
 
+    response = choose_inspiration(client, response)
     assert response.status_code == 200
     resolution = response.json()["resolution"]
     assert resolution["targetHp"]["current"] == 15
@@ -8086,7 +8112,7 @@ def test_pushing_attack_triggers_visible_strength_save_without_condition(tmp_pat
     assert any(response_roll["tokenId"] == "player-2" and response_roll["label"] == "Strength Save" for response_roll in pending)
 
 
-def test_prepared_inspiration_rerolls_losing_contested_check(tmp_path, monkeypatch) -> None:
+def test_post_roll_inspiration_rerolls_losing_contested_check(tmp_path, monkeypatch) -> None:
     write_party_campaign(
         tmp_path, "inspired-contest-test",
         PartyMemberConfig(
@@ -8102,7 +8128,7 @@ def test_prepared_inspiration_rerolls_losing_contested_check(tmp_path, monkeypat
             abilityScores=AbilityScores(strength=10, dexterity=16, constitution=10, intelligence=10, wisdom=10, charisma=10),
             sheet=PartyMemberSheet(resources=[ResourceTracker(
                 enum_key(ResourceId.HEROIC_INSPIRATION), ResourceId.HEROIC_INSPIRATION.value,
-                1, 1, TimeEconomy.SPECIAL, "Prepared reroll", ResourceId.HEROIC_INSPIRATION,
+                1, 1, TimeEconomy.SPECIAL, "Post-roll reroll", ResourceId.HEROIC_INSPIRATION,
             )]),
         ),
     )
@@ -8111,11 +8137,11 @@ def test_prepared_inspiration_rerolls_losing_contested_check(tmp_path, monkeypat
     monkeypatch.setattr(random, "randint", lambda _minimum, _maximum: next(dice))
     client = TestClient(server.app)
     resource_key = enum_key(ResourceId.HEROIC_INSPIRATION)
-    client.post(f"/api/rooms/inspired-contest-test/sheet/player-2/resources/{resource_key}/prepare?playerKey=player-2&prepared=true")
 
     roll = client.post("/api/rooms/inspired-contest-test/sheet/player-1/resources/superiorityDice/rolls/grapplingStrike?playerKey=player-1").json()["roll"]
     resolved = client.post(f"/api/rooms/inspired-contest-test/rolls/{roll['id']}/resolve?playerKey=dm&targetSheetId=player-2")
 
+    resolved = choose_inspiration(client, resolved, "player-2")
     assert resolved.status_code == 200
     resolution = resolved.json()["resolution"]
     assert resolution["responseRolls"][1]["dice"] == [19]

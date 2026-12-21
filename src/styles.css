@@ -367,6 +367,25 @@ canvas.is-dragging,
   backdrop-filter: blur(2px);
 }
 
+.sheet-shell:has(> .sheet-prompts) {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.sheet-prompts {
+  display: grid;
+  gap: 8px;
+  max-height: 35vh;
+  overflow-y: auto;
+}
+
+.sidebar .resolution-prompt-panel {
+  overflow-wrap: anywhere;
+}
+
+.sidebar .inspiration-actions button {
+  white-space: normal;
+}
+
 .sheet-header,
 .full-sheet-title {
   display: grid;
@@ -1097,6 +1116,10 @@ canvas.is-dragging,
 .resolution-prompt-actions {
   display: flex;
   gap: 8px;
+}
+
+.inspiration-actions {
+  flex-wrap: wrap;
 }
 
 .rest-grant-prompt {

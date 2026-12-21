@@ -12,6 +12,7 @@ import type {
   DamageType,
   DiceType,
   EquipmentSlot,
+  InspirationChoice,
   ResolutionInterceptorPrompt,
   RestGrantPrompt,
   ResourceId,
@@ -31,6 +32,7 @@ type SheetStateResponse = {
   pendingRolls: RollPayload[];
   pendingResolutionPrompts?: ResolutionInterceptorPrompt[];
   pendingRestPrompts?: RestGrantPrompt[];
+  pendingInspiration?: InspirationChoice[];
   preparedProactiveResources?: Record<string, ResourceId>;
   rollHistory: RollLogEntry[];
 };
@@ -44,13 +46,14 @@ type SheetActionOptions = {
   setRolls: Dispatch<SetStateAction<RollPayload[]>>;
   setResolutionPrompts: Dispatch<SetStateAction<ResolutionInterceptorPrompt[]>>;
   setRestPrompts: Dispatch<SetStateAction<RestGrantPrompt[]>>;
+  setPendingInspiration: Dispatch<SetStateAction<InspirationChoice[]>>;
   setPreparedProactiveResources: Dispatch<SetStateAction<Record<string, ResourceId>>>;
   setRollHistory: Dispatch<SetStateAction<RollLogEntry[]>>;
   setSheetStatus: Dispatch<SetStateAction<SheetStatus>>;
 };
 
 export function useSheetActions(options: SheetActionOptions) {
-  const { roomId, playerKey, turnId, loadSheets, setSheets, setRolls, setResolutionPrompts, setRestPrompts, setPreparedProactiveResources, setRollHistory, setSheetStatus } = options;
+  const { roomId, playerKey, turnId, loadSheets, setSheets, setRolls, setResolutionPrompts, setRestPrompts, setPendingInspiration, setPreparedProactiveResources, setRollHistory, setSheetStatus } = options;
   const sheetPath = useCallback((sheet: CharacterSheet) => `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}`, [roomId]);
   const fail = useCallback((error: unknown) => {
     console.error(error);
@@ -72,9 +75,10 @@ export function useSheetActions(options: SheetActionOptions) {
     setRolls(body.pendingRolls);
     setResolutionPrompts(body.pendingResolutionPrompts ?? []);
     setRestPrompts(body.pendingRestPrompts ?? []);
+    setPendingInspiration(body.pendingInspiration ?? []);
     setPreparedProactiveResources(body.preparedProactiveResources ?? {});
     setRollHistory(body.rollHistory);
-  }, [setResolutionPrompts, setRestPrompts, setPreparedProactiveResources, setRollHistory, setRolls, setSheets]);
+  }, [setResolutionPrompts, setRestPrompts, setPendingInspiration, setPreparedProactiveResources, setRollHistory, setRolls, setSheets]);
 
   const prepareProactiveResource = useCallback(async (sheet: CharacterSheet, resource: ResourceId, prepared: boolean) => {
     try {
@@ -111,13 +115,14 @@ export function useSheetActions(options: SheetActionOptions) {
 
   const rollResourceAction = useCallback(async (sheet: CharacterSheet, abilityId: string, actionId: string) => {
     try {
-      const body = await postJson<{ roll: RollPayload; resolution?: RollLogEntry["resolution"]; logEntry?: RollLogEntry }>(
+      const body = await postJson<{ roll?: RollPayload; resolution?: RollLogEntry["resolution"]; logEntry?: RollLogEntry }>(
         `${sheetPath(sheet)}/abilities/${encodeURIComponent(abilityId)}/rolls/${encodeURIComponent(actionId)}`,
         { playerKey, turnId }
       );
-      if (body.resolution && body.logEntry) {
+      const rollId = body.roll?.id;
+      if (rollId && body.resolution && body.logEntry) {
         setSheets((current) => applyResolvedRollToSheetState(current, body.resolution!));
-        setRolls((current) => current.filter((roll) => roll.id !== body.roll.id));
+        setRolls((current) => current.filter((roll) => roll.id !== rollId));
         setRollHistory((current) => appendRollLogEntry(current, body.logEntry!));
       } else {
         await loadSheets();
@@ -200,8 +205,12 @@ export function useSheetActions(options: SheetActionOptions) {
   }, [fail, playerKey, replaceSheet, sheetPath]);
 
   const updateProgressionChoice = useCallback(async (sheet: CharacterSheet, choiceId: string, values: string[]) => {
-    try { replaceSheet((await postJson<{ sheet: CharacterSheet }>(`${sheetPath(sheet)}/choices/${encodeURIComponent(choiceId)}`, { playerKey }, { values })).sheet); }
-    catch (error) { fail(error); }
+    try {
+      const result = await postJson<{ sheet?: CharacterSheet; inspiration?: InspirationChoice }>(
+        `${sheetPath(sheet)}/choices/${encodeURIComponent(choiceId)}`, { playerKey }, { values }
+      );
+      if (result.sheet) replaceSheet(result.sheet);
+    } catch (error) { fail(error); }
   }, [fail, playerKey, replaceSheet, sheetPath]);
 
   const updateEquipmentSlot = useCallback(async (sheet: CharacterSheet, itemId: string, slot: EquipmentSlot) => {
@@ -235,7 +244,7 @@ export function useSheetActions(options: SheetActionOptions) {
   }, [fail, playerKey, replaceSheet, sheetPath]);
 
   const rollAdHocDice = useCallback(async (dice: DiceType, count: number) => {
-    try { return (await postJson<{ roll: RollPayload }>(`/api/rooms/${encodeURIComponent(roomId)}/dice`, { playerKey, dice, count })).roll; }
+    try { return (await postJson<{ roll?: RollPayload }>(`/api/rooms/${encodeURIComponent(roomId)}/dice`, { playerKey, dice, count })).roll ?? null; }
     catch (error) { fail(error); return null; }
   }, [fail, playerKey, roomId]);
 

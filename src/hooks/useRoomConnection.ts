@@ -10,6 +10,7 @@ import type {
   CharacterSheet,
   EncounterState,
   FogState,
+  InspirationChoice,
   PlayerSummary,
   ResolutionInterceptorPrompt,
   RestGrantPrompt,
@@ -54,6 +55,7 @@ export function useRoomConnection({
   const [expandedSheetId, setExpandedSheetId] = useState<string | null>(null);
   const [rolls, setRolls] = useState<RollPayload[]>([]);
   const [resolutionPrompts, setResolutionPrompts] = useState<ResolutionInterceptorPrompt[]>([]);
+  const [pendingInspiration, setPendingInspiration] = useState<InspirationChoice[]>([]);
   const [restPrompts, setRestPrompts] = useState<RestGrantPrompt[]>([]);
   const [preparedProactiveResources, setPreparedProactiveResources] = useState<Record<string, ResourceId>>({});
   const [rollHistory, setRollHistory] = useState<RollLogEntry[]>([]);
@@ -107,6 +109,9 @@ export function useRoomConnection({
         case "board_updated":
           setBoard(message.board);
           return;
+        case "initiative_result":
+          window.dispatchEvent(new CustomEvent("initiative_result", { detail: message.initiatives }));
+          return;
         case "roll_created":
           setRolls((current) => upsertPendingRoll(current, message.roll));
           setRollHistory((current) => appendRollLogEntry(current, message.logEntry));
@@ -152,6 +157,7 @@ export function useRoomConnection({
           setRolls(message.pendingRolls);
           setResolutionPrompts(message.pendingResolutionPrompts);
           setRestPrompts(message.pendingRestPrompts);
+          setPendingInspiration(message.pendingInspiration ?? []);
           setPreparedProactiveResources(message.preparedProactiveResources ?? {});
           setRollHistory(message.rollHistory);
           return;
@@ -184,6 +190,7 @@ export function useRoomConnection({
       setRolls(body.pendingRolls);
       setResolutionPrompts(body.pendingResolutionPrompts);
       setRestPrompts(body.pendingRestPrompts ?? []);
+      setPendingInspiration(body.pendingInspiration ?? []);
       setPreparedProactiveResources(body.preparedProactiveResources ?? {});
       setRollHistory(body.rollHistory);
       setExpandedSheetId((current) => current && body.sheets.some((sheet) => sheet.id === current) ? current : null);
@@ -197,8 +204,10 @@ export function useRoomConnection({
   }, [playerKey, roomId]);
 
   useEffect(() => {
-    if (view !== "sheet") return;
+    // On the board, fetch any outstanding choice on entry. Further updates
+    // arrive by WebSocket, so only the sheet view needs continuous polling.
     void loadSheets();
+    if (view !== "sheet") return;
     const intervalId = window.setInterval(() => void loadSheets(false), SHEET_SYNC_INTERVAL_MS);
     return () => window.clearInterval(intervalId);
   }, [loadSheets, view]);
@@ -239,6 +248,7 @@ export function useRoomConnection({
     players,
     resolutionPrompts,
     restPrompts,
+    pendingInspiration,
     preparedProactiveResources,
     rollHistory,
     rolls,
@@ -248,6 +258,7 @@ export function useRoomConnection({
     setFog,
     setResolutionPrompts,
     setRestPrompts,
+    setPendingInspiration,
     setPreparedProactiveResources,
     setRollHistory,
     setRolls,
@@ -265,6 +276,7 @@ export type SheetStateResponse = {
   pendingRolls: RollPayload[];
   pendingResolutionPrompts: ResolutionInterceptorPrompt[];
   pendingRestPrompts?: RestGrantPrompt[];
+  pendingInspiration?: InspirationChoice[];
   preparedProactiveResources?: Record<string, ResourceId>;
   rollHistory: RollLogEntry[];
 };

@@ -122,22 +122,22 @@
       "rule": "Choose either die for a single reroll or replacement under Advantage or Disadvantage",
       "mode": "automated",
       "status": "Partial",
-      "test": "tests/test_proactive_rerolls.py::test_failed_d20_rerolls_only_the_determining_die",
-      "notes": "The proactive house rule chooses the determining die instead of asking the player."
+      "test": "tests/test_inspiration_saves.py::test_target_chooses_after_success_before_spell_damage",
+      "notes": "Heroic Inspiration supports either die. Audit replacement rules from other features separately."
     },
     {
       "rule": "Spend Heroic Inspiration immediately after any die and keep the replacement",
       "mode": "automated",
       "status": "Partial",
-      "test": "tests/test_server.py::test_prepared_inspiration_rerolls_one_eligible_die_and_spends_once",
-      "notes": "House rule requires preparation and limits eligible triggers. No unrestricted post-roll choice."
+      "test": "tests/test_server.py::test_post_roll_inspiration_rerolls_one_eligible_die_and_spends_once",
+      "notes": "Post-roll choice implemented for sheet and nested rolls. Review feature-specific dice outside the standard roll flow before signing off any-die coverage."
     },
     {
       "rule": "Award Heroic Inspiration from the GM or another rule and retain at most one",
       "mode": "automated",
       "status": "Partial",
       "test": "tests/test_server.py::test_musician_rest_prompt_grants_shared_heroic_inspiration",
-      "notes": "Verify manual grants, duplicate cap and Human daily grant separately."
+      "notes": "DM grant and Musician rest prompt covered. Verify Human daily recovery and duplicate grant handling separately."
     },
     {
       "rule": "Pass an excess Heroic Inspiration award to a party member without it",
@@ -300,6 +300,84 @@
       "mode": "unsupported",
       "status": "Blocked",
       "notes": "SRD p. 93 · Needs creature stat block equipment bindings."
+    },
+    {
+      "rule": "Show the owner or DM the selected dice and debit at most once across reconnects",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration.py::test_only_owner_or_dm_can_answer_once_and_no_early_commit"
+    },
+    {
+      "rule": "Allow keeping a success or replacing it with a lower result",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration.py::test_keeping_a_roll_does_not_spend_or_prevent_a_later_choice"
+    },
+    {
+      "rule": "Use the replacement before a death save is committed",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_server.py::test_post_roll_inspiration_rerolls_failed_death_save"
+    },
+    {
+      "rule": "Resolve a target save after its owner chooses either die",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_saves.py::test_target_chooses_after_success_before_spell_damage"
+    },
+    {
+      "rule": "Allow replacement of a die in mixed triggered damage",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_saves.py::test_triggered_attack_decline_then_replace_one_mixed_damage_die"
+    },
+    {
+      "rule": "Defer contested results for the participating roller",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_server.py::test_post_roll_inspiration_rerolls_losing_contested_check"
+    },
+    {
+      "rule": "Resolve initiative choices per participant without disclosing another roll",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration.py::test_initiative_decisions_stay_with_each_roller"
+    },
+    {
+      "rule": "Use the chosen level-up Hit Die and retain the spent use",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration.py::test_level_up_roll_uses_replacement_and_preserves_spend"
+    },
+    {
+      "rule": "Defer short rest healing until each owner chooses",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_rest.py::test_rest_waits_for_each_owner_and_keeps_paid_uses_across_recovery"
+    },
+    {
+      "rule": "Keep the attacker's choice and cost when defensive Lucky adds a die",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_server.py::test_lucky_can_impose_disadvantage_on_attack_against_owner"
+    },
+    {
+      "rule": "Offer only new critical damage dice after a target changes",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_saves.py::test_only_new_critical_damage_is_offered"
+    },
+    {
+      "rule": "Offer a new target modifier without reopening earlier attack or damage dice",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_saves.py::test_target_modifier_alone_does_not_reoffer_attack_or_damage"
+    },
+    {
+      "rule": "Apply Elemental Adept's minimum to a replacement spell damage die",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_elemental_adept.py::test_elemental_adept_adjusts_spell_dice_and_ignores_resistance_but_not_immunity"
     }
   ]
 }

@@ -334,7 +334,9 @@ class CharacterEffectExecutionContext:
             owning_attack_node_id in self.criticalAttackNodes
             and node_id not in self.criticalDamagePreparedNodes
         ):
-            amount += self.resolve_critical_dice(damage.amount, damage.scaling, damage.damageType)
+            amount += self.resolve_critical_dice(
+                damage.amount, damage.scaling, damage.damageType, self.runtimeDamageDice.setdefault(node_id, []),
+            )
             self.amountInputs[node_id] = amount
         prepared = replace(damage, amount=FixedAmount(amount), scaling=[])
         self.pendingDamages[node_id] = PendingDamage(
@@ -376,12 +378,18 @@ class CharacterEffectExecutionContext:
         amount: FixedAmount | DiceAmount | CalculatedAmount | CombinedAmount | DerivedAmount,
         scaling: list[AmountScaling],
         damage_type: DamageType | None,
+        dice: list[tuple[int, int]],
     ) -> int:
         parts = amount.amounts if isinstance(amount, CombinedAmount) else [amount]
         trait = character_sheet.spell_damage_trait(self.source, damage_type) if self.source_spell() is not None else None
         minimum_die_result = trait.minimumDieResult if trait is not None else 1
+        def draw(sides: int) -> int:
+            value = character_sheet.random.randint(1, sides)
+            dice.append((sides, value))
+            return max(minimum_die_result, value)
+
         total = sum(
-            sum(max(minimum_die_result, character_sheet.random.randint(1, part.diceType.value)) for _ in range(part.diceCount))
+            sum(draw(part.diceType.value) for _ in range(part.diceCount))
             for part in parts
             if isinstance(part, DiceAmount)
         )
@@ -391,7 +399,7 @@ class CharacterEffectExecutionContext:
             increments = effect_scaling_increments(scale, source, source_spell.level if source_spell else 1, None)
             if scale.additionalDice is not None:
                 total += sum(
-                    max(minimum_die_result, character_sheet.random.randint(1, scale.additionalDice.diceType.value))
+                    draw(scale.additionalDice.diceType.value)
                     for _ in range(increments * scale.additionalDice.diceCount)
                 )
         return total
@@ -669,10 +677,10 @@ class CharacterEffectExecutionContext:
         if isinstance(amount, FixedAmount):
             return amount.value
         if isinstance(amount, DiceAmount):
-            results = [max(minimum_die_result, character_sheet.random.randint(1, amount.diceType.value)) for _ in range(amount.diceCount)]
+            results = [character_sheet.random.randint(1, amount.diceType.value) for _ in range(amount.diceCount)]
             if dice is not None:
                 dice.extend((amount.diceType.value, result) for result in results)
-            return sum(results) + amount.staticBonus
+            return sum(max(minimum_die_result, value) for value in results) + amount.staticBonus
         if isinstance(amount, DerivedAmount):
             raise TypeError("Derived runtime amounts require a preceding applied result")
         if amount.calculation in {
@@ -2416,12 +2424,11 @@ def roll_effect_amount(
             modifier_breakdown.append(RollModifierBreakdown(source="Effect", value=scaled_fixed_amount))
     if trait is not None and trait.minimumDieResult > 1:
         die_adjustment = sum(max(0, trait.minimumDieResult - die) for die in dice)
-        if die_adjustment:
-            modifier_breakdown.append(RollModifierBreakdown(
-                source=trait.sourceLabel,
-                value=die_adjustment,
-                description=f"Treat damage dice below {trait.minimumDieResult} as {trait.minimumDieResult}.",
-            ))
+        # Retain a zero adjustment too. A later replacement may roll below the floor.
+        modifier_breakdown.append(RollModifierBreakdown(
+            source=trait.sourceLabel, value=die_adjustment, minimumDieResult=trait.minimumDieResult,
+            description=f"Treat damage dice below {trait.minimumDieResult} as {trait.minimumDieResult}.",
+        ))
     modifier = sum(part.value for part in modifier_breakdown)
     return dice, dice_type, modifier_breakdown, sum(dice) + modifier
 

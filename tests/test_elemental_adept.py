@@ -156,6 +156,15 @@ def test_elemental_adept_adjusts_spell_dice_and_ignores_resistance_but_not_immun
     member.sheet.progressionGrants = None
     ordinary = sheet_for(member)
     ordinary_roll = build_spell_damage_roll_payload(ordinary, "player-1", member.sheet.spells[0], damage_save_succeeded=False)
+    from dnd_board.rules.shared.inspiration import reroll
+
+    monkeypatch.setattr("random.randint", lambda low, high: 5)
+    changed = reroll(roll, 0)
+    assert changed.dice == [5, 1, 1] and changed.total == 9
+    assert resolve_roll_against_target(changed, resistant, caster).targetHp.current == 11
+    high = build_spell_damage_roll_payload(caster, "player-1", member.sheet.spells[0], damage_save_succeeded=False)
+    monkeypatch.setattr("random.randint", lambda low, high: 1)
+    assert reroll(high, 1).total == 12
     assert ordinary_roll.total == 3
     assert resolve_roll_against_target(ordinary_roll, resistant, ordinary).targetHp.current == 19
 
