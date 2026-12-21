@@ -1,5 +1,6 @@
 {
   "phases": {
+    "2 · Core mechanics": ["Core rules", "Abilities", "Skills", "Conditions", "Damage types"],
     "3 · Inventory": ["Equipment"],
     "4 · Feats": ["Feats", "Styles"],
     "5 · Character creation": ["Species", "Backgrounds"],

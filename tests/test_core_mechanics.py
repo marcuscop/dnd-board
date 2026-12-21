@@ -1,0 +1,159 @@
+from types import SimpleNamespace
+
+import pytest
+
+from dnd_board.character_sheet import (
+    ConditionType, ProficiencyLevel, condition_d20_roll, proficiency_bonus_for_level, proficiency_multiplier,
+)
+from dnd_board.rules.shared.character_effects import attack_hits
+
+
+def test_attack_kept_die_precedes_armor_class():
+    assert not attack_hits(SimpleNamespace(die="2d20kl1", dice=[20, 1], total=25), 10)
+    assert attack_hits(SimpleNamespace(die="2d20kh1", dice=[1, 20], total=17), 22)
+    assert attack_hits(SimpleNamespace(die="d20", dice=[10], total=15), 15)
+    assert not attack_hits(SimpleNamespace(die="d20", dice=[10], total=15), 16)
+
+
+def test_advantage_and_disadvantage_cancel_without_stacking(monkeypatch):
+    dice = iter([2, 17, 6, 11, 19])
+    monkeypatch.setattr("random.randint", lambda a, b: next(dice))
+    positive = [ConditionType.INVISIBLE, ConditionType.HASTED]
+    negative = [ConditionType.POISONED]
+    assert condition_d20_roll(positive)[1] == 17
+    assert condition_d20_roll(None, negative)[1] == 6
+    assert condition_d20_roll(positive, negative)[:2] == ([19], 19)
+
+
+def test_proficiency_tiers_and_expertise():
+    assert [proficiency_bonus_for_level(i) for i in range(1, 21)] == [b for b in range(2, 7) for _ in range(4)]
+    assert proficiency_multiplier(ProficiencyLevel.NONE) == 0
+    assert proficiency_multiplier(ProficiencyLevel.PROFICIENT) == 1
+    assert proficiency_multiplier(ProficiencyLevel.EXPERTISE) == 2
+
+
+@pytest.fixture
+def trace():
+    return {"history": [], "checks": []}
+
+
+@pytest.fixture
+def party(monkeypatch, trace):
+    from fastapi.testclient import TestClient
+    from dnd_board import server
+
+    client = TestClient(server.app)
+    from dnd_board.character_sheet import (
+        AbilityScores, AbilityType, AttackAction, CharacterClassLevel, ClassType,
+        DamageType, DiceType, PartyManifest, PartyMemberConfig, PartyMemberSheet,
+    )
+    campaign = server.get_or_create_room("core-session")
+    campaign.party = PartyManifest(members=[
+        PartyMemberConfig(id=f"player-{i}", name=f"Fighter {i}", maxHp=20,
+            abilityScores=AbilityScores(14, 12, 14, 10, 10, 10),
+            sheet=PartyMemberSheet(classes=[CharacterClassLevel(ClassType.FIGHTER, 1)],
+                attacks=[AttackAction("club", "Club", AbilityType.STRENGTH, 1, DiceType.D4,
+                                      damageType=DamageType.BLUDGEONING)]))
+        for i in (1, 2)
+    ])
+    server.save_room_to_disk(campaign)
+    server.rooms.clear()
+    room = "/api/rooms/core-session"
+    first = room + "/sheet/player-1"
+    second = room + "/sheet/player-2"
+
+    def verify(label, actual, expected):
+        trace["checks"].append(dict(label=label, actual=actual, expected=expected))
+        assert actual == expected, label
+
+    def events():
+        response = client.get(room + "/events?playerKey=dm")
+        response.raise_for_status()
+        records = response.json()
+        trace["history"] = [event["summary"] for event in records]
+        return records
+
+    def act(label, path, method="POST", **kwargs):
+        response = client.request(method, path, **kwargs)
+        verify(label, response.status_code, 200)
+        events()
+        return response
+
+    def sheet():
+        response = client.get(second + "?playerKey=player-1")
+        response.raise_for_status()
+        return response.json()["sheet"]
+
+    def reload_room():
+        before = events()
+        server.rooms.clear()
+        verify("History survives a disk reload in order", events() == before and bool(before), True)
+
+    def hp(value):
+        act(f"DM sets Fighter 2 to {value} HP", second + "/hp?playerKey=dm", json={"current": value})
+        verify("HP visible to Fighter 1", sheet()["hp"]["current"], value)
+
+    def sentries():
+        monkeypatch.setattr("random.randint", lambda low, high: min(4, high))
+        check = act("Strength check", first + "/rolls/ability-check?playerKey=player-1&ability=strength")
+        verify("Strength die", check.json()["roll"]["dice"], [4])
+        hp(1)
+        damage = act("Club damage", first + "/rolls/damage?playerKey=player-1&attackId=club").json()["roll"]
+        outcome = act("Resolve hit", f"{room}/rolls/{damage['id']}/resolve?playerKey=dm&targetSheetId=player-2")
+        verify("Unconscious after hit", "unconscious" in outcome.json()["resolution"]["targetConditions"], True)
+        verify("HP after hit", sheet()["hp"]["current"], 0)
+
+    def recovery():
+        verify("Fighter 2 starts at zero HP", sheet()["hp"]["current"], 0)
+        order = [{"participantId": "player-1", "initiative": 16}, {"participantId": "player-2", "initiative": 9}]
+        start = act("Start encounter", room + "/encounter?playerKey=dm", json=order).json()["encounter"]
+        act("Advance turn", room + "/encounter/advance?playerKey=dm&turnId=" + start["turnId"])
+        reload_room()
+        monkeypatch.setattr("random.randint", lambda low, high: high)
+        act("Death save", second + "/rolls/death-saving-throw?playerKey=player-2")
+        recovered = sheet()
+        verify("HP after natural 20", recovered["hp"]["current"], 1)
+        verify("Conscious again", "unconscious" not in recovered["conditions"], True)
+        act("End encounter", room + "/encounter?playerKey=dm", "DELETE")
+
+    def camp():
+        verify("HP before rest", sheet()["hp"]["current"], 1)
+        act("Long rest", room + "/sheet/rest?playerKey=dm&rest=long")
+        reload_room()
+        rested = sheet()
+        verify("HP after rest and reload", rested["hp"]["current"], rested["hp"]["max"])
+        verify("Death saves cleared", bool(rested.get("deathSaves")), False)
+
+    def fatal():
+        hp(0)
+        monkeypatch.setattr("random.randint", lambda low, high: min(5, high))
+        for i in range(3):
+            act(f"Death save {i + 1}", second + "/rolls/death-saving-throw?playerKey=player-2")
+        reload_room()
+        verify("Dead after three failures", "dead" in sheet()["conditions"], True)
+
+    return SimpleNamespace(hp=hp, sentries=sentries, recovery=recovery, camp=camp, fatal=fatal)
+
+
+def test_campaign_check_damage_turn_recovery_and_rest(party):
+    party.sentries()
+    party.recovery()
+    party.camp()
+
+
+def test_sentries(party):
+    party.sentries()
+
+
+def test_fallen_companion(party):
+    party.hp(0)
+    party.recovery()
+
+
+def test_camp(party):
+    party.hp(1)
+    party.camp()
+
+
+def test_fatal_outcome(party):
+    party.fatal()

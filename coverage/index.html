@@ -4,7 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1"
   />
-  <title>Rules ledger · DnD Board</title>
+  <title>Campaign development · DnD Board</title>
   <style>
     * {
       box-sizing: border-box;
@@ -159,53 +159,139 @@
         flex-basis: 100%;
       }
     }
+    header nav a {
+      color: #ebf4ef;
+      padding: 8px 14px;
+      border-radius: 6px;
+      text-decoration: none;
+    }
+    header nav a[aria-current] {
+      background: #e9d3a6;
+      color: #163835;
+      font-weight: 600;
+    }
+    #roadmap {
+      margin-top: -24px;
+      padding-bottom: 32px;
+    }
+    #overview {
+      padding: 18px;
+      background: white;
+      border: 1px solid #deded3;
+      border-radius: 10px;
+      margin-bottom: 18px;
+    }
+    #track {
+      display: flex;
+      gap: 4px;
+      margin-top: 10px;
+    }
+    #track i {
+      height: 7px;
+      background: #e4e8e4;
+      flex: 1;
+      border-radius: 3px;
+    }
+    #track .complete {
+      background: #217967;
+    }
+    #track .current {
+      background: #d29231;
+    }
+    #roadmap summary {
+      grid-template-columns: 80px 1fr auto;
+    }
+    #roadmap .current {
+      border-color: #bc8b44;
+    }
+    #roadmap .current em {
+      color: #694108;
+      background: #ffedcf;
+    }
+    #roadmap details[open] {
+      padding-bottom: 18px;
+    }
+    #roadmap ol {
+      padding-left: 22px;
+    }
+    #roadmap li {
+      margin: 4px 0;
+    }
+    #roadmap a {
+      display: inline-block;
+      margin-top: 10px;
+    }
+    @media (max-width: 530px) {
+      #roadmap summary {
+        grid-template-columns: 1fr auto;
+      }
+      #roadmap summary span {
+        grid-column: 1/-1;
+      }
+      h1 {
+        font-size: 29px;
+      }
+    }
+    #campaigns { margin: -24px 0 40px; overflow-wrap: anywhere }
+    #campaigns article { padding: 18px; background: white; border: 1px solid #deded3; border-radius: 10px; margin-bottom: 16px }
+    #campaigns h2 { font: 30px Georgia; margin: 0 0 8px }
+    #campaigns summary { grid-template-columns: 1fr auto; cursor: pointer }
+    #campaigns ol { padding-left: 24px }
+    #campaigns li { padding: 4px 0 }
+    #campaigns pre { white-space: pre-wrap }
+    #campaigns .failed { color: #912a1f; background: #fff1ec }
+    #campaigns .passed { color: #12604c; background: #e5f4ed }
+    #campaigns .pending { color: #536563; background: #efefea }
   </style>
   <header>
     <div>
       <small>◆ &nbsp; DND BOARD &nbsp; / &nbsp; DEVELOPMENT</small>
-      <h1>Rules ledger</h1>
-      <p>
-        Explore catalog entries, source gaps and evidence for individual
-        mechanics.
-      </p>
+      <h1>Campaign development</h1>
+      <nav aria-label="Dashboard views">
+        <a href="#roadmap">Roadmap</a><a href="#ledger">Rules ledger</a><a href="#campaigns">Campaign tests</a>
+      </nav>
     </div>
   </header>
   <main>
-    <div id="cards"></div>
-    <p>
-      Listed entries have a definition or class module. Unmatched names need
-      review against the feat index or core class list. Other catalogs show
-      local entries only. Source groups reflect catalog metadata. Unverified
-      entries need a publication check.
-    </p>
-    <nav>
-      <input
-        id="query"
-        type="search"
-        aria-label="Search"
-        placeholder="Search rules or sources…"
-      /><select id="phase" aria-label="Roadmap phase">
-        <option value="">All phases</option>
-      </select>
-      <select id="scope" aria-label="Source group">
-        <option value="">All sources</option>
-      </select>
-      <select id="group" aria-label="Category">
-        <option value="">All categories</option></select
-      ><select id="status" aria-label="Status">
-        <option value="">All statuses</option></select
-      ><button id="clear">Reset</button>
-    </nav>
-    <p id="count" aria-live="polite"></p>
-    <section id="list"></section>
-    <button id="more">Show more</button>
-    <footer>
-      Snapshot at server startup · Test links identify evidence. Run pytest to
-      confirm results.
-    </footer>
+    <section id="roadmap" aria-label="Roadmap"></section>
+    <section id="campaigns" hidden aria-label="Campaign tests"></section>
+    <section id="ledger" hidden>
+      <div id="cards"></div>
+      <p>
+        Listed entries have a local definition, enum or class module. Unmatched
+        names need review. Phase 2 checklists live under Core rules. Source
+        groups reflect catalog metadata. Unverified entries need a publication
+        check.
+      </p>
+      <nav>
+        <input
+          id="query"
+          type="search"
+          aria-label="Search"
+          placeholder="Search rules or sources…"
+        /><select id="phase" aria-label="Roadmap phase">
+          <option value="">All phases</option>
+        </select>
+        <select id="scope" aria-label="Source group">
+          <option value="">All sources</option>
+        </select>
+        <select id="group" aria-label="Category">
+          <option value="">All categories</option></select
+        ><select id="status" aria-label="Status">
+          <option value="">All statuses</option></select
+        ><button id="clear">Reset</button>
+      </nav>
+      <p id="count" aria-live="polite"></p>
+      <section id="list"></section>
+      <button id="more">Show more</button>
+      <footer>
+        Snapshot at server startup · Test links identify evidence. Run pytest to
+        confirm results.
+      </footer>
+    </section>
   </main>
   <script>
-    const rows = __ROWS__,
+    const { rows, phases, campaign } = __DATA__,
       $ = (id) => document.getElementById(id);
     const statuses = ["In review", "Audited", "Unmatched", "Listed"];
     const escapeText = (s) =>
@@ -220,6 +306,115 @@
       ))
         $(id).add(new Option(value, value));
     for (const s of statuses) $("status").add(new Option(s, s));
+    function renderCampaign() {
+      const chapters = [
+        ["Journey", "Continuous run · Chapters 5–7", "Two preset fighters share one save through damage, recovery and rest."],
+        ["1", "Assemble the party", "Build characters with species, backgrounds and classes."],
+        ["2", "Visit the merchant", "Buy, transfer and equip gear."],
+        ["3", "Question the guard", "Conversations and choices."],
+        ["4", "Find the hidden entrance", "Exploration and event triggers."],
+        ["5", "The sentries", "Strength check, DM HP correction and club damage between fighters."],
+        ["6", "A fallen companion", "Initiative, turn advance, reload and a natural 20 death save."],
+        ["6b", "Alternate outcome", "Three failed death saves and death across a reload."],
+        ["7", "Make camp", "Long rest and saved HP."],
+        ["8", "The enchanted weapon", "Loot and attunement."],
+        ["9", "Face the boss", "Combat with spells and reactions."],
+        ["10", "Return to town", "Quest rewards and leveling."],
+      ];
+      const cases = campaign?.cases || {};
+      const results = Object.values(cases);
+      const passed = results.filter(r => r.status === "passed").length;
+      const esc = escapeText;
+      const stamp = campaign ? new Date(campaign.finished || campaign.started).toLocaleString() : "";
+      const run = campaign ? `<p><strong>${esc(campaign.status)} · ${passed}/${results.length} scenarios passed</strong>
+        · ${esc(stamp)} · <code>${esc(campaign.commit?.slice(0, 10) || "unknown commit")}</code>
+        ${campaign.dirty ? " + local changes" : ""}</p>` : "<p>No readable local run yet.</p>";
+      $("campaigns").innerHTML = `<article><h2>The Hollow Keep</h2>${run}
+        <p>Latest local run · Run <code>npm run test:campaign</code> and refresh this page.</p>
+        <p>History shows saved DM events from a disposable campaign. Test logs compare expected and observed results.</p></article>` +
+        chapters.map(([id, title, scope]) => {
+          const r = cases[id];
+          const status = r?.status || (["Journey","5","6","6b","7"].includes(id) ? "Awaiting run" : "Planned");
+          const style = ["failed", "passed"].includes(status) ? status : "pending";
+          const steps = (r?.checks || []).map(c => {
+            const a = JSON.stringify(c.actual), e = JSON.stringify(c.expected);
+            return `<li class="${a === e ? "" : "failed"}">${esc(c.label)} · expected <code>${esc(e)}</code> · observed <code>${esc(a)}</code></li>`;
+          });
+          const history = (r?.history || []).map(event => "<li>" + esc(event) + "</li>");
+          return `<details ${status === "failed" || (id === "Journey" && r) ? "open" : ""}>
+            <summary><strong>${id === "Journey" ? "" : id + " · "}${title}</strong><em class="${style}">${esc(status)}</em></summary>
+            <p>${scope}</p>${r ? `
+              ${r.error ? '<pre class="failed">' + esc(r.error) + '</pre>' : ""}
+              <h3>History</h3>${history.length ? "<ol>" + history.join("") + "</ol>" : "No events recorded."}
+              <details ${r.error ? "open" : ""}><summary><strong>Test log · ${steps.length} checks</strong></summary>
+              <code>${esc(r.test)}</code><ol>${steps.join("")}</ol></details>` : ""}</details>`;
+        }).join("");
+    }
+    renderCampaign();
+    function showView() {
+      const views = ["roadmap", "ledger", "campaigns"];
+      const view = views.find(id => location.hash === "#" + id) || "roadmap";
+      for (const id of views) $(id).hidden = id !== view;
+      for (const a of document.querySelectorAll("header nav a")) {
+        if (a.hash === "#" + view)
+          a.setAttribute("aria-current", "page");
+        else a.removeAttribute("aria-current");
+      }
+      window.scrollTo(0, 0);
+    }
+    const state = (p) =>
+      p.status === "Complete"
+        ? "complete"
+        : p.status === "In progress"
+          ? "current"
+          : "planned";
+    $("roadmap").innerHTML =
+      '<div id="overview"><strong>' +
+      phases.filter((p) => state(p) === "complete").length +
+      " of " +
+      phases.length +
+      ' phases complete</strong><p>Phase status tracks delivery tests. Check the ledger for rule audits.</p><div id="track" aria-hidden="true">' +
+      phases.map((p) => '<i class="' + state(p) + '"></i>').join("") +
+      "</div></div>";
+    const focusPhase =
+      phases.find((p) => state(p) === "current") ??
+      phases.findLast((p) => state(p) === "complete");
+    for (const p of phases) {
+      const item = document.createElement("details");
+      item.className = state(p);
+      item.open = p === focusPhase;
+      const group = rows.filter((r) => parseInt(r.phase, 10) === p.number);
+      const deps =
+        p.parents.map((n) => n + " · " + phases[n].name).join(", ") || "None";
+      item.innerHTML =
+        "<summary><span>Phase " +
+        p.number +
+        "</span><strong>" +
+        escapeText(p.name) +
+        "</strong><em>" +
+        p.status +
+        "</em></summary><p>Depends on " +
+        escapeText(deps) +
+        "</p><ol>" +
+        p.tasks.map((t) => "<li>" + escapeText(t) + "</li>").join("") +
+        "</ol><p><strong>Exit test</strong> · " +
+        escapeText(p.goal) +
+        "</p>";
+      if (group.length) {
+        const link = document.createElement("a");
+        link.href = "#ledger";
+        link.textContent = "Explore " + group.length + " ledger records →";
+        link.onclick = () => {
+          $("clear").click();
+          $("phase").value = group[0].phase;
+          render();
+        };
+        item.append(link);
+      }
+      $("roadmap").append(item);
+    }
+    window.addEventListener("hashchange", showView);
+    showView();
     let limit = 40;
     function render(reset = true) {
       if (reset) limit = 40;
@@ -275,11 +470,13 @@
               : r.status === "Unmatched"
                 ? "Check aliases and source scope before adding a definition."
                 : "Mechanical review pending.";
-            const link = r.url?.startsWith("https://dnd2024.wikidot.com/")
-              ? ' <a target="_blank" rel="noopener" href="' +
-                encodeURI(r.url) +
-                '">View index source ↗</a>'
-              : "";
+            const link =
+              r.url === "https://www.dndbeyond.com/srd" ||
+              r.url?.startsWith("https://dnd2024.wikidot.com/")
+                ? ' <a target="_blank" rel="noopener" href="' +
+                  encodeURI(r.url) +
+                  '">View source ↗</a>'
+                : "";
             return (
               "<details><summary><strong>" +
               escapeText(r.name) +

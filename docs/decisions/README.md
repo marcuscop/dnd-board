@@ -5,3 +5,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [001 · Spatial adjudication](001-geography.md) — accepted
 
 - [002 · Campaign snapshots and history](002-campaign-state.md) — accepted for a single writer
+- [003 · Dying and recovery](003-dying.md) — accepted for the core session

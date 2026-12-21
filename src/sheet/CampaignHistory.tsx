@@ -38,11 +38,13 @@ export function CampaignHistory({ roomId, playerKey, sheet, reload }: Props) {
     }
   }
 
-  async function correct(current: number) {
+  async function correct(current: number | "stabilize") {
     if (!sheet) return;
     setBusy(true);
     try {
-      await postJson(path + "/sheet/" + encodeURIComponent(sheet.id) + "/hp", { playerKey }, { current });
+      const target = path + "/sheet/" + encodeURIComponent(sheet.id);
+      if (current === "stabilize") await postJson(target + "/stabilize", { playerKey });
+      else await postJson(target + "/hp", { playerKey }, { current });
       await reload();
       await refresh();
     } catch {
@@ -68,6 +70,12 @@ export function CampaignHistory({ roomId, playerKey, sheet, reload }: Props) {
         </label>
         <button disabled={busy}>Correct HP</button>
       </form>}
+      {sheet?.kind === "character" && sheet.hp.current === 0 && !sheet.conditions.includes("dead") && (
+        sheet.deathSaves?.stable ? <p>Stable · After 1d4 hours without healing, set HP to 1.</p> :
+          <p>After a successful DC 10 Wisdom (Medicine) check or a DM ruling,{" "}
+            <button disabled={busy} onClick={() => correct("stabilize")}>Stabilize</button>
+          </p>
+      )}
       {error && <p role="alert">{error}</p>}
       <button onClick={refresh} disabled={busy}>{busy ? "Updating…" : "Refresh history"}</button>
       {!entries.length && !busy && !error && <p>No events yet.</p>}

@@ -2,9 +2,11 @@
 import ast
 import json
 import re
+from functools import cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from dnd_board.character_sheet import AbilityType, ConditionType, DamageType, SkillType
 from dnd_board.rules.backgrounds import BACKGROUND_DEFINITIONS
 from dnd_board.rules.equipment import EQUIPMENT_DEFINITIONS
 from dnd_board.rules.feats import GENERAL_FEATS, FIGHTING_STYLE_FEATS, fighting_style_source
@@ -20,6 +22,12 @@ def normalize(name):
     return re.sub("[^a-z0-9]", "", name.lower())
 
 
+@cache
+def test_functions(path, revision):
+    tree = ast.parse((ROOT / path).read_text())
+    return {f.name for f in tree.body if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))}
+
+
 def validate(review):
     requirements = review["requirements"]
     if not requirements or not review["reference"] or type(review["audited"]) is not bool:
@@ -31,12 +39,26 @@ def validate(review):
             raise ValueError(item)
         if "test" in item:
             path, name = item["test"].split("::")
-            tree = ast.parse((ROOT / path).read_text())
-            if not any(isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) and f.name == name
-                       for f in tree.body):
+            if name not in test_functions(path, (ROOT / path).stat().st_mtime_ns):
                 raise ValueError(item["test"])
         if review["audited"] and ("test" not in item or item["mode"] == "unsupported"):
             raise ValueError("Audit requires evidence for every requirement")
+
+
+def roadmap():
+    phases = []
+    for line in (ROOT / "docs/ROADMAP.md").read_text().splitlines():
+        if not re.match(r"^\| \d+ \|", line):
+            continue
+        number, name, status, previous, tasks, goal = line.strip("| ").split(" | ")
+        parents = [] if previous == "-" else [int(n) for n in previous.split(", ")]
+        if int(number) != len(phases) or any(n not in range(len(phases)) for n in parents):
+            raise ValueError(f"Invalid phase sequence or dependency at {number}")
+        if status not in {"Complete", "In progress", "Planned"}:
+            raise ValueError(status)
+        phases.append(dict(number=int(number), name=name, status=status, parents=parents,
+                           tasks=tasks.split(" / "), goal=goal))
+    return phases
 
 
 def rows():
@@ -82,6 +104,19 @@ def rows():
         exists = (ROOT / "dnd_board/rules/classes" / name.lower() / "base.py").is_file()
         result[f"Classes.{name.upper()}"] = dict(group="Classes", name=name, source="2024 core",
                                                status="Listed" if exists else "Unmatched")
+    core = json.loads((DATA / "core.json").read_text())
+    enums = {"Abilities": AbilityType, "Skills": SkillType, "Damage types": DamageType, "Conditions": ConditionType}
+    for group, names in core["expected"].items():
+        for name in names:
+            identifier = name.upper().replace(" ", "_")
+            status = "Listed" if identifier in enums[group].__members__ else "Unmatched"
+            result[f"{group}.{identifier}"] = dict(group=group, name=name, scope="Core", status=status,
+                                                    source="SRD 5.2.1", url="https://www.dndbeyond.com/srd")
+    for name, review in core["batches"].items():
+        validate(review)
+        result[f"Core rules.{name}"] = dict(group="Core rules", name=name, source="SRD 5.2.1", scope="Core",
+                                            status="Audited" if review["audited"] else "In review",
+                                            url="https://www.dndbeyond.com/srd", **review)
     for row in result.values():
         row["phase"] = phases[row["group"]]
         row.setdefault("scope", "Core" if row["group"] == "Classes" else "Unverified")
@@ -93,14 +128,34 @@ def rows():
     return sorted(result.values(), key=lambda row: (row["status"] != "In review", row["name"]))
 
 
+REPORT = ROOT / ".campaign-results/hollow-keep.json"
+
+
+def campaign_report():
+    try:
+        report = json.loads(REPORT.read_text())
+        if isinstance(report, dict) and isinstance(report.get("cases"), dict):
+            return report
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def dashboard_page():
+    template = (DATA / "index.html").read_text()
+    data = json.dumps({"rows": rows(), "phases": roadmap(), "campaign": campaign_report()}).replace("<", r"\u003c")
+    return template.replace("__DATA__", data).encode()
+
+
 if __name__ == "__main__":
-    page = (DATA / "index.html").read_text().replace("__ROWS__", json.dumps(rows()).replace("<", r"\u003c")).encode()
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path != "/":
                 return self.send_error(404)
+            page = dashboard_page()
             self.send_response(200)
+            self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(page)))
             self.end_headers()

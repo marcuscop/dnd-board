@@ -19,3 +19,24 @@ test("DM correction reaches another player and remains after reload", async ({ b
   await player.close();
   await dm.close();
 });
+
+test("DM can confirm first aid and restore a stable character", async ({ page }) => {
+  await page.goto("/first-aid/player=dm/sheet");
+  await page.getByRole("button", { name: "Open Marina" }).click();
+  const history = page.getByRole("button", { name: "History & HP" });
+  await history.click();
+  const hp = page.getByRole("spinbutton", { name: /Marina/ });
+  await hp.fill("0");
+  await page.getByRole("button", { name: "Correct HP" }).click();
+  await page.getByRole("button", { name: "Stabilize" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Stable ·");
+  await page.reload();
+  await page.getByRole("button", { name: "Open Marina" }).click();
+  const row = page.locator(".saving-throw-row").filter({ hasText: "Death Save" });
+  await expect(row).toContainText("Stable");
+  await expect(row.getByRole("button", { name: "Roll Save" })).toBeDisabled();
+  await history.click();
+  await hp.fill("1");
+  await page.getByRole("button", { name: "Correct HP" }).click();
+  await expect(page.getByRole("dialog")).toContainText("HP 0 → 1");
+});

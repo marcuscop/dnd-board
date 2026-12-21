@@ -729,6 +729,7 @@ export type CharacterSheet = {
   background: string;
   alignment: string;
   proficiencyBonus: number;
+  deathSaves?: { successes: number; failures: number; stable: boolean; lastTurn?: string };
   hp: {
     current: number;
     max: number;

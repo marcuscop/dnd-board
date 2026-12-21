@@ -8,12 +8,15 @@ from time import time_ns
 from typing import Any, TYPE_CHECKING
 
 from dnd_board.application.history import log_outcome
+from dnd_board.rules.dying import death_save, DeathSaves
+from dnd_board.rules.shared.condition_effects import normalize_conditions
 from dnd_board.application.resource_service import payable_resource_costs, spend_sheet_resources
 from dnd_board.application.resolution_interactions import resolution_prompt_for_d20_test
 from dnd_board.application.encounter_service import authorize_action, commit_action_authorization
 from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
     ActivationTiming,
+    AbilityRollType,
     AbilityType,
     CharacterSheet,
     ConditionType,
@@ -848,6 +851,14 @@ async def create_death_saving_throw_action(
 
     if sheet.hp.current > 0 or ConditionType.DEAD in sheet.conditions:
         raise ActionServiceError(409, "Death saves are only available at 0 Hit Points")
+    state = room.death_saves.get(sheet.id)
+    if state and state.stable:
+        raise ActionServiceError(409, "Character is stable")
+    if room.encounter and (room.encounter.currentParticipantId != sheet.id or
+                           (state and state.lastTurn == room.encounter.turnId)):
+        raise ActionServiceError(409, "Death saves are due once on your own turn")
+    if any(prompt.ownerSheetId == sheet.id for prompt in room.pending_resolution_prompts.values()):
+        raise ActionServiceError(409, "Resolve the pending decision first")
     payload = build_death_saving_throw_roll_payload(sheet, player.player_key)
     payload.testDifficultyClass = 10
     await attach_prepared_proactive_resource(room, sheet, payload, operations)
@@ -1029,11 +1040,41 @@ async def attach_prepared_proactive_resource(
     })
 
 
+def commit_death_save(room: Room, roll: RollPayload, operations: ActionOperations) -> None:
+    from dnd_board.application.character_state_service import clear_death_saves
+    from dnd_board.rules.shared.character_effects import resolved_d20
+
+    sheet = operations.state_persistence.rebuild_sheet(room, roll.tokenId)
+    if sheet is None or sheet.hp.current or ConditionType.DEAD in sheet.conditions:
+        raise ActionServiceError(409, "Death save no longer applies")
+    state = room.death_saves.get(sheet.id, DeathSaves(addedUnconscious=ConditionType.UNCONSCIOUS not in sheet.conditions))
+    turn = room.encounter.turnId if room.encounter else None
+    result = death_save(state, resolved_d20(roll), roll.total, turn)
+    if result.recovered:
+        room.hit_points[sheet.id] = 1
+        conditions = clear_death_saves(room, sheet.id, sheet.conditions)
+        outcome = "regains 1 HP"
+    elif result.dead:
+        room.death_saves.pop(sheet.id, None)
+        conditions = normalize_conditions([*sheet.conditions, ConditionType.DEAD])
+        outcome = "dead"
+    else:
+        progress = result.progress
+        assert progress is not None
+        room.death_saves[sheet.id] = progress
+        conditions = normalize_conditions([*sheet.conditions, ConditionType.UNCONSCIOUS])
+        outcome = "stable" if progress.stable else f"{progress.successes}/3 successes, {progress.failures}/3 failures"
+    room.condition_overrides[sheet.id] = conditions
+    roll.label = f"Death Saving Throw · {outcome}"
+
+
 async def store_roll(
     room: Room,
     payload: RollPayload,
     operations: ActionOperations,
 ) -> dict[str, Any]:
+    if payload.source.section == SheetSectionType.ABILITY_SCORES and payload.source.actionId == enum_key(AbilityRollType.DEATH_SAVE):
+        commit_death_save(room, payload, operations)
     if _roll_resolves_immediately(payload):
         from dnd_board.application.character_state_service import apply_roll_result
 

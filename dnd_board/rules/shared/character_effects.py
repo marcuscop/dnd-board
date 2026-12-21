@@ -629,8 +629,7 @@ class CharacterEffectExecutionContext:
             attack_roll = self.unaddressedAttackRoll
             self.unaddressedAttackRoll = None
             self.attackRollPayloads[node_id] = attack_roll
-            natural_roll = resolved_d20(attack_roll)
-            hit = natural_roll == 20 or (natural_roll != 1 and attack_roll.total >= self.target.armorClass)
+            hit = attack_hits(attack_roll, self.target.armorClass)
             outcome = RollOutcome.HIT if hit else RollOutcome.MISS
             self.attackRollOutcomes[node_id] = outcome
         self.lastRollOutcome = outcome
@@ -1311,6 +1310,13 @@ def resolved_d20(roll: RollPayload) -> int:
     if roll.die == "2d20kl1":
         return min(roll.dice)
     return roll.dice[0]
+
+
+def attack_hits(roll: RollPayload, armor_class: int) -> bool:
+    natural = resolved_d20(roll)
+    return natural == 20 or (natural != 1 and roll.total >= armor_class)
+
+
 def direct_damage_effect_at(mechanics: FeatureMechanics, effect_index: int) -> DamageEffect | None:
     root = direct_damage_action_at(mechanics, effect_index)
     return first_damage_effect(root)

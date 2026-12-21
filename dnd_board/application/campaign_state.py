@@ -9,6 +9,7 @@ from typing import get_args, get_origin, get_type_hints
 
 from dnd_board.character_sheet import AbilityType, ConditionDuration, ConditionType, DamageType, EquipmentSlot
 from dnd_board.rules.encounter import EncounterState
+from dnd_board.rules.dying import DeathSaves
 
 
 @dataclass
@@ -43,6 +44,7 @@ class CampaignRuntime:
     encounter: EncounterState | None = None
     events: list[CampaignEvent] = field(default_factory=list)
     next_token_number: int = 1
+    death_saves: dict[str, DeathSaves] = field(default_factory=dict)
 
 
 def encode(value):

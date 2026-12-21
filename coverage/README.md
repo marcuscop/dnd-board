@@ -23,3 +23,19 @@ Listed means only a registry or module match. In review means the checklist has 
 Each catalog category has one primary delivery phase in manifest.json. Only phases with tracked entries appear. A spell granted by a feat stays in the spell catalog. Link its behavior from the feat checklist without duplicating the spell.
 
 Source scope is independent of progress. Core covers the core class list and records tagged PHB 2024 or SRD. Legacy follows the engine's 2014 and legacy tags. Other named books are supplemental. Unverified includes records with only a discovery link or no publication metadata. Check the exact edition before using these for core batches. Retain existing IDs for saved characters. For a confirmed conflict, document the discrepancy and block sign-off until corrected.
+
+The default dashboard view reads all phases from the table in docs/ROADMAP.md. Use slash-separated deliverables, earlier phase numbers for dependencies, and Complete, In progress or Planned for status. The Rules ledger tab shows the catalog and individual checks. A phase link resets the ledger filters to the selected phase.
+
+## Core mechanics
+
+The independent lists in core.json cover abilities, skills, damage types and the standard conditions. Enum matches count as Listed only. Six review checklists map representative behavior to tests. Several restrictions still require table judgment, and the checklist is open until a separate source review. See [dying and recovery](../docs/decisions/003-dying.md).
+
+The core rules use material from the [System Reference Document 5.2.1](https://www.dndbeyond.com/srd) by Wizards of the Coast LLC under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The ledger summarizes the rules and the implementation adapts them for a DM-led game.
+
+## Campaign tests
+
+Run `npm run test:campaign` in the checkout serving `npm run dashboard`. Refresh [Campaign tests](http://127.0.0.1:4178/#campaigns) to see the latest local run, its start or finish time and revision. A run replaces the previous local report. CI retains a separate `hollow-keep` JSON artifact for each run. Ordinary pytest runs exercise the scenarios without replacing the dashboard report.
+
+The Hollow Keep uses disposable rooms and fixed dice. History shows the game's DM event summaries, including fixture corrections. The test log records assertions and pytest failures. A reload discards the cached room and reads the disk save in the same process. The two fighters are presets. The continuous test covers only the implemented chapters.
+
+For each phase, add a representative interaction for each new type of behavior, including an independent starting state. Carry its consequences into the continuous run where appropriate. Test conflicting choices, denied actions and irreversible outcomes in separate branches. Keep exhaustive coverage in focused rule tests and the ledger. Register new cases in scripts/run_campaign.py and update the chapter list in coverage/index.html. Verify the report before merging.

@@ -15,3 +15,5 @@ flux-api
 test-results/
 campaigns/test-campaign-sandbox/
 Matt_CLAUDE.md
+
+.campaign-results/
