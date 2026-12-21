@@ -593,11 +593,25 @@ def test_encounter_endpoints_enforce_turns_and_persist(tmp_path, monkeypatch) ->
             for participant in room.encounter.participantStates
         ),
     )
+    blocked = client.put(
+        f"/api/rooms/{campaign_id}/encounter?playerKey=dm",
+        json=[{"participantId": "player-1", "initiative": 18}],
+    )
+    assert blocked.status_code == 409
+    assert room.encounter.turnId == next_turn_id
+    assert client.post(f"/api/rooms/{campaign_id}/sheet/player-2/rolls/clear?playerKey=player-2").is_success
     removed_current = client.put(
         f"/api/rooms/{campaign_id}/encounter?playerKey=dm",
         json=[{"participantId": "player-1", "initiative": 18}],
     )
     assert removed_current.status_code == 200
+    assert removed_current.json()["encounter"]["status"] == "transitioning"
+    prompt_id, = room.pending_resolution_prompts
+    assert client.post(
+        f"/api/rooms/{campaign_id}/resolution-prompts/{prompt_id}/respond"
+        "?playerKey=dm&use=false"
+    ).is_success
+    assert room.encounter.currentParticipantId == "player-1"
     replacement = participant_state(room.encounter, "player-1")
     assert replacement.allowances == ()
     assert replacement.interactionUsages == ()

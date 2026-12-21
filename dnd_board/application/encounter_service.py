@@ -27,7 +27,6 @@ from dnd_board.rules.encounter import (
     authorize_activation,
     adjust_participant_resource,
     complete_encounter_transition,
-    participant_state_after_turn_start,
     participant_state_at_encounter_start,
     participant_state_with_capacities,
     spend_activation,
@@ -215,6 +214,8 @@ async def start_encounter(
     operations: EncounterOperations,
 ) -> EncounterState:
     _require_dm(player)
+    if room.encounter is not None:
+        raise EncounterServiceError(409, "Edit or end the current encounter before starting another")
     ordered = tuple(participants)
     sheets_by_id = {sheet.id: sheet for sheet in sheets}
     valid_participant_ids = set(sheets_by_id)
@@ -268,16 +269,47 @@ async def update_encounter_order(
     ids = [participant.participantId for participant in ordered]
     if not ids or len(ids) != len(set(ids)) or any(value not in valid_participant_ids for value in ids):
         raise EncounterServiceError(400, "Encounter participants are invalid")
-    current_id = room.encounter.currentParticipantId
-    current_index = (
-        ids.index(current_id)
-        if current_id in ids
-        else room.encounter.currentIndex % len(ids)
-    )
-    previous_states = {entry.participantId: entry for entry in room.encounter.participantStates}
-    rebuilt = start_encounter_state(room.encounter.encounterId, room.encounter.turnId, ordered)
-    rebuilt = _synchronize_sheet_capacities(rebuilt, sheets_by_id.values())
+    if room.encounter.currentParticipantId not in ids:
+        return await advance_turn(
+            room, player, room.encounter.turnId, sheets_by_id.values(), operations, pending_order=ordered,
+        )
+    room.encounter = _apply_order(room.encounter, ordered, sheets_by_id)
+    operations.save(room)
+    await operations.broadcast_room(room)
+    return room.encounter
+
+
+def _apply_order(
+    prior: EncounterState,
+    ordered: tuple[EncounterParticipant, ...],
+    sheets_by_id: dict[str, CharacterSheet],
+) -> EncounterState:
+    ids = [entry.participantId for entry in ordered]
+    current_id = prior.currentParticipantId
     current_was_removed = current_id not in ids
+    turn_id = prior.turnId
+    if current_was_removed:
+        turn_id = _new_id("turn")
+        # Finish the current turn in the old order before applying the DM's edits.
+        # Keep the outgoing actor just long enough to detect a round boundary.
+        retained = set(ids) | {current_id}
+        queue = tuple(entry for entry in prior.participants if entry.participantId in retained)
+        if len(queue) > 1:
+            filtered = replace(
+                prior,
+                participants=queue,
+                participantStates=tuple(state for state in prior.participantStates if state.participantId in retained),
+                currentIndex=next(i for i, entry in enumerate(queue) if entry.participantId == current_id),
+            )
+            prior = transition_encounter(filtered, turn_id)
+            current_id = prior.currentParticipantId
+        else:
+            # A wholly new roster starts at the DM's first entry in the current round.
+            current_id = ids[0]
+    current_index = ids.index(current_id)
+    previous_states = {entry.participantId: entry for entry in prior.participantStates}
+    rebuilt = start_encounter_state(prior.encounterId, turn_id, ordered)
+    rebuilt = _synchronize_sheet_capacities(rebuilt, sheets_by_id.values())
     states = []
     for entry in rebuilt.participantStates:
         previous = previous_states.get(entry.participantId)
@@ -288,27 +320,20 @@ async def update_encounter_order(
                     sheets_by_id[entry.participantId], sheets_by_id.values()
                 ),
             )
-            states.append(
-                participant_state_after_turn_start(
-                    previous,
-                    round_number=room.encounter.round,
-                )
-                if current_was_removed and entry.participantId == ids[current_index]
-                else previous
-            )
+            states.append(previous)
         elif entry.participantId == ids[current_index]:
             states.append(participant_state_at_encounter_start(entry, current=True))
         else:
             states.append(participant_state_at_encounter_start(entry, current=False))
-    room.encounter = replace(
+    return replace(
         rebuilt,
         currentIndex=current_index,
-        round=room.encounter.round,
+        round=prior.round,
         participantStates=tuple(states),
         status=(
             EncounterStatus.TRANSITIONING
             if current_was_removed
-            else room.encounter.status
+            else prior.status
         ),
         transitionBoundary=TurnBoundary.START if current_was_removed else None,
         transitionPhase=(
@@ -316,13 +341,8 @@ async def update_encounter_order(
             if current_was_removed
             else None
         ),
-        turnId=_new_id("turn") if current_was_removed else room.encounter.turnId,
+        turnId=turn_id,
     )
-    operations.save(room)
-    await operations.broadcast_room(room)
-    if current_was_removed:
-        return await resume_turn_transition(room, sheets_by_id.values(), operations)
-    return room.encounter
 
 
 async def advance_turn(
@@ -331,6 +351,8 @@ async def advance_turn(
     turn_id: str,
     sheets: Iterable[CharacterSheet],
     operations: EncounterOperations,
+    *,
+    pending_order: tuple[EncounterParticipant, ...] | None = None,
 ) -> EncounterState:
     encounter = room.encounter
     if encounter is None:
@@ -352,6 +374,7 @@ async def advance_turn(
         encounter,
         status=EncounterStatus.TRANSITIONING,
         transitionBoundary=TurnBoundary.END,
+        pendingOrder=pending_order,
         transitionPhase=EncounterTransitionPhase.END_EFFECTS,
     )
     operations.save(room)
@@ -387,7 +410,11 @@ async def resume_turn_transition(
     if encounter is not None and encounter.transitionPhase == EncounterTransitionPhase.ADVANCE:
         _reconcile_turn_durations(room, encounter.currentParticipantId, TurnBoundary.END)
         encounter = _synchronize_sheet_capacities(encounter, sheets_by_id.values())
-        room.encounter = transition_encounter(encounter, _new_id("turn"))
+        room.encounter = (
+            _apply_order(encounter, encounter.pendingOrder, sheets_by_id)
+            if encounter.pendingOrder is not None
+            else transition_encounter(encounter, _new_id("turn"))
+        )
         operations.save(room)
         await operations.broadcast_room(room)
         encounter = room.encounter

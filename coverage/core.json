@@ -197,20 +197,71 @@
         {
           "rule": "Use descending initiative order and retain it between rounds",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+          "status": "Partial",
+          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188 · The accepted order repeats across reloads. Browser coverage in encounter-order.spec.ts checks DM entry of a tie. Review mixed ties, mid-round edits and elapsed time.",
+          "test": "tests/test_encounter_order.py::test_accepted_tie_order_repeats_once_per_round_across_restarts"
+        },
+        {
+          "rule": "Reject duplicate encounter starts without resetting spent actions or turn order",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_encounter_order.py::test_retry_cannot_restart_active_encounter_or_recover_turn_resources"
+        },
+        {
+          "rule": "Let only the DM correct Action, Bonus Action and Reaction balances and preserve them on reload",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_encounter_order.py::test_dm_can_adjust_published_encounter_resources",
+          "notes": "Browser coverage in encounter-order.spec.ts."
+        },
+        {
+          "rule": "Keep the round and start the first new actor on wholesale roster replacement",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_encounter_order.py::test_replacing_roster_uses_first_new_actor_and_preserves_round",
+          "notes": "Decision 014"
+        },
+        {
+          "rule": "Advance the round when removal of the current actor wraps the order",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_encounter_order.py::test_removing_active_creature_changes_round_only_on_wrap",
+          "notes": "Decision 014"
+        },
+        {
+          "rule": "Preserve the current turn and spent actions when the DM changes order",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_encounter_order.py::test_reordering_does_not_refresh_or_replace_current_turn",
+          "notes": "Decision 014"
+        },
+        {
+          "rule": "Wait for an interrupted end-of-turn decision and apply the queued order exactly once",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_encounter_order.py::test_removal_waits_for_end_prompt_and_resumes_once",
+          "notes": "Decision 014"
+        },
+        {
+          "rule": "Finish the removed actor’s end-of-turn durations before starting the successor",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_encounter_order.py::test_removal_finishes_actors_end_effects_before_switching",
+          "notes": "Decision 014"
         },
         {
           "rule": "Let players break player ties and the DM break monster and mixed ties",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+          "status": "Partial",
+          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188 · The accepted order repeats across reloads. Browser coverage in encounter-order.spec.ts checks DM entry of a tie. Review mixed ties, mid-round edits and elapsed time.",
+          "test": "tests/test_encounter_order.py::test_accepted_tie_order_repeats_once_per_round_across_restarts"
         },
         {
           "rule": "Give each participant one turn in a round representing about six seconds",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+          "status": "Partial",
+          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188 · The accepted order repeats across reloads. Browser coverage in encounter-order.spec.ts checks DM entry of a tie. Review mixed ties, mid-round edits and elapsed time.",
+          "test": "tests/test_encounter_order.py::test_accepted_tie_order_repeats_once_per_round_across_restarts"
         },
         {
           "rule": "Let the current turn’s controller order simultaneous events",

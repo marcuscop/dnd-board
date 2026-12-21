@@ -160,6 +160,7 @@ class EncounterState:
     participantStates: tuple[EncounterParticipantState, ...] = ()
     transitionBoundary: TurnBoundary | None = None
     transitionPhase: EncounterTransitionPhase | None = None
+    pendingOrder: tuple[EncounterParticipant, ...] | None = None
 
     def __post_init__(self) -> None:
         if not self.participants:

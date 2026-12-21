@@ -16,3 +16,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [011 · Critical hits and distance](011-critical-hits.md) — accepted
 - [012 · Damage and healing in one action](012-ordered-hp.md) — accepted
 - [013 · Condition suppression and rest eligibility](013-conditions-rest.md) — accepted
+- [014 · Mid-round encounter edits](014-encounter-edits.md) — accepted

@@ -17,7 +17,7 @@ test("the DM decides distance separately for each attack drop, including Shift d
     if (url.pathname.endsWith("/resolve")) resolutions.push(url.searchParams);
   });
 
-  await roll.dragTo(marina);
+  await roll.dragTo(marina, { steps: 12 });
   await expect(dialog).toContainText("The attack still has to hit");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
@@ -25,7 +25,7 @@ test("the DM decides distance separately for each attack drop, including Shift d
 
   for (const close of [false, true]) {
     if (!close) await page.keyboard.down("Shift");
-    await roll.dragTo(marina);
+    await roll.dragTo(marina, { steps: 12 });
     if (!close) await page.keyboard.up("Shift");
     const response = page.waitForResponse(r => new URL(r.url()).pathname.endsWith("/resolve"));
     await dialog.getByRole("button", { name: close ? "Within 5 feet" : "Farther away" }).click();

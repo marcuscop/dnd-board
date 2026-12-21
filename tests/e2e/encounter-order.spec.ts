@@ -1,0 +1,31 @@
+import { expect, test } from "@playwright/test";
+
+test("DM settles a tie and corrects an action budget across reload", async ({ page }, info) => {
+  await page.goto(`/order-${info.repeatEachIndex}-${info.retry}/player=dm/sheet`);
+  await page.getByRole("button", { name: "Encounter", exact: true }).click();
+  const setup = page.getByRole("dialog", { name: "Encounter setup" });
+  await expect(setup).toContainText("Players settle ties");
+  const picker = setup.locator(".encounter-participant-picker");
+  for (const box of await picker.getByRole("checkbox").all()) await box.uncheck();
+  await picker.getByRole("checkbox").first().check();
+  await picker.getByRole("checkbox").nth(1).check();
+  const rows = setup.locator(".encounter-order > div");
+  const name = await rows.nth(1).locator("span").first().innerText();
+  await rows.nth(1).getByRole("spinbutton").fill("18");
+  await expect(rows.first().locator("span").first()).toHaveText(name);
+  await rows.nth(1).getByRole("spinbutton").fill("18");
+  await rows.first().getByRole("button", { name: "Move later" }).click();
+  await expect(rows.nth(1).locator("span").first()).toHaveText(name);
+  await rows.nth(1).getByRole("button", { name: "Move earlier" }).click();
+  await setup.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(page.locator(".encounter-queue .current")).toContainText(name);
+  const edit = page.getByRole("button", { name: "Edit Encounter" });
+  await edit.click();
+  const action = setup.locator(".encounter-budgets > div").first().locator(".encounter-budget").filter({ hasText: /^action/ });
+  await action.getByRole("button", { name: "-", exact: true }).click();
+  await expect(action).toContainText("0/1");
+  await page.reload();
+  await edit.click();
+  await expect(action).toContainText("0/1");
+  await expect(page.locator(".encounter-queue .current")).toContainText(name);
+});

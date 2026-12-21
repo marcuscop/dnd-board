@@ -202,6 +202,7 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
               </label>
             ))}
           </div>
+          <small>Confirm starting positions. Players settle ties between their characters. The DM settles other ties. Use the arrows to set the final order.</small>
           <div className="encounter-order">
             {participants.map((participant, index) => (
               <div key={participant.participantId}>

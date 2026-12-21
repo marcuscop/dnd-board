@@ -572,7 +572,7 @@ async def end_room_encounter(room_id: str, playerKey: str) -> dict[str, Any]:
 async def adjust_room_encounter_resource(
     room_id: str,
     participant_id: str,
-    resource_id: ResourceId,
+    resource_id: str,
     playerKey: str,
     current: int,
 ) -> dict[str, Any]:
@@ -581,12 +581,15 @@ async def adjust_room_encounter_resource(
     sheet = get_visible_sheet(room, player, sanitize_identifier(participant_id))
     if sheet is None:
         raise HTTPException(status_code=404, detail="Sheet not found")
+    resource = enum_value(ResourceId, resource_id)
+    if resource is None:
+        raise HTTPException(status_code=422, detail="Unknown encounter resource")
     try:
         encounter = await adjust_encounter_resource(
             room,
             player,
             sheet.id,
-            resource_id,
+            resource,
             current,
             encounter_operations(),
         )
@@ -598,14 +601,14 @@ async def adjust_room_encounter_resource(
     )
     adjusted = next(
         entry.current for entry in participant.resources
-        if entry.resource == resource_id
+        if entry.resource == resource
     )
     await log_action_note(
         room,
         sheet,
         player,
         "Encounter",
-        f"{resource_id.value} adjusted to {adjusted}",
+        f"{resource.value} adjusted to {adjusted}",
         DiceType.D20,
         [],
         action_operations(),

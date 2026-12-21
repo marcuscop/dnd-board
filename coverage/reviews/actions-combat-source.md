@@ -202,3 +202,7 @@ initiative_review verified the fixed score calculation against p. 184 and the tr
 The DM selects surprised combatants before rolling or using fixed scores (pp. 13, 184). Surprise belongs to this calculation only. It never skips a turn. Manual scores remain editable. Under decision 007, fixed previews preserve queued rulings. Rolled Initiative records surprise and cancellation by Advantage once the group finishes choosing.
 
 initiative_review independently verified the source and ran 49 focused tests. The reviewer flagged missing history for surprise-only rolls and incomplete explanations when Advantage canceled surprise. After the fix the reviewer verified all three surprise endpoint cases, including reload. The browser test covers the DM selecting and clearing surprise while an inspired player is connected.
+
+### Encounter edits · 2026-12-21
+
+initiative_review checked duplicate starts, resource identifiers and order handling. Follow-up tests cover unequal totals, ties and the round boundary on removal. Review found that editing out the current actor skipped end-of-turn effects. Removal now uses the regular turn transition and waits for pending decisions. The reviewer also exercised a real HTTP prompt on a temporary campaign. The existing encounter integration test now checks rejection while attacks are outstanding and answers the end prompt before asserting recovery. Decision 014 documents how the DM can edit the roster.
