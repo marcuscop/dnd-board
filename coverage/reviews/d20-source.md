@@ -81,3 +81,15 @@ Pages 16, 49–50, 128, 179 and 190 distinguish a fixed Unarmed Strike from feat
 The cast_review reviewer reproduced ability leakage from another preparation, an invalid saved spell causing a server error, and unpaid or repeatedly charged casts. Decision 009 records the resulting source and payment policy. The unarmed_review reviewer identified a missing critical die from Enlarge. Follow-up tests exercise the extra die, its replacement and the damage floor. This review covers the shared calculations and selected grants. No sign-off for all classes, species, spells or unarmed alternatives is implied.
 
 Follow-up independent verification passed all 22 spell-source cases and 9 unarmed damage cases. The casting reviewer also interleaved two different Magic Missile grants with Fire Bolt and restarted after each roll. The unarmed reviewer verified a maximum enlarged critical of 12 at Strength 16 and recalculation after Heroic Inspiration.
+
+## Unarmed options · 2026-12-21
+
+Independent first pass by grapple_source, given only the scope and [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=190).
+
+- Page 190 gives the three melee options within 5 feet. Grapple and Shove replace the damage attack roll. A target up to one size larger chooses a Strength or Dexterity save against 8 plus the attacker's Strength modifier and proficiency bonus. Grapple requires a free hand. A failed shove knocks the target Prone or pushes it 5 feet away.
+- Page 182 assigns one hold per gripping body part. Grappled sets speed to zero and imposes attack disadvantage except against the grappler. Dragging or carrying costs an extra foot per foot unless the target is Tiny or at least two sizes smaller. Escape takes an action and tests Strength (Athletics) or Dexterity (Acrobatics) against the original DC. Incapacitation of the grappler, excess separation or voluntary release at any time ends the hold.
+- Page 50 permits Dexterity for the DC under Martial Arts. This remains open.
+
+Reconciled with section 7 and Combat and damage in core.json. Decision 010 describes the two-hand and public-sheet scope. The independent hold_review reviewer identified automatic failure prompts, loss of an existing manual condition and incomplete reroll history. Regression tests cover all three. Size enforcement and class exceptions remain open.
+
+On re-review on 2026-12-21 hold_review ran the 14 focused cases and flagged attacker Action ownership on a defender's roll and missing DC evidence in the linked equipment test. Both tests passed independent recheck after assigning the spend to the initiator and checking DC after reload. The Hollow Keep exercises a failed Dexterity save, saved hold and successful Athletics escape at the gate independently and during the journey.

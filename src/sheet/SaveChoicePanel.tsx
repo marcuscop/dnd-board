@@ -13,7 +13,7 @@ function useSaveRequest({ roomId, playerKey, reload }: SaveContext) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const submit = async (path: string, choice: { enabled: boolean } | { fail: boolean } | { formula: string }) => {
+  const submit = async (path: string, choice: { enabled: boolean } | { fail: boolean; ability?: string } | { formula: string }) => {
     setBusy(true);
     setFailed(false);
     try {
@@ -69,13 +69,17 @@ export function SavePreference(props: SaveContext & { sheet: CharacterSheet; dis
 export function SaveChoicePanel(props: SaveContext & { choice: SaveChoice }) {
   const { choice } = props;
   const { busy, failed, submit } = useSaveRequest(props);
-  const decide = (fail: boolean) => submit(`save-choices/${encodeURIComponent(choice.id)}`, { fail });
+  const decide = (fail: boolean, ability?: string) => submit(`save-choices/${encodeURIComponent(choice.id)}`, { fail, ability });
   return (
     <section className="sheet-panel resolution-prompt-panel" aria-label={`Saving throw for ${choice.name}`} aria-live="polite">
       <h2>{choice.name} · {choice.label}{choice.dc != null && ` · DC ${choice.dc}`}</h2>
       <small>Choose before rolling. Failing applies the effect without rolling any dice.</small>
       <div className="resolution-prompt-actions inspiration-actions">
-        <button type="button" disabled={busy} onClick={() => decide(false)}>Roll</button>
+        {choice.abilities?.length ? choice.abilities.map(ability => (
+          <button key={ability} type="button" disabled={busy} onClick={() => decide(false, ability)}>
+            Roll {ability[0].toUpperCase() + ability.slice(1)}
+          </button>
+        )) : <button type="button" disabled={busy} onClick={() => decide(false)}>Roll</button>}
         <button type="button" disabled={busy} onClick={() => decide(true)}>Fail without rolling</button>
       </div>
       {failed && <small role="alert">Couldn’t resolve this save. Check the current choice and try again.</small>}

@@ -153,7 +153,7 @@
       ]
     },
     "Combat and damage": {
-      "reference": "SRD 5.2.1 · pp. 13–18 · Unarmed Strike p. 190",
+      "reference": "SRD 5.2.1 · pp. 13–18, 50, 182, 190",
       "audited": false,
       "requirements": [
         {
@@ -187,21 +187,75 @@
         },
         {
           "rule": "For grapple or shove let the target choose a Strength or Dexterity save against 8 + Strength modifier + PB",
-          "mode": "unsupported",
-          "status": "Unverified",
-          "notes": "Independent D20 inventory §7 · Review during combat audit."
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_unarmed_actions.py::test_save_authority_and_persistent_hold"
         },
         {
           "rule": "Surface reach and enforce applicable size limits for grapple and shove",
-          "mode": "unsupported",
-          "status": "Unverified",
-          "notes": "Independent D20 inventory §7 · Review during combat audit."
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "Decision 010. The UI displays reach and size constraints. The DM checks both. Sheets lack reliable size data."
         },
         {
           "rule": "Require a free hand to grapple and retain the escape DC",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_unarmed_actions.py::test_equipment_and_manual_grapple"
+        },
+        {
+          "rule": "Spend one attack per grapple or shove including resisted attempts and an action to escape",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_unarmed_actions.py::test_attack_budget_and_escape_action"
+        },
+        {
+          "rule": "Track each hold through reload, reduce Speed to zero and allow free release",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_unarmed_actions.py::test_save_authority_and_persistent_hold"
+        },
+        {
+          "rule": "Resolve Strength (Athletics) or Dexterity (Acrobatics) against the original escape DC",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_unarmed_actions.py::test_escape_check"
+        },
+        {
+          "rule": "End incapacitated grapplers’ holds while preserving other holds",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_unarmed_actions.py::test_multiple_holds_and_incapacitation"
+        },
+        {
+          "rule": "Apply Grappled attack disadvantage except against the grappler",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_grapple_attacks.py::test_grapple_only_penalizes_attack_when_target_is_not_grappler"
+        },
+        {
+          "rule": "Adjudicate separation and dragging costs with Tiny and relative size exceptions",
+          "mode": "manual",
+          "status": "Partial",
+          "notes": "DM uses the displayed guidance and Release. Carrying and movement need separate review."
+        },
+        {
+          "rule": "Resolve resisted shoves, Prone and a DM-directed push 5 feet away",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_unarmed_actions.py::test_shove_outcomes"
+        },
+        {
+          "rule": "Resolve defender Inspiration and DM circumstances before applying a hold",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_unarmed_actions.py::test_save_reroll_precedes_grapple_and_preserves_history"
+        },
+        {
+          "rule": "Allow Dexterity for Martial Arts grapple and shove DCs when eligible",
           "mode": "unsupported",
-          "status": "Unverified",
-          "notes": "Independent D20 inventory §7 · Review during combat audit."
+          "status": "Missing",
+          "notes": "Monk review pending. Other feature exceptions and special anatomy need separate review."
         }
       ]
     },

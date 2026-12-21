@@ -17,7 +17,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import inventory_service
+from dnd_board.application import inventory_service, unarmed
 from dnd_board.application.campaign_state import CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
 from dnd_board.application.room_state import (
@@ -790,8 +790,25 @@ async def set_save_preference(room_id: str, sheet_id: str, playerKey: str, enabl
     return sheet_state_message(room, player)
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/unarmed")
+async def unarmed_action(room_id: str, sheet_id: str, playerKey: str, request: unarmed.Move,
+                         turnId: str | None = None) -> dict[str, Any]:
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish pending decisions first")
+    target = get_visible_sheet(room, player, sanitize_identifier(request.target))
+    if target is None or target.id == sheet.id:
+        raise HTTPException(400, "Choose another creature")
+    result = await action_service_response(unarmed.perform(
+        room, player, sheet, target, request.action, turnId, action_operations(),
+    ))
+    if not room.pending_save and not room.pending_inspiration:
+        await broadcast_sheet_state(room)
+    return result
+
+
 @app.post("/api/rooms/{room_id}/save-choices/{decision_id}")
-async def respond_to_save(room_id: str, decision_id: str, playerKey: str, fail: bool) -> dict[str, Any]:
+async def respond_to_save(room_id: str, decision_id: str, playerKey: str, fail: bool, ability: str | None = None) -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
     pending = room.pending_save
     if pending is None or pending.id != decision_id:
@@ -800,9 +817,13 @@ async def respond_to_save(room_id: str, decision_id: str, playerKey: str, fail: 
     player = Player("save-choice", key, key, None, room.id)
     if not can_control_sheet_roll(player, pending.request.sheet):
         raise HTTPException(403, "Only the character owner or DM can choose whether to save")
+    options = pending.request.abilities
+    selected = enum_value(AbilityType, ability) if ability else None
+    if (ability is not None or (options and not fail)) and selected not in options:
+        raise HTTPException(400, "Choose an available saving throw")
     room.pending_save = None
     try:
-        result = await pending.resume(fail)
+        result = await pending.resume(fail, selected or pending.request.ability)
         if room.encounter and room.encounter.status == EncounterStatus.TRANSITIONING:
             await resume_turn_transition(room, all_room_sheets(room), encounter_operations())
         if not is_dm(player) and (private_result(room, result) or any(
@@ -1326,6 +1347,8 @@ async def update_sheet_equipment_slot(room_id: str, sheet_id: str, item_id: str,
     staged.ongoing_effects = dict(room.ongoing_effects)
     staged.events = list(room.events)
     set_equipment_slot(staged, sheet, item.id, equipment_slot)
+    if unarmed.free_hands(sheet, staged.equipment_slots[sheet.id]) < 0 and sheet.grapples:
+        raise HTTPException(409, "Release a grapple before equipping this item")
     record_event(staged, player, sheet.id, "equipment", f"{sheet.name} · {item.name} · {enum_label(equipment_slot)}")
     try:
         save_room_to_disk(staged)
@@ -2170,6 +2193,7 @@ def token_to_sheet(
         sheet.hp.temporary = room.temporary_hit_points.get(token.id, sheet.hp.temporary)
         sheet.hp = hit_points_after_max_reductions(sheet.hp, room.max_hit_point_reductions.get(token.id, []))
         sheet.conditions = room.condition_overrides.get(token.id, sheet.conditions)
+        sheet.grapples = [g for g in room.grapples if token.id in (g.sourceId, g.targetId)]
         sheet.tradeOpen = token.tradeOpen
         sheet.deathSaves = room.death_saves.get(token.id)
         from dnd_board.rules.shared.condition_effects import suppressed_conditions
@@ -2598,6 +2622,7 @@ def normalize_player_key(player_key: str, campaign_id: str | None = None) -> str
 
 def save_room_to_disk(room: Room) -> None:
     # A reaction or turn transition cannot be reconstructed without its pending decision.
+    unarmed.end_invalid_holds(room)
     if checkpoint_ready(room):
         write_room_save(room, save_path(room.id))
 

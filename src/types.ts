@@ -607,6 +607,7 @@ export type InspirationAward = {
 };
 
 export type SaveChoice = {
+  abilities?: string[];
   id: string;
   sheetId: string;
   name: string;
@@ -879,6 +880,7 @@ export type CharacterSheet = {
     rollActions?: RollAction[];
     mechanics?: FeatureMechanics;
   }[];
+  grapples?: { sourceId: string; targetId: string; dc: number }[];
   spellParts: { castKey: string; effectIndex: number; slotLevel: number; choiceIndex: number; remaining: number[] }[];
   spells: {
     id: string;

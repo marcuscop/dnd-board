@@ -150,6 +150,22 @@ def party(monkeypatch, trace):
         verify("Cannot spend another player’s coins", denied.status_code, 403)
         return dagger["id"]
 
+    def grapple():
+        monkeypatch.setattr("random.randint", lambda low, high: 1)
+        act("Fighter 1 attempts a grapple", first + "/unarmed?playerKey=player-1",
+            json={"action": "grapple", "target": "player-2"})
+        choice, = client.get(room + "/sheet?playerKey=player-2").json()["pendingSaveChoices"]
+        verify("Defender can choose either save", choice["abilities"], ["strength", "dexterity"])
+        act("Fighter 2 rolls Dexterity", room + "/save-choices/" + choice["id"],
+            params={"playerKey": "player-2", "fail": False, "ability": "dexterity"})
+        reload_room()
+        verify("Grappled after reload", sheet()["speed"], 0)
+        verify("Original escape DC", sheet()["grapples"][0]["dc"], 12)
+        monkeypatch.setattr("random.randint", lambda low, high: high)
+        act("Fighter 2 escapes with Athletics", second + "/unarmed?playerKey=player-2",
+            json={"action": "escapeAthletics", "target": "player-1"})
+        verify("Free to move again", sheet()["speed"] > 0 and not sheet().get("grapples"), True)
+
     def sentries():
         monkeypatch.setattr("random.randint", lambda low, high: min(4, high))
         check = act("Strength check", first + "/rolls/ability-check?playerKey=player-1&ability=strength")
@@ -200,16 +216,21 @@ def party(monkeypatch, trace):
         verify("Dagger still equipped after combat and rest",
                [(i["id"], i["slot"]) for i in sheet()["equipment"]], [(weapon, "mainHand")])
 
-    return SimpleNamespace(training=training, check_weapon=check_weapon, merchant=merchant, hp=hp, sentries=sentries, recovery=recovery, camp=camp, fatal=fatal)
+    return SimpleNamespace(grapple=grapple, training=training, check_weapon=check_weapon, merchant=merchant, hp=hp, sentries=sentries, recovery=recovery, camp=camp, fatal=fatal)
 
 
 def test_campaign_check_damage_turn_recovery_and_rest(party):
     party.training()
     weapon = party.merchant()
+    party.grapple()
     party.sentries()
     party.recovery(trained=True)
     party.camp(trained=True)
     party.check_weapon(weapon)
+
+
+def test_escape_at_the_gate(party):
+    party.grapple()
 
 
 def test_sentries(party):

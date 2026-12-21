@@ -1615,6 +1615,13 @@ class SpellParts:
     remaining: tuple[int, ...]
 
 
+@dataclass(frozen=True)
+class Grapple:
+    sourceId: str
+    targetId: str
+    dc: int
+
+
 @dataclass
 class CharacterSheet:
     id: str
@@ -1664,6 +1671,7 @@ class CharacterSheet:
     armorOptions: list[ArmorClassOption] = field(default_factory=list)
     armorPreference: str | None = None
     armorBonus: int = 0
+    grapples: list[Grapple] = field(default_factory=list)
     spellParts: list[SpellParts] = field(default_factory=list)
     askBeforeSave: bool = False
     circumstance: D20Circumstance | None = None
@@ -3400,6 +3408,19 @@ def character_effect_sheet_updates(
     return updates
 
 
+def _grapple_disadvantage(source: CharacterSheet, target: CharacterSheet) -> bool:
+    from dnd_board.rules.shared.condition_effects import condition_ongoing_effects
+
+    # Each hold exempts only its own grappler. An unbound condition remains manual.
+    return any(
+        hold.targetId == source.tokenId and hold.sourceId != target.tokenId
+        for hold in source.grapples
+    ) and any(
+        condition == ConditionType.GRAPPLED
+        for condition, _ in condition_ongoing_effects(source.conditions, source.suppressedConditions)
+    )
+
+
 def attack_roll_with_target_condition_modifiers(
     roll: RollPayload,
     target: CharacterSheet,
@@ -3415,7 +3436,10 @@ def attack_roll_with_target_condition_modifiers(
     if roll.resolution != RollResolutionMode.ATTACK_VS_ARMOR_CLASS:
         return roll
     advantage_conditions = unique_conditions([*(roll.advantageConditions or []), *condition_incoming_attack_advantage_conditions(target)])
-    disadvantage_conditions = unique_conditions([*(roll.disadvantageConditions or []), *condition_incoming_attack_disadvantage_conditions(target)])
+    disadvantages = condition_incoming_attack_disadvantage_conditions(target)
+    if source is not None and _grapple_disadvantage(source, target):
+        disadvantages.append(ConditionType.GRAPPLED)
+    disadvantage_conditions = unique_conditions([*(roll.disadvantageConditions or []), *disadvantages])
     ongoing_entries = [
         (active.sourceLabel, modifier, target)
         for active, modifier in active_ongoing_modifiers(

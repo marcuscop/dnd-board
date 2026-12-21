@@ -12,6 +12,7 @@ CASES = {
     "test_campaign_check_damage_turn_recovery_and_rest": "Journey",
     "test_training": "1b",
     "test_merchant": "2",
+    "test_escape_at_the_gate": "5a",
     "test_sentries": "5",
     "test_fallen_companion": "6",
     "test_camp": "7",

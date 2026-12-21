@@ -33,6 +33,7 @@ import { EncounterControls } from "./EncounterControls";
 import { ResolutionPromptPanel } from "./ResolutionPromptPanel";
 import { AwardInspiration, InspirationAwardPanel, InspirationPanel } from "./InspirationPanel";
 import { CircumstanceControl, QueuedRuling } from "./Circumstance";
+import { UnarmedActions } from "./UnarmedActions";
 import { ArmorPreference, SaveChoicePanel, SavePreference } from "./SaveChoicePanel";
 import { RestGrantPromptPanel } from "./RestGrantPromptPanel";
 import { RestControls } from "./RestControls";
@@ -349,6 +350,11 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
             <CircumstanceControl key={expandedSheet.id} sheet={expandedSheet} playerKey={playerKey}
               roomId={roomId} disabled={pendingDecision} reload={onReloadSheets} />
           ) : <QueuedRuling ruling={expandedSheet.circumstance} />}
+          unarmedActions={canRollSheet(expandedSheet, playerKey, isDm) && (
+            <UnarmedActions key={expandedSheet.id} roomId={roomId} playerKey={playerKey}
+              sheet={expandedSheet} sheets={sheets} turnId={encounter?.turnId}
+              reload={onReloadSheets} disabled={pendingDecision} />
+          )}
           armorPreference={canRollSheet(expandedSheet, playerKey, isDm) && (
             <ArmorPreference key={expandedSheet.id} roomId={roomId} playerKey={playerKey} sheet={expandedSheet}
               reload={onReloadSheets} disabled={pendingDecision} />
@@ -1202,6 +1208,7 @@ function ResourceStepper({
 function FullSheet({
   inventory,
   circumstance,
+  unarmedActions,
   armorPreference,
   savePreference,
   awardInspiration,
@@ -1242,6 +1249,7 @@ function FullSheet({
   preparedProactiveResource
 }: {
   circumstance: React.ReactNode;
+  unarmedActions: React.ReactNode;
   armorPreference: React.ReactNode;
   savePreference: React.ReactNode;
   awardInspiration: React.ReactNode;
@@ -1597,6 +1605,7 @@ function FullSheet({
 
       <section className="attack-list sheet-panel">
         <h2>Attacks</h2>
+        {unarmedActions}
         {sheet.attacks.map((attack) => {
           const weaponOption = selectedWeaponOptions[attack.id] ?? attack.weaponAttackOptions?.[0]?.id;
           return <div className="attack-actions" key={attack.id}>

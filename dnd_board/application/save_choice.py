@@ -22,16 +22,20 @@ class SaveRequest:
     ability: AbilityType
     dc: int | None
     label: str
+    abilities: tuple[AbilityType, ...] = ()
 
 
 @dataclass(frozen=True)
 class PendingSave:
     id: str
     request: SaveRequest
-    resume: Callable[[bool], Awaitable[dict[str, Any]]]
+    resume: Callable[[bool, AbilityType], Awaitable[dict[str, Any]]]
 
     def public(self):
         request = self.request
+        if request.abilities:
+            return dict(id=self.id, sheetId=request.sheet.id, name=request.sheet.name,
+                        label=request.label, dc=request.dc, abilities=[enum_key(a) for a in request.abilities])
         return dict(id=self.id, sheetId=request.sheet.id, name=request.sheet.name,
                     label=f"{request.label} · {enum_label(request.ability)} save", dc=request.dc)
 
@@ -45,7 +49,12 @@ def choose_failure(sheet, ability, dc, label) -> Generator[SaveRequest, bool, bo
 def offer_save(room: Room, request: SaveRequest, resume):
     if room.pending_save is not None:
         raise RuntimeError("Finish the current saving throw first")
-    room.pending_save = PendingSave(uuid4().hex, request, resume)
+    async def decide(fail: bool, ability: AbilityType):
+        if request.abilities:
+            return await resume(fail, ability)
+        return await resume(fail)
+
+    room.pending_save = PendingSave(uuid4().hex, request, decide)
     return {"roomId": room.id, "saveChoice": room.pending_save.public()}
 
 
