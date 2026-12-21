@@ -35,7 +35,19 @@ jobs:
       - name: Install Python dependencies
         run: poetry install --with dev --no-interaction
 
+      - name: Run The Hollow Keep
+        run: poetry run python -m scripts.run_campaign
+
+      - name: Save campaign history and checks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hollow-keep
+          path: .campaign-results/hollow-keep.json
+          include-hidden-files: true
+
       - name: Run tests
+        if: success() || failure()
         run: poetry run pytest -vv --durations=25
 
   frontend:

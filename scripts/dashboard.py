@@ -128,20 +128,34 @@ def rows():
     return sorted(result.values(), key=lambda row: (row["status"] != "In review", row["name"]))
 
 
+REPORT = ROOT / ".campaign-results/hollow-keep.json"
+
+
+def campaign_report():
+    try:
+        report = json.loads(REPORT.read_text())
+        if isinstance(report, dict) and isinstance(report.get("cases"), dict):
+            return report
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 def dashboard_page():
     template = (DATA / "index.html").read_text()
-    data = json.dumps({"rows": rows(), "phases": roadmap()}).replace("<", r"\u003c")
+    data = json.dumps({"rows": rows(), "phases": roadmap(), "campaign": campaign_report()}).replace("<", r"\u003c")
     return template.replace("__DATA__", data).encode()
 
 
 if __name__ == "__main__":
-    page = dashboard_page()
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path != "/":
                 return self.send_error(404)
+            page = dashboard_page()
             self.send_response(200)
+            self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(page)))
             self.end_headers()

@@ -31,3 +31,11 @@ The default dashboard view reads all phases from the table in docs/ROADMAP.md. U
 The independent lists in core.json cover abilities, skills, damage types and the standard conditions. Enum matches count as Listed only. Six review checklists map representative behavior to tests. Several restrictions still require table judgment, and the checklist is open until a separate source review. See [dying and recovery](../docs/decisions/003-dying.md).
 
 The core rules use material from the [System Reference Document 5.2.1](https://www.dndbeyond.com/srd) by Wizards of the Coast LLC under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The ledger summarizes the rules and the implementation adapts them for a DM-led game.
+
+## Campaign tests
+
+Run `npm run test:campaign` in the checkout serving `npm run dashboard`. Refresh [Campaign tests](http://127.0.0.1:4178/#campaigns) to see the latest local run, its start or finish time and revision. A run replaces the previous local report. CI retains a separate `hollow-keep` JSON artifact for each run. Ordinary pytest runs exercise the scenarios without replacing the dashboard report.
+
+The Hollow Keep uses disposable rooms and fixed dice. History shows the game's DM event summaries, including fixture corrections. The test log records assertions and pytest failures. A reload discards the cached room and reads the disk save in the same process. The two fighters are presets. The continuous test covers only the implemented chapters.
+
+For each phase, add a representative interaction for each new type of behavior, including an independent starting state. Carry its consequences into the continuous run where appropriate. Test conflicting choices, denied actions and irreversible outcomes in separate branches. Keep exhaustive coverage in focused rule tests and the ledger. Register new cases in scripts/run_campaign.py and update the chapter list in coverage/index.html. Verify the report before merging.

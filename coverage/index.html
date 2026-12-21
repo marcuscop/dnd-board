@@ -232,18 +232,29 @@
         font-size: 29px;
       }
     }
+    #campaigns { margin: -24px 0 40px; overflow-wrap: anywhere }
+    #campaigns article { padding: 18px; background: white; border: 1px solid #deded3; border-radius: 10px; margin-bottom: 16px }
+    #campaigns h2 { font: 30px Georgia; margin: 0 0 8px }
+    #campaigns summary { grid-template-columns: 1fr auto; cursor: pointer }
+    #campaigns ol { padding-left: 24px }
+    #campaigns li { padding: 4px 0 }
+    #campaigns pre { white-space: pre-wrap }
+    #campaigns .failed { color: #912a1f; background: #fff1ec }
+    #campaigns .passed { color: #12604c; background: #e5f4ed }
+    #campaigns .pending { color: #536563; background: #efefea }
   </style>
   <header>
     <div>
       <small>◆ &nbsp; DND BOARD &nbsp; / &nbsp; DEVELOPMENT</small>
       <h1>Campaign development</h1>
       <nav aria-label="Dashboard views">
-        <a href="#roadmap">Roadmap</a><a href="#ledger">Rules ledger</a>
+        <a href="#roadmap">Roadmap</a><a href="#ledger">Rules ledger</a><a href="#campaigns">Campaign tests</a>
       </nav>
     </div>
   </header>
   <main>
     <section id="roadmap" aria-label="Roadmap"></section>
+    <section id="campaigns" hidden aria-label="Campaign tests"></section>
     <section id="ledger" hidden>
       <div id="cards"></div>
       <p>
@@ -280,7 +291,7 @@
     </section>
   </main>
   <script>
-    const { rows, phases } = __DATA__,
+    const { rows, phases, campaign } = __DATA__,
       $ = (id) => document.getElementById(id);
     const statuses = ["In review", "Audited", "Unmatched", "Listed"];
     const escapeText = (s) =>
@@ -295,12 +306,57 @@
       ))
         $(id).add(new Option(value, value));
     for (const s of statuses) $("status").add(new Option(s, s));
+    function renderCampaign() {
+      const chapters = [
+        ["Journey", "Continuous run · Chapters 5–7", "Two preset fighters share one save through damage, recovery and rest."],
+        ["1", "Assemble the party", "Build characters with species, backgrounds and classes."],
+        ["2", "Visit the merchant", "Buy, transfer and equip gear."],
+        ["3", "Question the guard", "Conversations and choices."],
+        ["4", "Find the hidden entrance", "Exploration and event triggers."],
+        ["5", "The sentries", "Strength check, DM HP correction and club damage between fighters."],
+        ["6", "A fallen companion", "Initiative, turn advance, reload and a natural 20 death save."],
+        ["6b", "Alternate outcome", "Three failed death saves and death across a reload."],
+        ["7", "Make camp", "Long rest and saved HP."],
+        ["8", "The enchanted weapon", "Loot and attunement."],
+        ["9", "Face the boss", "Combat with spells and reactions."],
+        ["10", "Return to town", "Quest rewards and leveling."],
+      ];
+      const cases = campaign?.cases || {};
+      const results = Object.values(cases);
+      const passed = results.filter(r => r.status === "passed").length;
+      const esc = escapeText;
+      const stamp = campaign ? new Date(campaign.finished || campaign.started).toLocaleString() : "";
+      const run = campaign ? `<p><strong>${esc(campaign.status)} · ${passed}/${results.length} scenarios passed</strong>
+        · ${esc(stamp)} · <code>${esc(campaign.commit?.slice(0, 10) || "unknown commit")}</code>
+        ${campaign.dirty ? " + local changes" : ""}</p>` : "<p>No readable local run yet.</p>";
+      $("campaigns").innerHTML = `<article><h2>The Hollow Keep</h2>${run}
+        <p>Latest local run · Run <code>npm run test:campaign</code> and refresh this page.</p>
+        <p>History shows saved DM events from a disposable campaign. Test logs compare expected and observed results.</p></article>` +
+        chapters.map(([id, title, scope]) => {
+          const r = cases[id];
+          const status = r?.status || (["Journey","5","6","6b","7"].includes(id) ? "Awaiting run" : "Planned");
+          const style = ["failed", "passed"].includes(status) ? status : "pending";
+          const steps = (r?.checks || []).map(c => {
+            const a = JSON.stringify(c.actual), e = JSON.stringify(c.expected);
+            return `<li class="${a === e ? "" : "failed"}">${esc(c.label)} · expected <code>${esc(e)}</code> · observed <code>${esc(a)}</code></li>`;
+          });
+          const history = (r?.history || []).map(event => "<li>" + esc(event) + "</li>");
+          return `<details ${status === "failed" || (id === "Journey" && r) ? "open" : ""}>
+            <summary><strong>${id === "Journey" ? "" : id + " · "}${title}</strong><em class="${style}">${esc(status)}</em></summary>
+            <p>${scope}</p>${r ? `
+              ${r.error ? '<pre class="failed">' + esc(r.error) + '</pre>' : ""}
+              <h3>History</h3>${history.length ? "<ol>" + history.join("") + "</ol>" : "No events recorded."}
+              <details ${r.error ? "open" : ""}><summary><strong>Test log · ${steps.length} checks</strong></summary>
+              <code>${esc(r.test)}</code><ol>${steps.join("")}</ol></details>` : ""}</details>`;
+        }).join("");
+    }
+    renderCampaign();
     function showView() {
-      const ledger = location.hash === "#ledger";
-      $("ledger").hidden = !ledger;
-      $("roadmap").hidden = ledger;
+      const views = ["roadmap", "ledger", "campaigns"];
+      const view = views.find(id => location.hash === "#" + id) || "roadmap";
+      for (const id of views) $(id).hidden = id !== view;
       for (const a of document.querySelectorAll("header nav a")) {
-        if (a.hash === (ledger ? "#ledger" : "#roadmap"))
+        if (a.hash === "#" + view)
           a.setAttribute("aria-current", "page");
         else a.removeAttribute("aria-current");
       }

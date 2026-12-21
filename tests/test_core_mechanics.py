@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+import pytest
+
 from dnd_board.character_sheet import (
     ConditionType, ProficiencyLevel, condition_d20_roll, proficiency_bonus_for_level, proficiency_multiplier,
 )
@@ -30,7 +32,13 @@ def test_proficiency_tiers_and_expertise():
     assert proficiency_multiplier(ProficiencyLevel.EXPERTISE) == 2
 
 
-def test_campaign_check_damage_turn_recovery_and_rest(monkeypatch):
+@pytest.fixture
+def trace():
+    return {"history": [], "checks": []}
+
+
+@pytest.fixture
+def party(monkeypatch, trace):
     from fastapi.testclient import TestClient
     from dnd_board import server
 
@@ -53,24 +61,99 @@ def test_campaign_check_damage_turn_recovery_and_rest(monkeypatch):
     room = "/api/rooms/core-session"
     first = room + "/sheet/player-1"
     second = room + "/sheet/player-2"
-    monkeypatch.setattr("random.randint", lambda low, high: min(4, high))
-    check = client.post(first + "/rolls/ability-check?playerKey=player-1&ability=strength")
-    assert check.json()["roll"]["dice"] == [4]
-    assert client.post(second + "/hp?playerKey=dm", json={"current": 1}).is_success
-    damage = client.post(first + "/rolls/damage?playerKey=player-1&attackId=club").json()["roll"]
-    outcome = client.post(f"{room}/rolls/{damage['id']}/resolve?playerKey=dm&targetSheetId=player-2")
-    assert "unconscious" in outcome.json()["resolution"]["targetConditions"]
-    order = [{"participantId": "player-1", "initiative": 16}, {"participantId": "player-2", "initiative": 9}]
-    start = client.post(room + "/encounter?playerKey=dm", json=order).json()["encounter"]
-    assert client.post(room + "/encounter/advance?playerKey=dm&turnId=" + start["turnId"]).is_success
-    server.rooms.clear()
-    monkeypatch.setattr("random.randint", lambda low, high: high)
-    assert client.post(second + "/rolls/death-saving-throw?playerKey=player-2").is_success
-    recovered = client.get(second + "?playerKey=player-1").json()["sheet"]
-    assert recovered["hp"]["current"] == 1 and "unconscious" not in recovered["conditions"]
-    assert client.delete(room + "/encounter?playerKey=dm").is_success
-    assert client.post(room + "/sheet/rest?playerKey=dm&rest=long").is_success
-    server.rooms.clear()
-    rested = client.get(second + "?playerKey=player-2").json()["sheet"]
-    assert rested["hp"]["current"] == rested["hp"]["max"]
-    assert not rested.get("deathSaves")
+
+    def verify(label, actual, expected):
+        trace["checks"].append(dict(label=label, actual=actual, expected=expected))
+        assert actual == expected, label
+
+    def events():
+        response = client.get(room + "/events?playerKey=dm")
+        response.raise_for_status()
+        records = response.json()
+        trace["history"] = [event["summary"] for event in records]
+        return records
+
+    def act(label, path, method="POST", **kwargs):
+        response = client.request(method, path, **kwargs)
+        verify(label, response.status_code, 200)
+        events()
+        return response
+
+    def sheet():
+        response = client.get(second + "?playerKey=player-1")
+        response.raise_for_status()
+        return response.json()["sheet"]
+
+    def reload_room():
+        before = events()
+        server.rooms.clear()
+        verify("History survives a disk reload in order", events() == before and bool(before), True)
+
+    def hp(value):
+        act(f"DM sets Fighter 2 to {value} HP", second + "/hp?playerKey=dm", json={"current": value})
+        verify("HP visible to Fighter 1", sheet()["hp"]["current"], value)
+
+    def sentries():
+        monkeypatch.setattr("random.randint", lambda low, high: min(4, high))
+        check = act("Strength check", first + "/rolls/ability-check?playerKey=player-1&ability=strength")
+        verify("Strength die", check.json()["roll"]["dice"], [4])
+        hp(1)
+        damage = act("Club damage", first + "/rolls/damage?playerKey=player-1&attackId=club").json()["roll"]
+        outcome = act("Resolve hit", f"{room}/rolls/{damage['id']}/resolve?playerKey=dm&targetSheetId=player-2")
+        verify("Unconscious after hit", "unconscious" in outcome.json()["resolution"]["targetConditions"], True)
+        verify("HP after hit", sheet()["hp"]["current"], 0)
+
+    def recovery():
+        verify("Fighter 2 starts at zero HP", sheet()["hp"]["current"], 0)
+        order = [{"participantId": "player-1", "initiative": 16}, {"participantId": "player-2", "initiative": 9}]
+        start = act("Start encounter", room + "/encounter?playerKey=dm", json=order).json()["encounter"]
+        act("Advance turn", room + "/encounter/advance?playerKey=dm&turnId=" + start["turnId"])
+        reload_room()
+        monkeypatch.setattr("random.randint", lambda low, high: high)
+        act("Death save", second + "/rolls/death-saving-throw?playerKey=player-2")
+        recovered = sheet()
+        verify("HP after natural 20", recovered["hp"]["current"], 1)
+        verify("Conscious again", "unconscious" not in recovered["conditions"], True)
+        act("End encounter", room + "/encounter?playerKey=dm", "DELETE")
+
+    def camp():
+        verify("HP before rest", sheet()["hp"]["current"], 1)
+        act("Long rest", room + "/sheet/rest?playerKey=dm&rest=long")
+        reload_room()
+        rested = sheet()
+        verify("HP after rest and reload", rested["hp"]["current"], rested["hp"]["max"])
+        verify("Death saves cleared", bool(rested.get("deathSaves")), False)
+
+    def fatal():
+        hp(0)
+        monkeypatch.setattr("random.randint", lambda low, high: min(5, high))
+        for i in range(3):
+            act(f"Death save {i + 1}", second + "/rolls/death-saving-throw?playerKey=player-2")
+        reload_room()
+        verify("Dead after three failures", "dead" in sheet()["conditions"], True)
+
+    return SimpleNamespace(hp=hp, sentries=sentries, recovery=recovery, camp=camp, fatal=fatal)
+
+
+def test_campaign_check_damage_turn_recovery_and_rest(party):
+    party.sentries()
+    party.recovery()
+    party.camp()
+
+
+def test_sentries(party):
+    party.sentries()
+
+
+def test_fallen_companion(party):
+    party.hp(0)
+    party.recovery()
+
+
+def test_camp(party):
+    party.hp(1)
+    party.camp()
+
+
+def test_fatal_outcome(party):
+    party.fatal()

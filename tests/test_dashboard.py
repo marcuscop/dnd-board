@@ -49,3 +49,20 @@ def test_core_ledger_distinguishes_enum_entries_from_behavior_reviews():
     }
     assert all(row["status"] != "Unmatched" for row in core)
     assert all(r.get("requirements") for r in core if r["group"] == "Core rules")
+
+
+def test_campaign_report_missing_broken_and_failed(tmp_path, monkeypatch):
+    from scripts import dashboard
+    import json
+
+    path = tmp_path / "report.json"
+    monkeypatch.setattr(dashboard, "REPORT", path)
+    assert dashboard.campaign_report() is None
+    path.write_text("{")
+    assert dashboard.campaign_report() is None
+    report = {"status": "Failed", "cases": {"5": {"status": "failed", "error": "</script>boom"}}}
+    path.write_text(json.dumps(report))
+    assert dashboard.campaign_report() == report
+    page = dashboard.dashboard_page()
+    assert b"campaigns" in page and b"Failed" in page
+    assert b"</script>boom" not in page

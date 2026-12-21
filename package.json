@@ -12,6 +12,7 @@
     "check": "tsc -b",
     "test:e2e": "playwright test",
     "dev:sandbox": "bash scripts/dev-sandbox.sh",
+    "test:campaign": "poetry run python -m scripts.run_campaign",
     "dashboard": "poetry run python -m scripts.dashboard"
   },
   "dependencies": {
