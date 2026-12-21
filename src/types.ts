@@ -894,7 +894,7 @@ export type CharacterSheet = {
   damageImmunities: DamageType[];
   damageImmunitiesLabel: string[];
   attacks: AttackAction[];
-  merchantOpen?: boolean;
+  tradeOpen?: boolean;
   stock?: { id: string; name: string; price: string; use?: "consume" | "stabilize" | null }[];
   equipment: {
     id: string;

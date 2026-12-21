@@ -1,3 +1,4 @@
+import { ArtCredits } from "../ArtCredits";
 import type { CSSProperties, PointerEvent } from "react";
 
 import { formatPlayerName } from "../routing";
@@ -117,6 +118,7 @@ export function BoardView(props: BoardViewProps) {
         <TokenSection title="Party" tokens={partyTokens} {...tokenSectionProps(props)} />
         {otherTokens.length > 0 && <TokenSection title="Other" tokens={otherTokens} {...tokenSectionProps(props)} />}
         {ownLockedTokenId && <p className="hint">Dragging {tokens.find((token) => token.id === ownLockedTokenId)?.name}</p>}
+        <ArtCredits />
       </aside>
       <section className="board-wrap">
         <canvas

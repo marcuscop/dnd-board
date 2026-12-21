@@ -1,26 +1,42 @@
 import { expect, test } from "@playwright/test";
 
-test("DM opens the merchant and a player buys and consumes a ration", async ({ browser }) => {
+test("buy from an NPC, split a stack and give it to another character", async ({ browser }) => {
   const dm = await browser.newPage();
   const player = await browser.newPage();
-  for (const [page, key] of [[dm, "dm"], [player, "Marina"]] as const) {
-    await page.goto("/merchant-test/player=" + key + "/sheet");
-    await page.getByRole("button", { name: "Open Marina" }).click();
-  }
-  const shop = player.locator(".inventory");
-  await expect(shop.getByText("Open merchant")).toHaveCount(0);
+  await dm.goto("/merchant-test/player=dm/sheet");
+  await player.goto("/merchant-test/player=Marina/sheet");
+  await dm.getByRole("button", { name: "Open Marina" }).click();
   await dm.getByLabel("Amount in CP").fill("100");
   await dm.getByText("Set purse (CP)").click();
-  await expect(shop).toContainText("1 GP");
-  await dm.getByText("Open merchant").click();
-  await shop.getByLabel("Merchant stock").selectOption("rations");
-  await shop.getByRole("button", { name: "Buy" }).click();
-  await expect(shop).toContainText("5 SP");
+  await expect(dm.locator(".inventory output")).toContainText("100 CP");
+  await dm.goto("/merchant-test/player=dm/sheet");
+  await dm.getByRole("button", {name: "Add merchant"}).click();
+  await dm.getByLabel("NPC name").fill("Mira");
+  await dm.getByText("Create and open trade").click();
+  const npc = player.locator(".sheet-card").filter({ hasText: "Mira" });
+  await expect(npc).toContainText("HP");
+  await expect(npc).toContainText("AC");
+  await npc.getByText("Interact · Trade").click();
+  const trade = player.getByRole("dialog", {name:"Trade with Mira"});
+  await expect(trade.getByText("Close trading")).toHaveCount(0);
+  await trade.getByLabel("Merchant stock").selectOption("rations");
+  await trade.getByLabel("Purchase quantity").fill("2");
+  await trade.getByRole("button", { name: "Buy", exact:true }).click();
+  await expect(trade.locator("output")).toContainText("from Mira");
+  await trade.getByRole("button", {name:/Open Marina/}).click();
+  const bag = player.locator(".inventory");
+  await expect(bag).toContainText("× 2");
+  await expect(bag.getByLabel("Merchant stock")).toHaveCount(0);
+  await bag.getByRole("button", {name:"Give",exact:true}).click();
+  await bag.getByLabel("Give to").selectOption({label:"Edward"});
+  await bag.getByText("Confirm gift").click();
+  await expect(bag.locator("output")).toContainText("gave Edward");
   await player.reload();
-  await player.getByRole("button", { name: "Open Marina" }).click();
-  await shop.getByText("Eat one").click();
-  await expect(shop).toContainText("consumed");
-  await expect(dm.locator(".inventory").getByText("Eat one")).toHaveCount(0);
+  await player.getByRole("button", {name:"Open Marina"}).click();
+  await bag.getByText("Eat one").click();
+  await expect(bag.locator("output")).toContainText("consumed");
+  await dm.getByRole("button", {name:"Open Edward"}).click();
+  await expect(dm.locator(".inventory")).toContainText("Rations");
   await dm.close();
   await player.close();
 });

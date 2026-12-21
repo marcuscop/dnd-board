@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
-from pydantic import BaseModel, StrictInt
+from pydantic import BaseModel, StrictBool, StrictInt
 
 from dnd_board.application import inventory_service
 from dnd_board.application.campaign_state import CampaignEvent, CampaignRuntime
@@ -950,6 +950,56 @@ async def complete_room_rest(room: Room, player: Player, pending_rest: PendingRe
     return sheet_state_message(room, player)
 
 
+def add_merchant(room: Room, board: Board, name: str, opened: bool) -> Token:
+    token = Token(id=f"asset-{room.next_token_number}", kind=TokenKind.ASSET, owner="dm",
+                  name=name, color=DEFAULT_TOKEN_COLOR, x=board.width / 2, y=board.height / 2,
+                  radius=default_token_radius(board), inScene=False, tradeOpen=opened)
+    room.next_token_number += 1
+    room.tokens[token.id] = token
+    return token
+
+
+class TradeSettings(BaseModel):
+    npc: str | None = None
+    name: str = "Merchant"
+    opened: StrictBool = False
+
+
+@app.post("/api/rooms/{room_id}/interactions/trade")
+async def configure_trade(room_id: str, playerKey: str, settings: TradeSettings):
+    if playerKey != "dm":
+        raise HTTPException(403, "Only the DM can configure merchants")
+    room = get_or_create_room(sanitize_room_id(room_id))
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    staged = copy(room)
+    staged.tokens = dict(room.tokens)
+    staged.events = list(room.events)
+    if settings.npc is None:
+        name = settings.name.strip()
+        if not 1 <= len(name) <= 40:
+            raise HTTPException(400, "Enter a name of up to 40 characters")
+        npc = add_merchant(staged, get_room_board(room), name, settings.opened)
+    else:
+        npc = copy(room.tokens.get(settings.npc))
+        if npc is None or npc.kind != TokenKind.ASSET:
+            raise HTTPException(404, "NPC not found")
+        npc.tradeOpen = settings.opened
+        staged.tokens[npc.id] = npc
+    player = Player("trade", "DM", "dm", None, room.id)
+    summary = f"{npc.name} · Trading {'open' if npc.tradeOpen else 'closed'}"
+    record_event(staged, player, npc.id, "trade", summary)
+    try:
+        save_room_to_disk(staged)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(503, "Merchant changes could not be saved") from exc
+    room.tokens, room.events = staged.tokens, staged.events
+    room.next_token_number = staged.next_token_number
+    await broadcast_room_state(room)
+    await broadcast_sheet_state(room)
+    return {"id": npc.id, "summary": summary}
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/inventory")
 async def inventory_command(room_id: str, sheet_id: str, playerKey: str, command: inventory_service.Command):
     room = get_or_create_room(sanitize_room_id(room_id))
@@ -978,7 +1028,7 @@ async def inventory_command(room_id: str, sheet_id: str, playerKey: str, command
         save_room_to_disk(staged)
     except (OSError, ValueError) as exc:
         raise HTTPException(503, "Inventory changes could not be saved") from exc
-    for field in ("party", "events", "death_saves", "equipment_slots", "merchant_open", "encounter"):
+    for field in ("party", "events", "death_saves", "equipment_slots", "encounter"):
         setattr(room, field, getattr(staged, field))
     await broadcast_sheet_state(room)
     return {"summary": summary}
@@ -1541,6 +1591,10 @@ def build_room(room_id: str, saved: LoadedRoomSave | None) -> Room:
         pending_effect_executions={},
     )
     room.next_token_number = max(next_dynamic_token_number(tokens), room.next_token_number)
+    # Upgrade the former room-wide shop once, leaving closed campaigns untouched.
+    if room.merchant_open:
+        add_merchant(room, saved_board, "Merchant", True)
+        room.merchant_open = False
     return room
 
 
@@ -1693,7 +1747,7 @@ def get_visible_sheet(room: Room, player: Player, sheet_id: str) -> CharacterShe
 
 
 def can_view_sheet(player: Player, token: Token) -> bool:
-    return is_dm(player) or token.kind == TokenKind.CHARACTER
+    return is_dm(player) or token.kind == TokenKind.CHARACTER or token.tradeOpen is not None
 
 
 def can_control_sheet_roll(player: Player, sheet: CharacterSheet) -> bool:
@@ -1729,7 +1783,7 @@ def token_to_sheet(
         sheet.hp.temporary = room.temporary_hit_points.get(token.id, sheet.hp.temporary)
         sheet.hp = hit_points_after_max_reductions(sheet.hp, room.max_hit_point_reductions.get(token.id, []))
         sheet.conditions = room.condition_overrides.get(token.id, sheet.conditions)
-        sheet.merchantOpen = room.merchant_open
+        sheet.tradeOpen = token.tradeOpen
         sheet.deathSaves = room.death_saves.get(token.id)
         from dnd_board.rules.shared.condition_effects import suppressed_conditions
 
@@ -2212,6 +2266,7 @@ def token_from_dict(data: dict[str, Any], board: Board | None = None, campaign_i
         y=clamp(to_float(data["y"]), 0, active_board.height),
         radius=clamp(to_float(data["radius"]), MIN_TOKEN_RADIUS, MAX_TOKEN_RADIUS),
         inScene=bool(data["inScene"]),
+        tradeOpen=data.get("tradeOpen") if type(data.get("tradeOpen")) is bool else None,
         avatarUrl=str(data["avatarUrl"]) if data.get("avatarUrl") else None,
         lockedBy=None,
     )

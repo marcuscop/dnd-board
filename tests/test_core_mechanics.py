@@ -98,15 +98,16 @@ def party(monkeypatch, trace):
             act(label, path + "/inventory?playerKey=" + who, json=dict(action=action, **options))
 
         trade("DM funds the purse", first, "dm", "set", quantity=300)
-        trade("Open shop", first, "dm", "open")
-        trade("Buy dagger", first, "player-1", "buy", item="dagger")
-        trade("Buy two rations", first, "player-1", "buy", item="rations", quantity=2)
+        endpoint = room + "/interactions/trade?playerKey=dm"
+        npc = act("Open shop", endpoint, json={"name": "Mira", "opened": True}).json()["id"]
+        trade("Buy dagger", first, "player-1", "buy", merchant=npc, item="dagger")
+        trade("Buy two rations", first, "player-1", "buy", merchant=npc, item="rations", quantity=2)
         one = client.get(first + "?playerKey=player-1").json()["sheet"]
         verify("Spent exactly 3 GP", [one["purse"][k] for k in ("gold", "silver", "copper")], [0, 0, 0])
         dagger, food = one["equipment"]
         for item in (dagger, food):
             trade("Give " + item["name"], first, "player-1", "give", target="player-2", item=item["id"])
-        trade("Close shop", first, "dm", "close")
+        act("Close shop", endpoint, json={"npc": npc, "opened": False})
         reload_room()
         verify("One ration retained", client.get(first + "?playerKey=player-1").json()["sheet"]["equipment"][0]["quantity"], 1)
         received = sheet()["equipment"]
@@ -117,7 +118,9 @@ def party(monkeypatch, trace):
         after = sheet()
         verify("Only wielded dagger remains", [[i["id"], i["slot"]] for i in after["equipment"]], [[dagger["id"], "mainHand"]])
         verify("Weapon attack available", any(a["id"] == dagger["id"] for a in after["attacks"]), True)
-        verify("Shop stays closed", after["merchantOpen"], False)
+        merchant = client.get(room + "/sheet/" + npc + "?playerKey=player-1").json()["sheet"]
+        verify("Shop stays closed", merchant["tradeOpen"], False)
+        verify("Merchant can fight", bool(merchant["attacks"] and merchant["hp"]["current"]), True)
         denied = client.post(first + "/inventory?playerKey=player-2", json={"action": "pay", "target": "player-2"})
         verify("Cannot spend another player’s coins", denied.status_code, 403)
         return dagger["id"]

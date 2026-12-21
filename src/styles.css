@@ -24,7 +24,7 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background: url("../backgrounds/background-dragon-border-flush-dark.png") center / cover fixed;
+  background: linear-gradient(#100d0b55, #100d0b88), url("../backgrounds/wyverns-dawn.png") center / cover fixed;
 }
 
 html,
@@ -1824,3 +1824,36 @@ canvas.is-dragging,
 .inventory button { background: #5f3919; cursor: pointer; }
 .inventory button:disabled { opacity: .55; cursor: default; }
 .inventory small, .inventory output { color: #ebc88b; }
+
+.inventory .handoff, .inventory details > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  width: 100%;
+  padding: 10px;
+  background: #1d120a99;
+  border-radius: 6px;
+}
+.inventory summary { cursor: pointer; color: #ebc88b; }
+.trade-launch { margin: 4px 6px 4px 0; }
+.trade-dialog {
+  width: min(500px, 94vw);
+  color: #f7dfaa;
+  background: #25170d;
+  border: 1px solid #b78c4b;
+  border-radius: 12px;
+  padding: 22px;
+  font: 17px/1.5 system-ui;
+}
+.trade-dialog h2 { margin: 0 0 10px; overflow-wrap: anywhere; }
+.trade-dialog::backdrop { background: #100905ad; }
+.trade-close { float: right; }
+.trade-dialog label input { width: 12rem; }
+.art-credits {
+  display: block;
+  color: #e7d3b5;
+  font: 11px/1.5 system-ui;
+  text-shadow: 0 1px 3px #000;
+}
+.art-credits a { color: inherit; }

@@ -34,11 +34,11 @@ def test_stock_and_change():
 def test_payment_and_rejections(client):
     command(client, "set", quantity=129)
     command(client, "set", "player-1", 403, quantity=900)
-    command(client, "open", "player-1", 403)
+    assert client.post(ROOM + "/interactions/trade?playerKey=player-1", json={}).status_code == 403
     command(client, "grant", "player-1", 403, item="dagger")
     command(client, "buy", "player-1", 409, item="rations")
-    command(client, "open")
-    command(client, "buy", "player-1", 409, item="dagger")
+    npc = client.post(ROOM + "/interactions/trade?playerKey=dm", json={"opened": True}).json()["id"]
+    command(client, "buy", "player-1", 409, item="dagger", merchant=npc)
     command(client, "buy", "player-1", 409, item="unknown")
     command(client, "buy", "player-1", 409, item="rations", quantity=-1)
     command(client, "pay", "player-2", 403, target="player-2")
@@ -141,3 +141,51 @@ def test_kit_cannot_be_used_on_another_turn(client):
     command(client, "use", "player-1", 409, turnId=start["turnId"], target="player-3", item=item)
     assert read(client)["equipment"][-1]["charges"] == 10
     assert not read(client, ROOM + "/sheet/player-3")["deathSaves"]["stable"]
+
+
+def test_trade_is_bound_to_a_living_public_npc(client):
+    command(client, "set", quantity=100)
+    api = ROOM + "/interactions/trade?playerKey=dm"
+    closed = client.post(api, json={"name": "Ari"}).json()["id"]
+    npc = client.post(api, json={"name": "Lin", "opened": True}).json()["id"]
+    server.rooms.clear()
+    path = ROOM + "/sheet/" + npc
+    sheet = client.get(path + "?playerKey=player-1").json()["sheet"]
+    assert sheet["name"] == "Lin" and sheet["tradeOpen"] and sheet["armorClass"] > 0
+    assert sheet["attacks"] and sheet["hp"]["current"] > 0
+    assert client.post(api, json={"npc": "player-1", "opened": True}).status_code == 404
+    for invalid in ("player-1", closed, "missing", ""):
+        command(client, "buy", "player-1", 409, item="rations", merchant=invalid)
+    command(client, "buy", "player-1", item="rations", merchant=npc)
+    assert client.post(path + "/hp?playerKey=dm", json={"current": 0}).is_success
+    command(client, "buy", "player-1", 409, item="rations", merchant=npc)
+    assert read(client)["purse"]["silver"] == 5
+
+
+def test_legacy_shop_migrates_once(client):
+    room = server.get_or_create_room("test-campaign")
+    room.merchant_open = True
+    for _ in range(2):
+        server.save_room_to_disk(room)
+        server.rooms.clear()
+        room = server.get_or_create_room("test-campaign")
+        assert len([t for t in room.tokens.values() if t.tradeOpen]) == 1
+
+
+def test_existing_npc_can_trade_and_fight_under_dm_control(client):
+    room = server.get_or_create_room("test-campaign")
+    npc = server.Token(id="asset-30", kind=server.TokenKind.ASSET, owner="dm", name="Guard",
+                       x=10, y=20, radius=15, inScene=True, color=server.DEFAULT_TOKEN_COLOR)
+    room.tokens[npc.id] = npc
+    path = ROOM + "/sheet/" + npc.id
+    assert client.get(path + "?playerKey=player-1").status_code == 404
+    api = ROOM + "/interactions/trade?playerKey=dm"
+    assert client.post(api, json={"npc": npc.id, "opened": True}).is_success
+    sheet = client.get(path + "?playerKey=player-1").json()["sheet"]
+    assert sheet["name"] == "Guard" and sheet["tradeOpen"]
+    attack = path + "/rolls/attack?attackId=" + sheet["attacks"][0]["id"]
+    assert client.post(attack + "&playerKey=player-1").status_code == 403
+    assert client.post(attack + "&playerKey=dm").is_success
+    assert client.post(api, json={"npc": npc.id, "opened": False}).is_success
+    server.rooms.clear()
+    assert client.get(path + "?playerKey=player-1").json()["sheet"]["tradeOpen"] is False

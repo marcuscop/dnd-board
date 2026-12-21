@@ -51,6 +51,7 @@ class Token:
     inScene: bool
     avatarUrl: str | None = None
     lockedBy: str | None = None
+    tradeOpen: bool | None = None
 
 
 @dataclass

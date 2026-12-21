@@ -12,8 +12,6 @@ from dnd_board.rules.inventory import STOCK, Use, acquire, balance, change, pric
 
 
 class Operation(str, Enum):
-    OPEN = "open"
-    CLOSE = "close"
     SET = "set"
     PAY = "pay"
     BUY = "buy"
@@ -27,25 +25,27 @@ class Command(BaseModel):
     quantity: StrictInt = 1
     item: str = ""
     target: str = ""
+    merchant: str = ""
     turnId: str | None = None
 
 
-DM_ONLY = {Operation.OPEN, Operation.CLOSE, Operation.SET, Operation.GRANT}
+DM_ONLY = {Operation.SET, Operation.GRANT}
+
+
+def can_act(sheet):
+    return sheet.hp.current > 0 and not any(c in sheet.conditions for c in (
+        ConditionType.DEAD, ConditionType.UNCONSCIOUS, ConditionType.INCAPACITATED,
+        ConditionType.PARALYZED, ConditionType.STUNNED, ConditionType.PETRIFIED,
+    ))
 
 
 def apply(room, cmd, source, target, members, participants):
     action, count = cmd.action, cmd.quantity
     if not 0 <= count <= 1_000_000_000 or (not count and action != Operation.SET):
         raise ValueError("Invalid amount")
-    if action in (Operation.OPEN, Operation.CLOSE):
-        room.merchant_open = action == Operation.OPEN
-        return "DM opened the merchant" if room.merchant_open else "DM closed the merchant"
     if room.encounter and action not in DM_ONLY and action != Operation.USE:
         raise ValueError("Finish the encounter before trading")
-    if action not in DM_ONLY and (source.hp.current <= 0 or any(c in source.conditions for c in (
-        ConditionType.DEAD, ConditionType.UNCONSCIOUS, ConditionType.INCAPACITATED,
-        ConditionType.PARALYZED, ConditionType.STUNNED, ConditionType.PETRIFIED,
-    ))):
+    if action not in DM_ONLY and not can_act(source):
         raise ValueError("This character cannot act")
 
     def config(sheet):
@@ -65,14 +65,15 @@ def apply(room, cmd, source, target, members, participants):
         if key not in STOCK:
             raise ValueError("Unknown stock")
         if action == Operation.BUY:
-            if not room.merchant_open:
-                raise ValueError("The merchant is closed")
+            merchant = next((s for s in participants if s.id == cmd.merchant), None)
+            if merchant is None or not merchant.tradeOpen or not can_act(merchant):
+                raise ValueError("This merchant is unavailable")
             cost = price(key, count)
             owner.purse = change(balance(source.purse) - cost)
         item = acquire(owner, key, count)
         if action == Operation.GRANT:
             return f"DM granted {source.name} {count} × {item.name}"
-        return f"{source.name} bought {count} × {item.name} for {cost} CP"
+        return f"{source.name} bought {count} × {item.name} from {merchant.name} for {cost} CP"
     if action in (Operation.PAY, Operation.GIVE):
         recipient = config(target)
         if target.id == source.id:

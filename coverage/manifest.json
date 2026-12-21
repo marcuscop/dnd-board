@@ -24,6 +24,7 @@
       "audited": false,
       "requirements": [
         {"rule": "Check merchant price and copper change", "mode": "automated", "test": "tests/test_inventory.py::test_stock_and_change"},
+        {"rule": "Limit purchases to an available NPC and preserve its public combat sheet", "mode": "automated", "test": "tests/test_inventory.py::test_trade_is_bound_to_a_living_public_npc"},
         {"rule": "Authorize payments and reject insufficient funds", "mode": "automated", "test": "tests/test_inventory.py::test_payment_and_rejections"},
         {"rule": "Split a stack, transfer and eat one portion across saves", "mode": "automated", "test": "tests/test_core_mechanics.py::test_merchant"},
         {"rule": "Preserve both owners on storage failure", "mode": "automated", "test": "tests/test_inventory.py::test_failed_transfer_is_atomic"},

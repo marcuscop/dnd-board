@@ -1,3 +1,5 @@
+import { ArtCredits } from "../ArtCredits";
+import { Trade } from "./Trade";
 import { Inventory } from "./Inventory";
 import { CampaignHistory } from "./CampaignHistory";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -207,6 +209,10 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
   const expandedSheet = expandedSheetId ? sheets.find((sheet) => sheet.id === expandedSheetId) : null;
   const partySheets = useMemo(() => sheets.filter((sheet) => sheet.kind === TokenKind.CHARACTER), [sheets]);
   const otherSheets = useMemo(() => sheets.filter((sheet) => sheet.kind !== TokenKind.CHARACTER), [sheets]);
+  const interaction = (npc?: CharacterSheet) => (
+    <Trade npc={npc} party={partySheets} roomId={roomId} playerKey={playerKey} isDm={isDm}
+      inEncounter={!!encounter} reload={onReloadSheets} onExpand={onExpand} />
+  );
   const showCharacterBuilder = shouldShowCharacterBuilder(isDm, playerKey, partySheets);
   const [draggingRollId, setDraggingRollId] = useState<string | null>(null);
   const preserveDraggingRollRef = useRef(false);
@@ -270,6 +276,8 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
           <p className="status">
             {connection} · You are {formatPlayerName(playerKey, tokens)}
           </p>
+          {!expandedSheet && isDm && interaction()}
+          {expandedSheet?.kind === TokenKind.ASSET && interaction(expandedSheet)}
           <CampaignHistory
             key={roomId + "/" + isDm}
             roomId={roomId}
@@ -381,7 +389,8 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
           />
           {otherSheets.length > 0 && (
             <SheetSection
-              title="Other"
+              title="NPCs"
+              interaction={interaction}
               sheets={otherSheets}
               canDrop={canDropRoll}
               dropTargetSheetId={dropTargetSheetId}
@@ -416,6 +425,7 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
 
       <aside className="roll-log">
         <h2>Logs</h2>
+        <ArtCredits />
         {rollHistory.length > 0 && (
           <ol>
             {rollHistory.map((entry) => (
@@ -429,6 +439,7 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
 }
 
 function SheetSection({
+  interaction,
   title,
   sheets,
   canDrop,
@@ -449,6 +460,7 @@ function SheetSection({
   clearedCardRollIds,
   preserveDraggingRollRef
 }: {
+  interaction?: (npc: CharacterSheet) => React.ReactNode;
   title: string;
   sheets: CharacterSheet[];
   canDrop: boolean;
@@ -477,6 +489,7 @@ function SheetSection({
       <div className="sheet-grid">
         {sheets.map((sheet) => (
           <SheetCard
+            interaction={interaction?.(sheet)}
             key={sheet.id}
             sheet={sheet}
             canDrop={canDrop}
@@ -503,6 +516,7 @@ function SheetSection({
 }
 
 function SheetCard({
+  interaction,
   sheet,
   canClearRolls,
   canDrop,
@@ -521,6 +535,7 @@ function SheetCard({
   resolvedRolls,
   rollDraggable
 }: {
+  interaction?: React.ReactNode;
   sheet: CharacterSheet;
   canClearRolls: boolean;
   canDrop: boolean;
@@ -574,7 +589,8 @@ function SheetCard({
         <p className="status">
           HP {formatHp(sheet.hp)} · AC {sheet.armorClass} · {sheet.characterClass.nameLabel} {sheet.characterClass.level}
         </p>
-        {rollDraggable && <LevelStepper sheet={sheet} onUpdateSheetLevel={onUpdateSheetLevel} />}
+        {interaction}
+        {rollDraggable && sheet.kind === TokenKind.CHARACTER && <LevelStepper sheet={sheet} onUpdateSheetLevel={onUpdateSheetLevel} />}
         {sheet.pendingChoices.length > 0 && (
           <button className="choice-alert" onClick={onExpand}>
             {pendingChoiceSummary(sheet)}

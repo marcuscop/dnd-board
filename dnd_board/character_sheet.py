@@ -1616,7 +1616,7 @@ class CharacterSheet:
     suppressedConditions: list[ConditionType] = field(default_factory=list)
     spellDamageTraits: list[SpellDamageTrait] = field(default_factory=list)
     deathSaves: DeathSaves | None = None
-    merchantOpen: bool = False
+    tradeOpen: bool | None = None
 
 
 @dataclass
