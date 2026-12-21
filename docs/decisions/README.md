@@ -1,0 +1,5 @@
+# Design decisions
+
+When a new mechanic challenges a shared assumption, write a numbered record here. Include the question, status, alternatives, rationale, consequences, test case and trigger for reconsideration. Link the issue or PR. Mark proposals explicitly. On acceptance update DESIGN.md if the invariant changes. Supersede earlier records with links so the reasoning survives.
+
+- [001 · Spatial adjudication](001-geography.md) — accepted

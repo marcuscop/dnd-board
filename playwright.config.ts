@@ -20,7 +20,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `poetry run uvicorn dnd_board.server:app --host 127.0.0.1 --port ${backendPort}`,
+      command: `poetry run python -m scripts.e2e_server`,
       reuseExistingServer: false,
       timeout: 120_000,
       url: `${backendUrl}/api/rooms/test-campaign/sheet?playerKey=dm`

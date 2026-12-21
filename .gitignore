@@ -13,3 +13,5 @@ flux-api
 *.pyo
 .DS_Store
 test-results/
+campaigns/test-campaign-sandbox/
+Matt_CLAUDE.md

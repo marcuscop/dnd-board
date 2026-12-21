@@ -1,0 +1,16 @@
+{
+  "classes": ["Fighter", "Rogue", "Wizard", "Barbarian", "Cleric", "Paladin", "Ranger", "Bard", "Monk", "Sorcerer", "Warlock", "Druid"],
+  "reviews": {
+    "Feats.DURABLE": {
+      "reference": "2024 Player’s Handbook · Durable",
+      "audited": false,
+      "requirements": [
+        {"rule": "Require level 4", "mode": "automated"},
+        {"rule": "Raise Constitution by one, capped at 20", "mode": "automated"},
+        {"rule": "Grant advantage on death saves", "mode": "automated", "test": "tests/test_durable.py::test_durable_death_save_rolls_with_advantage_and_no_ability_modifier"},
+        {"rule": "Require a bonus action and spend one available Hit Die", "mode": "automated"},
+        {"rule": "Heal by the die roll alone", "mode": "automated", "test": "tests/test_durable.py::test_durable_action_spends_one_hit_die_and_heals_without_constitution"}
+      ]
+    }
+  }
+}

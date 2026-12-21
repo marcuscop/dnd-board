@@ -269,3 +269,11 @@ POETRY_VERSION=2.3.4
 ## Design
 
 See [DESIGN.md](DESIGN.md) for the character sheet and rules-model design philosophy.
+
+## Development tools
+
+- `npm run dashboard` serves the [rules ledger](http://127.0.0.1:4178/) locally. Restart it after catalog changes. Expand Durable for the first checklist.
+- `npm run dev:sandbox` resets **only the disposable test-campaign-sandbox** and launches the app on ports 8000 and 5173. Matt Lemire's launcher and seed scripts come from GitHub PR #7. Keep real characters outside that directory.
+- `npm run test:e2e` starts a separate backend with temporary campaign copies. Install Chromium once with `npx playwright install chromium`.
+
+Read the [vision](docs/VISION.md), [roadmap](docs/ROADMAP.md), [decisions](docs/decisions/) and [batch workflow](coverage/README.md) before adding a new content family.

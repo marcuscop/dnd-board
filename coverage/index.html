@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Rules ledger · DnD Board</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f7f5ef;
+      color: #1b3433;
+      font: 15px/1.5 system-ui;
+    }
+    main,
+    header > div {
+      width: min(1100px, 92%);
+      margin: auto;
+    }
+    header {
+      background: #123837;
+      color: #fcf8ee;
+      padding: 32px 0 45px;
+    }
+    small {
+      font: bold 12px system-ui;
+      letter-spacing: 2px;
+      color: #ebc78b;
+    }
+    h1 {
+      font: 44px Georgia;
+      margin: 14px 0 4px;
+    }
+    p {
+      margin: 6px 0;
+      color: #536563;
+    }
+    header p {
+      color: #c7dad6;
+    }
+    #cards {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: -23px 0 20px;
+    }
+    button,
+    input,
+    select,
+    details {
+      border: 1px solid #deded3;
+      border-radius: 8px;
+      padding: 11px;
+      background: white;
+      color: inherit;
+      font: inherit;
+    }
+    button,
+    summary,
+    select {
+      cursor: pointer;
+    }
+    button {
+      text-align: left;
+      padding: 15px;
+    }
+    button:hover,
+    button.active {
+      border-color: #167666;
+      background: #e5f4ed;
+    }
+    b {
+      display: block;
+      font: 32px Georgia;
+    }
+    nav {
+      display: flex;
+      gap: 9px;
+      flex-wrap: wrap;
+      margin: 22px 0 12px;
+    }
+    input {
+      flex: 1;
+      min-width: 150px;
+    }
+    summary {
+      display: grid;
+      grid-template-columns: 2fr 1fr 2fr 1fr;
+      align-items: center;
+      gap: 10px;
+    }
+    details {
+      margin: 6px 0;
+      padding: 14px;
+    }
+    summary strong:before {
+      content: "＋";
+      margin-right: 8px;
+      color: #607874;
+    }
+    details[open] strong:before {
+      content: "− ";
+    }
+    span {
+      color: #536563;
+      font-size: 14px;
+    }
+    em {
+      font: 600 13px system-ui;
+      color: #445c61;
+      background: #eff2f3;
+      border-radius: 5px;
+      padding: 6px;
+      text-align: center;
+    }
+    em.Unmatched {
+      background: #ffedcf;
+      color: #844710;
+    }
+    em.In,
+    em.Audited {
+      background: #dbf2e6;
+      color: #14573f;
+    }
+    a {
+      color: #146555;
+    }
+    li {
+      margin: 8px 0;
+    }
+    code {
+      display: block;
+      overflow-wrap: anywhere;
+    }
+    #more {
+      margin: 12px auto 50px;
+    }
+    details p {
+      margin: 15px 0 0;
+    }
+    footer {
+      margin: 18px 0 42px;
+    }
+    @media (max-width: 670px) {
+      #cards,
+      summary {
+        grid-template-columns: 1fr 1fr;
+      }
+      h1 {
+        font-size: 34px;
+      }
+      summary span:nth-child(3) {
+        font-size: 12px;
+      }
+      input {
+        flex-basis: 100%;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <small>◆ &nbsp; DND BOARD &nbsp; / &nbsp; DEVELOPMENT</small>
+      <h1>Rules ledger</h1>
+      <p>
+        Explore catalog entries, source gaps and evidence for individual
+        mechanics.
+      </p>
+    </div>
+  </header>
+  <main>
+    <div id="cards"></div>
+    <p>
+      Listed entries have a definition or class module. Unmatched names need
+      review against the feat index or core class list. Other catalogs show
+      local entries only.
+    </p>
+    <nav>
+      <input
+        id="query"
+        type="search"
+        aria-label="Search"
+        placeholder="Search rules or sources…"
+      /><select id="group" aria-label="Category">
+        <option value="">All categories</option></select
+      ><select id="status" aria-label="Status">
+        <option value="">All statuses</option></select
+      ><button id="clear">Reset</button>
+    </nav>
+    <p id="count" aria-live="polite"></p>
+    <section id="list"></section>
+    <button id="more">Show more</button>
+    <footer>
+      Snapshot at server startup · Test links identify evidence. Run pytest to
+      confirm results.
+    </footer>
+  </main>
+  <script>
+    const rows = __ROWS__,
+      $ = (id) => document.getElementById(id);
+    const statuses = ["In review", "Audited", "Unmatched", "Listed"];
+    const escapeText = (s) =>
+      String(s)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+    for (const g of [...new Set(rows.map((r) => r.group))].sort())
+      $("group").add(new Option(g, g));
+    for (const s of statuses) $("status").add(new Option(s, s));
+    let limit = 40;
+    function render(reset = true) {
+      if (reset) limit = 40;
+      const base = rows.filter(
+        (r) =>
+          (!$("group").value || r.group === $("group").value) &&
+          [r.name, r.source]
+            .join(" ")
+            .toLowerCase()
+            .includes($("query").value.trim().toLowerCase()),
+      );
+      const matches = (s) => base.filter((r) => !s || r.status === s);
+      const visible = matches($("status").value);
+      $("cards").replaceChildren(
+        ...statuses.map((s) => {
+          const button = document.createElement("button");
+          button.innerHTML = "<b>" + matches(s).length + "</b>" + s;
+          button.classList.toggle("active", $("status").value === s);
+          button.onclick = () => {
+            $("status").value = $("status").value === s ? "" : s;
+            render();
+          };
+          return button;
+        }),
+      );
+      $("count").textContent =
+        visible.length + " results · " + rows.length + " tracked records";
+      $("list").innerHTML =
+        visible
+          .slice(0, limit)
+          .map((r) => {
+            const req = r.requirements || [];
+            const body = req.length
+              ? escapeText(r.reference) +
+                " · " +
+                req.filter((i) => i.test).length +
+                " of " +
+                req.length +
+                " requirements linked to tests<ol>" +
+                req
+                  .map(
+                    (i) =>
+                      "<li>" +
+                      escapeText(i.rule) +
+                      " · " +
+                      escapeText(i.mode) +
+                      "<code>" +
+                      escapeText(i.test || "Evidence pending") +
+                      "</code></li>",
+                  )
+                  .join("") +
+                "</ol>"
+              : r.status === "Unmatched"
+                ? "Check aliases and source scope before adding a definition."
+                : "Mechanical review pending.";
+            const link = r.url?.startsWith("https://dnd2024.wikidot.com/")
+              ? ' <a target="_blank" rel="noopener" href="' +
+                encodeURI(r.url) +
+                '">View index source ↗</a>'
+              : "";
+            return (
+              "<details><summary><strong>" +
+              escapeText(r.name) +
+              "</strong><span>" +
+              r.group +
+              "</span><span>" +
+              escapeText(r.source) +
+              '</span><em class="' +
+              r.status +
+              '">' +
+              r.status +
+              "</em></summary><p>" +
+              body +
+              link +
+              "</p></details>"
+            );
+          })
+          .join("") || "<p>No matching rules. Try resetting the filters.</p>";
+      $("more").hidden = visible.length <= limit;
+    }
+    for (const id of ["query", "group", "status"])
+      $(id).oninput = () => render();
+    $("clear").onclick = () => {
+      for (const id of ["query", "group", "status"]) $(id).value = "";
+      render();
+    };
+    $("more").onclick = () => {
+      limit += 40;
+      render(false);
+    };
+    render();
+  </script>
+</html>

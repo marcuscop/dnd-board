@@ -1,0 +1,88 @@
+"""Build a read-only local snapshot of the rules registries and review evidence."""
+import ast
+import json
+import re
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from dnd_board.rules.backgrounds import BACKGROUND_DEFINITIONS
+from dnd_board.rules.equipment import EQUIPMENT_DEFINITIONS
+from dnd_board.rules.feats import GENERAL_FEATS, FIGHTING_STYLE_FEATS, fighting_style_source
+from dnd_board.rules.sources import rule_source_label
+from dnd_board.rules.species import SPECIES_DEFINITIONS
+from dnd_board.rules.spells import spell_catalog
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "coverage"
+
+
+def normalize(name):
+    return re.sub("[^a-z0-9]", "", name.lower())
+
+
+def validate(review):
+    requirements = review["requirements"]
+    if not requirements or not review["reference"] or type(review["audited"]) is not bool:
+        raise ValueError("Review needs a reference, audit flag and requirements")
+    if review["audited"] and not (review.get("reviewer") and review.get("date")):
+        raise ValueError("Record the reviewer and date before sign-off")
+    for item in requirements:
+        if not item["rule"] or item["mode"] not in {"manual", "automated", "assisted", "unsupported"}:
+            raise ValueError(item)
+        if "test" in item:
+            path, name = item["test"].split("::")
+            tree = ast.parse((ROOT / path).read_text())
+            if not any(isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) and f.name == name
+                       for f in tree.body):
+                raise ValueError(item["test"])
+        if review["audited"] and ("test" not in item or item["mode"] == "unsupported"):
+            raise ValueError("Audit requires evidence for every requirement")
+
+
+def rows():
+    manifest = json.loads((DATA / "manifest.json").read_text())
+    index = json.loads((DATA / "feat-index.json").read_text())
+    links = {normalize(name): (name, url) for name, url in index.items()}
+    result = {}
+    for group, catalog in [
+        ("Feats", GENERAL_FEATS), ("Styles", FIGHTING_STYLE_FEATS), ("Spells", spell_catalog()),
+        ("Equipment", EQUIPMENT_DEFINITIONS), ("Species", SPECIES_DEFINITIONS),
+        ("Backgrounds", BACKGROUND_DEFINITIONS),
+    ]:
+        for key, entry in catalog.items():
+            label = key.value if isinstance(key.value, str) else key.name.replace("_", " ").title()
+            url = ""
+            source = "Local catalog"
+            if group in ("Feats", "Styles"):
+                label, url = links.pop(normalize(label), (label, ""))
+                source = rule_source_label(entry.source if group == "Feats" else fighting_style_source(key))
+            result[f"{group}.{key.name}"] = dict(group=group, name=label, source=source, url=url, status="Listed")
+    for key, (name, url) in links.items():
+        result[f"Index.{key}"] = dict(group="Feats", name=name, source="Index only", url=url, status="Unmatched")
+    for name in manifest["classes"]:
+        exists = (ROOT / "dnd_board/rules/classes" / name.lower() / "base.py").is_file()
+        result[f"Classes.{name.upper()}"] = dict(group="Classes", name=name, source="2024 core",
+                                               status="Listed" if exists else "Unmatched")
+    for key, review in manifest["reviews"].items():
+        validate(review)
+        if result[key]["status"] == "Unmatched":
+            raise ValueError(key)
+        result[key].update(review, status="Audited" if review["audited"] else "In review")
+    return sorted(result.values(), key=lambda row: (row["status"] != "In review", row["name"]))
+
+
+if __name__ == "__main__":
+    page = (DATA / "index.html").read_text().replace("__ROWS__", json.dumps(rows()).replace("<", r"\u003c")).encode()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path != "/":
+                return self.send_error(404)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(page)))
+            self.end_headers()
+            self.wfile.write(page)
+
+    print("Rules dashboard at http://127.0.0.1:4178/", flush=True)
+    ThreadingHTTPServer(("127.0.0.1", 4178), Handler).serve_forever()
