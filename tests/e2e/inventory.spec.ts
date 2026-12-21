@@ -10,9 +10,15 @@ test("buy from an NPC, split a stack and give it to another character", async ({
   await dm.getByText("Set purse (CP)").click();
   await expect(dm.locator(".inventory output")).toContainText("100 CP");
   await dm.goto("/merchant-test/player=dm/sheet");
-  await dm.getByRole("button", {name: "Add merchant"}).click();
+  await expect(dm.getByRole("button", {name: "Add merchant"})).toHaveCount(0);
+  await expect(dm.locator('a[href*="flaticon"], a[href*="alphacoders"]')).toHaveCount(0);
+  await dm.goto("/merchant-test/player=dm");
   await dm.getByLabel("NPC name").fill("Mira");
-  await dm.getByText("Create and open trade").click();
+  await dm.getByRole("button", { name: "Add NPC" }).click();
+  await expect(dm.getByText("Mira", {exact:true})).toBeVisible();
+  await dm.goto("/merchant-test/player=dm/sheet");
+  await dm.locator(".sheet-card").filter({ hasText: "Mira" }).getByText("Enable trading").click();
+  await dm.getByRole("button", {name:"Open trading"}).click();
   const npc = player.locator(".sheet-card").filter({ hasText: "Mira" });
   await expect(npc).toContainText("HP");
   await expect(npc).toContainText("AC");
@@ -35,6 +41,7 @@ test("buy from an NPC, split a stack and give it to another character", async ({
   await player.getByRole("button", {name:"Open Marina"}).click();
   await bag.getByText("Eat one").click();
   await expect(bag.locator("output")).toContainText("consumed");
+  await dm.getByRole("button", { name: "Close", exact: true }).click();
   await dm.getByRole("button", {name:"Open Edward"}).click();
   await expect(dm.locator(".inventory")).toContainText("Rations");
   await dm.close();

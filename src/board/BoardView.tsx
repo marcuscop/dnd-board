@@ -1,4 +1,5 @@
-import { ArtCredits } from "../ArtCredits";
+import { useState } from "react";
+import { postJson } from "../api/client";
 import type { CSSProperties, PointerEvent } from "react";
 
 import { formatPlayerName } from "../routing";
@@ -12,6 +13,7 @@ type LoadStatus = "idle" | "loading" | "loaded" | "error";
 type DragGhost = { tokenId: string; clientX: number; clientY: number };
 
 type BoardViewProps = {
+  roomId: string;
   assetSearch: string;
   assets: Asset[];
   board: Board;
@@ -56,6 +58,31 @@ type BoardViewProps = {
   onSidebarPointerUp: (event: PointerEvent<HTMLElement>) => void;
 };
 
+function AddNpc({ roomId, playerKey }: { roomId: string; playerKey: string }) {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  return <form className="asset-loader" onSubmit={async event => {
+    event.preventDefault();
+    if (busy || !name.trim()) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await postJson("/api/rooms/" + encodeURIComponent(roomId) + "/npcs", { playerKey }, { name: name.trim() });
+      setMessage(name.trim() + " added. Enable trading from their NPC sheet.");
+      setName("");
+    } catch {
+      setMessage("Could not add NPC. Check the map and finish any pending decisions.");
+    } finally {
+      setBusy(false);
+    }
+  }}>
+    <label>NPC name<input type="text" maxLength={40} disabled={busy} value={name} onChange={e => setName(e.target.value)} /></label>
+    <button disabled={busy || !name.trim()}>Add NPC</button>
+    {message && <small className="hint" role="status">{message}</small>}
+  </form>;
+}
+
 export function BoardView(props: BoardViewProps) {
   const {
     assetSearch, assets, board, boards, boardCanvasStyle, boardSize, canvasRef,
@@ -87,6 +114,7 @@ export function BoardView(props: BoardViewProps) {
                 </select>
               </label>
             )}
+            <AddNpc roomId={props.roomId} playerKey={playerKey} />
             {assets.length > 0 && (
               <div className="asset-loader">
                 <label className="asset-search">Search
@@ -118,7 +146,6 @@ export function BoardView(props: BoardViewProps) {
         <TokenSection title="Party" tokens={partyTokens} {...tokenSectionProps(props)} />
         {otherTokens.length > 0 && <TokenSection title="Other" tokens={otherTokens} {...tokenSectionProps(props)} />}
         {ownLockedTokenId && <p className="hint">Dragging {tokens.find((token) => token.id === ownLockedTokenId)?.name}</p>}
-        <ArtCredits />
       </aside>
       <section className="board-wrap">
         <canvas

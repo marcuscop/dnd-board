@@ -24,6 +24,7 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  /* Wyvern’s Dawn by Greg Rutkowski, https://wall.alphacoders.com/big.php?i=865662 */
   background: linear-gradient(#100d0b55, #100d0b88), url("../backgrounds/wyverns-dawn.png") center / cover fixed;
 }
 
@@ -1850,10 +1851,14 @@ canvas.is-dragging,
 .trade-dialog::backdrop { background: #100905ad; }
 .trade-close { float: right; }
 .trade-dialog label input { width: 12rem; }
-.art-credits {
-  display: block;
-  color: #e7d3b5;
-  font: 11px/1.5 system-ui;
-  text-shadow: 0 1px 3px #000;
+
+.asset-loader input[type="text"] {
+  width: 100%;
+  min-width: 0;
+  padding: 6px;
+  color: inherit;
+  background: #201409;
+  border: 1px solid #936635;
+  border-radius: 5px;
 }
-.art-credits a { color: inherit; }
+.asset-loader .hint { grid-column: 1 / -1; }

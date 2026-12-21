@@ -31,13 +31,19 @@ def test_stock_and_change():
         change(-1)
 
 
+def merchant(client, name):
+    npc = client.post(ROOM + "/npcs?playerKey=dm", json={"name": name}).json()["id"]
+    assert client.post(ROOM + "/interactions/trade?playerKey=dm", json={"npc": npc, "opened": True}).is_success
+    return npc
+
+
 def test_payment_and_rejections(client):
     command(client, "set", quantity=129)
     command(client, "set", "player-1", 403, quantity=900)
-    assert client.post(ROOM + "/interactions/trade?playerKey=player-1", json={}).status_code == 403
+    assert client.post(ROOM + "/interactions/trade?playerKey=player-1", json={"npc":"asset-1", "opened":True}).status_code == 403
     command(client, "grant", "player-1", 403, item="dagger")
     command(client, "buy", "player-1", 409, item="rations")
-    npc = client.post(ROOM + "/interactions/trade?playerKey=dm", json={"opened": True}).json()["id"]
+    npc = merchant(client, "Mira")
     command(client, "buy", "player-1", 409, item="dagger", merchant=npc)
     command(client, "buy", "player-1", 409, item="unknown")
     command(client, "buy", "player-1", 409, item="rations", quantity=-1)
@@ -146,8 +152,11 @@ def test_kit_cannot_be_used_on_another_turn(client):
 def test_trade_is_bound_to_a_living_public_npc(client):
     command(client, "set", quantity=100)
     api = ROOM + "/interactions/trade?playerKey=dm"
-    closed = client.post(api, json={"name": "Ari"}).json()["id"]
-    npc = client.post(api, json={"name": "Lin", "opened": True}).json()["id"]
+    assert client.post(ROOM + "/npcs?playerKey=player-1", json={"name": "Ari"}).status_code == 403
+    closed = client.post(ROOM + "/npcs?playerKey=dm", json={"name": "Ari"}).json()["id"]
+    assert server.get_or_create_room("test-campaign").tokens[closed].inScene
+    assert client.get(ROOM + "/sheet/" + closed + "?playerKey=player-1").status_code == 404
+    npc = merchant(client, "Lin")
     server.rooms.clear()
     path = ROOM + "/sheet/" + npc
     sheet = client.get(path + "?playerKey=player-1").json()["sheet"]

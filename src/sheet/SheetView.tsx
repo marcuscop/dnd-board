@@ -1,4 +1,3 @@
-import { ArtCredits } from "../ArtCredits";
 import { Trade } from "./Trade";
 import { Inventory } from "./Inventory";
 import { CampaignHistory } from "./CampaignHistory";
@@ -209,7 +208,7 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
   const expandedSheet = expandedSheetId ? sheets.find((sheet) => sheet.id === expandedSheetId) : null;
   const partySheets = useMemo(() => sheets.filter((sheet) => sheet.kind === TokenKind.CHARACTER), [sheets]);
   const otherSheets = useMemo(() => sheets.filter((sheet) => sheet.kind !== TokenKind.CHARACTER), [sheets]);
-  const interaction = (npc?: CharacterSheet) => (
+  const interaction = (npc: CharacterSheet) => (
     <Trade npc={npc} party={partySheets} roomId={roomId} playerKey={playerKey} isDm={isDm}
       inEncounter={!!encounter} reload={onReloadSheets} onExpand={onExpand} />
   );
@@ -276,7 +275,6 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
           <p className="status">
             {connection} · You are {formatPlayerName(playerKey, tokens)}
           </p>
-          {!expandedSheet && isDm && interaction()}
           {expandedSheet?.kind === TokenKind.ASSET && interaction(expandedSheet)}
           <CampaignHistory
             key={roomId + "/" + isDm}
@@ -425,7 +423,6 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
 
       <aside className="roll-log">
         <h2>Logs</h2>
-        <ArtCredits />
         {rollHistory.length > 0 && (
           <ol>
             {rollHistory.map((entry) => (

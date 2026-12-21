@@ -3,7 +3,7 @@ import type { CharacterSheet } from "../types";
 import { apiUrl } from "../api/client";
 
 type Props = {
-  npc?: CharacterSheet;
+  npc: CharacterSheet;
   party: CharacterSheet[];
   roomId: string;
   playerKey: string;
@@ -15,7 +15,6 @@ type Props = {
 
 export function Trade({ npc, party, roomId, playerKey, isDm, inEncounter, reload, onExpand }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [name, setName] = useState("Merchant");
   const [buyerId, setBuyerId] = useState("");
   const [stockId, setStockId] = useState("");
   const [count, setCount] = useState("1");
@@ -23,15 +22,15 @@ export function Trade({ npc, party, roomId, playerKey, isDm, inEncounter, reload
   const [busy, setBusy] = useState(false);
   const buyers = party.filter(s => isDm || s.owner === playerKey);
   const buyer = buyers.find(s => s.id === buyerId) ?? buyers[0];
-  const stock = npc?.stock ?? [];
+  const stock = npc.stock ?? [];
   const product = stock.find(s => s.id === stockId) ?? stock[0];
   const quantity = product?.use === "consume" ? Number(count) : 1;
-  const inactive = npc && (!npc.hp.current || npc.conditions.some(c =>
+  const inactive = (!npc.hp.current || npc.conditions.some(c =>
     ["dead", "unconscious", "incapacitated", "paralyzed", "stunned", "petrified"].includes(c)));
   const base = "/api/rooms/" + encodeURIComponent(roomId);
-  const available = npc?.tradeOpen && !inactive && !inEncounter;
+  const available = npc.tradeOpen && !inactive && !inEncounter;
   useEffect(() => { setMessage(""); }, [buyer?.id]);
-  if (!isDm && npc?.tradeOpen == null) return null;
+  if (!isDm && npc.tradeOpen == null) return null;
 
   async function submit(buy: boolean) {
     if (buy && (!buyer || !product)) return;
@@ -39,8 +38,8 @@ export function Trade({ npc, party, roomId, playerKey, isDm, inEncounter, reload
     setMessage("");
     try {
       const path = buy ? "/sheet/" + encodeURIComponent(buyer.id) + "/inventory" : "/interactions/trade";
-      const body = buy ? { action: "buy", merchant: npc?.id, item: product.id, quantity }
-        : { npc: npc?.id, name, opened: !npc?.tradeOpen };
+      const body = buy ? { action: "buy", merchant: npc.id, item: product.id, quantity }
+        : { npc: npc.id, opened: !npc.tradeOpen };
       const response = await fetch(apiUrl(base + path, { playerKey }), {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
       });
@@ -51,7 +50,6 @@ export function Trade({ npc, party, roomId, playerKey, isDm, inEncounter, reload
       }
       setMessage(data.summary);
       await reload();
-      if (!npc) dialog.current?.close();
     } catch {
       setMessage("Connection interrupted. Check your inventory before retrying.");
     } finally {
@@ -61,20 +59,19 @@ export function Trade({ npc, party, roomId, playerKey, isDm, inEncounter, reload
 
   return <>
     <button className="trade-launch" onClick={() => { setMessage(""); dialog.current?.showModal(); }}>
-      {!npc ? "Add merchant" : npc.tradeOpen == null ? "Enable trading" : "Interact · Trade"}
+      {npc.tradeOpen == null ? "Enable trading" : "Interact · Trade"}
     </button>
-    <dialog ref={dialog} className="inventory trade-dialog" aria-label={npc ? "Trade with " + npc.name : "Add merchant"}>
+    <dialog ref={dialog} className="inventory trade-dialog" aria-label={"Trade with " + npc.name}>
       <button className="trade-close" onClick={() => dialog.current?.close()}>Close</button>
-      <h2>{npc ? npc.name : "Add merchant"}</h2>
+      <h2>{npc.name}</h2>
       <fieldset disabled={busy}>
-        {!npc && <label>NPC name <input maxLength={40} value={name} onChange={e => setName(e.target.value)} /></label>}
         {isDm && <div>
-          {npc?.tradeOpen == null && <small>Opening trade makes this NPC’s combat sheet visible to all players.</small>}
-          <button disabled={!npc && !name.trim()} onClick={() => submit(false)}>
-            {!npc ? "Create and open trade" : npc.tradeOpen ? "Close trading" : "Open trading"}
+          {npc.tradeOpen == null && <small>Opening trade makes this NPC’s combat sheet visible to all players.</small>}
+          <button onClick={() => submit(false)}>
+            {npc.tradeOpen ? "Close trading" : "Open trading"}
           </button>
         </div>}
-        {npc && !available && <p>{inactive ? "This merchant cannot act." : inEncounter ? "Trading resumes after the encounter." : "Trading is closed."}</p>}
+        {!available && <p>{inactive ? "This merchant cannot act." : inEncounter ? "Trading resumes after the encounter." : "Trading is closed."}</p>}
         {available && !buyer && <p>Choose a player character to trade.</p>}
         {available && buyer && product && <>
           <div>

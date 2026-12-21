@@ -950,49 +950,64 @@ async def complete_room_rest(room: Room, player: Player, pending_rest: PendingRe
     return sheet_state_message(room, player)
 
 
-def add_merchant(room: Room, board: Board, name: str, opened: bool) -> Token:
+def add_npc(room: Room, board: Board, name: str, *, legacy_shop: bool = False) -> Token:
     token = Token(id=f"asset-{room.next_token_number}", kind=TokenKind.ASSET, owner="dm",
                   name=name, color=DEFAULT_TOKEN_COLOR, x=board.width / 2, y=board.height / 2,
-                  radius=default_token_radius(board), inScene=False, tradeOpen=opened)
+                  radius=default_token_radius(board), inScene=not legacy_shop, tradeOpen=True if legacy_shop else None)
     room.next_token_number += 1
     room.tokens[token.id] = token
     return token
 
 
+class NpcRequest(BaseModel):
+    name: str
+
+
 class TradeSettings(BaseModel):
-    npc: str | None = None
-    name: str = "Merchant"
-    opened: StrictBool = False
+    npc: str
+    opened: StrictBool
+
+
+@app.post("/api/rooms/{room_id}/npcs")
+async def create_npc(room_id: str, playerKey: str, request: NpcRequest):
+    return await update_npc(room_id, playerKey, request)
 
 
 @app.post("/api/rooms/{room_id}/interactions/trade")
 async def configure_trade(room_id: str, playerKey: str, settings: TradeSettings):
-    if playerKey != "dm":
-        raise HTTPException(403, "Only the DM can configure merchants")
+    return await update_npc(room_id, playerKey, settings)
+
+
+async def update_npc(room_id: str, player_key: str, request: NpcRequest | TradeSettings):
+    if player_key != "dm":
+        raise HTTPException(403, "Only the DM can configure NPCs")
     room = get_or_create_room(sanitize_room_id(room_id))
     if not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision first")
     staged = copy(room)
     staged.tokens = dict(room.tokens)
     staged.events = list(room.events)
-    if settings.npc is None:
-        name = settings.name.strip()
+    if isinstance(request, NpcRequest):
+        name = request.name.strip()
         if not 1 <= len(name) <= 40:
             raise HTTPException(400, "Enter a name of up to 40 characters")
-        npc = add_merchant(staged, get_room_board(room), name, settings.opened)
+        npc = add_npc(staged, get_room_board(room), name)
+        summary = f"{npc.name} joined the scene"
+        kind = "npc"
     else:
-        npc = copy(room.tokens.get(settings.npc))
+        npc = copy(room.tokens.get(request.npc))
         if npc is None or npc.kind != TokenKind.ASSET:
             raise HTTPException(404, "NPC not found")
-        npc.tradeOpen = settings.opened
+        npc.tradeOpen = request.opened
         staged.tokens[npc.id] = npc
-    player = Player("trade", "DM", "dm", None, room.id)
-    summary = f"{npc.name} · Trading {'open' if npc.tradeOpen else 'closed'}"
-    record_event(staged, player, npc.id, "trade", summary)
+        summary = f"{npc.name} · Trading {'open' if npc.tradeOpen else 'closed'}"
+        kind = "trade"
+    player = Player("npc", "DM", "dm", None, room.id)
+    record_event(staged, player, npc.id, kind, summary)
     try:
         save_room_to_disk(staged)
     except (OSError, ValueError) as exc:
-        raise HTTPException(503, "Merchant changes could not be saved") from exc
+        raise HTTPException(503, "NPC changes could not be saved") from exc
     room.tokens, room.events = staged.tokens, staged.events
     room.next_token_number = staged.next_token_number
     await broadcast_room_state(room)
@@ -1593,7 +1608,7 @@ def build_room(room_id: str, saved: LoadedRoomSave | None) -> Room:
     room.next_token_number = max(next_dynamic_token_number(tokens), room.next_token_number)
     # Upgrade the former room-wide shop once, leaving closed campaigns untouched.
     if room.merchant_open:
-        add_merchant(room, saved_board, "Merchant", True)
+        add_npc(room, saved_board, "Merchant", legacy_shop=True)
         room.merchant_open = False
     return room
 

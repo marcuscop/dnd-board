@@ -6,7 +6,7 @@ The party in the campaign save owns the purse and item instances. The catalog ow
 
 ## Table decisions
 
-- The DM adds a merchant or enables trading on an existing NPC. An interactive NPC has a public combat sheet, belongs to the DM and uses no player slot. Closing trade leaves the NPC visible. Other assets retain their usual private sheets. Old saves with an open shop receive one merchant on load.
+- The DM adds NPCs on the map and can enable trading individually from their sheets. An interactive NPC has a public combat sheet, belongs to the DM and uses no player slot. Closing trade leaves the NPC visible. Other assets retain their usual private sheets. Old saves with an open shop receive one merchant on load.
 - Each purchase identifies an NPC. Reject purchases when that NPC is missing, closed, incapacitated or at zero HP. Each merchant offers the same unlimited catalog at listed prices. The DM can also grant goods or set a character’s total funds. Trading occurs outside encounters. Players can give items and coins independently. Agree on prices at the table. There is no escrow or automatic resale.
 - Account in integer copper and return change in gold, silver and copper. The purse does not track physical coin identity, electrum or platinum.
 - Keep original equipment usable through the existing slot controls. Template equipment may be tied to custom attacks by ID. Only purchased or granted instances participate in the new transfer and use controls until those links have a migration path.

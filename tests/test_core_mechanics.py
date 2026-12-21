@@ -99,7 +99,8 @@ def party(monkeypatch, trace):
 
         trade("DM funds the purse", first, "dm", "set", quantity=300)
         endpoint = room + "/interactions/trade?playerKey=dm"
-        npc = act("Open shop", endpoint, json={"name": "Mira", "opened": True}).json()["id"]
+        npc = act("Add Mira to the map", room + "/npcs?playerKey=dm", json={"name": "Mira"}).json()["id"]
+        act("Open shop", endpoint, json={"npc": npc, "opened": True})
         trade("Buy dagger", first, "player-1", "buy", merchant=npc, item="dagger")
         trade("Buy two rations", first, "player-1", "buy", merchant=npc, item="rations", quantity=2)
         one = client.get(first + "?playerKey=player-1").json()["sheet"]
