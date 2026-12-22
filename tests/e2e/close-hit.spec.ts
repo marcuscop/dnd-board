@@ -25,28 +25,33 @@ test("the DM decides distance separately for each attack drop, including Shift d
   // Wait for the sheet to accept a drag before releasing it, including after a preserved roll refresh.
   const drop = async (preserve = false) => {
     const card = page.locator(".sheet-card").filter({ has: marina });
-    await roll.hover();
-    const source = await roll.boundingBox();
-    if (!source) throw new Error("No pending roll to drag");
-    const destination = await marina.boundingBox();
-    if (!destination) throw new Error("Target left the sheet");
-    if (preserve) await page.keyboard.down("Shift");
-    await page.mouse.down();
-    try {
-      // Move toward the destination far enough for Chromium to initiate a native drag.
-      await page.mouse.move(
-        (source.x + source.width / 2 + destination.x + destination.width / 2) / 2,
-        (source.y + source.height / 2 + destination.y + destination.height / 2) / 2,
-        { steps: 10 }
-      );
-      await expect(card).toHaveClass(/drop-ready/);
-      const target = await marina.boundingBox();
-      if (!target) throw new Error("Target left the sheet");
-      await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 });
-      if (!preserve) await expect(card).toHaveClass(/drop-target/);
-    } finally {
-      await page.mouse.up();
-      if (preserve) await page.keyboard.up("Shift");
+    if (preserve) {
+      // Shift uses the app's pointer handler and hit testing under the ghost.
+      await roll.hover();
+      await page.keyboard.down("Shift");
+      try {
+        await page.mouse.down();
+        await expect(card).toHaveClass(/drop-ready/);
+        await marina.hover();
+      } finally {
+        await page.mouse.up();
+        await page.keyboard.up("Shift");
+      }
+    } else {
+      // Exercise HTML drag and drop without depending on a native drag threshold in headless Chromium.
+      const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
+      try {
+        await roll.dispatchEvent("dragstart", { dataTransfer });
+        await expect(card).toHaveClass(/drop-ready/);
+        await expect(roll).toHaveClass(/drag-source-hidden/);
+        await marina.dispatchEvent("dragenter", { dataTransfer });
+        await marina.dispatchEvent("dragover", { dataTransfer });
+        await expect(card).toHaveClass(/drop-target/);
+        await marina.dispatchEvent("drop", { dataTransfer });
+      } finally {
+        await roll.dispatchEvent("dragend", { dataTransfer });
+        await dataTransfer.dispose();
+      }
     }
     await expect(dialog).toBeVisible();
   };
