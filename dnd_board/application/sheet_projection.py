@@ -126,6 +126,12 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
         for ability, serialized in zip(sheet.abilities, projected["abilities"])
     ]
     from dnd_board.application.table_spells import casting_options
+    from dnd_board.application.exchanges import choices
+    projected["exchanges"] = [
+        {"key": key, "label": label, "activation": enum_key(rule.activation),
+         "temporary": rule.extendUntilLongRest}
+        for key, label, rule, _ in choices(sheet)
+    ]
     projected["tableCasts"] = [
         {"key": option.key, "label": option.label, "effect": option.spell.tableEffect.summary,
          "requirement": option.requirement, "slot": option.slot}

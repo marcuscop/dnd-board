@@ -146,6 +146,7 @@ def apply_progression_selection(
 
 def reset_progression_resources(room: Room, member_id: str) -> None:
     # Training never grants or refills an independently awarded Inspiration.
+    room.long_rest_capacity.pop(member_id, None)
     previous = room.resource_uses.pop(member_id, {})
     key = enum_key(ResourceId.HEROIC_INSPIRATION)
     if key in previous:

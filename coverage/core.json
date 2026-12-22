@@ -63,7 +63,7 @@
   },
   "batches": {
     "Actions and timing": {
-      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105 · Monsters pp. 254, 318 · Fighter p. 48 · Marilith p. 306 · Knock pp. 143–144 · Items pp. 92, 177, 204, 206, 215, 220 · Slot exceptions pp. 54, 58, 66–67, 72–73, 88, 120",
+      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105 · Monsters pp. 254, 318 · Fighter p. 48 · Marilith p. 306 · Knock pp. 143–144 · Items pp. 64, 92, 177, 204–206, 215, 220, 226, 239, 244 · Slot exceptions pp. 26, 54, 58, 65–67, 72–74, 78, 88, 117, 120, 125, 187",
       "audited": false,
       "requirements": [
         {
@@ -1325,10 +1325,109 @@
           "notes": "SRD pp. 244"
         },
         {
-          "rule": "Check noncasting Font of Magic and Eldritch Smite costs against the turn allowance",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Spell slot exceptions · pp. 66, 72–73"
+          "rule": "Convert ordinary slots to points repeatedly without spending an action or changing the casting allowance in either order",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 65–66, 105. Decision 022.",
+          "test": "tests/test_font.py::test_conversion_and_paid_spell_in_either_order"
+        },
+        {
+          "rule": "Limit converted points by the Sorcerer pool, rejecting unavailable slots and stale or unauthorized requests",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 65–66, 105. Decision 022.",
+          "test": "tests/test_font.py::test_caps_ownership_stale_turn_and_unavailable_slots"
+        },
+        {
+          "rule": "Keep Font independent of Quickened Spell and Counterspell without bypassing a pending decision",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 65–66, 105. Decision 022.",
+          "test": "tests/test_font.py::test_conversion_does_not_trigger_counterspell_or_block_quickening"
+        },
+        {
+          "rule": "Gate slot creation by Sorcerer level for each rank",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 65–66, 105. Decision 022.",
+          "test": "tests/test_font.py::test_creation_minimum"
+        },
+        {
+          "rule": "Spend the listed points and a Bonus Action to create one slot without declaring a spell",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 65–66, 105. Decision 022.",
+          "test": "tests/test_font.py::test_creation_table_and_bonus_cost"
+        },
+        {
+          "rule": "Reject creation above spell level five",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 65–66, 105. Decision 022.",
+          "test": "tests/test_font.py::test_caps_ownership_stale_turn_and_unavailable_slots"
+        },
+        {
+          "rule": "Allow casting from created slots and preserve spent balances through reload and Short Rest",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 65–66, 105. Decision 022.",
+          "test": "tests/test_font.py::test_created_slot_recovery_and_paid_cast"
+        },
+        {
+          "rule": "Expire created capacity and recover points on Long Rest",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 65–66, 105. Decision 022.",
+          "test": "tests/test_font.py::test_created_slot_recovery_and_paid_cast"
+        },
+        {
+          "rule": "Roll back both exchange balances, action and history on checkpoint failure",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 65–66, 105. Decision 022.",
+          "test": "tests/test_font.py::test_failed_exchange_checkpoint_restores_points_slot_and_action"
+        },
+        {
+          "rule": "Convert slots from other eligible pools including Pact Magic",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 26, 66. Separate pool identity and recovery still required."
+        },
+        {
+          "rule": "Require Eldritch Smite, Warlock 5 and Pact of the Blade",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 26, 54, 72–74, 105, 125. Requires pact weapon and Pact Magic support."
+        },
+        {
+          "rule": "Offer Eldritch Smite once per turn on a pact weapon hit against a creature, including on another turn",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 26, 54, 72–74, 105, 125. Requires pact weapon and Pact Magic support."
+        },
+        {
+          "rule": "Spend only a Pact Magic slot for Eldritch Smite independently of a paid cast in either order",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 26, 54, 72–74, 105, 125. Requires pact weapon and Pact Magic support."
+        },
+        {
+          "rule": "Add one d8 Force plus one d8 per slot level to the hit, including critical dice",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 26, 54, 72–74, 105, 125. Requires pact weapon and Pact Magic support."
+        },
+        {
+          "rule": "Offer Prone only for Huge or smaller targets",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 26, 54, 72–74, 105, 125. Requires pact weapon and Pact Magic support."
+        },
+        {
+          "rule": "Resolve a qualifying Divine Smite separately from Eldritch Smite, including free use and interruption",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 26, 54, 72–74, 105, 125. Requires pact weapon and Pact Magic support."
         },
         {
           "rule": "Require Magic each turn and Concentration for casting times of at least one minute",

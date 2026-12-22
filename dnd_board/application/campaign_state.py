@@ -10,6 +10,7 @@ from typing import get_args, get_origin, get_type_hints
 from dnd_board.character_sheet import AbilityType, ConditionDuration, ConditionType, DamageType, EquipmentSlot, Grapple
 from dnd_board.rules.encounter import ActiveActionActivation, EncounterState
 from dnd_board.rules.dying import DeathSaves
+from dnd_board.rules.shared.resources import ResourceId
 
 
 @dataclass
@@ -33,6 +34,7 @@ class CampaignEvent:
 @dataclass(kw_only=True)
 class CampaignRuntime:
     merchant_open: bool = False
+    long_rest_capacity: dict[str, dict[ResourceId, int]] = field(default_factory=dict)
     hit_points: dict[str, int] = field(default_factory=dict)
     temporary_hit_points: dict[str, int] = field(default_factory=dict)
     condition_overrides: dict[str, list[ConditionType]] = field(default_factory=dict)

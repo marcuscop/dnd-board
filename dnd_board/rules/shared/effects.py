@@ -1502,6 +1502,15 @@ class ActivationLimit:
 
 
 @dataclass(frozen=True)
+class ResourceExchange:
+    cost: ResourceCost
+    gain: ResourceId
+    amount: int
+    activation: TimeEconomy
+    extendUntilLongRest: bool = False
+
+
+@dataclass(frozen=True)
 class FeatureMechanics:
     activatedEffects: list[EffectNode] = field(default_factory=list)
     passiveModifiers: list[Modifier] = field(default_factory=list)
@@ -1515,6 +1524,7 @@ class FeatureMechanics:
     weaponAndUnarmedCriticalMinimum: int | None = None
     activationLimit: ActivationLimit | None = None
     actionCategory: ActionCategory = ActionCategory.FEATURE
+    exchanges: tuple[ResourceExchange, ...] = ()
 
 
 class GrantedActionId(Enum):
@@ -2379,6 +2389,7 @@ def effect_model_types() -> list[type[object]]:
         EndingCondition,
         EndingConditionType,
         FeatureMechanics,
+        ResourceExchange,
         ActivationLimit,
         FixedAmount,
         GrantedAction,

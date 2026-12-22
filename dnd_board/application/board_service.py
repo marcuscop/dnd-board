@@ -192,7 +192,7 @@ async def delete_token(room: Room, player: Player, token_id: str, operations: Bo
         room.max_hit_point_reductions, room.exhaustion_levels, room.condition_overrides,
         room.suppressed_conditions, room.condition_durations, room.condition_removals,
         room.damage_resistances, room.damage_vulnerabilities, room.damage_immunities,
-        room.ongoing_effects, room.scheduled_effects, room.equipment_slots, room.resource_uses,
+        room.ongoing_effects, room.scheduled_effects, room.equipment_slots, room.resource_uses, room.long_rest_capacity,
     ):
         state.pop(token_id, None)
     clear_active_concentration(room, token_id, operations.state_persistence)

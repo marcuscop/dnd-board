@@ -59,14 +59,14 @@
       }
     ],
     "reviewer": "checkpoints (independent Phase 2 regression review)",
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "8e9584c724b96dac106904902229f4d1d6421ebe9d0ae82fa5e32371d0faa391"
+    "digest": "c49a0823db5d4d2374370e3871d3121ad91a73499cb52f1ae037ba0302bd07e1"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -164,14 +164,14 @@
       }
     ],
     "reviewer": "checkpoints (independent Phase 2 regression review)",
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "e2a447e272e0131c458ea06f59529ec0ba63f8dc8cc717799394966c1dda8289"
+    "digest": "5d12f0ed6c9e827e68208dbb017363798751f695ab49108e6352fba842be61b5"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -215,14 +215,14 @@
       }
     ],
     "reviewer": "checkpoints (independent Phase 2 regression review)",
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "1344329d6b62716f7300abcef0ace081f0e8db0078b1278161dc819c99b3d181"
+    "digest": "5e7578d180cdf6c3df1de89e880616cb9a1b5277593dad1a51d823da98eff568"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -302,7 +302,7 @@
       }
     ],
     "reviewer": "checkpoints (independent Phase 2 regression review)",
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "1fdf4943bfc2dc71c3d5b45429acfff0bbe2a16034fa658225d3deb42098b7d1"
+    "digest": "61c203fa0d983ea06b983b91afddd54e5e20e29dec50462b6db2e726a1ce62e5"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -355,13 +355,13 @@
       }
     ],
     "reviewer": "checkpoints (independent Phase 2 regression review)",
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "5bcb0903daa65dfef0772532d587cf1be740f0b3340bc1df6c49f67362c86272"
+    "digest": "7ab98a61f938b95cbc8960f66a51ed36c39e44e0ae80953c18e080df9973cca3"
   }
 }

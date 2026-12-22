@@ -757,6 +757,7 @@ export type Circumstance = {
 };
 
 export type CharacterSheet = {
+  exchanges?: {key: string; label: string; activation: string; temporary: boolean}[];
   tableCasts?: {key: string; label: string; requirement: string; effect: string; slot?: number | null}[];
   circumstance?: Circumstance;
   id: string;

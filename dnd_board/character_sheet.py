@@ -1941,6 +1941,7 @@ def build_character_sheet(
     party_member: PartyMember | None,
     current_hp: int | None,
     resource_overrides: dict[str, int],
+    long_rest_capacity: dict[ResourceId, int] | None = None,
     equipment_slot_overrides: dict[str, EquipmentSlot] | None = None,
     challenge_rating: str | None = None,
     npc_stat_seed: str | None = None,
@@ -1999,6 +2000,11 @@ def build_character_sheet(
     magic_resources.extend(half_caster_resources)
     existing = {r.resource for r in configured_resources}
     configured_resources = [*configured_resources, *(r for r in magic_resources if r.resource not in existing)]
+    if long_rest_capacity:
+        configured_resources = [
+            replace(r, maxUses=r.maxUses + long_rest_capacity.get(r.resource, 0))
+            for r in configured_resources
+        ]
     resources = apply_resource_overrides(
         with_heroic_inspiration_resource(with_hit_die_resources(configured_resources, classes), kind),
         resource_overrides,

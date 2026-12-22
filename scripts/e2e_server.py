@@ -126,6 +126,7 @@ def main() -> None:
         seed_training_party(work, "reaction-cost")
         seed_training_party(work, "close-hit")
         seed_training_party(work, "armor-choice", mage_armor=True)
+        seed_multiclass_party(work, "font")
         seed_multiclass_party(work, "ritual")
         seed_multiclass_party(work, "quicken")
         seed_multiclass_party(work, "recall")

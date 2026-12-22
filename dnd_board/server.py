@@ -691,6 +691,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     save_party_member_config(room.id, member)
     refresh_party_token(room, member)
     room.resource_uses.pop(member.id, None)
+    room.long_rest_capacity.pop(member.id, None)
     room.circumstances.pop(member.id, None)
     room.hit_points.pop(member.id, None)
     room.temporary_hit_points.pop(member.id, None)
@@ -717,6 +718,16 @@ async def roll_sheet_attack(room_id: str, sheet_id: str, playerKey: str, attackI
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/damage")
 async def roll_sheet_damage(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None) -> dict[str, Any]:
     return await create_damage_roll(room_id, sheet_id, playerKey, attackId, weaponOption, turnId)
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/exchange/{key}")
+async def exchange_resource(room_id: str, sheet_id: str, key: str, playerKey: str,
+                            turnId: str | None = None) -> dict[str, Any]:
+    from dnd_board.application.exchanges import exchange
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(exchange(room, player, sheet, key, turnId, action_operations()))
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/casting/{key}")
@@ -2295,6 +2306,7 @@ def token_to_sheet(
         party_member=party_member,
         current_hp=current_hp,
         resource_overrides=resource_overrides,
+        long_rest_capacity=room.long_rest_capacity.get(token.id) if room else None,
         equipment_slot_overrides=equipment_slot_overrides,
         challenge_rating=token.challengeRating,
         npc_stat_seed=token.npcStatSeed,

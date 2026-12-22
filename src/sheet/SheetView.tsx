@@ -34,6 +34,7 @@ import { EncounterControls } from "./EncounterControls";
 import { ResolutionPromptPanel } from "./ResolutionPromptPanel";
 import { AwardInspiration, InspirationAwardPanel, InspirationPanel } from "./InspirationPanel";
 import { CircumstanceControl, QueuedRuling } from "./Circumstance";
+import { ResourceExchange } from "./ResourceExchange";
 import { TableCasting } from "./TableCasting";
 import { MarkControl, type MarkContext } from "./MarkControl";
 import { UnarmedActions } from "./UnarmedActions";
@@ -377,13 +378,13 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
               isDm={isDm} playerKey={playerKey} turnId={encounter?.turnId} reload={onReloadSheets} /> : null}
           sheet={expandedSheet}
           circumstance={isDm ? (
-            <CircumstanceControl key={expandedSheet.id} sheet={expandedSheet} playerKey={playerKey}
+            <CircumstanceControl key={"CircumstanceControl-" + expandedSheet.id} sheet={expandedSheet} playerKey={playerKey}
               roomId={roomId} disabled={pendingDecision} reload={onReloadSheets} />
           ) : <QueuedRuling ruling={expandedSheet.circumstance} />}
           markContext={{ roomId, playerKey, sheets, turnId: encounter?.turnId, reload: onReloadSheets,
             disabled: pendingDecision || !canRollSheet(expandedSheet, playerKey, isDm) }}
           unarmedActions={canRollSheet(expandedSheet, playerKey, isDm) && (
-            <UnarmedActions key={expandedSheet.id} roomId={roomId} playerKey={playerKey}
+            <UnarmedActions key={"UnarmedActions-" + expandedSheet.id} roomId={roomId} playerKey={playerKey}
               sheet={expandedSheet} sheets={sheets} turnId={encounter?.turnId}
               reload={onReloadSheets} disabled={pendingDecision} />
           )}
@@ -392,15 +393,15 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
               roomId={roomId} playerKey={playerKey} sheet={expandedSheet} reload={onReloadSheets} disabled={pendingDecision} />
           )}
           armorPreference={canRollSheet(expandedSheet, playerKey, isDm) && (
-            <ArmorPreference key={expandedSheet.id} roomId={roomId} playerKey={playerKey} sheet={expandedSheet}
+            <ArmorPreference key={"ArmorPreference-" + expandedSheet.id} roomId={roomId} playerKey={playerKey} sheet={expandedSheet}
               reload={onReloadSheets} disabled={pendingDecision} />
           )}
           savePreference={expandedSheet.kind === TokenKind.CHARACTER && canRollSheet(expandedSheet, playerKey, isDm) && (
-            <SavePreference key={expandedSheet.id} roomId={roomId} playerKey={playerKey} sheet={expandedSheet}
+            <SavePreference key={"SavePreference-" + expandedSheet.id} roomId={roomId} playerKey={playerKey} sheet={expandedSheet}
               reload={onReloadSheets} disabled={pendingDecision} />
           )}
           awardInspiration={isDm && (
-            <AwardInspiration key={expandedSheet.id} roomId={roomId} playerKey={playerKey} sheetId={expandedSheet.id}
+            <AwardInspiration key={"AwardInspiration-" + expandedSheet.id} roomId={roomId} playerKey={playerKey} sheetId={expandedSheet.id}
               reload={onReloadSheets} disabled={pendingDecision} />
           )}
           pendingDecision={pendingDecision}
@@ -1645,6 +1646,8 @@ function FullSheet({
         onUpdateResource={onUpdateResource}
       />
 
+      <ResourceExchange key={"exchange-" + sheet.id} {...markContext} sheet={sheet}
+        hasBonus={!encounter || (encounter.currentParticipantId === sheet.id && (bonusActionBudget?.current ?? 0) > 0)} />
       <SheetSpellList
         markContext={markContext}
         slotCastUsed={!!slotCastUsed}

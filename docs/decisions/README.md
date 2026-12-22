@@ -24,3 +24,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [019 · Divine Smite on a hit](019-hit-spells.md) — accepted
 - [020 · Hunter’s Mark](020-hunters-mark.md) — accepted
 - [021 · Rituals and casting from worn items](021-slotless.md) — accepted for Phase 2
+- [022 · Resource exchanges](022-resource-exchanges.md) — accepted for Font of Magic

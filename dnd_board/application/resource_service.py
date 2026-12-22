@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 from dnd_board.application.room_state import Room
 from dnd_board.character_sheet import CharacterSheet, RestType
 from dnd_board.rules.encounter import (
@@ -113,6 +115,17 @@ def reset_sheet_resources(
         if rest_type == RestType.SHORT_REST
         else ResourceRecoveryTrigger.LONG_REST
     )
+    if rest_type == RestType.LONG_REST:
+        extra = room.long_rest_capacity.pop(sheet.tokenId, {})
+        if extra:
+            # Remove temporary capacity before recovering the ordinary pool.
+            resources = []
+            for tracker in sheet.resources:
+                maximum = max(0, tracker.maxUses - extra.get(tracker.resource, 0))
+                resources.append(replace(tracker, maxUses=maximum, currentUses=min(maximum, tracker.currentUses)))
+                if tracker.currentUses > maximum:
+                    room.resource_uses.setdefault(sheet.tokenId, {})[tracker.id] = maximum
+            sheet = replace(sheet, resources=resources)
     return recover_sheet_resources(room, sheet, recovery_trigger)
 
 
