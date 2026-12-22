@@ -13,3 +13,9 @@ For ongoing gameplay work, start with [docs/HANDOFF.md](docs/HANDOFF.md) for the
 - Review the dev-to-main diff and CI at each phase boundary before merging.
 - Use a pull request for dev-to-main merges. The repository requires PRs even when the account can bypass the rule.
 - Run npm run test:campaign at phase boundaries. Follow coverage/README.md for representative scenarios and alternate outcomes.
+
+## When to involve the user
+
+Resolve routine implementation choices using the pinned sources and accepted decisions. Tell the user promptly when an unresolved choice could change the game’s direction, such as adopting a house rule, shifting authority between the DM and players, enforcing map geometry, or breaking campaign compatibility. Explain the tradeoff briefly and recommend a path.
+
+For a reversible choice, proceed with a documented assumption and flag it in the final update. If the choice is hard to undo or conflicts with an accepted design decision, ask before committing to that path and continue independent work. Carry unanswered questions and provisional assumptions into [docs/HANDOFF.md](docs/HANDOFF.md) so the next agent can distinguish them from accepted decisions.
