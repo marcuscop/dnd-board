@@ -16,6 +16,7 @@ from dnd_board.application.action_service import (
     log_roll_note,
     log_roll_payload,
     offer_spell_interrupt,
+    resolve_slot_preservation,
     resolve_damage_save_for_roll,
     response_ability_roll,
     skill_modifier,
@@ -308,6 +309,13 @@ async def _respond_to_interrupt(
     )
     ignored: set[str] = set()
 
+    payment = (ResourceCost(spell_slot_resource_id(selected.level)),)
+
+    async def declare_response(costs: tuple[ResourceCost, ...]) -> dict[str, Any]:
+        nonlocal payment
+        payment = costs
+        return await resolve_response(False)
+
     async def resolve_response(interrupted: bool) -> dict[str, Any]:
         if interrupted:
             # This response never takes effect. Continue the preceding declaration.
@@ -316,9 +324,7 @@ async def _respond_to_interrupt(
             room, responder, declaration, ignored, cast.unavailable, resolve_response, operations.action_operations,
         ):
             return {"roomId": room.id, "awaitingReaction": True}
-        updates = spend_sheet_resources(
-            room, responder, (ResourceCost(spell_slot_resource_id(selected.level)),), casting_spell=True,
-        )
+        updates = spend_sheet_resources(room, responder, payment, casting_spell=True)
         await _publish_resource_updates(room, responder, player, prompt, updates, operations)
         return await _run_resolution(room, resist(), finish)
 
@@ -354,7 +360,7 @@ async def _respond_to_interrupt(
         resumed = await cast.resume(True)
         return response if resumed.get("interrupted") else resumed
 
-    return await resolve_response(False)
+    return await resolve_slot_preservation(room, responder, payment, operations.action_operations, declare_response)
 
 
 async def respond_to_prompt(

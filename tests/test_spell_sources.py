@@ -382,3 +382,131 @@ def test_turn_limit_survives_action_surge_and_action_correction():
     assert blocked.status_code == 409 and "spell slot" in blocked.text
     for _ in range(2):
         assert client.post(PATH + "/rolls/attack", params={**params, "attackId": "unarmedStrike"}).is_success
+
+
+def recall_caster(monkeypatch, face, *, inspired=False):
+    from dnd_board.rules.feats import general_feat_feature
+
+    client = setup_caster([
+        grant(SpellId.HEALING_WORD, SpellSource.CLERIC),
+        grant(SpellId.BURNING_HANDS, SpellSource.WIZARD),
+        grant(SpellId.MAGIC_MISSILE, SpellSource.WIZARD),
+        grant(SpellId.FIRE_BOLT, SpellSource.WIZARD),
+    ])
+    room, _ = live()
+    config = room.party.members[0].sheet
+    config.classes = [CharacterClassLevel(ClassType.WIZARD, 19)]
+    config.feats = [general_feat_feature("boonOfSpellRecall")]
+    if inspired:
+        room.resource_uses.setdefault("player-1", {})["heroicInspiration"] = 1
+    start_turns(client)
+    monkeypatch.setattr("random.randint", lambda low, high: min(face, high))
+    return client
+
+
+def recall_rolls():
+    return [entry.roll for entry in live()[0].roll_history if "Boon of Spell Recall" in entry.roll.label]
+
+
+def remaining(level):
+    return next(r.currentUses for r in live()[1].resources if r.spellSlotLevel == level)
+
+
+@pytest.mark.parametrize("level,face", [(1, 1), (2, 2), (3, 3), (4, 4), (4, 1), (5, 4)])
+def test_recall_uses_actual_slot_and_tracks_only_expenditure(monkeypatch, level, face):
+    client = recall_caster(monkeypatch, face)
+    before = remaining(level)
+    result = cast_turn(client, "burningHands", level=level)
+    assert result.is_success, result.text
+    assert [r.dice for r in recall_rolls()] == ([[face]] if level <= 4 else [])
+    server.rooms.clear()
+    assert remaining(level) == before - (face != level)
+    if level <= 4:
+        assert any("Boon of Spell Recall" in event.summary for event in live()[0].events)
+    followup = cast_turn(client, "healingWord", kind="healing")
+    assert followup.status_code == (200 if face == level else 409)
+    assert len(recall_rolls()) == int(face == level)
+
+
+def test_recall_only_once_for_paid_parts(monkeypatch):
+    client = recall_caster(monkeypatch, 1)
+    for index in range(3):
+        assert cast_turn(client, "magicMissile", instanceIndex=index).is_success
+    assert remaining(1) == 4
+    assert len(recall_rolls()) == 1
+
+
+def test_recall_excludes_unavailable_slots_and_cantrips(monkeypatch):
+    client = recall_caster(monkeypatch, 1)
+    room, sheet = live()
+    slot = next(r for r in sheet.resources if r.spellSlotLevel == 1)
+    room.resource_uses.setdefault(sheet.id, {})[slot.id] = 0
+    assert cast_turn(client, "burningHands").status_code == 409
+    assert cast_turn(client, "fireBolt", kind="attack").is_success
+    assert not recall_rolls()
+
+
+@pytest.mark.parametrize("initial,replacement", [(1, 2), (2, 1)])
+def test_inspiration_replaces_recall_before_spending(monkeypatch, initial, replacement):
+    client = recall_caster(monkeypatch, initial, inspired=True)
+    result = cast_turn(client, "burningHands")
+    pending = live()[0].pending_inspiration
+    assert pending and "Spell Recall" in pending.roll.label, result.text
+    assert remaining(1) == 4
+    monkeypatch.setattr("random.randint", lambda low, high: replacement)
+    url = f"{BASE}/inspiration/{pending.id}?playerKey=player-1&dieIndex=0"
+    assert client.post(url).is_success
+    assert client.post(url).status_code == 404
+    assert remaining(1) == 4 - (replacement != 1)
+    assert recall_rolls()[0].dice == [replacement]
+    assert live()[0].resource_uses["player-1"]["heroicInspiration"] == 0
+
+
+@pytest.mark.parametrize("custom", [True, False])
+@pytest.mark.parametrize("empty_mechanics", [True, False])
+def test_legacy_recall_projection_preserves_dm_overrides(monkeypatch, custom, empty_mechanics):
+    from dnd_board.rules.shared.effects import FeatureMechanics
+
+    client = recall_caster(monkeypatch, 1)
+    room, _ = live()
+    config = room.party.members[0].sheet
+    old = ("+1 to Intelligence, Wisdom or Charisma, up to 30. For a slot of level 1 through 4, "
+           "roll a d4. Have the DM restore the slot on a match. Prerequisite: Level 19+.")
+    description = "DM applies this benefit manually." if custom else old
+    mechanics = FeatureMechanics() if empty_mechanics else None
+    config.feats = [replace(config.feats[0], description=description, mechanics=mechanics)]
+    server.save_room_to_disk(room)
+    server.rooms.clear()
+    feature = next(f for f in live()[1].features if f.id == "boonOfSpellRecall")
+    assert (feature.description == description) == custom
+    assert cast_turn(client, "burningHands").is_success
+    assert remaining(1) == (3 if custom else 4)
+    assert live()[0].party.members[0].sheet.feats[0].description == description
+
+
+def test_recall_excludes_free_grants_and_noncasting_payments(monkeypatch):
+    from dnd_board.application.resource_service import spend_sheet_resources
+    from dnd_board.rules.shared.resources import ResourceCost
+
+    client = recall_caster(monkeypatch, 1)
+    room, sheet = live()
+    spend_sheet_resources(room, sheet, (ResourceCost(ResourceId.FIRST_LEVEL_SPELL_SLOTS),))
+    config = room.party.members[0].sheet
+    ids = (SpellId.BURNING_HANDS,)
+    config.spells = background_spell_entries(BackgroundType.SAGE, ids)
+    config.resources = background_spell_resources(BackgroundType.SAGE, ids)
+    assert cast_turn(client, "burningHands").is_success
+    assert remaining(1) == 3 and not recall_rolls()
+
+
+def test_slot_preservation_die_comes_from_the_feature(monkeypatch):
+    from dnd_board.rules.shared.effects import FeatureMechanics
+
+    client = recall_caster(monkeypatch, 5)
+    config = live()[0].party.members[0].sheet
+    config.feats = [replace(config.feats[0], id="other", name="Other",
+                            mechanics=FeatureMechanics(preserveSlotOnMatchingDie=DiceType.D6))]
+    before = remaining(5)
+    assert cast_turn(client, "burningHands", level=5).is_success
+    assert remaining(5) == before
+    assert any(e.roll.label == "Other · Level 5 slot · preserved" for e in live()[0].roll_history)

@@ -166,10 +166,10 @@ def test_ineligible_responder_gets_no_prompt(monkeypatch, blocked):
     assert left(room, WARD, ResourceId.REACTION) == 1
 
 
-def answer(client, actor, *, use=True):
+def answer(client, actor, *, use=True, choice="3-15"):
     prompt, = client.get(BASE + "/sheet", params={"playerKey": actor}).json()["pendingResolutionPrompts"]
     response = client.post(f"{BASE}/resolution-prompts/{prompt['id']}/respond",
-                           params=dict(playerKey=actor, use=use, choice="3-15"))
+                           params=dict(playerKey=actor, use=use, choice=choice))
     assert response.is_success, response.text
     return response.json()
 
@@ -259,3 +259,33 @@ def test_defending_caster_uses_one_save_ruling_once(monkeypatch):
     saves = [e.roll for e in room.roll_history if "Counterspell ·" in e.roll.label]
     assert [(s.roller, len(s.dice)) for s in saves] == [(CASTER, 2), (CASTER, 1)]
     assert CASTER not in room.circumstances
+
+
+def test_recall_preserves_counterspell_slot_but_costs_reaction(monkeypatch):
+    from dnd_board.rules.feats import general_feat_feature
+
+    client, room = party(monkeypatch, 3)
+    ward = room.party.members[1].sheet
+    ward.classes = [CharacterClassLevel(ClassType.WIZARD, 19)]
+    ward.feats = [general_feat_feature("boonOfSpellRecall")]
+    assert cast(client, room).json()["awaitingReaction"]
+    assert "resolution" in answer(client, WARD, choice="3-18")
+    assert slots(room, WARD, 3) == 3
+    assert left(room, WARD, ResourceId.REACTION) == 0
+    assert not any(u.resource == ResourceId.SPELL_SLOT for u in participant_state(room.encounter, WARD).interactionUsages)
+    assert slots(room, CASTER, 3) == 2
+
+
+def test_recall_match_allows_defending_the_original_paid_spell(monkeypatch):
+    from dnd_board.rules.feats import general_feat_feature
+
+    client, room = party(monkeypatch, 3, defend_self=True)
+    caster = room.party.members[0].sheet
+    caster.classes = [CharacterClassLevel(ClassType.WIZARD, 19)]
+    caster.feats = [general_feat_feature("boonOfSpellRecall")]
+    assert cast(client, room).json()["awaitingReaction"]
+    assert answer(client, WARD)["awaitingReaction"]
+    assert "roll" in answer(client, CASTER, choice="3-18")
+    assert slots(room, CASTER, 3) == slots(room, WARD, 3) == 3
+    assert left(room, CASTER, ResourceId.REACTION) == left(room, CASTER, ResourceId.ACTION) == 0
+    assert len([e for e in room.events if "Boon of Spell Recall" in e.summary]) == 2

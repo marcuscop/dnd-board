@@ -1948,8 +1948,9 @@ def build_character_sheet(
     save_proficiencies.update(saving_throw_proficiencies_from_grants(sheet_config.progressionGrants if sheet_config else None))
     configured_spells = hydrated_spell_entries(sheet_config.spells if sheet_config and sheet_config.spells else [])
     configured_spellbook = hydrated_spell_entries(sheet_config.spellbook if sheet_config and sheet_config.spellbook else [])
-    configured_feats = sheet_config.feats if sheet_config and sheet_config.feats else []
-    from dnd_board.rules.feats import effective_armor_training, effective_equipment_proficiencies
+    from dnd_board.rules.feats import effective_armor_training, effective_equipment_proficiencies, hydrated_feat
+
+    configured_feats = [hydrated_feat(feat, sheet_config) for feat in sheet_config.feats or []] if sheet_config else []
 
     proficiencies = effective_equipment_proficiencies(
         classes,
@@ -1996,7 +1997,7 @@ def build_character_sheet(
     )
     spells = [*default_spells(classes), *default_spellcasting_spells(classes, configured_spells)]
     if sheet_config:
-        features = [*(sheet_config.traits or []), *features, *(sheet_config.features or []), *(sheet_config.feats or [])]
+        features = [*(sheet_config.traits or []), *features, *(sheet_config.features or []), *configured_feats]
     equipment = apply_equipment_slot_overrides(sheet_config.equipment if sheet_config and sheet_config.equipment else [], equipment_slot_overrides or {})
     purse = sheet_config.purse if sheet_config and sheet_config.purse else Purse()
     armor_class = base_armor_class(sheet_config, equipment, dexterity_modifier, shield_trained=shield_trained)

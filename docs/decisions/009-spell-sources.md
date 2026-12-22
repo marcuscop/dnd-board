@@ -17,3 +17,11 @@ Tests in tests/test_spell_sources.py and tests/e2e/spell-sources.spec.ts cover s
 Record the expenditure only when payment succeeds. A different slot level or preparation uses the same limit. A failed payment, a noncasting use of a slot or an already paid part of a cast does not add an expenditure. The player can still select an eligible free use. A turn change renews this allowance independently of Reaction recovery.
 
 Direct spell controls use this check when the definition charges a slot. See [017](017-spell-interruptions.md) for paid Counterspell. Other prompted spells and legacy spells without payment definitions require separate review. See tests/test_spell_sources.py.
+
+## Preserving a slot · 2026-12-21
+
+[SRD 5.2.1 pp. 8, 88, 105 and 120](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=88). Boon of Spell Recall uses the actual slot level. A matching d4 leaves both the slot and turn allowance available. Require an available slot and an unused allowance before rolling. This prevents attempting an otherwise illegal cast in hopes of a match.
+
+The text leaves timing against Counterspell implicit. Our table rolls at declaration, including for paid responses, and lets the caster decide Heroic Inspiration immediately. Only the final die matters. A match releases the reservation in [017](017-spell-interruptions.md), so the caster may defend the spell if otherwise eligible. A later interruption cannot add another slot. Keep the activation, non-slot costs, scaling and remaining parts independent of the slot charge.
+
+An eligible older sheet carrying the exact previous catalog entry uses the current benefit when projected. Preserve saved data and custom definitions. Do not infer Spellcasting from known spells or Pact Magic alone.

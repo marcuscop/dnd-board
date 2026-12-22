@@ -9,7 +9,7 @@ from typing import Any, TYPE_CHECKING
 
 from dnd_board.application.save_choice import SaveRequest, offer_save, voluntary_save
 from dnd_board.application.history import log_outcome
-from dnd_board.application.inspiration import offer_inspiration
+from dnd_board.application.inspiration import offer_inspiration, single_die
 from dnd_board.rules.dying import death_save, DeathSaves
 from dnd_board.rules.shared.condition_effects import normalize_conditions
 from dnd_board.application.resource_service import (
@@ -95,7 +95,7 @@ from dnd_board.rules.shared.condition_effects import (
 from dnd_board.rules.shared.effects import CalculationType, ChoiceEffect, EndingConditionType, RepeatedEffect, ResolutionEventType
 from dnd_board.rules.shared.resources import (
     SPELL_SLOT_RESOURCE_IDS, InsufficientResourceError,
-    allows_slot_instead,
+    allows_slot_instead, spell_slot_level,
     ResourceCost,
     ResourceId,
     ResourceUpdate,
@@ -1495,6 +1495,7 @@ async def log_roll_payload(
     room: Room, payload: RollPayload, operations: ActionOperations, *,
     entry_type: RollLogEntryType = RollLogEntryType.ROLL_CREATED,
     message_type: str = "roll_logged",
+    checkpoint: bool = True,
 ) -> RollLogEntry:
     log_entry = append_roll_log_entry(
         room,
@@ -1506,7 +1507,8 @@ async def log_roll_payload(
         ),
         operations.history_limit,
     )
-    operations.save(room)
+    if checkpoint:
+        operations.save(room)
     await operations.broadcast(
         room,
         {"type": message_type, "logEntry": roll_log_entry_to_dict(log_entry)},
@@ -1684,6 +1686,33 @@ def spell_payment(spell: SpellEntry, slot_level: int | None) -> tuple[ResourceCo
     return (*other_costs, ResourceCost(payment))
 
 
+async def resolve_slot_preservation(
+    room: Room, sheet: CharacterSheet, costs: tuple[ResourceCost, ...], operations: ActionOperations,
+    resume: Callable[[tuple[ResourceCost, ...]], Awaitable[dict[str, Any]]],
+) -> dict[str, Any]:
+    """Resolve a legal casting payment exactly once, before opening reactions."""
+    slot = next((cost for cost in costs if cost.resource in SPELL_SLOT_RESOURCE_IDS), None)
+    if slot is None:
+        return await resume(costs)
+    level = spell_slot_level(slot.resource)
+    for feature in sheet.features:
+        die = feature.mechanics.preserveSlotOnMatchingDie if feature.mechanics else None
+        if die is None or level > die.value:
+            continue
+        label = f"{feature.name} · Level {level} slot"
+        roll = single_die(sheet, label, die.value, random.randint(1, die.value))
+
+        async def finish(chosen: RollPayload) -> dict[str, Any]:
+            match = chosen.total == level
+            chosen.label = f"{label} · {'preserved' if match else 'no match'}"
+            # Persist the die together with the cast, never a half-completed payment.
+            await log_roll_payload(room, chosen, operations, checkpoint=False)
+            return await resume(tuple(c for c in costs if c is not slot) if match else costs)
+
+        return await offer_inspiration(room, sheet, roll, finish) or await finish(roll)
+    return await resume(costs)
+
+
 @dataclass
 class PendingCast:
     prompt_id: str
@@ -1733,11 +1762,10 @@ async def _declare_spell(
     level = spell_slot_level or spell.level
     ignored: set[str] = set()
     unavailable: set[str] = set()
-    if not continuation and spell.components:
-        if spell.castingTime == TimeEconomy.REACTION or check_cast_payment(room.encounter, sheet.id, costs):
-            unavailable.add(sheet.id)
+    if not continuation:
+        costs = resolved_resource_costs(costs, level)
         try:
-            validate_resource_payment(sheet, resolved_resource_costs(costs, level))
+            validate_resource_payment(sheet, costs)
         except InsufficientResourceError as error:
             await log_blocked_roll(room, sheet, player, payload.sourceLabel, payload.label, str(error), operations)
             raise ActionServiceError(409, str(error)) from error
@@ -1764,7 +1792,16 @@ async def _declare_spell(
             return {"roomId": room.id, "interrupted": True}
         return await store_outgoing_roll(room, sheet, payload, operations)
 
-    return await resume(False)
+    async def declare(payment: tuple[ResourceCost, ...]) -> dict[str, Any]:
+        nonlocal costs
+        costs = payment
+        if spell.castingTime == TimeEconomy.REACTION or check_cast_payment(room.encounter, sheet.id, costs):
+            unavailable.add(sheet.id)
+        return await resume(False)
+
+    if continuation:
+        return await resume(False)
+    return await resolve_slot_preservation(room, sheet, costs, operations, declare)
 
 
 def _roll_resolves_immediately(roll: RollPayload) -> bool:

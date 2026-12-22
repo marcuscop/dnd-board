@@ -69,3 +69,28 @@ test("spending a slot keeps the other paid darts available across reload", async
   await expect(cost.locator('option[value="1"]')).toBeDisabled();
   await expect(cost.locator('option[value="0"]')).toBeEnabled();
 });
+
+test("Spell Recall history agrees with the live turn allowance", async ({ page, request }) => {
+  const base = "/api/rooms/recall";
+  const start = await request.post(base + "/encounter?playerKey=dm", {
+    data: [{ participantId: "player-1", initiative: 16 }]
+  });
+  expect(start.ok()).toBeTruthy();
+  await page.goto("/recall/player=player-1/sheet");
+  await page.getByRole("button", { name: "Open Mara" }).click();
+  await page.getByLabel("Casting cost for Burning Hands (Magic Initiate)").selectOption("2");
+  const response = page.waitForResponse(r => r.url().includes("spellSlotLevel=2") && r.request().method() === "POST");
+  await page.locator(".spell-row").filter({ hasText: "Burning Hands" }).getByRole("button", { name: "Damage", exact: true }).click();
+  expect((await response).ok()).toBeTruthy();
+  const data = await (await request.get(base + "/sheet/player-1?playerKey=dm")).json();
+  const preserved = data.sheet.resources.find((r: { spellSlotLevel?: number }) => r.spellSlotLevel === 2).currentUses === 3;
+  const notice = page.locator(".encounter-turn-notice");
+  await expect(notice).toContainText("Current turn");
+  if (preserved) await expect(notice).not.toContainText("Spell slot used this turn");
+  else await expect(notice).toContainText("Spell slot used this turn");
+  await page.goto("/recall/player=dm/sheet");
+  await page.getByRole("button", { name: "Campaign history", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Campaign history" })).toContainText(
+    "Boon of Spell Recall · Level 2 slot · " + (preserved ? "preserved" : "no match")
+  );
+});

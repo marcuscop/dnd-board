@@ -7,7 +7,7 @@ import pytest
 
 from dnd_board.character_sheet import AbilityScores, AbilityType, ArmorCategory, CharacterClassLevel, ClassType
 from dnd_board.rules.feats import (
-    GENERAL_FEATS, FeatCategory, GeneralFeatType, ability_prerequisite, armor_prerequisite,
+    GENERAL_FEATS, FeatCharacterFeatureType, FeatCategory, feature_prerequisite, GeneralFeatType, ability_prerequisite, armor_prerequisite,
     general_feat_prerequisites_met, level_prerequisite, shield_prerequisite, spellcasting_prerequisite,
 )
 from dnd_board.rules.sources import RuleSource
@@ -89,7 +89,10 @@ def test_other_core_categories():
         assert sorted(keys) == sorted(actual)
     for key in groups["Epic Boon"]:
         feat = GENERAL_FEATS[GeneralFeatType[key]]
-        assert feat.prerequisites == (level_prerequisite(19),)
+        requirements = (level_prerequisite(19),)
+        if key == "BOON_OF_SPELL_RECALL":
+            requirements += (feature_prerequisite(FeatCharacterFeatureType.SPELLCASTING),)
+        assert feat.prerequisites == requirements
         adjustment = feat.abilityScoreAdjustmentChoice
         assert adjustment.points == 1 and adjustment.maximum == 30
         expected = {
@@ -134,3 +137,19 @@ def test_boon_recovery_timing_and_persistence():
     server.rooms.clear()
     assert resources(1)["recoverVitality"] == 10
     assert resources(1)["boonOfRecovery"] == 1
+
+
+def test_spell_recall_requires_spellcasting_not_just_access_to_spells():
+    from dnd_board.rules.classes.fighter.base import FighterSubclassType
+    from dnd_board.rules.classes.rogue.base import RogueSubclassType
+
+    def eligible(*classes):
+        sheet = SimpleNamespace(classes=list(classes), spells=["Light"])
+        return general_feat_prerequisites_met(GeneralFeatType.BOON_OF_SPELL_RECALL, sheet)
+
+    assert not eligible(CharacterClassLevel(ClassType.WIZARD, 18))
+    assert not eligible(CharacterClassLevel(ClassType.FIGHTER, 19))
+    assert not eligible(CharacterClassLevel(ClassType.WARLOCK, 19))
+    assert eligible(CharacterClassLevel(ClassType.WARLOCK, 18), CharacterClassLevel(ClassType.WIZARD, 1))
+    assert eligible(CharacterClassLevel(ClassType.FIGHTER, 19, FighterSubclassType.ELDRITCH_KNIGHT))
+    assert eligible(CharacterClassLevel(ClassType.ROGUE, 19, RogueSubclassType.ARCANE_TRICKSTER))

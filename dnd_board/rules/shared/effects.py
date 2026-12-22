@@ -1508,6 +1508,7 @@ class FeatureMechanics:
     interactions: list[Interaction] = field(default_factory=list)
     hitDieActions: list[HitDieAction] = field(default_factory=list)
     optionalTurnStartInspiration: bool = False
+    preserveSlotOnMatchingDie: DiceType | None = None
     weaponAndUnarmedCriticalMinimum: int | None = None
     activationLimit: ActivationLimit | None = None
     actionCategory: ActionCategory = ActionCategory.FEATURE

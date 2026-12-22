@@ -25,7 +25,7 @@ export function ResolutionPromptPanel({ isDm, prompts, onRespond }: ResolutionPr
               {!prompt.choiceOptions && prompt.interaction?.activation === "reaction" && (
                 <small>
                   {prompt.interruptSlots
-                    ? "Uses 1 Reaction. You spend the slot even if the caster saves. If your response is countered, you keep the slot."
+                    ? "Uses 1 Reaction. A successful save still costs a slot. You keep the slot if your response is countered or a feature preserves it."
                     : "Uses 1 Reaction. Declining keeps it available."}
                 </small>
               )}

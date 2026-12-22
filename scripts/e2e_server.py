@@ -57,6 +57,11 @@ def seed_multiclass_party(work: Path, campaign: str, *, repeated: bool = False) 
             resources=background_spell_resources(BackgroundType.SAGE, ids),
         ),
     )])
+    if campaign == "recall":
+        from dnd_board.rules.feats import general_feat_feature
+
+        party.members[0].sheet.classes = [CharacterClassLevel(ClassType.WIZARD, 19)]
+        party.members[0].sheet.feats = [general_feat_feature("boonOfSpellRecall")]
     if campaign == "defend":
         party.members[0].sheet.classes = [CharacterClassLevel(ClassType.WIZARD, 5)]
         party.members[0].sheet.spells.append(wizard_spell_entry(SpellId.COUNTERSPELL))
@@ -87,6 +92,7 @@ def main() -> None:
         seed_training_party(work, "reaction-cost")
         seed_training_party(work, "close-hit")
         seed_training_party(work, "armor-choice", mage_armor=True)
+        seed_multiclass_party(work, "recall")
         seed_multiclass_party(work, "interrupt")
         seed_multiclass_party(work, "defend")
         seed_multiclass_party(work, "spell-sources")

@@ -13,6 +13,7 @@ from dnd_board.character_sheet import (
     AttackKind,
     AttackRangeType,
     CharacterClassLevel,
+    ClassType,
     CLASS_HIT_DICE,
     ConditionType,
     DamageType,
@@ -28,6 +29,7 @@ from dnd_board.character_sheet import (
     RollModifierType,
     RollResolutionMode,
     SheetAbility,
+    SheetFeature,
     SkillType,
     TimeEconomy,
     WeaponCategory,
@@ -2034,8 +2036,9 @@ SUPPLEMENTAL_2024_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
     ),
     GeneralFeatType.BOON_OF_SPELL_RECALL: general_feat(
         GeneralFeatType.BOON_OF_SPELL_RECALL, RuleSource.PLAYERS_HANDBOOK_2024,
-        "+1 to Intelligence, Wisdom or Charisma, up to 30. For a slot of level 1 through 4, roll a d4. Have the DM restore the slot on a match.",
-        (level_prerequisite(19),),
+        "+1 to Intelligence, Wisdom or Charisma, up to 30. When casting with a level 1–4 slot, roll a d4. A match preserves the slot.",
+        (level_prerequisite(19), feature_prerequisite(FeatCharacterFeatureType.SPELLCASTING)),
+        mechanics=FeatureMechanics(preserveSlotOnMatchingDie=DiceType.D4),
         category=FeatCategory.EPIC_BOON,
         ability_score_adjustment_choice=AbilityScoreAdjustmentChoice((AbilityType.INTELLIGENCE, AbilityType.WISDOM, AbilityType.CHARISMA), maximum=30),
     ),
@@ -2408,8 +2411,6 @@ def fighting_style_features(classes: list[CharacterClassLevel]):
 
 
 def general_feat_feature(feat_key: str):
-    from dnd_board.character_sheet import SheetFeature
-
     feat_type = parse_general_feat(feat_key)
     if feat_type is None:
         return None
@@ -2423,6 +2424,22 @@ def general_feat_feature(feat_key: str):
         description=f"{definition.description}{prerequisite}",
         mechanics=definition.mechanics,
     )
+
+
+def hydrated_feat(feature: SheetFeature, sheet) -> SheetFeature:
+    """Refresh only known catalog snapshots, preserving DM-authored overrides."""
+    feat = GeneralFeatType.BOON_OF_SPELL_RECALL
+    if feature.id != enum_key(feat) or feature.mechanics not in (None, FeatureMechanics()):
+        return feature
+    current = general_feat_feature(feature.id)
+    previous = replace(
+        current, mechanics=feature.mechanics,
+        description=("+1 to Intelligence, Wisdom or Charisma, up to 30. For a slot of level 1 through 4, "
+                     "roll a d4. Have the DM restore the slot on a match. Prerequisite: Level 19+."),
+    )
+    if feature == previous and general_feat_prerequisites_met(feat, sheet):
+        return current
+    return feature
 
 
 def feat_prerequisite_description(prerequisites: tuple[FeatPrerequisite, ...]) -> str:
@@ -2484,7 +2501,8 @@ def feat_prerequisite_met(prerequisite: FeatPrerequisite, sheet) -> bool:
     if prerequisite.prerequisiteType == FeatPrerequisiteType.WEAPON_PROFICIENCY:
         return any(has_weapon_proficiency(sheet, proficiency) for proficiency in prerequisite.weaponProficiencies) or any(enum_label(background) == sheet_background(sheet) for background in prerequisite.backgrounds)
     if prerequisite.prerequisiteType == FeatPrerequisiteType.CHARACTER_FEATURE:
-        return any(has_character_feature(sheet, feature) for feature in prerequisite.features)
+        return any(has_spellcasting_class(sheet) if feature == FeatCharacterFeatureType.SPELLCASTING
+                   else has_character_feature(sheet, feature) for feature in prerequisite.features)
     if prerequisite.prerequisiteType == FeatPrerequisiteType.SPELLCASTING:
         return bool(sheet_value(sheet, FeatSheetField.SPELLS, None)) or any(has_character_feature(sheet, feature) for feature in prerequisite.features)
     if prerequisite.prerequisiteType == FeatPrerequisiteType.FEAT:
@@ -2594,6 +2612,24 @@ def catalog_weapon_proficiency(sheet, attack) -> bool | None:
 
 def has_weapon_proficiency(sheet, proficiency: WeaponTrainingCategory) -> bool:
     return effective_weapon_training(sheet.classes, sheet.features).permits_category(proficiency)
+
+
+def has_spellcasting_class(sheet) -> bool:
+    from dnd_board.rules.classes.fighter.base import FighterSubclassType
+    from dnd_board.rules.classes.rogue.base import RogueSubclassType
+
+    # Pact Magic or a spell granted by a feat alone does not grant Spellcasting.
+    classes = sheet_value(sheet, FeatSheetField.CLASSES, []) or []
+    return any(
+        (entry.level >= 1 and entry.name in {
+            ClassType.ARTIFICER, ClassType.BARD, ClassType.CLERIC, ClassType.DRUID,
+            ClassType.PALADIN, ClassType.RANGER, ClassType.SORCERER, ClassType.WIZARD,
+        }) or (entry.level >= 3 and (entry.name, entry.subclass) in {
+            (ClassType.FIGHTER, FighterSubclassType.ELDRITCH_KNIGHT),
+            (ClassType.ROGUE, RogueSubclassType.ARCANE_TRICKSTER),
+        })
+        for entry in classes
+    )
 
 
 def has_character_feature(sheet, feature: FeatCharacterFeatureType) -> bool:

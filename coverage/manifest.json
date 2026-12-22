@@ -122,6 +122,17 @@
         {"rule": "Exclude thrown melee weapons", "mode": "automated", "test": "tests/test_fighter_character_sheet.py::test_fighting_style_archery_does_not_apply_to_thrown_melee_weapon"}
       ]
     },
+    "Feats.BOON_OF_SPELL_RECALL": {
+      "reference": "SRD 5.2.1 · p. 88 · Boon of Spell Recall",
+      "audited": false,
+      "requirements": [
+        {"rule": "Require Spellcasting in addition to level 19", "mode": "automated", "test": "tests/test_general_feats.py::test_spell_recall_requires_spellcasting_not_just_access_to_spells"},
+        {"rule": "Grant the feat and score choice and remove both after level loss", "mode": "automated", "test": "tests/test_progression.py::test_spell_recall_real_grant_gate_score_and_rollback"},
+        {"rule": "Apply the matching d4 to ordinary casting slots", "mode": "automated", "test": "tests/test_spell_sources.py::test_recall_uses_actual_slot_and_tracks_only_expenditure"},
+        {"rule": "Refresh exact legacy definitions while preserving DM overrides", "mode": "automated", "test": "tests/test_spell_sources.py::test_legacy_recall_projection_preserves_dm_overrides"},
+        {"rule": "Verify alternate slot pools and special casting paths", "mode": "assisted", "status": "Unverified"}
+      ]
+    },
     "Feats.BOON_OF_SPEED": {
       "reference": "2024 Player’s Handbook · Boon Of Speed",
       "audited": false,

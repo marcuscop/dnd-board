@@ -919,10 +919,52 @@
           "notes": "SRD pp. 67, 105–106, 120, 187, 206. Table confirms sight, range, clear path and hand availability. Review modified components, item spells, Ready, simultaneous ordering and special payments. See decision 017."
         },
         {
-          "rule": "Preserve the slot allowance on a matching Boon of Spell Recall roll",
+          "rule": "Match the Spell Recall d4 to the actual ordinary slot level 1–4 and preserve the turn allowance across restart",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_sources.py::test_recall_uses_actual_slot_and_tracks_only_expenditure"
+        },
+        {
+          "rule": "Resolve Heroic Inspiration before deciding whether Spell Recall preserves the slot",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_sources.py::test_inspiration_replaces_recall_before_spending"
+        },
+        {
+          "rule": "Roll Spell Recall once across multiple parts of a single cast",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_sources.py::test_recall_only_once_for_paid_parts"
+        },
+        {
+          "rule": "Exclude unavailable slots and cantrips from Spell Recall",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_sources.py::test_recall_excludes_unavailable_slots_and_cantrips"
+        },
+        {
+          "rule": "Exclude free grants and noncasting slot expenditure from Spell Recall",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_sources.py::test_recall_excludes_free_grants_and_noncasting_payments"
+        },
+        {
+          "rule": "Preserve a matching Counterspell slot without restoring the Reaction",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_interrupt.py::test_recall_preserves_counterspell_slot_but_costs_reaction"
+        },
+        {
+          "rule": "Allow the caster to defend a spell after a slot preservation match",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_interrupt.py::test_recall_match_allows_defending_the_original_paid_spell"
+        },
+        {
+          "rule": "Check Spell Recall on special casting paths",
           "mode": "assisted",
           "status": "Unverified",
-          "notes": "Spell slot exceptions · p. 88"
+          "notes": "SRD pp. 26, 67, 88, 105, 175, 187. Pact Magic, effective-level changes, Ready, longer casts and Wish remain open."
         },
         {
           "rule": "Enforce Quickened Spell limits even on free level 1+ casts",

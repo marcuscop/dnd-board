@@ -307,3 +307,19 @@ Independent inventory before implementation, [SRD 5.2.1](https://media.dndbeyond
 Removed the catalog exclusion that prevented somatic Counterspell from triggering a response. Decision 017 records the pending slot reservation and sequential ordering. Tests cover defending a cantrip, two or three paid responses, both save outcomes, distinct decline windows, and checkpoint rollback and recovery. A restart test caught a missing final checkpoint after an interrupted direct spell. The direct cancellation now saves after the activation commits.
 
 Independent reviewer chain_review reproduced a stale DM circumstance when the original caster saved twice. The save now reads the current ruling before rolling. The responder prompt explains when a slot is retained. After rereading the source, reviewing the corrections and running all 15 cases in tests/test_spell_interrupt.py, the reviewer signed off on sequential nested paid responses. See tests/e2e/spell-interrupt.spec.ts for the DM exchange. Simultaneous ordering and special casting paths remain open.
+
+## Slot preservation · recall_source · 2026-12-21
+
+Independent inventory before implementation, [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf), printed pages.
+
+- Spell Recall requires level 19+ and Spellcasting. Add one to Intelligence, Wisdom or Charisma up to 30 (88).
+- For each cast using a level 1–4 slot, roll one d4. Match the actual slot level to preserve it. Use neither base spell level nor adjusted effective spell level. No frequency limit. Exclude slotless casts, higher slots and noncasting payments (26, 67, 88, 104).
+- Only expenditure consumes the turn allowance. Require a legal potential payment before rolling. Quickened Spell is a separate restriction (67, 105).
+- Include eligible reaction slots. Interruptions cannot credit an extra slot. The text does not specify the order of the preservation die against an interruption. Record a ruling (120, 187).
+- Heroic Inspiration can replace the die immediately and the new face stands (8, 183). Review alternate pools, Ready, longer casting, Wish and effective-level overrides separately (26, 67, 105, 175, 187).
+
+### Ordinary slot payments · 2026-12-21
+
+The old grant asked the DM to restore an expended slot, which still used the turn allowance. Its prerequisite also omitted Spellcasting. Decision 009 records the declaration timing, legal payment check and interaction with decision 017. Tests cover the real progression grant and rollback, ordinary slots, repeated parts, nested paid responses, free casts, noncasting payments, denied attempts, Heroic Inspiration and history after restart. See tests/test_general_feats.py, tests/test_progression.py, tests/test_spell_sources.py, tests/test_spell_interrupt.py and tests/e2e/spell-sources.spec.ts.
+
+Independent reviewer recall_review identified legacy grants with an empty mechanics object. Projection now recognizes that exact catalog snapshot as well as the absent mechanics variant, leaving DM edits intact. The reviewer generated an old grant from the previous commit, verified the d4 benefit, reran the focused and revised legacy tests, and accepted ordinary direct slots, paid Counterspell and legacy projection. Special casting paths remain open.
