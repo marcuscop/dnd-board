@@ -58,15 +58,15 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "Codex (independent review of phase1 agent work)",
-    "date": "2026-12-20",
+    "reviewer": "checkpoints (independent Phase 2 regression review)",
+    "date": "2026-12-21",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "2fa657b1a9daa717ada68ba5d508f815ad6bf9a67efd66ac78767e940c5a8309"
+    "digest": "8e9584c724b96dac106904902229f4d1d6421ebe9d0ae82fa5e32371d0faa391"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,15 +163,15 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "Codex (independent review of phase1 agent work)",
-    "date": "2026-12-20",
+    "reviewer": "checkpoints (independent Phase 2 regression review)",
+    "date": "2026-12-21",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "d5f47f833c4eb8dcd5c843659be900a215d7958eb6ad162b19eeda06849dcf2f"
+    "digest": "e2a447e272e0131c458ea06f59529ec0ba63f8dc8cc717799394966c1dda8289"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,15 +214,15 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "Codex (independent review of phase1 agent work)",
-    "date": "2026-12-20",
+    "reviewer": "checkpoints (independent Phase 2 regression review)",
+    "date": "2026-12-21",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "cabf200003e844845b8c39c1afafdeefdb4b6bfc88dedd4feb628482050374fd"
+    "digest": "1344329d6b62716f7300abcef0ace081f0e8db0078b1278161dc819c99b3d181"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,8 +301,8 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "Codex (independent review of phase1 agent work)",
-    "date": "2026-12-20",
+    "reviewer": "checkpoints (independent Phase 2 regression review)",
+    "date": "2026-12-21",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "ae8e0eaedeb8c9406a4e6dbec12644329adc7ccbbee2276cd8d26aada14cc8e8"
+    "digest": "1fdf4943bfc2dc71c3d5b45429acfff0bbe2a16034fa658225d3deb42098b7d1"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,14 +354,14 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "Codex (independent review of phase1 agent work)",
-    "date": "2026-12-20",
+    "reviewer": "checkpoints (independent Phase 2 regression review)",
+    "date": "2026-12-21",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "152ae390d0bb5a2a96dafab0e7d10f7a5af72d352d4295b158bde526a3387d51"
+    "digest": "5bcb0903daa65dfef0772532d587cf1be740f0b3340bc1df6c49f67362c86272"
   }
 }

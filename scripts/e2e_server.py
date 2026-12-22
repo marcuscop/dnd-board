@@ -57,6 +57,13 @@ def seed_multiclass_party(work: Path, campaign: str, *, repeated: bool = False) 
             resources=background_spell_resources(BackgroundType.SAGE, ids),
         ),
     )])
+    if campaign == "ritual":
+        from dnd_board.rules.equipment import EquipmentId, equipment_item
+        from dnd_board.character_sheet import EquipmentSlot
+        helm = equipment_item(EquipmentId.HELM_OF_COMPREHENDING_LANGUAGES)
+        helm.slot = EquipmentSlot.HEAD
+        party.members[0].sheet.equipment = [helm]
+        party.members[0].sheet.spells.append(wizard_spell_entry(SpellId.COMPREHEND_LANGUAGES))
     if campaign == "quicken":
         from dnd_board.character_sheet import MetamagicOption
 
@@ -119,6 +126,7 @@ def main() -> None:
         seed_training_party(work, "reaction-cost")
         seed_training_party(work, "close-hit")
         seed_training_party(work, "armor-choice", mage_armor=True)
+        seed_multiclass_party(work, "ritual")
         seed_multiclass_party(work, "quicken")
         seed_multiclass_party(work, "recall")
         seed_multiclass_party(work, "interrupt")

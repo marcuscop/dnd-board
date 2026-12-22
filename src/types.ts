@@ -291,7 +291,7 @@ export type WeaponCategory = "melee" | "ranged";
 export type AttackDamageAbilityModifierMode = "included" | "excluded";
 export type AttackKind = "standard" | "twoWeaponFighting";
 export type AttackActionType = "standard" | "unarmedStrike" | "thrownWeapon";
-export type EquipmentSlot = "carried" | "mainHand" | "offHand" | "twoHands" | "armor";
+export type EquipmentSlot = "head" | "carried" | "mainHand" | "offHand" | "twoHands" | "armor";
 export type EquipmentType = "armor" | "gear" | "shield" | "weapon";
 export type ArmorCategory = "light" | "medium" | "heavy";
 export type SpellSchool = "abjuration" | "conjuration" | "divination" | "enchantment" | "evocation" | "illusion" | "necromancy" | "transmutation";
@@ -757,6 +757,7 @@ export type Circumstance = {
 };
 
 export type CharacterSheet = {
+  tableCasts?: {key: string; label: string; requirement: string; effect: string; slot?: number | null}[];
   circumstance?: Circumstance;
   id: string;
   tokenId: string;
@@ -1003,6 +1004,8 @@ export type ActiveOngoingEffect = {
 };
 
 export type ActiveConcentrationStatus = {
+  ritualActionsLeft?: number;
+  ritualTurn?: string;
   markedTargetId?: string;
   markHours?: number;
   canMoveMark?: boolean;

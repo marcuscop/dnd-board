@@ -1511,6 +1511,7 @@ class FeatureMechanics:
     preserveSlotOnMatchingDie: DiceType | None = None
     quickeningCost: ResourceCost | None = None
     meleeHitSpell: bool = False
+    spellbookRituals: bool = False
     weaponAndUnarmedCriticalMinimum: int | None = None
     activationLimit: ActivationLimit | None = None
     actionCategory: ActionCategory = ActionCategory.FEATURE

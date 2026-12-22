@@ -70,12 +70,12 @@ def hit_spell_prompt(
     )
 
 
-def hit_spell_declaration(owner: CharacterSheet, spell: SpellEntry) -> RollPayload:
+def hit_spell_declaration(owner: CharacterSheet, spell: SpellEntry, kind: str = "hit") -> RollPayload:
     now = time_ns()
     label = enum_label(spell.name)
     return RollPayload(
         id=f"hit-spell-{now}", sheetId=owner.id, tokenId=owner.tokenId, roller=owner.owner,
-        source=RollSource(SheetSectionType.SPELLS, spell_cast_key(owner, spell), "hit"),
+        source=RollSource(SheetSectionType.SPELLS, spell_cast_key(owner, spell), kind),
         sourceLabel=label, label=label, resolution=RollResolutionMode.NONE, iconUrl=None,
         dice=[], diceType=DiceType.D20, die="d20", modifier=0, modifierBreakdown=[], total=0, createdAt=now,
     )

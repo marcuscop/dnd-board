@@ -242,7 +242,8 @@ def active_concentration_status(
     if active is None:
         return None
     return ActiveConcentrationStatus(active.spellId, active.spellName, active.markedTargetId,
-                                     active.markHours, active.canMoveMark if active.markedTargetId else None)
+                                     active.markHours, active.canMoveMark if active.markedTargetId else None,
+                                     active.ritualActionsLeft, active.ritualTurn)
 
 
 def protected_mark(sheet: CharacterSheet, active: ActiveConcentration) -> bool:
@@ -319,7 +320,7 @@ def remove_active_condition_sources(
             for source in concentration.conditionSources
             if source.targetSheetId != target_sheet_id or source.condition != condition
         ]
-        if not concentration.conditionSources and not concentration.markedTargetId:
+        if not concentration.conditionSources and not concentration.markedTargetId and not concentration.ritualActionsLeft:
             room.active_concentrations.pop(caster_sheet_id, None)
 
 
@@ -529,7 +530,7 @@ def reset_character_for_rest(
 ) -> list[ResourceUpdate]:
     recovered = reset_sheet_resources(room, sheet, rest_type)
     active = room.active_concentrations.get(sheet.id)
-    if rest_type == RestType.LONG_REST or (active and active.markHours == 1):
+    if rest_type == RestType.LONG_REST or (active and (active.markHours == 1 or active.ritualActionsLeft)):
         clear_active_concentration(room, sheet.id, persistence)
     elif active and active.markHours:
         active.markHours -= 1
@@ -574,8 +575,8 @@ def set_equipment_slot(
     slot: EquipmentSlot,
 ) -> None:
     token_slots = room.equipment_slots.setdefault(sheet.tokenId, {})
-    if slot == EquipmentSlot.ARMOR:
-        conflicting = {EquipmentSlot.ARMOR}
+    if slot in {EquipmentSlot.ARMOR, EquipmentSlot.HEAD}:
+        conflicting = {slot}
     elif slot == EquipmentSlot.TWO_HANDS:
         conflicting = {EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND, EquipmentSlot.TWO_HANDS}
     elif slot in {EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND}:

@@ -242,6 +242,10 @@ def _active_concentrations(raw: Any) -> dict[str, ActiveConcentration]:
             hours = value.get("markHours")
             active.markHours = hours if type(hours) is int and 1 <= hours <= 24 else 1
             active.canMoveMark = value.get("canMoveMark") is True
+        remaining = value.get("ritualActionsLeft")
+        if type(remaining) is int and remaining > 0:
+            active.ritualActionsLeft = remaining
+            active.ritualTurn = value.get("ritualTurn")
         loaded[sheet_id] = active
     return loaded
 
@@ -395,6 +399,8 @@ def active_concentrations_to_dict(
             "casterSheetId": concentration.casterSheetId,
             "spellId": enum_key(concentration.spellId),
             "spellName": concentration.spellName,
+            **({"ritualActionsLeft": concentration.ritualActionsLeft, "ritualTurn": concentration.ritualTurn}
+               if concentration.ritualActionsLeft else {}),
             **({"markedTargetId": concentration.markedTargetId, "markHours": concentration.markHours,
                 "canMoveMark": concentration.canMoveMark} if concentration.markedTargetId else {}),
             "conditionSources": [

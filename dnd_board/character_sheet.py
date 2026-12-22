@@ -1020,6 +1020,7 @@ class EquipmentSlot(Enum):
     OFF_HAND = auto()
     TWO_HANDS = auto()
     ARMOR = auto()
+    HEAD = auto()
 
 
 class ArmorCategory(Enum):
@@ -1463,6 +1464,12 @@ class SpellStatus:
     reset: RestType = RestType.NONE
 
 
+@dataclass(frozen=True)
+class TableSpellEffect:
+    summary: str
+    material: str = ""
+
+
 @dataclass
 class SpellEntry:
     id: SpellId
@@ -1481,6 +1488,7 @@ class SpellEntry:
     mechanics: FeatureMechanics | None = None
     resourceCosts: tuple[ResourceCost, ...] | None = None
     quickeningCost: ResourceCost | None = None
+    tableEffect: TableSpellEffect | None = None
 
     @api_field
     def castingTimeLabel(self) -> str:
@@ -1603,6 +1611,8 @@ class ActiveConcentrationStatus:
     markedTargetId: str | None = None
     markHours: int | None = None
     canMoveMark: bool | None = None
+    ritualActionsLeft: int | None = None
+    ritualTurn: str | None = None
 
 
 @dataclass
@@ -4706,6 +4716,7 @@ def typed_json_registry() -> dict[str, type[Any]]:
             SpellEffectTarget,
             SpellEffectTrigger,
             SpellEntry,
+            TableSpellEffect,
             SpellId,
             SpellLineArea,
             SpellNoArea,

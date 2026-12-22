@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from time import time_ns
 from typing import Any
 
+from dnd_board.application.history import record_event
 from dnd_board.application.inspiration import offer_turn_award, single_die
 from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
@@ -42,6 +43,7 @@ from dnd_board.rules.shared.resources import ResourceId, ResourceRecoveryTrigger
 @dataclass(frozen=True)
 class EncounterOperations:
     save: Callable[[Room], None]
+    broadcast_sheets: Callable[[Room], Awaitable[None]]
     broadcast_room: Callable[[Room], Awaitable[None]]
     resolve_turn_boundary: Callable[[Room, CharacterSheet, ResolutionEventType], Awaitable[dict[str, Any]]]
     recover_resources: Callable[[Room, CharacterSheet, ResourceRecoveryTrigger], list[ResourceUpdate]]
@@ -418,6 +420,14 @@ async def advance_turn(
     if room.pending_save or room.pending_inspiration or room.pending_resolution_prompts or room.pending_effect_executions or unresolved_rolls:
         raise EncounterServiceError(409, "Finish the pending resolution before ending the turn")
 
+    active = room.active_concentrations.get(encounter.currentParticipantId)
+    missed_ritual = active and active.ritualActionsLeft and active.ritualTurn != turn_id
+    if missed_ritual:
+        # A pending ritual has no applied effects to unwind.
+        del room.active_concentrations[encounter.currentParticipantId]
+        record_event(room, player, encounter.currentParticipantId, "ritual",
+                     f"{active.spellName} failed · missed Magic action")
+
     room.encounter = replace(
         encounter,
         status=EncounterStatus.TRANSITIONING,
@@ -426,6 +436,8 @@ async def advance_turn(
         transitionPhase=EncounterTransitionPhase.END_EFFECTS,
     )
     operations.save(room)
+    if missed_ritual:
+        await operations.broadcast_sheets(room)
     await operations.broadcast_room(room)
     return await resume_turn_transition(room, sheets_by_id.values(), operations)
 

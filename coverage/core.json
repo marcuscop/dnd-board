@@ -1213,10 +1213,116 @@
           "notes": "Decision 020 · SRD pp. 58–61, 141, 179"
         },
         {
-          "rule": "Check slotless rituals and magic items against the turn allowance",
+          "rule": "Allow a slotless ritual before or after a paid cast without spending the turn allowance",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 104–105, 187. Comprehend Languages, decision 021.",
+          "test": "tests/test_table_spells.py::test_slotless_orders"
+        },
+        {
+          "rule": "Allow a slotless item spell before or after a paid cast without spending the turn allowance",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 104–105, 206, 226. Helm of Comprehending Languages.",
+          "test": "tests/test_table_spells.py::test_slotless_orders"
+        },
+        {
+          "rule": "Charge the ordinary preparation and deny upcasting a ritual or a default item cast",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 104–105, 187, 206. Server validates selected payment.",
+          "test": "tests/test_table_spells.py::test_ordinary_cast_and_denials"
+        },
+        {
+          "rule": "Require preparation and the Ritual tag unless a feature supplies access",
+          "mode": "automated",
+          "status": "Partial",
+          "notes": "SRD pp. 78, 187. Only Comprehend Languages has table casting support. Check all other grants and ritual spells.",
+          "test": "tests/test_table_spells.py::test_unprepared_book_requires_ritual_adept"
+        },
+        {
+          "rule": "Permit an unprepared book ritual with Ritual Adept and require reading the book",
+          "mode": "automated",
+          "status": "Partial",
+          "notes": "SRD p. 78. Reading is a table constraint. Adjudication and other spells open.",
+          "test": "tests/test_table_spells.py::test_book_and_missed_action"
+        },
+        {
+          "rule": "Interrupt component-bearing ritual declarations without charging a slot",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 105, 120. Decision 017.",
+          "test": "tests/test_table_spells.py::test_ritual_interrupted_at_declaration"
+        },
+        {
+          "rule": "Require a worn helm and omit default item components and their Counterspell trigger",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 120, 206, 226.",
+          "test": "tests/test_table_spells.py::test_item_requires_worn_grant_and_has_no_component_trigger"
+        },
+        {
+          "rule": "Finish an Action ritual on the last required Magic action without a second declaration",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 105, 187. Decision 021 counts the declaration and 100 further actions.",
+          "test": "tests/test_table_spells.py::test_ritual_completion_in_initiative"
+        },
+        {
+          "rule": "Add ten minutes to every ritual casting time including spells already measured in minutes or hours",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Spell slot exceptions · pp. 104–105"
+          "status": "Partial",
+          "test": "tests/test_table_spells.py::test_book_and_missed_action",
+          "notes": "SRD pp. 104–105, 187. Only Action timing represented"
+        },
+        {
+          "rule": "Apply minimum spell and caster level, range, duration and concentration to item casts",
+          "mode": "assisted",
+          "status": "Partial",
+          "test": "tests/test_table_spells.py::test_item_requires_worn_grant_and_has_no_component_trigger",
+          "notes": "SRD pp. 206. Verify scaling and concentration separately from the helm"
+        },
+        {
+          "rule": "Apply per-item activation, command words, attunement and usage overrides",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 205–206"
+        },
+        {
+          "rule": "Spend and recover item charges independently of personal slots",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 206"
+        },
+        {
+          "rule": "Select an eligible item casting ability or use zero plus proficiency when none exists",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 206"
+        },
+        {
+          "rule": "Distinguish item effects without casting from actual spell declarations",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 206"
+        },
+        {
+          "rule": "Separate storing a spell in a ring from its later release and preserve stored statistics",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 239"
+        },
+        {
+          "rule": "Enforce scroll list access, higher-level checks and Thief exceptions",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 64, 244"
+        },
+        {
+          "rule": "Consume a scroll on casting or failed check and preserve it on interruption",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 244"
         },
         {
           "rule": "Check noncasting Font of Magic and Eldritch Smite costs against the turn allowance",
@@ -1227,14 +1333,16 @@
         {
           "rule": "Require Magic each turn and Concentration for casting times of at least one minute",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Magic · pp. 104–105, 185"
+          "status": "Partial",
+          "test": "tests/test_table_spells.py::test_book_and_missed_action",
+          "notes": "Magic · pp. 104–105, 185. Decision 021 covers an Action spell cast as a ritual. Longer paid spells remain open."
         },
         {
           "rule": "Restart interrupted longer casting without expending a slot",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Magic · pp. 104–105, 185"
+          "status": "Partial",
+          "test": "tests/test_table_spells.py::test_incapacitation_and_completion",
+          "notes": "Magic · pp. 104–105, 185. Decision 021 covers an Action spell cast as a ritual. Longer paid spells remain open."
         },
         {
           "rule": "Allow marching order changes outside combat for proximity, traps and detection",

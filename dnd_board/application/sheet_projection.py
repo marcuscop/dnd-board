@@ -125,6 +125,12 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
         }
         for ability, serialized in zip(sheet.abilities, projected["abilities"])
     ]
+    from dnd_board.application.table_spells import casting_options
+    projected["tableCasts"] = [
+        {"key": option.key, "label": option.label, "effect": option.spell.tableEffect.summary,
+         "requirement": option.requirement, "slot": option.slot}
+        for option in casting_options(sheet)
+    ]
     projected["spells"] = [
         {
             **serialized,

@@ -14,6 +14,7 @@ from dnd_board.character_sheet import (
     DiceType,
     EquipmentItem,
     EquipmentSlot,
+    SpellId,
     EquipmentType,
     Money,
     WeaponCategory,
@@ -49,6 +50,7 @@ MULTICLASS_ARMOR_TRAINING: dict[ClassType, tuple[tuple[ArmorCategory, ...], bool
 
 
 class EquipmentId(Enum):
+    HELM_OF_COMPREHENDING_LANGUAGES = "Helm of Comprehending Languages"
     ACID = "Acid"
     ALCHEMISTS_FIRE = "Alchemist's Fire"
     ARCANE_FOCUS = "Arcane Focus"
@@ -276,6 +278,8 @@ class EquipmentDefinition:
     mastery: WeaponMastery | None = None
     toolType: ToolType | None = None
     notes: str = ""
+    wornSpell: SpellId | None = None
+    wornSlot: EquipmentSlot | None = None
 
     @property
     def itemType(self) -> EquipmentType:
@@ -297,6 +301,9 @@ def equipment_type_for_category(category: EquipmentCategory) -> EquipmentType:
 
 
 def valid_equipment_slots(item: EquipmentItem) -> set[EquipmentSlot]:
+    definition = equipment_definition(item.definitionId) if item.definitionId else None
+    if definition and definition.wornSlot:
+        return {EquipmentSlot.CARRIED, definition.wornSlot}
     if item.itemType == EquipmentType.ARMOR:
         return {EquipmentSlot.CARRIED, EquipmentSlot.ARMOR}
     if item.itemType == EquipmentType.SHIELD:
@@ -411,6 +418,11 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.ARROWS: gear_definition(EquipmentId.ARROWS, 1, cost_gp(1), "Ammunition for bows.", EquipmentCategory.AMMUNITION),
     EquipmentId.BOLTS: gear_definition(EquipmentId.BOLTS, 1.5, cost_gp(1), "Ammunition for crossbows.", EquipmentCategory.AMMUNITION),
     EquipmentId.BOOK: gear_definition(EquipmentId.BOOK, 5, cost_gp(25)),
+    EquipmentId.HELM_OF_COMPREHENDING_LANGUAGES: EquipmentDefinition(
+        EquipmentId.HELM_OF_COMPREHENDING_LANGUAGES, "Helm of Comprehending Languages",
+        EquipmentCategory.CLOTHING, VARIABLE_COST, wornSpell=SpellId.COMPREHEND_LANGUAGES,
+        wornSlot=EquipmentSlot.HEAD, notes="Wear on your head to cast Comprehend Languages.",
+    ),
     EquipmentId.BACKPACK: gear_definition(EquipmentId.BACKPACK, 5, cost_gp(2)),
     EquipmentId.BALL_BEARINGS: gear_definition(EquipmentId.BALL_BEARINGS, 2, cost_gp(1)),
     EquipmentId.BASKET: gear_definition(EquipmentId.BASKET, 2, cost_sp(4)),

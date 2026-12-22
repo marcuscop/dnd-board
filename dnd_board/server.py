@@ -347,6 +347,7 @@ def encounter_operations() -> EncounterOperations:
     from dnd_board.application.resource_service import recover_sheet_resources
 
     return EncounterOperations(
+        broadcast_sheets=broadcast_sheet_state,
         save=save_room_to_disk,
         broadcast_room=broadcast_room_state,
         resolve_turn_boundary=lambda room, sheet, event_type: resolve_turn_boundary_event(
@@ -716,6 +717,16 @@ async def roll_sheet_attack(room_id: str, sheet_id: str, playerKey: str, attackI
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/damage")
 async def roll_sheet_damage(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None) -> dict[str, Any]:
     return await create_damage_roll(room_id, sheet_id, playerKey, attackId, weaponOption, turnId)
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/casting/{key}")
+async def cast_table_spell(room_id: str, sheet_id: str, key: str, playerKey: str,
+                           turnId: str | None = None, spellSlotLevel: int | None = None) -> dict[str, Any]:
+    from dnd_board.application.table_spells import cast
+    room, player, caster = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(cast(room, player, caster, key, turnId, spellSlotLevel, action_operations()))
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/mark/{action}")
@@ -1550,7 +1561,7 @@ async def correct_hp(room_id: str, sheet_id: str, playerKey: str, current: int =
         room.hit_points[sheet.tokenId] = current
         # A mark has no condition sources. Stage its removal with the reversible HP edit.
         previous_mark = room.active_concentrations.get(sheet.id)
-        if current == 0 and previous_mark and previous_mark.markedTargetId:
+        if current == 0 and previous_mark and (previous_mark.markedTargetId or previous_mark.ritualActionsLeft):
             room.active_concentrations.pop(sheet.id)
         unlocked = [a for a in room.active_concentrations.values()
                     if current == 0 and a.markedTargetId == sheet.id and not a.canMoveMark]

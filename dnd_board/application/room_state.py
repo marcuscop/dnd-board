@@ -131,6 +131,8 @@ class ActiveConcentration:
     markedTargetId: str | None = None
     markHours: int | None = None
     canMoveMark: bool = False
+    ritualActionsLeft: int | None = None
+    ritualTurn: str | None = None
 
 
 @dataclass

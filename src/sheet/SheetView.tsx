@@ -34,6 +34,7 @@ import { EncounterControls } from "./EncounterControls";
 import { ResolutionPromptPanel } from "./ResolutionPromptPanel";
 import { AwardInspiration, InspirationAwardPanel, InspirationPanel } from "./InspirationPanel";
 import { CircumstanceControl, QueuedRuling } from "./Circumstance";
+import { TableCasting } from "./TableCasting";
 import { MarkControl, type MarkContext } from "./MarkControl";
 import { UnarmedActions } from "./UnarmedActions";
 import { ArmorPreference, SaveChoicePanel, SavePreference } from "./SaveChoicePanel";
@@ -1841,11 +1842,12 @@ function SheetSpellList({
   const [quickened, setQuickened] = useState<string>();
   const [selectedSpellSlots, setSelectedSpellSlots] = useState<Record<string, number>>({});
   const [selectedSpellChoices, setSelectedSpellChoices] = useState<Record<string, number>>({});
-  if (sheet.spells.length === 0 && sheet.spellbook.length === 0) return null;
+  if (!sheet.tableCasts?.length && !sheet.activeConcentration?.ritualActionsLeft && sheet.spells.length === 0 && sheet.spellbook.length === 0) return null;
 
   return (
     <section className="sheet-panel">
       <h2>Spells</h2>
+      <TableCasting key={sheet.id} {...markContext} sheet={sheet} slotUsed={slotCastUsed} quickened={usedQuickened} />
       {sheet.spells.length > 0 && <div className="spell-list">
         {sheet.spells.map((spell) => {
           const resource = spell.resourceId ? sheet.resources.find((candidate) => candidate.resource === spell.resourceId) : undefined;
