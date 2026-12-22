@@ -23,6 +23,7 @@ class ResourceKind(Enum):
 class ResourceId(Enum):
     HEROIC_INSPIRATION = "Heroic Inspiration"
     SPELL_SLOT = "Selected Spell Slot"
+    SORCERY_POINTS = "Sorcery Points"
     HIT_DIE_D6 = "Hit Die d6"
     HIT_DIE_D8 = "Hit Die d8"
     HIT_DIE_D10 = "Hit Die d10"
@@ -242,6 +243,11 @@ def full_recovery(trigger: ResourceRecoveryTrigger) -> ResourceRecovery:
 
 
 RESOURCE_DEFINITIONS: Mapping[ResourceId, ResourceDefinition] = {
+    ResourceId.SORCERY_POINTS: ResourceDefinition(
+        ResourceKey(ResourceId.SORCERY_POINTS, ResourceKind.FEATURE_USE),
+        ResourceId.SORCERY_POINTS.value,
+        (full_recovery(ResourceRecoveryTrigger.LONG_REST),),
+    ),
     ResourceId.MAGIC_INITIATE_FREE_CAST: ResourceDefinition(
         ResourceKey(ResourceId.MAGIC_INITIATE_FREE_CAST, ResourceKind.FEATURE_USE),
         ResourceId.MAGIC_INITIATE_FREE_CAST.value,

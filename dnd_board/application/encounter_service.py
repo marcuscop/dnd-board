@@ -104,6 +104,8 @@ def encounter_to_dict(encounter: EncounterState | None) -> dict[str, Any] | None
                     }
                     for action in participant.activeActions
                 ],
+                "castLevelledSpell": participant.levelledCastTurn == encounter.turnId,
+                "usedQuickenedSpell": participant.quickenedTurn == encounter.turnId,
                 "interactionUsages": [
                     {
                         "resource": enum_key(usage.resource),

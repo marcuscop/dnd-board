@@ -147,6 +147,8 @@ class EncounterParticipantState:
     allowances: tuple[ActionAllowance, ...] = ()
     activeActions: tuple[ActiveActionActivation, ...] = ()
     interactionUsages: tuple[InteractionUsage, ...] = ()
+    levelledCastTurn: str | None = None
+    quickenedTurn: str | None = None
 
 
 @dataclass(frozen=True)
@@ -267,7 +269,10 @@ def authorize_activation(
         ),
         None,
     )
-    if resource_id == ResourceId.ACTION and active_action is not None:
+    if active_action is not None and (
+        resource_id == ResourceId.ACTION
+        or (resource_id == ResourceId.BONUS_ACTION and active_action.key.kind == ActivationKind.SPELL)
+    ):
         return ActivationAuthorization(
             True,
             activeAction=active_action,
@@ -350,7 +355,11 @@ def spend_activation(
                 for entry in participant.resources
             ),
         )
-    if authorization.resource == ResourceId.ACTION and activation_instances > 1:
+    if activation_instances > 1 and (
+        authorization.resource == ResourceId.ACTION
+        or (authorization.resource == ResourceId.BONUS_ACTION and activation_key is not None
+            and activation_key.kind == ActivationKind.SPELL)
+    ):
         if activation_key is None:
             raise ValueError("Multipart actions require an activation key")
         updated = replace(
@@ -589,6 +598,28 @@ def participant_state_with_capacities(
         for resource in participant.resources
     )
     return replace(participant, resources=resources)
+
+
+def spell_timing_blocker(encounter: EncounterState | None, actor: str, level: int, quickened: bool) -> str | None:
+    if encounter is None:
+        return None
+    state = participant_state(encounter, actor)
+    if quickened and state.levelledCastTurn == encounter.turnId:
+        return "You already cast a level 1+ spell this turn"
+    if level > 0 and state.quickenedTurn == encounter.turnId:
+        return "Quickened Spell prevents another level 1+ spell this turn"
+    return None
+
+
+def record_spell_cast(encounter: EncounterState | None, actor: str, level: int, quickened: bool) -> EncounterState | None:
+    if encounter is None or (level == 0 and not quickened):
+        return encounter
+    state = participant_state(encounter, actor)
+    return replace_participant_state(encounter, replace(
+        state,
+        levelledCastTurn=encounter.turnId if level > 0 else state.levelledCastTurn,
+        quickenedTurn=encounter.turnId if quickened else state.quickenedTurn,
+    ))
 
 
 def interaction_usage_allowed(

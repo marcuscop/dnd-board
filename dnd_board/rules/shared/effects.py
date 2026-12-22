@@ -1509,6 +1509,7 @@ class FeatureMechanics:
     hitDieActions: list[HitDieAction] = field(default_factory=list)
     optionalTurnStartInspiration: bool = False
     preserveSlotOnMatchingDie: DiceType | None = None
+    quickeningCost: ResourceCost | None = None
     weaponAndUnarmedCriticalMinimum: int | None = None
     activationLimit: ActivationLimit | None = None
     actionCategory: ActionCategory = ActionCategory.FEATURE

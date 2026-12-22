@@ -1381,6 +1381,7 @@ function FullSheet({
           {deathSaveDue ? "Death save due · Roll in Saving Throws before advancing the turn" : encounter.currentParticipantId === sheet.id
             ? `Current turn · Action ${actionBudget?.current ?? 0}/${actionBudget?.maximum ?? 0} · Bonus Action ${bonusActionBudget?.current ?? 0}/${bonusActionBudget?.maximum ?? 0} · Reaction ${reactionBudget?.current ?? 0}/${reactionBudget?.maximum ?? 0}`
             : `Waiting for ${currentParticipantName ?? "current participant"} · Reactions ${reactionBudget?.current ?? 0}/${reactionBudget?.maximum ?? 0}`}
+          {encounterParticipant?.usedQuickenedSpell && <span> · Quickened Spell used. Only cantrips for the rest of this turn.</span>}
           {slotCastUsed && <span> · Spell slot used this turn</span>}
           {encounterParticipant?.allowances.map(grant => {
             const source = sheet.resources.find(resource => resource.resource === grant.sourceResource);
@@ -1640,6 +1641,9 @@ function FullSheet({
 
       <SheetSpellList
         slotCastUsed={!!slotCastUsed}
+        usedQuickened={!!encounterParticipant?.usedQuickenedSpell}
+        canQuicken={!encounter || (encounter.currentParticipantId === sheet.id && !encounterParticipant?.castLevelledSpell
+          && (bonusActionBudget?.current ?? 0) > 0)}
         canRoll={canRoll}
         pendingRolls={pendingRolls}
         resolvedRolls={resolvedRolls}
@@ -1792,6 +1796,8 @@ function FullSheet({
 function SheetSpellList({
   canRoll,
   slotCastUsed,
+  usedQuickened,
+  canQuicken,
   onDragRollEnd,
   onDragRollStart,
   onRollSpellAttack,
@@ -1808,6 +1814,8 @@ function SheetSpellList({
 }: {
   canRoll: boolean;
   slotCastUsed: boolean;
+  usedQuickened: boolean;
+  canQuicken: boolean;
   onDragRollEnd: () => void;
   onDragRollStart: (rollId: string, preserveRoll: boolean) => void;
   onRollSpellAttack: (sheet: CharacterSheet, spellId: string, spellSlotLevel?: number) => void;
@@ -1822,6 +1830,7 @@ function SheetSpellList({
   rollDraggable: boolean;
   sheet: CharacterSheet;
 }) {
+  const [quickened, setQuickened] = useState<string>();
   const [selectedSpellSlots, setSelectedSpellSlots] = useState<Record<string, number>>({});
   const [selectedSpellChoices, setSelectedSpellChoices] = useState<Record<string, number>>({});
   if (sheet.spells.length === 0 && sheet.spellbook.length === 0) return null;
@@ -1845,7 +1854,15 @@ function SheetSpellList({
           const selectedCastOption = spell.controls.castOptions.find((option) => option.slotLevel === selectedSlotLevel);
           const actions = selectedCastOption?.actions ?? spell.controls.actions;
           const paysSlot = spell.controls.requiresSpellSlot || (freeCast && selectedSlotLevel !== undefined);
-          const spellCanRoll = canRoll && !(slotCastUsed && paysSlot)
+          const option = spell.quickened;
+          const canSelect = !!option && canQuicken && !paidParts.length
+            && sheet.resources.some(r => r.resource === option.resource && r.currentUses >= option.amount);
+          const selected = canSelect && quickened === option?.key;
+          const castKey = () => {
+            setQuickened(undefined);
+            return selected && option ? option.key : spell.castKey;
+          };
+          const spellCanRoll = canRoll && !(slotCastUsed && paysSlot) && !(usedQuickened && spell.level > 0)
             && (!spell.controls.requiresSpellSlot || selectedSlotLevel !== undefined)
             && (freeCast
               ? selectedSlotLevel !== undefined || (resource?.currentUses ?? 0) > 0
@@ -1882,6 +1899,13 @@ function SheetSpellList({
                 <div className="inline-roll-area">
                   {actions.length > 0 && (
                     <div className="roll-action-buttons">
+                      {option && !paidParts.length && (
+                        <label>
+                          <input type="checkbox" checked={selected} disabled={!canSelect || !spellCanRoll}
+                            onChange={event => setQuickened(event.target.checked ? option.key : undefined)} />
+                          Quickened Spell · Bonus Action · {option.amount} Sorcery Points
+                        </label>
+                      )}
                       {slotLevels.length > 0 && (
                         <select
                           disabled={!canRoll || paidParts.length > 0}
@@ -1916,31 +1940,31 @@ function SheetSpellList({
                               </select>
                             )}
                             {action.kind === "attack" && (
-                              <button disabled={!spellCanRoll} onClick={() => onRollSpellAttack(sheet, spell.castKey, selectedSlotLevel)}>{action.label}</button>
+                              <button disabled={!spellCanRoll} onClick={() => onRollSpellAttack(sheet, castKey(), selectedSlotLevel)}>{action.label}</button>
                             )}
                             {action.kind === "damage" && Array.from({ length: action.instanceCount }, (_value, instanceIndex) => (
                               <button
                                 disabled={paid ? !canRoll || !paid.remaining.includes(instanceIndex) : !spellCanRoll}
                                 key={instanceIndex}
-                                onClick={() => onRollSpellDamage(sheet, spell.castKey, effectIndex, selectedSlotLevel, action.instanceCount > 1 ? instanceIndex : undefined, choiceIndex)}
+                                onClick={() => onRollSpellDamage(sheet, castKey(), effectIndex, selectedSlotLevel, action.instanceCount > 1 ? instanceIndex : undefined, choiceIndex)}
                               >
                                 {action.label}{action.instanceCount > 1 ? ` ${instanceIndex + 1}` : ""}
                               </button>
                             ))}
                             {action.kind === "healing" && (
-                              <button disabled={!spellCanRoll} onClick={() => onRollSpellHealing(sheet, spell.castKey, effectIndex, selectedSlotLevel)}>{action.label}</button>
+                              <button disabled={!spellCanRoll} onClick={() => onRollSpellHealing(sheet, castKey(), effectIndex, selectedSlotLevel)}>{action.label}</button>
                             )}
                             {action.kind === "temporaryHitPoints" && (
-                              <button disabled={!spellCanRoll} onClick={() => onRollSpellTemporaryHitPoints(sheet, spell.castKey, effectIndex, selectedSlotLevel)}>{action.label}</button>
+                              <button disabled={!spellCanRoll} onClick={() => onRollSpellTemporaryHitPoints(sheet, castKey(), effectIndex, selectedSlotLevel)}>{action.label}</button>
                             )}
                             {action.kind === "effect" && (
-                              <button disabled={!spellCanRoll} onClick={() => onRollSpellEffect(sheet, spell.castKey, effectIndex, selectedSlotLevel, choiceIndex)}>{action.label}</button>
+                              <button disabled={!spellCanRoll} onClick={() => onRollSpellEffect(sheet, castKey(), effectIndex, selectedSlotLevel, choiceIndex)}>{action.label}</button>
                             )}
                             {action.kind === "boundWeaponAttack" && action.attackId && (
-                              <button disabled={!spellCanRoll} onClick={() => onRollBoundWeaponSpell(sheet, spell.castKey, effectIndex, action.attackId!, choiceIndex)}>{action.label}</button>
+                              <button disabled={!spellCanRoll} onClick={() => onRollBoundWeaponSpell(sheet, castKey(), effectIndex, action.attackId!, choiceIndex)}>{action.label}</button>
                             )}
                             {action.kind === "boundWeaponEffect" && action.attackId && (
-                              <button disabled={!spellCanRoll} onClick={() => onRollSpellEffect(sheet, spell.castKey, effectIndex, selectedSlotLevel, choiceIndex, action.attackId!)}>{action.label}</button>
+                              <button disabled={!spellCanRoll} onClick={() => onRollSpellEffect(sheet, castKey(), effectIndex, selectedSlotLevel, choiceIndex, action.attackId!)}>{action.label}</button>
                             )}
                           </span>
                         );

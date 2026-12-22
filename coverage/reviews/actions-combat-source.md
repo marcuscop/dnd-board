@@ -325,3 +325,18 @@ The old grant asked the DM to restore an expended slot, which still used the tur
 Independent reviewer recall_review identified legacy grants with an empty mechanics object. Projection now recognizes that exact catalog snapshot as well as the absent mechanics variant, leaving DM edits intact. The reviewer generated an old grant from the previous commit, verified the d4 benefit, reran the focused and revised legacy tests, and accepted ordinary direct slots, paid Counterspell and legacy projection. Special casting paths remain open.
 
 Full CI caught a missed prerequisite path for characters with an explicit Spellcasting grant. The corrected check recognizes the feature ID or exact name and ignores incidental description text. Reviewer recall_review reran the prerequisite and Spell Recall tests and accepted the correction.
+
+## Quickened Spell · quick_source · 2026-12-21
+
+Independent inventory before implementation, [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf), printed pages.
+
+- Spend 2 Sorcery Points at casting to change one Action spell into a Bonus Action. Cantrips and other classes' spells qualify. Check turn and action availability (10, 66–67).
+- A prior level 1+ cast blocks Quickening even a cantrip. Quickening any spell blocks subsequent level 1+ spells that turn, including free spells and Reactions. Ordinary cantrips remain available. Track actual casts independently from slot expenditure, by actor and turn (67, 104–105).
+- Counterspell stops the effect and spares the slot. The activation and points stay spent. Treat the interrupted spell as cast for the turn limits, a timing interpretation (120).
+- Review combinations separately. Normally one option, with Empowered and Seeking exceptions, active Innate Sorcery at 7, and a free option at 20. Converting points and slots is separate. Ready counts at casting, requires an Action spell (66–67, 187).
+
+### Standard two-point option · 2026-12-21
+
+The original slot limit could not distinguish a free spell from no cast. Decision 018 adds separate per-turn tracking for level 1+ casts and Quickening, including interrupted casts. The sheet exposes a per-cast choice for selected characters, and the server checks eligibility, timing and both payments. See tests/test_quickened_spell.py and tests/e2e/quickened-spell.spec.ts.
+
+Independent reviewer quick_review reproduced an invalid same-chain Counterspell offer outside initiative. The exchange now excludes the Quickening caster even when the table tracks separate turns. The reviewer also flagged a rest test attempting to rest before ending combat. After both corrections and the additional direct Reaction and Spell Recall checks, the reviewer reran all 14 focused cases and accepted the standard two-point option. Full Sorcerer progression, alternate recoveries, combinations, special free uses and Ready remain open.

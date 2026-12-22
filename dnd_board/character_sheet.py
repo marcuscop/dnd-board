@@ -1150,6 +1150,10 @@ CLASS_HIT_DICE: dict[ClassType, int] = {
 }
 
 
+class MetamagicOption(Enum):
+    QUICKENED_SPELL = "Quickened Spell"
+
+
 class ClassOptionKind(Enum):
     MANEUVER = "maneuver"
     ARCANE_SHOT = "arcaneShot"
@@ -1474,6 +1478,7 @@ class SpellEntry:
     status: SpellStatus = field(default_factory=SpellStatus)
     mechanics: FeatureMechanics | None = None
     resourceCosts: tuple[ResourceCost, ...] | None = None
+    quickeningCost: ResourceCost | None = None
 
     @api_field
     def castingTimeLabel(self) -> str:
@@ -1534,6 +1539,7 @@ class PartyMemberSheet:
     background: str | None = None
     alignment: str | None = None
     classes: list[CharacterClassLevel] | None = None
+    metamagic: list[MetamagicOption] | None = None
     armorClass: int | None = None
     speed: int | None = None
     proficiencyBonus: int | None = None
@@ -1967,13 +1973,20 @@ def build_character_sheet(
     # A background free cast supplements class resources. Preserve full authored resource lists.
     if all(allows_slot_instead(resource.resource) for resource in configured_resources):
         configured_resources = [*configured_resources, *default_resources(classes, ability_scores, configured_feats, proficiency_bonus)]
+    from dnd_board.rules.metamagic import metamagic_grants, sorcerer_slots
+
+    magic_features, magic_resources = metamagic_grants(classes, sheet_config.metamagic if sheet_config else None)
+    if magic_features and not any(r.spellSlotLevel for r in configured_resources):
+        magic_resources.extend(sorcerer_slots(classes))
+    existing = {r.resource for r in configured_resources}
+    configured_resources = [*configured_resources, *(r for r in magic_resources if r.resource not in existing)]
     resources = apply_resource_overrides(
         with_heroic_inspiration_resource(with_hit_die_resources(configured_resources, classes), kind),
         resource_overrides,
     )
     subclass_abilities = default_subclass_abilities(classes)
     abilities = [*resource_roll_abilities(resources), *subclass_abilities]
-    features = default_features(classes)
+    features = [*default_features(classes), *magic_features]
     feat_eligibility_sheet = SimpleNamespace(
         savingThrowProficiencies=save_proficiencies,
         race=sheet_config.race if sheet_config and sheet_config.race else "",
@@ -4626,6 +4639,7 @@ def typed_json_registry() -> dict[str, type[Any]]:
             FighterSubclassRollActionType,
             CharacterClassLevel,
             ClassOptionKind,
+            MetamagicOption,
             ClassOptionSelection,
             ClassType,
             CurrencyUnit,

@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
+from dnd_board.rules.metamagic import QUICKENED_KEY_PREFIX, quickening_cost
 from dnd_board.character_sheet import (
     CharacterSheet,
     DamageType,
@@ -128,6 +129,9 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
         {
             **serialized,
             "castKey": spell_cast_key(sheet, spell),
+            **({"quickened": {"key": QUICKENED_KEY_PREFIX + spell_cast_key(sheet, spell),
+                              "resource": enum_key(cost.resource), "amount": cost.amount}}
+               if (cost := quickening_cost(sheet, spell)) else {}),
             "controls": serialize_dataclass(spell_control_projection(sheet, spell)),
         }
         for spell, serialized in zip(sheet.spells, projected["spells"])

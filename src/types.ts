@@ -141,6 +141,8 @@ export type EncounterState = {
       category: "attack" | "magic" | "feature" | "item" | "other";
       remainingParts: number;
     }[];
+    castLevelledSpell?: boolean;
+    usedQuickenedSpell?: boolean;
     interactionUsages: {
       resource: ResourceId;
       scope: "onceOnOwnTurn" | "onceOnAnyTurn" | "oncePerRound" | "untilNextTurn";
@@ -436,6 +438,7 @@ export type ResourceKind = "spellSlot" | "hitDie" | "featureUse" | "itemCharge" 
 export type ResourceId =
   | "heroicInspiration"
   | "spellSlot"
+  | "sorceryPoints"
   | "hitDieD6"
   | "hitDieD8"
   | "hitDieD10"
@@ -888,6 +891,7 @@ export type CharacterSheet = {
   spells: {
     id: string;
     castKey: string;
+    quickened?: { key: string; resource: ResourceId; amount: number };
     name: string;
     nameLabel: string;
     source: string;

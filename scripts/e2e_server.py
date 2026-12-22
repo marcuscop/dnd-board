@@ -57,6 +57,10 @@ def seed_multiclass_party(work: Path, campaign: str, *, repeated: bool = False) 
             resources=background_spell_resources(BackgroundType.SAGE, ids),
         ),
     )])
+    if campaign == "quicken":
+        from dnd_board.character_sheet import MetamagicOption
+
+        party.members[0].sheet.metamagic = [MetamagicOption.QUICKENED_SPELL]
     if campaign == "recall":
         from dnd_board.rules.feats import general_feat_feature
 
@@ -92,6 +96,7 @@ def main() -> None:
         seed_training_party(work, "reaction-cost")
         seed_training_party(work, "close-hit")
         seed_training_party(work, "armor-choice", mage_armor=True)
+        seed_multiclass_party(work, "quicken")
         seed_multiclass_party(work, "recall")
         seed_multiclass_party(work, "interrupt")
         seed_multiclass_party(work, "defend")

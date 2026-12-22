@@ -134,6 +134,7 @@ from dnd_board.rules.shared.effects import (
 )
 from dnd_board.rules.shared.resources import InsufficientResourceError, ResourceCost, ResourceUpdate, spell_slot_resource_id
 from dnd_board.rules.encounter import (
+    record_spell_cast,
     interaction_usage_allowed,
     record_interaction_usage,
 )
@@ -299,6 +300,7 @@ async def _respond_to_interrupt(
     cast.unavailable.add(prompt.ownerSheetId)
     responder = next(s for s in operations.all_sheets(room) if s.id == prompt.ownerSheetId)
     spell = cast.response_spell
+    room.encounter = record_spell_cast(room.encounter, responder.id, spell.level, False)
     now = time_ns()
     declaration = RollPayload(
         id=f"reaction-{now}", sheetId=responder.id, tokenId=responder.tokenId, roller=responder.owner,

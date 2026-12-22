@@ -100,7 +100,9 @@ from dnd_board.rules.shared.resources import (
     ResourceId,
     ResourceUpdate,
 )
+from dnd_board.rules.metamagic import QUICKENED_KEY_PREFIX, quickened_variant
 from dnd_board.rules.encounter import (
+    record_spell_cast, spell_timing_blocker,
     ActionCategory, ActivationKey, ActivationKind, interaction_usage_allowed, record_interaction_usage,
 )
 
@@ -1384,6 +1386,9 @@ async def assert_spell_cast_allowed(
     operations: ActionOperations,
     slot_level: int | None,
 ) -> None:
+    blocker = spell_timing_blocker(room.encounter, sheet.id, spell.level, spell.quickeningCost is not None)
+    if blocker:
+        raise ActionServiceError(409, blocker)
     try:
         check_cast_payment(room.encounter, sheet.id, spell_payment(spell, slot_level))
     except SpellSlotLimitError as error:
@@ -1614,9 +1619,15 @@ def find_attack(sheet: CharacterSheet, attack_id: str):
 
 
 def find_spell(sheet: CharacterSheet, spell_id: str) -> SpellEntry:
-    key = spell_id.strip().lower()
+    requested = spell_id.strip().lower()
+    key = requested.removeprefix(QUICKENED_KEY_PREFIX)
     candidates = [entry for entry in sheet.spells if spell_cast_key(sheet, entry).lower() == key]
     if len(candidates) == 1:
+        if requested != key:
+            try:
+                return quickened_variant(sheet, candidates[0])
+            except ValueError as error:
+                raise ActionServiceError(409, str(error)) from error
         return candidates[0]
     if candidates or any(enum_key(entry.id).lower() == key for entry in sheet.spells):
         raise ActionServiceError(409, "Choose a specific spell source")
@@ -1763,6 +1774,9 @@ async def _declare_spell(
     ignored: set[str] = set()
     unavailable: set[str] = set()
     if not continuation:
+        if spell.quickeningCost is not None:
+            costs = (*costs, spell.quickeningCost)
+            payload.label = f"Quickened Spell · {payload.label}"
         costs = resolved_resource_costs(costs, level)
         try:
             validate_resource_payment(sheet, costs)
@@ -1795,8 +1809,10 @@ async def _declare_spell(
     async def declare(payment: tuple[ResourceCost, ...]) -> dict[str, Any]:
         nonlocal costs
         costs = payment
-        if spell.castingTime == TimeEconomy.REACTION or check_cast_payment(room.encounter, sheet.id, costs):
+        if (spell.castingTime == TimeEconomy.REACTION or spell.quickeningCost is not None
+                or check_cast_payment(room.encounter, sheet.id, costs)):
             unavailable.add(sheet.id)
+        room.encounter = record_spell_cast(room.encounter, sheet.id, spell.level, spell.quickeningCost is not None)
         return await resume(False)
 
     if continuation:

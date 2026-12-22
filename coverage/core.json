@@ -967,10 +967,76 @@
           "notes": "SRD pp. 26, 67, 88, 105, 175, 187. Pact Magic, effective-level changes, Ready, longer casts and Wish remain open."
         },
         {
-          "rule": "Enforce Quickened Spell limits even on free level 1+ casts",
+          "rule": "Enforce Quickened Spell limits even on free level 1+ casts in both orders across reload and turn changes",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_quickened_spell.py::test_free_levelled_cast_and_quickened_cantrip_conflict_both_orders"
+        },
+        {
+          "rule": "Quicken a different class’s spell and permit ordinary cantrips before or after it",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_quickened_spell.py::test_other_source_and_ordinary_cantrip_in_either_order"
+        },
+        {
+          "rule": "Require the selected option and at least two Sorcerer levels for the class grant",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_quickened_spell.py::test_unavailable_option_cannot_be_forged"
+        },
+        {
+          "rule": "Spend a Bonus Action, slot and two points once across Magic Missile darts and reload",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_quickened_spell.py::test_quickened_darts_cost_once_and_resume_after_reload"
+        },
+        {
+          "rule": "Deny wrong timing and insufficient points, preserve unpaid costs and recover points on a Long Rest",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_quickened_spell.py::test_points_and_wrong_timing_denials_are_atomic_and_long_rest_recovers"
+        },
+        {
+          "rule": "Leave points, activation and turn history intact when the slot is unavailable",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_quickened_spell.py::test_insufficient_slot_never_charges_points_or_marks_turn"
+        },
+        {
+          "rule": "Spend points when interrupted and block defending a Quickened cantrip with Counterspell",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_quickened_spell.py::test_countered_quickening_spends_points_and_blocks_self_defense"
+        },
+        {
+          "rule": "Bar the same nested Reaction during a Quickened cast outside initiative",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_quickened_spell.py::test_quickened_cantrip_blocks_same_chain_defense_outside_initiative"
+        },
+        {
+          "rule": "Count an interrupted level 1+ cast against Quickening while preserving the slot",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_quickened_spell.py::test_interrupted_levelled_cast_keeps_slot_and_blocks_quickening"
+        },
+        {
+          "rule": "Apply the Quickened restriction to direct Reaction spells until the next turn",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_quickened_spell.py::test_quickening_blocks_direct_reaction_only_until_turn_changes"
+        },
+        {
+          "rule": "Count a level 1+ cast preserved by Spell Recall against Quickening",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_quickened_spell.py::test_recall_match_preserves_slot_but_cannot_erase_levelled_cast"
+        },
+        {
+          "rule": "Review Quickened Spell with additional Metamagic, Ready and Sorcerer exceptions",
           "mode": "assisted",
           "status": "Unverified",
-          "notes": "Spell slot exceptions · p. 67"
+          "notes": "SRD pp. 66–67, 187. Check Empowered and Seeking combinations, Innate Sorcery, level 20 free use and Ready. See decision 018."
         },
         {
           "rule": "Check slotless rituals, magic items and free Divine Smite and Hunter’s Mark against the turn allowance",

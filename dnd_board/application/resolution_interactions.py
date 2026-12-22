@@ -58,7 +58,7 @@ from dnd_board.rules.shared.effects import (
 )
 from dnd_board.rules.shared.resources import ResourceId
 from dnd_board.rules.shared.weapon_effects import light_weapon_property_mechanics
-from dnd_board.rules.encounter import EncounterState, UsageScope, action_resource, authorize_activation, interaction_usage_allowed
+from dnd_board.rules.encounter import spell_timing_blocker, EncounterState, UsageScope, action_resource, authorize_activation, interaction_usage_allowed
 
 
 @dataclass(frozen=True)
@@ -245,6 +245,8 @@ def spell_interrupt_prompt(
             if spell not in sheet.spells or not interaction_usage_allowed(
                 encounter, sheet.id, ResourceId.SPELL_SLOT, UsageScope.ONCE_ON_ANY_TURN,
             ):
+                continue
+            if spell_timing_blocker(encounter, sheet.id, spell.level, False):
                 continue
             slots = sorted({r.spellSlotLevel for r in sheet.resources
                             if r.spellSlotLevel and r.spellSlotLevel >= spell.level and r.currentUses > 0})
