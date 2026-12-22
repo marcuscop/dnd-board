@@ -47,3 +47,4 @@ UIStringFormatter.clean_name(AbilityType.STRENGTH.name)
 - Separate the source of a spell from how it is paid for. A slotless declaration can count as a levelled cast. Maintaining a longer casting consumes Magic actions without redeclaring the spell. See decisions 009, 018 and 021.
 - Preserve the identity of the slot pool through payment, recovery and interruption. A noncasting expenditure on a hit adds its effects to the original attack. See decision 023.
 - A weapon bond follows one item instance across changes of grip. Touch leaves possession and attunement unchanged. Ending a bond removes only a weapon created by that bond. See decision 024.
+- Remaining parts of a spell inherit the original preparation and payment pool, including when two pools have slots of the same level. See decisions 009 and 025.

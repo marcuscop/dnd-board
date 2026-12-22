@@ -306,7 +306,12 @@ def gameplay_checkpoint(endpoint):
         prompt = room.pending_resolution_prompts.get(sanitize_identifier(kwargs.get("prompt_id") or ""))
         starts_hit = (execute is respond_to_resolution_prompt and prompt and
                       (prompt.interceptorType == ResolutionInterceptorType.HIT_SPELL or room.pending_cast))
-        starts_action = execute in (cast_table_spell, change_weapon_bond)
+        casting = execute in (
+            cast_table_spell, update_mark, roll_sheet_spell_attack, roll_sheet_spell_damage,
+            roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
+            roll_sheet_bound_weapon_attack,
+        )
+        starts_action = casting or execute is change_weapon_bond
         if execute in (roll_sheet_death_saving_throw, update_sheet_condition, update_sheet_exhaustion,
                        resolve_roll, roll_sheet_attack, roll_sheet_damage):
             affected = {sanitize_identifier(kwargs.get("targetSheetId") or ""), sanitize_identifier(kwargs.get("sheet_id") or "")}
@@ -333,7 +338,7 @@ def gameplay_checkpoint(endpoint):
             except HTTPException as error:
                 from dnd_board.character_sheet import RollLogEntryType
                 # Pre-declaration denials produce a blocked roll, which belongs in history.
-                blocked = (execute in (cast_table_spell, roll_sheet_attack, roll_sheet_damage, change_weapon_bond)
+                blocked = ((casting or execute in (roll_sheet_attack, roll_sheet_damage, change_weapon_bond))
                            and room.roll_history
                            and room.roll_history[-1].entryType == RollLogEntryType.ROLL_BLOCKED
                            and room.roll_history[-1] not in before["roll_history"])
@@ -870,6 +875,7 @@ async def cast_table_spell(room_id: str, sheet_id: str, key: str, playerKey: str
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/mark/{action}")
+@gameplay_checkpoint
 async def update_mark(
     room_id: str, sheet_id: str, action: MarkAction, playerKey: str,
     targetSheetId: str | None = None, castKey: str | None = None,
@@ -883,31 +889,37 @@ async def update_mark(
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/attack")
+@gameplay_checkpoint
 async def roll_sheet_spell_attack(room_id: str, sheet_id: str, spell_id: str, playerKey: str, spellSlotLevel: int | None = None, turnId: str | None = None) -> dict[str, Any]:
     return await create_spell_attack_roll(room_id, sheet_id, playerKey, spell_id, spellSlotLevel, turnId)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/weapon-attack")
+@gameplay_checkpoint
 async def roll_sheet_bound_weapon_attack(room_id: str, sheet_id: str, spell_id: str, playerKey: str, equipmentInstanceId: str, effectIndex: int = 0, choiceIndex: int | None = None, turnId: str | None = None) -> dict[str, Any]:
     return await create_bound_weapon_spell_roll(room_id, sheet_id, playerKey, spell_id, effectIndex, equipmentInstanceId, choiceIndex, turnId)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/damage")
+@gameplay_checkpoint
 async def roll_sheet_spell_damage(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, instanceIndex: int | None = None, damageSaveSucceeded: bool | None = None, choiceIndex: int | None = None, turnId: str | None = None) -> dict[str, Any]:
     return await create_spell_damage_roll(room_id, sheet_id, playerKey, spell_id, effectIndex, spellSlotLevel, instanceIndex, damageSaveSucceeded, choiceIndex, turnId)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/healing")
+@gameplay_checkpoint
 async def roll_sheet_spell_healing(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, turnId: str | None = None) -> dict[str, Any]:
     return await create_spell_healing_roll(room_id, sheet_id, playerKey, spell_id, effectIndex, spellSlotLevel, turnId)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/temporary-hit-points")
+@gameplay_checkpoint
 async def roll_sheet_spell_temporary_hit_points(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, turnId: str | None = None) -> dict[str, Any]:
     return await create_spell_temporary_hit_points_roll(room_id, sheet_id, playerKey, spell_id, effectIndex, spellSlotLevel, turnId)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/effect")
+@gameplay_checkpoint
 async def roll_sheet_spell_effect(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, choiceIndex: int | None = None, equipmentInstanceId: str | None = None, turnId: str | None = None) -> dict[str, Any]:
     return await create_spell_condition_roll(room_id, sheet_id, playerKey, spell_id, effectIndex, spellSlotLevel, choiceIndex, equipmentInstanceId, turnId)
 
@@ -2528,7 +2540,7 @@ def token_to_sheet(
             casts = room.active_casts.get(sheet.id, [])
         for cast in casts:
             effect, slot, choice = map(int, cast.key.optionId.split(":"))
-            sheet.spellParts.append(SpellParts(cast.key.sourceId, effect, slot, choice, cast.remainingPartIds))
+            sheet.spellParts.append(SpellParts(cast.key.sourceId, effect, slot, choice, cast.remainingPartIds, cast.key.pactSlot))
     sheet.circumstance = room.circumstances.get(sheet.id) if room else None
     sheet.attacks = [projected_weapon_attack(sheet, attack) for attack in sheet.attacks]
     return sheet

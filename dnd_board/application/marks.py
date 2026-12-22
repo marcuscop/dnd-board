@@ -3,7 +3,7 @@ from dataclasses import replace
 from enum import StrEnum
 
 from dnd_board.application.action_service import (
-    ActionOperations, ActionServiceError, _declare_spell, assert_activation_allowed,
+    ActionOperations, ActionServiceError, _declare_spell, assert_activation_allowed, PACT_PREFIX, pact_variant,
     assert_spell_cast_allowed, consume_action_resources, validate_spell_slot_level,
 )
 from dnd_board.application.character_state_service import clear_active_concentration
@@ -72,15 +72,23 @@ async def change_mark(
         active.canMoveMark = False
         return await publish(f"Moved to {target.name}")
 
-    spell = next((s for s in caster.spells if s.id == SpellId.HUNTER_S_MARK and spell_cast_key(caster, s) == key), None)
-    if spell is None:
+    pact = bool(key and key.startswith(PACT_PREFIX))
+    if pact:
+        key = key.removeprefix(PACT_PREFIX)
+    candidates = [s for s in caster.spells if s.id == SpellId.HUNTER_S_MARK and spell_cast_key(caster, s) == key]
+    if len(candidates) > 1:
+        raise ActionServiceError(409, "Choose a unique preparation of Hunter’s Mark")
+    if not candidates:
         raise ActionServiceError(404, "Choose a prepared source of Hunter’s Mark")
+    spell, = candidates
     if slot is None and not spell.resourceId:
         raise ActionServiceError(409, "Choose a spell slot")
     if slot is not None and spell.resourceId and not allows_slot_instead(spell.resourceId):
         raise ActionServiceError(409, "This source cannot use a spell slot")
-    validate_spell_slot_level(caster, spell, slot)
     spell = replace(spell, resourceCosts=(ResourceCost(spell.resourceId or ResourceId.SPELL_SLOT),))
+    if pact:
+        spell = pact_variant(spell)
+    validate_spell_slot_level(caster, spell, slot)
     await assert_activation_allowed(room, caster, player, spell.castingTime, label, "Cast",
                                     operations, ActionCategory.MAGIC, turn)
     await assert_spell_cast_allowed(room, caster, player, spell, operations, slot)
@@ -95,6 +103,8 @@ async def change_mark(
             caster.id, spell.id, label, [], target.id, hours,
         )
         cost = f"Level {slot} slot" if slot else "Free cast"
+        if pact:
+            cost = f"Pact Magic · {cost}"
         return await publish(f"{cost} on {target.name}")
 
     return await _declare_spell(room, caster, player, spell, payload, slot, operations, turn, after_cast=finish)

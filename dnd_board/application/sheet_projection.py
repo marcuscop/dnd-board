@@ -80,6 +80,7 @@ class EffectActionControl:
 class SpellCastOption:
     slotLevel: int
     actions: tuple[EffectActionControl, ...]
+    pactSlot: bool = False
 
 
 @dataclass(frozen=True)
@@ -176,13 +177,13 @@ def spell_control_projection(sheet: CharacterSheet, spell: SpellEntry) -> SpellC
         allowsFreeCast=allows_slot_instead(spell.resourceId),
         actions=spell_action_controls(sheet, spell, None),
         castOptions=tuple(
-            SpellCastOption(slot_level, spell_action_controls(sheet, spell, slot_level))
-            for slot_level in spell_slot_levels_for_cast(sheet, spell)
+            SpellCastOption(level, spell_action_controls(sheet, spell, level), pact)
+            for level, pact in spell_slot_options(sheet, spell)
         ),
     )
 
 
-def spell_slot_levels_for_cast(sheet: CharacterSheet, spell: SpellEntry) -> tuple[int, ...]:
+def spell_slot_options(sheet: CharacterSheet, spell: SpellEntry) -> tuple[tuple[int, bool], ...]:
     requires_spell_slot = any(cost.resource == ResourceId.SPELL_SLOT for cost in (spell.resourceCosts or ()))
     scales_by_spell_slot = any(
         effect_scales_by_spell_slot(effect)
@@ -190,15 +191,19 @@ def spell_slot_levels_for_cast(sheet: CharacterSheet, spell: SpellEntry) -> tupl
     )
     if not requires_spell_slot and not scales_by_spell_slot and not allows_slot_instead(spell.resourceId):
         return ()
-    paid = {part.slotLevel for part in sheet.spellParts if part.castKey == spell_cast_key(sheet, spell) and part.slotLevel}
-    return tuple(sorted(paid | {
-        resource.spellSlotLevel
-        for resource in sheet.resources
-        if resource.currentUses > 0
-        and resource.resource != ResourceId.PACT_MAGIC_SLOTS
-        and resource.spellSlotLevel is not None
-        and resource.spellSlotLevel >= spell.level
-    }))
+    paid = {(part.slotLevel, part.pactSlot) for part in sheet.spellParts
+            if part.castKey == spell_cast_key(sheet, spell) and part.slotLevel}
+    slots = set(paid)
+    for pool in sheet.resources:
+        level = pool.spellSlotLevel
+        if not level or level < spell.level or not pool.currentUses:
+            continue
+        pact = pool.resource == ResourceId.PACT_MAGIC_SLOTS
+        if pact and not (spell.level and (requires_spell_slot or allows_slot_instead(spell.resourceId))):
+            continue
+        slots.add((level, pact))
+    # Preserve the legacy default when both pools are available.
+    return tuple(sorted(slots, key=lambda pair: (pair[1], pair[0])))
 
 
 def spell_action_controls(

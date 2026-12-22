@@ -1657,6 +1657,7 @@ class SpellParts:
     slotLevel: int
     choiceIndex: int
     remaining: tuple[int, ...]
+    pactSlot: bool = False
 
 
 @dataclass(frozen=True)

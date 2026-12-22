@@ -831,9 +831,116 @@
         {
           "rule": "Check shared turn limits across Pact Magic and ordinary slots",
           "mode": "automated",
-          "status": "Partial",
-          "notes": "Decision 023. Direct level-only spell controls and Hunter’s Mark still need explicit source selection.",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025.",
           "test": "tests/test_pact_magic.py::test_turn_allowance"
+        },
+        {
+          "rule": "Validate the Pact rank, reject cantrip payment and share the casting allowance with ordinary direct spells",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025.",
+          "test": "tests/test_cast_payment.py::test_explicit_pool_and_rank"
+        },
+        {
+          "rule": "Use ordinary slots for prepared Warlock spells without spending Pact slots",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025.",
+          "test": "tests/test_cast_payment.py::test_warlock_preparation_ordinary_slot"
+        },
+        {
+          "rule": "Preserve the selected preparation, casting ability and free use with Pact payment",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025. Magic Initiate, p. 87.",
+          "test": "tests/test_cast_payment.py::test_duplicate_preparation_keys_and_free_use"
+        },
+        {
+          "rule": "Reject an exhausted Pact selection without fallback and restore Pact slots after a Short Rest",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025.",
+          "test": "tests/test_cast_payment.py::test_spent_pact_no_substitution"
+        },
+        {
+          "rule": "Keep simultaneous ordinary and Pact dart entitlements distinct at equal rank across restart",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025. Magic Missile, p. 146.",
+          "test": "tests/test_cast_payment.py::test_equal_rank_separate_parts"
+        },
+        {
+          "rule": "Resume previously paid parts from saves without pool metadata",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025. Decisions 002 and 009.",
+          "test": "tests/test_cast_payment.py::test_legacy_paid_parts"
+        },
+        {
+          "rule": "Roll each upcast Scorching Ray attack from one paid preparation",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025. Scorching Ray, p. 159.",
+          "test": "tests/test_cast_payment.py::test_rays_use_preparation_and_one_payment"
+        },
+        {
+          "rule": "Apply Quickening and Spell Recall once at the selected Pact rank, preserving remaining paid parts",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025. SRD pp. 67, 88. Decisions 009 and 018.",
+          "test": "tests/test_cast_payment.py::test_quickened_recall_and_depleted_pool"
+        },
+        {
+          "rule": "Roll back direct spell payment, interruption, continuation and resumed preservation on failed checkpoints",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025. SRD p. 120. Decisions 002 and 017.",
+          "test": "tests/test_cast_payment.py::test_checkpoint"
+        },
+        {
+          "rule": "Scale Hunter’s Mark duration using the chosen Pact rank without spending Favored Enemy",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025. SRD pp. 57–59, 141. Decision 020.",
+          "test": "tests/test_cast_payment.py::test_mark_payment"
+        },
+        {
+          "rule": "Retry moving, ending and replacing a mark without duplicate payments or concentration loss",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025. SRD pp. 141, 179. Decisions 002 and 020.",
+          "test": "tests/test_cast_payment.py::test_mark_lifecycle_retry"
+        },
+        {
+          "rule": "Derive ordinary capacity across multiple Spellcasting classes independently of Pact Magic",
+          "mode": "automated",
+          "status": "Partial",
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025. Default Wizard plus Sorcerer resources can omit combined levels. Review the multiclass table and authored capacity."
+        },
+        {
+          "rule": "Share payments across separate controls, nested repetitions and later actions of a sustained spell",
+          "mode": "automated",
+          "status": "Partial",
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025. Only direct indexed repetitions covered. Check Heroism and Call Lightning separately."
+        },
+        {
+          "rule": "Separate slotless Contact Patron and Mystic Arcanum uses from the Pact pool",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025. See cast payment inventory 3–4."
+        },
+        {
+          "rule": "Recover Pact slots through Magical Cunning and Eldritch Master",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025. See cast payment inventory 13."
+        },
+        {
+          "rule": "Check Arcane Recovery, Natural Recovery, Pearl of Power and Sorcerous Restoration against independent pools",
+          "mode": "automated",
+          "status": "Unverified",
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025. SRD pp. 46, 66, 78, 234. Include the separate free Circle spell from Natural Recovery."
         },
         {
           "rule": "Derive Pact slot capacity and level solely from Warlock level",
@@ -999,7 +1106,7 @@
           "rule": "Check Spell Recall on special casting paths",
           "mode": "assisted",
           "status": "Unverified",
-          "notes": "SRD pp. 26, 67, 88, 105, 175, 187. Pact Magic, effective-level changes, Ready, longer casts and Wish remain open."
+          "notes": "SRD pp. 26, 67, 88, 105, 175, 187. Direct and table Pact payments covered. Effective-level changes, Ready, longer casts and Wish remain open."
         },
         {
           "rule": "Enforce Quickened Spell limits even on free level 1+ casts in both orders across reload and turn changes",

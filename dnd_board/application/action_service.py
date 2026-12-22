@@ -651,6 +651,7 @@ async def create_bound_weapon_spell_action(
     turn_id: str | None = None,
 ) -> dict[str, Any]:
     spell = find_spell(sheet, spell_id)
+    validate_spell_slot_level(sheet, spell, None)
     await assert_activation_allowed(
         room,
         sheet,
@@ -709,7 +710,9 @@ async def create_spell_damage_action(
             instance_index = 0
         if spell_slot_level is None and any(cost.resource == ResourceId.SPELL_SLOT for cost in spell.resourceCosts or ()):
             spell_slot_level = spell.level
-    activation_key = _spell_activation_key(spell_cast_key(sheet, spell), effect_index, spell_slot_level, choice_index)
+    activation_key = _spell_activation_key(
+        spell_cast_key(sheet, spell), effect_index, spell_slot_level, choice_index, uses_pact_slot(spell),
+    )
     activation_authorization = await assert_activation_allowed(
         room,
         sheet,
@@ -1623,21 +1626,43 @@ def find_attack(sheet: CharacterSheet, attack_id: str):
     return attack
 
 
+PACT_PREFIX = "pact-"
+
+
+def uses_pact_slot(spell: SpellEntry) -> bool:
+    return any(cost.resource == ResourceId.PACT_MAGIC_SLOTS for cost in spell.resourceCosts or ())
+
+
+def pact_variant(spell: SpellEntry) -> SpellEntry:
+    # Keep the preparation, including its casting ability, for rolls and history.
+    if not spell.level or (spell.resourceId and not allows_slot_instead(spell.resourceId)):
+        raise ActionServiceError(409, "This source cannot use a Pact Magic slot")
+    costs = spell_payment(spell, spell.level)
+    if not any(cost.resource == ResourceId.SPELL_SLOT for cost in costs):
+        raise ActionServiceError(409, "This casting has no spell slot payment")
+    return replace(spell, resourceCosts=tuple(
+        replace(cost, resource=ResourceId.PACT_MAGIC_SLOTS) if cost.resource == ResourceId.SPELL_SLOT else cost
+        for cost in costs
+    ))
+
+
 def find_spell(sheet: CharacterSheet, spell_id: str) -> SpellEntry:
     requested = spell_id.strip().lower()
-    key = requested.removeprefix(QUICKENED_KEY_PREFIX)
+    method = requested.removeprefix(PACT_PREFIX)
+    key = method.removeprefix(QUICKENED_KEY_PREFIX)
     candidates = [entry for entry in sheet.spells if spell_cast_key(sheet, entry).lower() == key]
     if len(candidates) == 1:
         if candidates[0].id == SpellId.HUNTER_S_MARK:
             raise ActionServiceError(409, "Choose a creature with the mark control")
         if candidates[0].mechanics and candidates[0].mechanics.meleeHitSpell:
             raise ActionServiceError(409, "Cast this spell from a qualifying hit")
-        if requested != key:
+        spell = candidates[0]
+        if method != key:
             try:
-                return quickened_variant(sheet, candidates[0])
+                spell = quickened_variant(sheet, spell)
             except ValueError as error:
                 raise ActionServiceError(409, str(error)) from error
-        return candidates[0]
+        return pact_variant(spell) if requested != method else spell
     if candidates or any(enum_key(entry.id).lower() == key for entry in sheet.spells):
         raise ActionServiceError(409, "Choose a specific spell source")
     raise ActionServiceError(404, "Spell not found")
@@ -1648,6 +1673,13 @@ def validate_spell_slot_level(
     spell: SpellEntry,
     spell_slot_level: int | None,
 ) -> None:
+    if uses_pact_slot(spell):
+        if (spell_slot_level is None or spell_slot_level < spell.level or not any(
+            pool.resource == ResourceId.PACT_MAGIC_SLOTS and pool.spellSlotLevel == spell_slot_level
+            for pool in sheet.resources
+        )):
+            raise ActionServiceError(409, "Choose the available Pact Magic slot level")
+        return
     if spell_slot_level is None or spell.level == 0:
         return
     if spell_slot_level < spell.level:
@@ -1666,6 +1698,7 @@ def _spell_activation_key(
     effect_index: int,
     spell_slot_level: int | None,
     choice_index: int | None,
+    pact_slot: bool = False,
 ) -> ActivationKey:
     option_id = ":".join(
         str(value) for value in (
@@ -1674,7 +1707,7 @@ def _spell_activation_key(
             choice_index if choice_index is not None else 0,
         )
     )
-    return ActivationKey(ActivationKind.SPELL, spell_id, option_id)
+    return ActivationKey(ActivationKind.SPELL, spell_id, option_id, pactSlot=pact_slot)
 
 
 def _spell_effect_instance_count(
@@ -1699,7 +1732,7 @@ def _spell_effect_instance_count(
 
 def spell_payment(spell: SpellEntry, slot_level: int | None) -> tuple[ResourceCost, ...]:
     costs = spell.resourceCosts or ()
-    if spell.resourceId is None or not allows_slot_instead(spell.resourceId):
+    if uses_pact_slot(spell) or spell.resourceId is None or not allows_slot_instead(spell.resourceId):
         return costs
     payment = spell.resourceId if slot_level is None else ResourceId.SPELL_SLOT
     other_costs = tuple(cost for cost in costs if cost.resource not in (spell.resourceId, ResourceId.SPELL_SLOT))

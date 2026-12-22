@@ -57,6 +57,8 @@ def seed_multiclass_party(work: Path, campaign: str, *, repeated: bool = False) 
             resources=background_spell_resources(BackgroundType.SAGE, ids),
         ),
     )])
+    if campaign == "pact-parts":
+        party.members[0].sheet.classes = [CharacterClassLevel(ClassType.SORCERER, 5), CharacterClassLevel(ClassType.WARLOCK, 5)]
     if campaign == "pact":
         config = party.members[0].sheet
         config.classes = [CharacterClassLevel(ClassType.SORCERER, 5), CharacterClassLevel(ClassType.WARLOCK, 5)]
@@ -107,6 +109,8 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
+    if campaign == "pact-mark":
+        party.members[0].sheet.classes = [CharacterClassLevel(ClassType.RANGER, 5), CharacterClassLevel(ClassType.WARLOCK, 5)]
     if campaign == "blade":
         from dnd_board.character_sheet import Invocation
         from dnd_board.rules.equipment import EquipmentId, equipment_item
@@ -141,7 +145,9 @@ def main() -> None:
         seed_hit_party(work, "blade")
         seed_hit_party(work, "eldritch")
         seed_multiclass_party(work, "pact")
+        seed_multiclass_party(work, "pact-parts", repeated=True)
         seed_hit_party(work, "mark")
+        seed_hit_party(work, "pact-mark")
         seed_training_party(work, "feat-training")
         seed_training_party(work, "unarmed")
         seed_training_party(work, "surge")

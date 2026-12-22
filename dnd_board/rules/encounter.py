@@ -71,6 +71,7 @@ class ActivationKey:
     kind: ActivationKind
     sourceId: str
     optionId: str = ""
+    pactSlot: bool = False
 
 
 class AllowanceExpiration(Enum):

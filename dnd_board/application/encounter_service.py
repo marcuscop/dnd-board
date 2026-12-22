@@ -100,6 +100,7 @@ def encounter_to_dict(encounter: EncounterState | None) -> dict[str, Any] | None
                             "kind": action.key.kind.value,
                             "sourceId": action.key.sourceId,
                             "optionId": action.key.optionId,
+                            **({"pactSlot": True} if action.key.pactSlot else {}),
                         },
                         "category": action.category.value,
                         "remainingParts": action.remainingParts,

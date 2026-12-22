@@ -433,7 +433,7 @@ export type SpellControlProjection = {
   requiresSpellSlot: boolean;
   allowsFreeCast: boolean;
   actions: EffectActionControl[];
-  castOptions: { slotLevel: number; actions: EffectActionControl[] }[];
+  castOptions: { slotLevel: number; pactSlot: boolean; actions: EffectActionControl[] }[];
 };
 export type ResourceKind = "spellSlot" | "hitDie" | "featureUse" | "itemCharge" | "ammunition" | "action" | "bonusAction" | "reaction" | "inspiration";
 export type ResourceId =
@@ -898,7 +898,7 @@ export type CharacterSheet = {
     mechanics?: FeatureMechanics;
   }[];
   grapples?: { sourceId: string; targetId: string; dc: number }[];
-  spellParts: { castKey: string; effectIndex: number; slotLevel: number; choiceIndex: number; remaining: number[] }[];
+  spellParts: { castKey: string; pactSlot: boolean; effectIndex: number; slotLevel: number; choiceIndex: number; remaining: number[] }[];
   spells: {
     id: string;
     castKey: string;

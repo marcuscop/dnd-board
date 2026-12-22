@@ -1847,7 +1847,7 @@ function SheetSpellList({
   sheet: CharacterSheet;
 }) {
   const [quickened, setQuickened] = useState<string>();
-  const [selectedSpellSlots, setSelectedSpellSlots] = useState<Record<string, number>>({});
+  const [selectedSpellSlots, setSelectedSpellSlots] = useState<Record<string, string>>({});
   const [selectedSpellChoices, setSelectedSpellChoices] = useState<Record<string, number>>({});
   if (!sheet.tableCasts?.length && !sheet.activeConcentration?.ritualActionsLeft && sheet.spells.length === 0 && sheet.spellbook.length === 0) return null;
 
@@ -1861,14 +1861,19 @@ function SheetSpellList({
           const matchingRolls = pendingRolls.filter((roll) => rollMatchesSource(roll, SheetSectionType.SPELLS, spell.castKey));
           const matchingResolvedRolls = resolvedRolls.filter((entry) => rollMatchesSource(entry.roll, SheetSectionType.SPELLS, spell.castKey));
           const slotControlKey = spell.castKey;
-          const slotLevels = spell.controls.castOptions.map((option) => option.slotLevel);
+          const paymentId = (slot: { slotLevel: number; pactSlot: boolean }) =>
+            (slot.pactSlot ? "pact-" : "") + slot.slotLevel;
           const paidParts = sheet.spellParts.filter(part => part.castKey === spell.castKey);
-          const cachedSlotLevel = paidParts[0]?.slotLevel ?? selectedSpellSlots[slotControlKey];
+          const payments = spell.controls.castOptions;
           const freeCast = spell.controls.allowsFreeCast;
-          const selectedSlotLevel = cachedSlotLevel !== undefined && slotLevels.includes(cachedSlotLevel)
-            ? cachedSlotLevel
-            : freeCast ? undefined : slotLevels[0];
-          const selectedCastOption = spell.controls.castOptions.find((option) => option.slotLevel === selectedSlotLevel);
+          const cached = selectedSpellSlots[slotControlKey];
+          const paidIds = new Set(paidParts.map(paymentId));
+          const payment = paidParts.length ? (paidIds.has(cached) ? cached : paymentId(paidParts[0])) : cached;
+          const selectedCastOption = payment === undefined && !freeCast
+            ? payments[0] : payments.find(o => paymentId(o) === payment);
+          const needsPayment = !!payment && payment !== "0" && !selectedCastOption;
+          const selectedSlotLevel = selectedCastOption?.slotLevel;
+          const prefix = selectedCastOption?.pactSlot ? "pact-" : "";
           const actions = selectedCastOption?.actions ?? spell.controls.actions;
           const isMark = spell.id === "hunterSMark";
           const paysSlot = spell.controls.requiresSpellSlot || (freeCast && selectedSlotLevel !== undefined);
@@ -1878,9 +1883,9 @@ function SheetSpellList({
           const selected = canSelect && quickened === option?.key;
           const castKey = () => {
             setQuickened(undefined);
-            return selected && option ? option.key : spell.castKey;
+            return prefix + (selected && option ? option.key : spell.castKey);
           };
-          const spellCanRoll = canRoll && !(slotCastUsed && paysSlot) && !(usedQuickened && spell.level > 0)
+          const spellCanRoll = canRoll && !needsPayment && !(slotCastUsed && paysSlot) && !(usedQuickened && spell.level > 0)
             && (!spell.controls.requiresSpellSlot || selectedSlotLevel !== undefined)
             && (freeCast
               ? selectedSlotLevel !== undefined || (resource?.currentUses ?? 0) > 0
@@ -1924,20 +1929,24 @@ function SheetSpellList({
                           Quickened Spell · Bonus Action · {option.amount} Sorcery Points
                         </label>
                       )}
-                      {slotLevels.length > 0 && (
+                      {(payments.length > 0 || needsPayment) && (
                         <select
-                          disabled={!canRoll || paidParts.length > 0}
+                          disabled={!canRoll || paidIds.size === 1}
                           aria-label={`Casting cost for ${spell.nameLabel} (${spell.sourceLabel})`}
-                          value={selectedSlotLevel ?? 0}
-                          onChange={(event) => setSelectedSpellSlots((current) => ({ ...current, [slotControlKey]: Number(event.target.value) }))}
+                          value={selectedCastOption ? paymentId(selectedCastOption) : needsPayment ? "" : "0"}
+                          onChange={(event) => setSelectedSpellSlots((current) => ({ ...current, [slotControlKey]: event.target.value }))}
                         >
-                          {freeCast && <option value={0}>Free cast ({resource?.currentUses ?? 0} left)</option>}
-                          {slotLevels.map((slotLevel) => (
-                            <option key={slotLevel} value={slotLevel} disabled={slotCastUsed}>L{slotLevel}</option>
+                          {needsPayment && <option value="" disabled>Selected slot unavailable</option>}
+                          {freeCast && <option value={0} disabled={!!paidIds.size && !paidIds.has("0")}>Free cast ({resource?.currentUses ?? 0} left)</option>}
+                          {payments.map(slot => (
+                            <option key={paymentId(slot)} value={paymentId(slot)}
+                              disabled={paidIds.size ? !paidIds.has(paymentId(slot)) : slotCastUsed}>
+                              {slot.pactSlot ? "Pact Magic · " : ""}L{slot.slotLevel}
+                            </option>
                           ))}
                         </select>
                       )}
-                      {isMark && <MarkControl {...markContext} sheet={sheet} castKey={spell.castKey}
+                      {isMark && <MarkControl {...markContext} sheet={sheet} castKey={prefix + spell.castKey}
                         slot={selectedSlotLevel} canCast={spellCanRoll} />}
                       {actions.map((action, actionIndex) => {
                         const choiceKey = `${spell.source}:${spell.castKey}:${action.kind}:${action.effectIndex ?? actionIndex}`;
@@ -1945,6 +1954,7 @@ function SheetSpellList({
                         const choiceIndex = action.choices.length > 0 ? selectedChoice : undefined;
                         const effectIndex = action.effectIndex ?? 0;
                         const paid = paidParts.find(part => part.effectIndex === effectIndex
+                          && part.pactSlot === !!selectedCastOption?.pactSlot
                           && part.slotLevel === (selectedSlotLevel ?? 0) && part.choiceIndex === (choiceIndex ?? 0));
                         return (
                           <span className="spell-roll-control" key={`${action.kind}-${effectIndex}-${action.attackId ?? actionIndex}-${action.damageType ?? ""}`}>
