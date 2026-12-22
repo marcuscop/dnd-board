@@ -8,6 +8,7 @@ from dnd_board.character_sheet import (
     ActivationTiming,
     AbilityType,
     CharacterSheet,
+    ConditionType,
     D20TestType,
     ResolutionInterceptorPrompt,
     ResolutionInterceptorTrigger,
@@ -26,7 +27,7 @@ from dnd_board.rules.shared.character_effects import (
     added_condition_types,
     first_damage_effect,
 )
-from dnd_board.rules.shared.condition_effects import condition_ongoing_effects
+from dnd_board.rules.shared.condition_effects import activation_blocking_condition, condition_ongoing_effects
 from dnd_board.rules.shared.effects import (
     ApplyEffectOperation,
     AddPendingWeaponDamageDice,
@@ -55,7 +56,7 @@ from dnd_board.rules.shared.effects import (
 )
 from dnd_board.rules.shared.resources import ResourceId
 from dnd_board.rules.shared.weapon_effects import light_weapon_property_mechanics
-from dnd_board.rules.encounter import EncounterState, interaction_usage_allowed
+from dnd_board.rules.encounter import ActionCategory, EncounterState, action_resource, authorize_activation, interaction_usage_allowed
 
 
 @dataclass(frozen=True)
@@ -68,6 +69,8 @@ def resolution_prompt_for_d20_test(
     roll: RollPayload,
     owner: CharacterSheet,
     ignored: set[str] | None = None,
+    *,
+    encounter: EncounterState | None = None,
 ) -> ResolutionInterceptorPrompt | None:
     event_type = {
         D20TestType.ABILITY_CHECK: ResolutionEventType.CHECK_ROLLED,
@@ -80,6 +83,7 @@ def resolution_prompt_for_d20_test(
         owner,
         event_type,
         roll,
+        encounter=encounter,
         source_sheet=owner,
         target=owner,
     ):
@@ -125,6 +129,7 @@ def resolution_prompt_for_effect_event(
             ignored,
             response_rolls,
             event_source,
+            encounter,
         )
     if event.eventType == ResolutionEventType.DAMAGE_PENDING:
         return _damage_prompt(
@@ -145,6 +150,7 @@ def resolution_prompt_for_effect_event(
             ignored,
             response_rolls,
             event_source,
+            encounter,
         )
     if event.eventType == ResolutionEventType.ATTACK_ROLLED:
         return _attack_prompt(
@@ -156,6 +162,7 @@ def resolution_prompt_for_effect_event(
             sheets,
             event_source,
             event.rollOutcome,
+            encounter,
         )
     if event.eventType == ResolutionEventType.SPELL_DECLARED:
         return _spell_cancellation_prompt(
@@ -165,6 +172,7 @@ def resolution_prompt_for_effect_event(
             response_rolls,
             sheets,
             action_source,
+            encounter,
         )
     if event.eventType in {ResolutionEventType.TURN_STARTED, ResolutionEventType.TURN_ENDED}:
         return _turn_boundary_prompt(
@@ -176,6 +184,7 @@ def resolution_prompt_for_effect_event(
             response_rolls,
             sheets,
             event_source,
+            encounter,
         )
     return None
 
@@ -189,12 +198,14 @@ def _turn_boundary_prompt(
     response_rolls: list[RollPayload],
     sheets: list[CharacterSheet],
     source: CharacterSheet | None,
+    encounter: EncounterState | None,
 ) -> ResolutionInterceptorPrompt | None:
     for owner in sheets:
         for interaction_source in matching_sheet_interactions(
             owner,
             event_type,
             pending_roll,
+            encounter=encounter,
             source_sheet=source,
             target=target,
         ):
@@ -226,6 +237,7 @@ def _spell_cancellation_prompt(
     response_rolls: list[RollPayload],
     sheets: list[CharacterSheet],
     source: CharacterSheet | None,
+    encounter: EncounterState | None,
 ) -> ResolutionInterceptorPrompt | None:
     if source_roll.source.section != SheetSectionType.SPELLS:
         return None
@@ -236,6 +248,7 @@ def _spell_cancellation_prompt(
             sheet,
             ResolutionEventType.SPELL_DECLARED,
             source_roll,
+            encounter=encounter,
             source_sheet=source,
             target=target,
         ):
@@ -267,6 +280,7 @@ def _condition_prompt(
     ignored: set[str],
     response_rolls: list[RollPayload],
     source: CharacterSheet | None,
+    encounter: EncounterState | None,
 ) -> ResolutionInterceptorPrompt | None:
     if not added_condition_types(pending_roll.pendingEffect):
         return None
@@ -277,6 +291,7 @@ def _condition_prompt(
                 target,
                 ResolutionEventType.CONDITION_PENDING,
                 pending_roll,
+                encounter=encounter,
                 source_sheet=source,
                 target=target,
             )
@@ -316,6 +331,7 @@ def _failed_save_prompt(
     ignored: set[str],
     response_rolls: list[RollPayload],
     source: CharacterSheet | None,
+    encounter: EncounterState | None,
 ) -> ResolutionInterceptorPrompt | None:
     if pending_roll.voluntarySaveFailure:
         return None  # No die was rolled for a reroll or replacement.
@@ -327,6 +343,7 @@ def _failed_save_prompt(
         target,
         ResolutionEventType.SAVE_ROLLED,
         pending_roll,
+        encounter=encounter,
         source_sheet=source,
         target=target,
     ):
@@ -365,6 +382,7 @@ def _attack_prompt(
     sheets: list[CharacterSheet],
     source: CharacterSheet | None,
     roll_outcome: RollOutcome | None,
+    encounter: EncounterState | None,
 ) -> ResolutionInterceptorPrompt | None:
     if pending_roll.resolution != RollResolutionMode.ATTACK_VS_ARMOR_CLASS:
         return None
@@ -373,6 +391,7 @@ def _attack_prompt(
             owner,
             ResolutionEventType.ATTACK_ROLLED,
             pending_roll,
+            encounter=encounter,
             source_sheet=source,
             target=target,
             roll_outcome=roll_outcome,
@@ -427,6 +446,7 @@ def _damage_prompt(
                 owner,
                 ResolutionEventType.DAMAGE_PENDING,
                 pending_roll,
+                encounter=encounter,
                 source_sheet=source,
                 target=target,
             )
@@ -594,11 +614,37 @@ def _interaction_resources_available(
     return all(available.get(resource, 0) >= amount for resource, amount in required.items())
 
 
+def interaction_blocker(sheet: CharacterSheet, interaction: Interaction) -> ConditionType | None:
+    # A passive effect or a cost-free choice is not an action.
+    if action_resource(interaction.activation) is None:
+        return None
+    return activation_blocking_condition(
+        sheet.conditions, interaction.activation, explicit_suppressions=sheet.suppressedConditions,
+    )
+
+
+def _can_offer_interaction(
+    sheet: CharacterSheet, interaction: Interaction, roll: RollPayload, encounter: EncounterState | None,
+) -> bool:
+    if interaction.decision.decisionType != InteractionDecisionType.PROMPT:
+        return True
+    if interaction_blocker(sheet, interaction) is not None:
+        return False
+    category = ActionCategory.MAGIC if roll.source.section == SheetSectionType.SPELLS else ActionCategory.FEATURE
+    return authorize_activation(
+        encounter, sheet.id, interaction.activation, category,
+        timing=interaction.activationTiming, resolution_response=True,
+    ).allowed and interaction_usage_allowed(
+        encounter, sheet.id, interaction.usageResource, interaction.usageScope,
+    )
+
+
 def matching_sheet_interactions(
     sheet: CharacterSheet,
     event_type: ResolutionEventType,
     roll: RollPayload,
     *,
+    encounter: EncounterState | None = None,
     source_sheet: CharacterSheet | None = None,
     target: CharacterSheet | None = None,
     roll_outcome: RollOutcome | None = None,
@@ -607,6 +653,7 @@ def matching_sheet_interactions(
         interaction_source
         for interaction_source in sheet_interaction_sources(sheet)
         if interaction_source.interaction.trigger == event_type
+        and _can_offer_interaction(sheet, interaction_source.interaction, roll, encounter)
         and _interaction_predicates_match(
             interaction_source.interaction,
             sheet,
@@ -634,6 +681,7 @@ def automatic_interaction_effects_for_event(
             owner,
             event.eventType,
             event_roll,
+            encounter=encounter,
             source_sheet=source,
             target=target,
             roll_outcome=event.rollOutcome,

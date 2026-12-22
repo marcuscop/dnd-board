@@ -25,6 +25,7 @@ from dnd_board.application.character_state_service import (
 )
 from dnd_board.application.resolution_interactions import (
     automatic_interaction_effects_for_event,
+    interaction_blocker,
     resolution_prompt_for_d20_test,
     resolution_prompt_for_effect_event,
 )
@@ -409,7 +410,7 @@ async def _respond_to_d20_test_prompt(
 
 async def _finish_d20_prompt(room, prompt, owner, roll, operations):
     ignored = {*prompt.ignoredInterceptors, resolution_interceptor_key(prompt)}
-    next_prompt = resolution_prompt_for_d20_test(roll, owner, ignored)
+    next_prompt = resolution_prompt_for_d20_test(roll, owner, ignored, encounter=room.encounter)
     await operations.broadcast(
         room,
         {"type": "resolution_prompt_resolved", "promptId": prompt.id},
@@ -1322,14 +1323,10 @@ async def _claim_prompt(
     if room.pending_resolution_prompts.get(prompt.id) is not prompt:
         raise ResolutionServiceError(409, "Resolution prompt has already been answered")
 
-    owner = next((sheet for sheet in operations.all_sheets(room) if sheet.id == prompt.ownerSheetId), target)
-    if use and not interaction_usage_allowed(
-        room.encounter,
-        owner.id,
-        prompt.interaction.usageResource,
-        prompt.interaction.usageScope,
-    ):
-        raise ResolutionServiceError(409, "This interaction has already been used for its current timing scope")
+    owner = next((sheet for sheet in operations.all_sheets(room) if sheet.id == prompt.ownerSheetId), None)
+    if use and (owner is None or interaction_blocker(owner, prompt.interaction) is not None):
+        raise ResolutionServiceError(409, "This character can no longer use this response")
+    owner = owner or target
     updates: list[ResourceUpdate] = []
     authorization = authorize_action(
         room,
@@ -1354,6 +1351,13 @@ async def _claim_prompt(
             operations.action_operations,
         )
         raise ResolutionServiceError(409, reason)
+    if use and not interaction_usage_allowed(
+        room.encounter,
+        owner.id,
+        prompt.interaction.usageResource,
+        prompt.interaction.usageScope,
+    ):
+        raise ResolutionServiceError(409, "This interaction has already been used for its current timing scope")
     if use and prompt.interaction.resourceCosts:
         resource_payload = replace(
             prompt.pendingRoll,

@@ -945,7 +945,7 @@ async def finish_test(room: Room, sheet: CharacterSheet, payload: RollPayload, o
 
 
 async def finalize_test(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations):
-    prompt = resolution_prompt_for_d20_test(payload, sheet)
+    prompt = resolution_prompt_for_d20_test(payload, sheet, encounter=room.encounter)
     if prompt is not None:
         room.pending_resolution_prompts[prompt.id] = prompt
         prompt_data = resolution_interceptor_prompt_to_dict(prompt)
@@ -1345,7 +1345,9 @@ async def assert_activation_allowed(
         reason = authorization.reason or "Action is unavailable"
         await log_blocked_roll(room, sheet, player, source_label, roll_label, reason, operations)
         raise ActionServiceError(409, reason)
-    blocking_condition = activation_blocking_condition(sheet.conditions, activation)
+    blocking_condition = activation_blocking_condition(
+        sheet.conditions, activation, explicit_suppressions=sheet.suppressedConditions,
+    )
     if blocking_condition is None:
         return authorization
     reaction_only = activation == TimeEconomy.REACTION and blocking_condition == ConditionType.SLOWED

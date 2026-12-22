@@ -487,8 +487,9 @@ def activation_blocking_condition(
     components: list[SpellComponent] | None = None,
     *,
     include_random: bool = False,
+    explicit_suppressions: list[ConditionType] | None = None,
 ) -> ConditionType | None:
-    for condition, effect in condition_ongoing_effects(conditions):
+    for condition, effect in condition_ongoing_effects(conditions, explicit_suppressions):
         for interaction in effect.interactions:
             if interaction.trigger != ResolutionEventType.ACTION_DECLARED or not any(isinstance(operation, CancelPendingAction) for operation in interaction.operations):
                 continue

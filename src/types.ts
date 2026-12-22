@@ -1159,7 +1159,7 @@ export type ResolutionInterceptorPrompt = {
   useLabel: string;
   declineLabel: string;
   createdAt: number;
-  interaction: unknown;
+  interaction: { activation?: TimeEconomy };
   choiceOptions?: { id: string; label: string }[];
   ignoredInterceptors: string[];
   responseRolls?: RollPayload[];

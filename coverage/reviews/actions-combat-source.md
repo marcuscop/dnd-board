@@ -225,3 +225,17 @@ Independent source pass by printed_source, SRD 5.2.1 printed page numbers.
 The previous inventory treated listed Initiative as one missing rule. The new checks separate the two numbers, copies, group validation, adjustments, authority, rollback and visibility. Decision 015 documents generated fallback and live Dexterity changes.
 
 Independent implementation review by printed_review on 2026-12-21 checked the source and gameplay paths and ran 71 passing backend cases. No material issues were found. The browser test verifies entry, score use after navigation, and reset. As in decision 002, DM permissions assume trusted player keys. Actions and timing remains open.
+
+## Turn costs · independent source pass by economy_source · 2026-12-21
+
+From [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf), printed pages. The source reader worked from the scope and book alone.
+
+- One action on your turn. Movement, brief communication and a first ordinary object interaction during movement or an action are separate. A second interaction generally costs Utilize (10, 13).
+- An explicit grant permits one Bonus Action on your turn. Choose when unless the grant specifies timing. Spending the action leaves the Bonus Action available. Being unable to act blocks both (10).
+- A Reaction requires a trigger on any creature’s turn and follows it immediately unless the rule specifies otherwise. After use, wait until your next turn starts, even across a round change (10, 186).
+- Incapacitated blocks all three, speech and Concentration and imposes Initiative disadvantage. Ending the condition grants no extra uses (184).
+- Ready spends an action up front. Respond before your next turn with a Reaction or ignore the trigger for free. A readied spell is cast and paid for immediately and requires Concentration while held (186–187).
+- An Opportunity Attack precedes a visible creature leaving reach using its movement, action, Bonus Action or Reaction. Check Disengage, teleportation and forced movement exceptions (15, 185).
+- Audit additional allowances separately, including Action Surge excluding Magic (48) and the Marilith’s per-turn Reaction (306).
+
+Independent review by economy_review on 2026-12-21 checked the implementation, tests and revised inventory against the book. The reviewer ran 38 focused cases, the own-turn Reaction case and the reload check and found no material gaps in the completed rows. The browser test checks that the shield bearer sees the cost before accepting Protection. Prescribed timing, Ready, Opportunity Attacks, other prohibitions and exceptional allowances remain open. Outside initiative the tests cover condition eligibility only, since the board has no turn boundary there.

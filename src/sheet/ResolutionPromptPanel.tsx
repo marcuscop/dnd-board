@@ -22,6 +22,9 @@ export function ResolutionPromptPanel({ isDm, prompts, onRespond }: ResolutionPr
               <strong>{prompt.label}</strong>
               <span>{prompt.ownerName}{isDm ? " · DM override available" : ""}</span>
               <p>{prompt.description}</p>
+              {!prompt.choiceOptions && prompt.interaction?.activation === "reaction" && (
+                <small>Uses 1 Reaction. Declining keeps it available.</small>
+              )}
             </div>
             <div className="resolution-prompt-actions">
               {prompt.choiceOptions ? prompt.choiceOptions.map((option) => (

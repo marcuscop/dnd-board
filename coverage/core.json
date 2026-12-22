@@ -63,13 +63,14 @@
   },
   "batches": {
     "Actions and timing": {
-      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105 · Monsters pp. 254, 318",
+      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105 · Monsters pp. 254, 318 · Fighter p. 48 · Marilith p. 306",
       "audited": false,
       "requirements": [
         {
-          "rule": "Limit encounter actions and recover reactions",
+          "rule": "Limit ordinary encounter actions while allowing Extra Attack and off-turn Reaction authorization",
           "mode": "automated",
-          "test": "tests/test_encounter.py::test_turn_resources_recover_and_reactions_work_off_turn"
+          "test": "tests/test_encounter.py::test_turn_resources_recover_and_reactions_work_off_turn",
+          "status": "Complete"
         },
         {
           "rule": "Charge multi-part actions only once for activation",
@@ -402,22 +403,76 @@
           "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
         },
         {
-          "rule": "Allow one Bonus Action on the acting creature’s own turn at a chosen or prescribed time",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+          "rule": "Allow one granted Bonus Action on the acting creature’s own turn before or after its action",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_reaction_economy.py::test_bonus_once_before_or_after_action"
         },
         {
-          "rule": "Prevent Bonus Actions whenever actions are unavailable",
-          "mode": "assisted",
+          "rule": "Apply prescribed timing where a grant restricts a Bonus Action",
+          "mode": "automated",
           "status": "Unverified",
-          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+          "notes": "Turn structure · p. 10"
         },
         {
-          "rule": "Allow triggered Reactions on any turn including alongside an action and Bonus Action",
-          "mode": "assisted",
+          "rule": "Block Bonus Actions during Incapacitation and preserve unused capacity",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_reaction_economy.py::test_incapacitation_blocks_bonus_without_spending_it"
+        },
+        {
+          "rule": "Apply all other prohibitions on taking actions to Bonus Actions",
+          "mode": "automated",
           "status": "Unverified",
-          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+          "notes": "Turn structure · p. 10"
+        },
+        {
+          "rule": "Allow a Reaction on the same turn as an action and Bonus Action, each charged separately",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_encounter.py::test_own_turn_reaction_is_separate_from_action_and_bonus"
+        },
+        {
+          "rule": "Skip blocked Reaction prompts even outside initiative",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_reaction_economy.py::test_blocked_reactor_does_not_interrupt"
+        },
+        {
+          "rule": "Honor explicit condition suppression when offering and accepting a Reaction",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_reaction_economy.py::test_suppressed_condition_allows_reaction"
+        },
+        {
+          "rule": "Skip Reaction prompts for nonparticipants in an encounter",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_reaction_economy.py::test_nonparticipant_cannot_interrupt"
+        },
+        {
+          "rule": "Recheck condition eligibility when accepting a Reaction and permit declining without cost",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_reaction_economy.py::test_revalidate_condition_before_payment_and_allow_decline"
+        },
+        {
+          "rule": "Recheck the Reaction balance if the DM changes it while a prompt is open",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_reaction_economy.py::test_recheck_reaction_balance_before_payment"
+        },
+        {
+          "rule": "Apply the Action Surge exception to the normal action limit while excluding Magic",
+          "mode": "automated",
+          "status": "Unverified",
+          "notes": "Fighter · p. 48"
+        },
+        {
+          "rule": "Allow a Marilith one Reaction per turn",
+          "mode": "automated",
+          "status": "Unverified",
+          "notes": "Monsters · p. 306"
         },
         {
           "rule": "Resolve Reactions immediately after the trigger unless specific timing overrides it",
@@ -432,10 +487,10 @@
           "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
         },
         {
-          "rule": "Recover the Reaction at the start of the creature’s next turn",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+          "rule": "Spend an off-turn Reaction across reload and round change and recover it at the start of the owner’s turn",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_reaction_economy.py::test_spent_reaction_returns_at_own_turn_not_round_boundary"
         },
         {
           "rule": "Block actions, Bonus Actions, Reactions, speech and Concentration while Incapacitated",

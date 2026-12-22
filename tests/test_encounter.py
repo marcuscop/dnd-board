@@ -631,3 +631,12 @@ def test_only_dm_can_start_or_end_encounter(tmp_path, monkeypatch) -> None:
         json=[{"participantId": "player-1", "initiative": 10}],
     )
     assert response.status_code == 403
+
+
+def test_own_turn_reaction_is_separate_from_action_and_bonus():
+    encounter = start_encounter_state("encounter-1", "turn-1", (EncounterParticipant("a", 10),))
+    for activation in (TimeEconomy.ACTION, TimeEconomy.BONUS_ACTION, TimeEconomy.REACTION):
+        authorization = authorize_activation(encounter, "a", activation, ActionCategory.FEATURE)
+        assert authorization.allowed
+        encounter = spend_activation(encounter, "a", authorization)
+        assert not authorize_activation(encounter, "a", activation, ActionCategory.FEATURE).allowed

@@ -17,11 +17,21 @@ def seed_training_party(work: Path, campaign: str, *, mage_armor: bool = False) 
         id="player-1", name="Scout", maxHp=30, abilityScores=AbilityScores(14, 12, 14, 10, 10, 10),
         sheet=PartyMemberSheet(conditions=[ConditionType.MAGE_ARMOR] if mage_armor else None, classes=[CharacterClassLevel(ClassType.FIGHTER, 4)]),
     )])
-    if campaign in ("grapple", "close-hit"):
+    if campaign in ("grapple", "close-hit", "reaction-cost"):
         conditions = [ConditionType.UNCONSCIOUS] if campaign == "close-hit" else []
         party.members.append(PartyMemberConfig(id="player-2", name="Marina", maxHp=25,
                                               sheet=PartyMemberSheet(conditions=conditions),
                                               abilityScores=AbilityScores(12, 16, 10, 10, 10, 10)))
+    if campaign == "reaction-cost":
+        from dnd_board.character_sheet import EquipmentItem, EquipmentSlot, EquipmentType, FightingStyleType
+        party.members.append(PartyMemberConfig(
+            id="player-3", name="Guard", maxHp=25, abilityScores=AbilityScores(14, 12, 14, 10, 10, 10),
+            sheet=PartyMemberSheet(
+                classes=[CharacterClassLevel(ClassType.FIGHTER, 1, fightingStyle=FightingStyleType.PROTECTION)],
+                equipment=[EquipmentItem(id="shield", name="Shield", itemType=EquipmentType.SHIELD,
+                                         slot=EquipmentSlot.OFF_HAND)],
+            ),
+        ))
     folder = work / "campaigns" / campaign / "party"
     folder.mkdir(parents=True)
     (folder / "party.json").write_text(json.dumps(typed_json_from_value(party)))
@@ -63,6 +73,7 @@ def main() -> None:
         seed_training_party(work, "feat-training")
         seed_training_party(work, "unarmed")
         seed_training_party(work, "grapple")
+        seed_training_party(work, "reaction-cost")
         seed_training_party(work, "close-hit")
         seed_training_party(work, "armor-choice", mage_armor=True)
         seed_multiclass_party(work, "spell-sources")
