@@ -9,3 +9,11 @@ A Magic Initiate background allows Intelligence, Wisdom or Charisma. Old creatio
 A direct spell with repeated damage controls pays on the first part. The remaining part numbers belong to that character, preparation, effect, payment and choice. The encounter tracks them during its turn. Outside combat they survive a reload until spent, a rest or starting an encounter. A saved entitlement to the remaining parts contains no unresolved roll cards. Decision 002 still applies to rolls. Earlier catalog class spells with empty costs for direct repetitions now charge a slot.
 
 Tests in tests/test_spell_sources.py and tests/e2e/spell-sources.spec.ts cover source selection, persistence and payment. Revisit the key when supporting multiple identical grants with independent pools, and review spells with separate activated effects before automating their shared costs.
+
+## Casting during a turn · 2026-12-21
+
+[SRD 5.2.1, p. 105](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=105) limits each caster to spending one slot to cast a spell per turn. Use the encounter's current turn ID even for a Reaction during another actor's turn. Outside initiative the board has no turn boundary and the table tracks timing. Restoring an action or a resource balance does not erase an expenditure.
+
+Record the expenditure only when payment succeeds. A different slot level or preparation uses the same limit. A failed payment, a noncasting use of a slot or an already paid part of a cast does not add an expenditure. The player can still select an eligible free use. A turn change renews this allowance independently of Reaction recovery.
+
+Direct spell controls use this check when the definition charges a slot. Legacy spells without a payment definition, prompted spellcasting and interrupted cast refunds require separate review. See tests/test_spell_sources.py.

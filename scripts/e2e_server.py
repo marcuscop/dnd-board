@@ -79,6 +79,7 @@ def main() -> None:
         seed_training_party(work, "close-hit")
         seed_training_party(work, "armor-choice", mage_armor=True)
         seed_multiclass_party(work, "spell-sources")
+        seed_multiclass_party(work, "slot-turn", repeated=True)
         seed_multiclass_party(work, "spell-parts", repeated=True)
         os.chdir(work)
         try:

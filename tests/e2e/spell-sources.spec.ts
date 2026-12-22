@@ -41,3 +41,31 @@ test("the remaining darts stay available after spending the free cast", async ({
   await expect(dart(3)).toBeDisabled();
   await expect(page.getByLabel("Casting cost for Magic Missile (Magic Initiate)")).toBeEnabled();
 });
+
+test("spending a slot keeps the other paid darts available across reload", async ({ page, request }) => {
+  const base = "/api/rooms/slot-turn";
+  const start = await request.post(base + "/encounter?playerKey=dm", {
+    data: [{ participantId: "player-1", initiative: 16 }]
+  });
+  expect(start.ok()).toBeTruthy();
+  await page.goto("/slot-turn/player=player-1/sheet");
+  const open = page.getByRole("button", { name: "Open Mara" });
+  const cost = page.getByLabel("Casting cost for Magic Missile (Magic Initiate)");
+  const dart = (n: number) => page.getByRole("button", { name: `Dart ${n}`, exact: true });
+  const notice = page.locator(".encounter-turn-notice");
+  await open.click();
+  await expect(notice).toContainText("Current turn");
+  await cost.selectOption("1");
+  await dart(2).click();
+  await expect(notice).toContainText("Spell slot used this turn");
+  await page.reload();
+  await open.click();
+  await expect(notice).toContainText("Spell slot used this turn");
+  await expect(dart(2)).toBeDisabled();
+  await dart(1).click();
+  await expect(dart(1)).toBeDisabled();
+  await dart(3).click();
+  await expect(cost).toBeEnabled();
+  await expect(cost.locator('option[value="1"]')).toBeDisabled();
+  await expect(cost.locator('option[value="0"]')).toBeEnabled();
+});

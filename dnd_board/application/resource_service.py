@@ -2,7 +2,11 @@ from __future__ import annotations
 
 from dnd_board.application.room_state import Room
 from dnd_board.character_sheet import CharacterSheet, RestType
+from dnd_board.rules.encounter import (
+    EncounterState, UsageScope, interaction_usage_allowed, record_interaction_usage,
+)
 from dnd_board.rules.shared.resources import (
+    SPELL_SLOT_RESOURCE_IDS,
     RESOURCE_DEFINITIONS,
     ResourceCost,
     ResourceDefinition,
@@ -47,11 +51,28 @@ def resolved_resource_costs(
     )
 
 
+class SpellSlotLimitError(ValueError):
+    pass
+
+
+def check_cast_payment(encounter: EncounterState | None, actor: str, costs: tuple[ResourceCost, ...]) -> bool:
+    """Return whether this casting spends a slot. Other uses of slots do not count."""
+    count = sum(cost.amount for cost in costs
+                if cost.resource == ResourceId.SPELL_SLOT or cost.resource in SPELL_SLOT_RESOURCE_IDS)
+    if count and (count > 1 or not interaction_usage_allowed(
+        encounter, actor, ResourceId.SPELL_SLOT, UsageScope.ONCE_ON_ANY_TURN,
+    )):
+        raise SpellSlotLimitError("You can spend only one spell slot to cast spells per turn")
+    return count > 0
+
+
 def spend_sheet_resources(
     room: Room,
     sheet: CharacterSheet,
     costs: tuple[ResourceCost, ...],
     spell_slot_level: int | None = None,
+    *,
+    casting_spell: bool = False,
 ) -> list[ResourceUpdate]:
     resolved_costs = resolved_resource_costs(costs, spell_slot_level)
     if not resolved_costs:
@@ -64,7 +85,12 @@ def spend_sheet_resources(
         ResourceState(resource_id, resource.currentUses, resource.maxUses)
         for resource_id, resource in resources_by_id.items()
     ]
+    uses_slot = casting_spell and check_cast_payment(room.encounter, sheet.id, resolved_costs)
     updated_states = spend_resources(states, resolved_costs)
+    if uses_slot and room.encounter is not None:
+        room.encounter = record_interaction_usage(
+            room.encounter, sheet.id, ResourceId.SPELL_SLOT, UsageScope.ONCE_ON_ANY_TURN,
+        )
     previous_by_id = {state.resource: state for state in states}
     updates: list[ResourceUpdate] = []
     for state in updated_states:

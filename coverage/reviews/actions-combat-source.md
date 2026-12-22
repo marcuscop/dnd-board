@@ -266,3 +266,14 @@ Selected example for the item path after source reconciliation: Chime of Opening
 Independent review by magic_review on 2026-12-21 found that item casting bypassed the armor restriction (92, 177). Knock now rejects untrained armor before payment. The reviewer reran that case and both prompted feature cases successfully. The authored fixture exercises Magic and ordinary feature categories with the same identity. It does not certify the individual class catalog. A saved custom resource list previously lost the Fighter roll actions on reload. The registry now restores those identifiers and allowance categories.
 
 The browser test checks DM grant, the object prompt, charge count, history summary and the live action balance. Decision 004 records table handling of object state. The Chime currently records the casting via inventory. Spell interruptions, complete catalog classification and item-specific exceptions remain open.
+
+## Slot payments · independent source pass by slots_source · 2026-12-21
+
+[SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf), printed pages, read separately from the code and inventory.
+
+- Each caster may spend one spell slot to cast a spell during a turn, across slot pools, actions, Bonus Actions and Reactions. A new actor’s turn is a new window. Reaction recovery still waits for the caster’s own turn (105, 186).
+- A higher-level casting still spends one slot. Cantrips, rituals cast as rituals, slotless abilities and item casts do not count (104). Check free Divine Smite and Hunter’s Mark separately from their slot payments (54, 58).
+- Noncasting slot costs such as Font of Magic conversions and Eldritch Smite are independent (66, 72–73). Keep Action Surge and Quickened Spell restrictions separate (48, 67).
+- Ready pays on casting, before release (186–187). Interrupted long casting (105), successful Counterspell against the caster (120) and matching Boon of Spell Recall (88) do not expend the affected slot. By inference those casts leave no expenditure toward the limit. Counterspell still costs the interrupted action. Nested pending casts need an explicit timing decision.
+
+Independent review by slots_review on 2026-12-21 covered the direct casting routes, payment checks, decision 009 and ledger. The reviewer caught a missing React prop and requested tests for different casters and noncasting costs. After corrections the reviewer verified all 31 spell source cases. The browser test confirms paid darts remain available after reloading while new slot payments are disabled. Direct Reaction controls test timing of payment only. Trigger adjudication, Counterspell, interrupted payments, alternate slot pools and definitions lacking costs remain open.

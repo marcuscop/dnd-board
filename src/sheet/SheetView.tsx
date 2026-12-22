@@ -1337,6 +1337,9 @@ function FullSheet({
   const deathSaveDue = sheet.hp.current === 0 && !sheet.deathSaves?.stable && !sheet.conditions.includes("dead") &&
     (!encounter || (encounter.currentParticipantId === sheet.id && encounter.turnId !== sheet.deathSaves?.lastTurn));
   const encounterParticipant = encounter?.participantStates.find((participant) => participant.participantId === sheet.id);
+  const slotCastUsed = encounterParticipant?.interactionUsages.some(usage =>
+    usage.resource === "spellSlot" && usage.turnId === encounter?.turnId
+  );
   const actionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "action");
   const extraItemAction = encounterParticipant?.allowances.some(grant =>
     grant.resource === "action" && (!grant.allowedCategories.length || grant.allowedCategories.includes("item"))
@@ -1378,6 +1381,7 @@ function FullSheet({
           {deathSaveDue ? "Death save due · Roll in Saving Throws before advancing the turn" : encounter.currentParticipantId === sheet.id
             ? `Current turn · Action ${actionBudget?.current ?? 0}/${actionBudget?.maximum ?? 0} · Bonus Action ${bonusActionBudget?.current ?? 0}/${bonusActionBudget?.maximum ?? 0} · Reaction ${reactionBudget?.current ?? 0}/${reactionBudget?.maximum ?? 0}`
             : `Waiting for ${currentParticipantName ?? "current participant"} · Reactions ${reactionBudget?.current ?? 0}/${reactionBudget?.maximum ?? 0}`}
+          {slotCastUsed && <span> · Spell slot used this turn</span>}
           {encounterParticipant?.allowances.map(grant => {
             const source = sheet.resources.find(resource => resource.resource === grant.sourceResource);
             return (
@@ -1635,6 +1639,7 @@ function FullSheet({
       />
 
       <SheetSpellList
+        slotCastUsed={!!slotCastUsed}
         canRoll={canRoll}
         pendingRolls={pendingRolls}
         resolvedRolls={resolvedRolls}
@@ -1786,6 +1791,7 @@ function FullSheet({
 
 function SheetSpellList({
   canRoll,
+  slotCastUsed,
   onDragRollEnd,
   onDragRollStart,
   onRollSpellAttack,
@@ -1801,6 +1807,7 @@ function SheetSpellList({
   sheet
 }: {
   canRoll: boolean;
+  slotCastUsed: boolean;
   onDragRollEnd: () => void;
   onDragRollStart: (rollId: string, preserveRoll: boolean) => void;
   onRollSpellAttack: (sheet: CharacterSheet, spellId: string, spellSlotLevel?: number) => void;
@@ -1837,7 +1844,8 @@ function SheetSpellList({
             : freeCast ? undefined : slotLevels[0];
           const selectedCastOption = spell.controls.castOptions.find((option) => option.slotLevel === selectedSlotLevel);
           const actions = selectedCastOption?.actions ?? spell.controls.actions;
-          const spellCanRoll = canRoll
+          const paysSlot = spell.controls.requiresSpellSlot || (freeCast && selectedSlotLevel !== undefined);
+          const spellCanRoll = canRoll && !(slotCastUsed && paysSlot)
             && (!spell.controls.requiresSpellSlot || selectedSlotLevel !== undefined)
             && (freeCast
               ? selectedSlotLevel !== undefined || (resource?.currentUses ?? 0) > 0
@@ -1883,7 +1891,7 @@ function SheetSpellList({
                         >
                           {freeCast && <option value={0}>Free cast ({resource?.currentUses ?? 0} left)</option>}
                           {slotLevels.map((slotLevel) => (
-                            <option key={slotLevel} value={slotLevel}>L{slotLevel}</option>
+                            <option key={slotLevel} value={slotLevel} disabled={slotCastUsed}>L{slotLevel}</option>
                           ))}
                         </select>
                       )}

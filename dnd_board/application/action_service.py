@@ -12,7 +12,9 @@ from dnd_board.application.history import log_outcome
 from dnd_board.application.inspiration import offer_inspiration
 from dnd_board.rules.dying import death_save, DeathSaves
 from dnd_board.rules.shared.condition_effects import normalize_conditions
-from dnd_board.application.resource_service import payable_resource_costs, spend_sheet_resources
+from dnd_board.application.resource_service import (
+    SpellSlotLimitError, check_cast_payment, payable_resource_costs, spend_sheet_resources,
+)
 from dnd_board.application.resolution_interactions import resolution_prompt_for_d20_test
 from dnd_board.application.encounter_service import authorize_action, commit_action_authorization
 from dnd_board.application.room_state import Player, Room
@@ -621,23 +623,12 @@ async def create_spell_attack_action(
         ActionCategory.MAGIC,
         turn_id,
     )
-    await assert_spell_cast_allowed(room, sheet, player, spell, operations)
+    await assert_spell_cast_allowed(room, sheet, player, spell, operations, spell_slot_level)
     try:
         payload = build_spell_attack_roll_payload(sheet, player.player_key, spell)
     except ValueError as error:
         raise ActionServiceError(400, str(error)) from error
-    await consume_action_resources(
-        room,
-        sheet,
-        player,
-        spell_payment(spell, spell_slot_level),
-        payload,
-        operations,
-        spell_slot_level or spell.level,
-        activation=spell.castingTime,
-        category=ActionCategory.MAGIC,
-        turn_id=turn_id,
-    )
+    await _spend_spell_resources(room, sheet, player, spell, payload, spell_slot_level, operations, turn_id)
     return await store_outgoing_roll(room, sheet, payload, operations)
 
 
@@ -664,7 +655,7 @@ async def create_bound_weapon_spell_action(
         ActionCategory.MAGIC,
         turn_id,
     )
-    await assert_spell_cast_allowed(room, sheet, player, spell, operations)
+    await assert_spell_cast_allowed(room, sheet, player, spell, operations, None)
     try:
         payload = build_bound_weapon_spell_attack_payload(
             sheet,
@@ -726,8 +717,8 @@ async def create_spell_damage_action(
         activation_key=activation_key,
         part_id=instance_index,
     )
-    if spell.mechanics is not None and activation_authorization.activeAction is None:
-        await assert_spell_cast_allowed(room, sheet, player, spell, operations)
+    if activation_authorization.activeAction is None:
+        await assert_spell_cast_allowed(room, sheet, player, spell, operations, spell_slot_level)
     try:
         payload = build_spell_damage_roll_payload(
             sheet,
@@ -789,7 +780,7 @@ async def create_spell_simple_action(
         ActionCategory.MAGIC,
         turn_id,
     )
-    await assert_spell_cast_allowed(room, sheet, player, spell, operations)
+    await assert_spell_cast_allowed(room, sheet, player, spell, operations, spell_slot_level)
     try:
         if action_type == SpellRollType.HEALING:
             payload = build_spell_healing_roll_payload(
@@ -1257,6 +1248,7 @@ async def consume_action_resources(
     operations: ActionOperations,
     spell_slot_level: int | None = None,
     *,
+    casting_spell: bool = False,
     activation: TimeEconomy | None = None,
     category: ActionCategory = ActionCategory.OTHER,
     turn_id: str | None = None,
@@ -1294,8 +1286,10 @@ async def consume_action_resources(
             costs,
             continuation=authorization.activeAction is not None,
         )
-        spent = spend_sheet_resources(room, sheet, payable_costs, spell_slot_level)
-    except InsufficientResourceError as error:
+        spent = spend_sheet_resources(
+            room, sheet, payable_costs, spell_slot_level, casting_spell=casting_spell,
+        )
+    except (InsufficientResourceError, SpellSlotLimitError) as error:
         await log_blocked_roll(
             room,
             sheet,
@@ -1390,7 +1384,13 @@ async def assert_spell_cast_allowed(
     player: Player,
     spell: SpellEntry,
     operations: ActionOperations,
+    slot_level: int | None,
 ) -> None:
+    try:
+        check_cast_payment(room.encounter, sheet.id, spell_payment(spell, slot_level))
+    except SpellSlotLimitError as error:
+        await log_blocked_roll(room, sheet, player, enum_label(spell.name), "Spell Cast", str(error), operations)
+        raise ActionServiceError(409, str(error)) from error
     if untrained_worn_armor(sheet) is not None:
         reason = "Untrained armor prevents spellcasting"
         await log_blocked_roll(room, sheet, player, enum_label(spell.name), "Spell Cast", reason, operations)
@@ -1700,6 +1700,7 @@ async def _spend_spell_resources(
         payload,
         operations,
         spell_slot_level or spell.level,
+        casting_spell=True,
         activation=spell.castingTime,
         category=ActionCategory.MAGIC,
         turn_id=turn_id,

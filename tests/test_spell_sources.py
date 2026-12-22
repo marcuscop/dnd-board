@@ -227,3 +227,158 @@ def test_legacy_repeated_cost_and_implicit_slot_survive_interleaving_and_restart
     assert client.post(url + "&instanceIndex=2").is_success
     assert slots() == 3
     assert live()[1].spellParts == []
+
+
+def start_turns(client, other=None):
+    room, _ = live()
+    room.party.members.append(PartyMemberConfig(id="player-2", name="Guard", maxHp=20, sheet=other or PartyMemberSheet()))
+    server.save_room_to_disk(room)
+    server.rooms.clear()
+    order = [dict(participantId=f"player-{i}", initiative=20-i) for i in (1, 2)]
+    assert client.post(BASE + "/encounter?playerKey=dm", json=order).is_success
+
+
+def advance(client):
+    # Dismiss the roll card without undoing the casting payment.
+    assert client.post(PATH + "/rolls/clear?playerKey=player-1").is_success
+    room, _ = live()
+    assert client.post(BASE + "/encounter/advance", params={"playerKey": "dm", "turnId": room.encounter.turnId}).is_success
+
+
+def cast_turn(client, spell, *, kind="damage", level=None, **params):
+    room, _ = live()
+    if level is not None:
+        params["spellSlotLevel"] = level
+    return client.post(f"{PATH}/spells/{spell}/rolls/{kind}", params={
+        "playerKey": "player-1", "turnId": room.encounter.turnId, **params,
+    })
+
+
+@pytest.mark.parametrize("bonus_first", [True, False])
+def test_one_slot_across_action_and_bonus_even_after_restart(bonus_first):
+    client = setup_caster([
+        grant(SpellId.HEALING_WORD, SpellSource.CLERIC),
+        grant(SpellId.BURNING_HANDS, SpellSource.WIZARD),
+        grant(SpellId.FIRE_BOLT, SpellSource.WIZARD),
+    ])
+    start_turns(client)
+
+    def action():
+        return cast_turn(client, "burningHands", level=2)
+
+    def bonus():
+        return cast_turn(client, "healingWord", kind="healing")
+
+    first, second = (bonus, action) if bonus_first else (action, bonus)
+    result = first()
+    assert result.is_success, result.text
+    server.rooms.clear()
+    room, _ = live()
+    before = (room.encounter, dict(room.resource_uses["player-1"]))
+    blocked = second()
+    assert blocked.status_code == 409 and "slot" in blocked.text.lower(), blocked.text
+    assert (room.encounter, room.resource_uses["player-1"]) == before
+    if bonus_first:
+        assert cast_turn(client, "fireBolt").is_success
+    advance(client)
+    advance(client)
+    assert second().is_success
+
+
+@pytest.mark.parametrize("free_first", [True, False])
+def test_slotted_bonus_and_free_action_can_coexist(free_first):
+    ids = (SpellId.BURNING_HANDS,)
+    client = setup_caster([
+        *background_spell_entries(BackgroundType.SAGE, ids),
+        grant(SpellId.HEALING_WORD, SpellSource.CLERIC),
+    ], background_spell_resources(BackgroundType.SAGE, ids))
+    start_turns(client)
+    if free_first:
+        assert cast_turn(client, "burningHands").is_success
+    assert cast_turn(client, "healingWord", kind="healing").is_success
+    if not free_first:
+        assert cast_turn(client, "burningHands", level=1).status_code == 409
+        assert cast_turn(client, "burningHands").is_success
+    uses = {r.resource: r.currentUses for r in live()[1].resources}
+    assert uses[ResourceId.MAGIC_INITIATE_FREE_CAST] == 0
+    assert uses[ResourceId.FIRST_LEVEL_SPELL_SLOTS] == 3
+
+
+def test_reaction_can_spend_on_the_next_creatures_turn():
+    client = setup_caster([
+        grant(SpellId.BURNING_HANDS, SpellSource.WIZARD),
+        grant(SpellId.HELLISH_REBUKE, SpellSource.WARLOCK, AbilityType.CHARISMA),
+    ])
+    start_turns(client)
+    assert cast_turn(client, "burningHands").is_success
+    assert cast_turn(client, "hellishRebuke").status_code == 409
+    advance(client)
+    response = cast_turn(client, "hellishRebuke")
+    assert response.is_success, response.text
+    advance(client)
+    assert cast_turn(client, "burningHands").is_success
+
+
+def test_failed_payment_does_not_mark_slot_used():
+    client = setup_caster([
+        grant(SpellId.HEALING_WORD, SpellSource.CLERIC),
+        grant(SpellId.BURNING_HANDS, SpellSource.WIZARD),
+    ])
+    start_turns(client)
+    room, sheet = live()
+    level_one = next(r for r in sheet.resources if r.resource == ResourceId.FIRST_LEVEL_SPELL_SLOTS)
+    room.resource_uses.setdefault("player-1", {})[level_one.id] = 0
+    assert cast_turn(client, "healingWord", kind="healing").status_code == 409
+    assert cast_turn(client, "burningHands", level=2).is_success
+
+
+def test_spell_attack_and_another_casters_reaction_have_separate_limits():
+    client = setup_caster([
+        grant(SpellId.GUIDING_BOLT, SpellSource.CLERIC),
+        grant(SpellId.HEALING_WORD, SpellSource.CLERIC),
+    ])
+    start_turns(client, PartyMemberSheet(
+        classes=[CharacterClassLevel(ClassType.WIZARD, 3)],
+        spells=[grant(SpellId.SHIELD, SpellSource.WIZARD)],
+    ))
+    assert cast_turn(client, "guidingBolt", kind="attack").is_success
+    assert cast_turn(client, "healingWord", kind="healing").status_code == 409
+    room, _ = live()
+    response = client.post(BASE + "/sheet/player-2/spells/shield/rolls/effect",
+                           params={"playerKey": "player-2", "turnId": room.encounter.turnId})
+    assert response.is_success, response.text
+    for participant in room.encounter.participantStates:
+        assert any(u.resource == ResourceId.SPELL_SLOT and u.turnId == room.encounter.turnId
+                   for u in participant.interactionUsages)
+
+
+def test_noncasting_slot_expenditure_is_independent_in_both_orders():
+    from dnd_board.application.resource_service import spend_sheet_resources
+    from dnd_board.rules.shared.resources import ResourceCost
+
+    client = setup_caster([grant(SpellId.BURNING_HANDS, SpellSource.WIZARD)])
+    start_turns(client)
+    cost = (ResourceCost(ResourceId.FIRST_LEVEL_SPELL_SLOTS),)
+    assert spend_sheet_resources(*live(), cost)[0].current == 3
+    assert cast_turn(client, "burningHands").is_success
+    assert spend_sheet_resources(*live(), cost)[0].current == 1
+
+
+def test_turn_limit_survives_action_surge_and_action_correction():
+    client = setup_caster([
+        grant(SpellId.HEALING_WORD, SpellSource.CLERIC),
+        grant(SpellId.BURNING_HANDS, SpellSource.WIZARD),
+    ])
+    room, _ = live()
+    room.party.members[0].sheet.classes.append(CharacterClassLevel(ClassType.FIGHTER, 2))
+    start_turns(client)
+    assert cast_turn(client, "healingWord", kind="healing").is_success
+    room, _ = live()
+    params = {"playerKey": "player-1", "turnId": room.encounter.turnId}
+    assert client.post(PATH + "/resources/actionSurge/rolls/actionSurge", params=params).is_success
+    for amount in (0, 1):
+        assert client.post(BASE + f"/encounter/participants/player-1/resources/action?playerKey=dm&current={amount}").is_success
+    blocked = cast_turn(client, "burningHands")
+    assert blocked.status_code == 409 and "spell slot" in blocked.text
+    for _ in range(2):
+        assert client.post(PATH + "/rolls/attack", params={**params, "attackId": "unarmedStrike"}).is_success

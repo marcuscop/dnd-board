@@ -63,7 +63,7 @@
   },
   "batches": {
     "Actions and timing": {
-      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105 · Monsters pp. 254, 318 · Fighter p. 48 · Marilith p. 306 · Knock pp. 143–144 · Items pp. 92, 177, 204, 206, 215, 220",
+      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105 · Monsters pp. 254, 318 · Fighter p. 48 · Marilith p. 306 · Knock pp. 143–144 · Items pp. 92, 177, 204, 206, 215, 220 · Slot exceptions pp. 54, 58, 66–67, 72–73, 88, 120",
       "audited": false,
       "requirements": [
         {
@@ -565,10 +565,10 @@
           "notes": "Item spells · pp. 143–144, 206, 215. Object state, visibility and distance remain with the DM under decision 004."
         },
         {
-          "rule": "Preserve spell-slot limits when combining an ordinary action with Action Surge",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Action Surge interactions · pp. 48, 105"
+          "rule": "Preserve the casting slot limit across Action Surge and DM action corrections",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_sources.py::test_turn_limit_survives_action_surge_and_action_correction"
         },
         {
           "rule": "Adjudicate Ready with immediate spellcasting when using Action Surge",
@@ -783,8 +783,92 @@
         {
           "rule": "Limit expenditure of spell slots to cast spells to one per turn",
           "mode": "assisted",
+          "status": "Partial",
+          "notes": "Magic · pp. 104–105, 185. Direct paid casts checked in initiative. Prompted and interrupted casts and legacy or multi-control spells with missing costs remain open. Outside initiative the table tracks turns."
+        },
+        {
+          "rule": "Limit direct paid action and Bonus Action spells in either order across slot levels and reload, allowing cantrips",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_sources.py::test_one_slot_across_action_and_bonus_even_after_restart"
+        },
+        {
+          "rule": "Allow a slotted Bonus Action and a free Magic Initiate cast in either order",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_sources.py::test_slotted_bonus_and_free_action_can_coexist"
+        },
+        {
+          "rule": "Apply the direct Reaction spell payment limit on the current turn and refresh on the next actor’s turn",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_sources.py::test_reaction_can_spend_on_the_next_creatures_turn"
+        },
+        {
+          "rule": "Allow different casters to spend slots on a spell attack and reaction spell during the same turn",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_sources.py::test_spell_attack_and_another_casters_reaction_have_separate_limits"
+        },
+        {
+          "rule": "Preserve the turn allowance after insufficient slot payment",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_sources.py::test_failed_payment_does_not_mark_slot_used"
+        },
+        {
+          "rule": "Exclude noncasting slot payments before and after a paid cast",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_sources.py::test_noncasting_slot_expenditure_is_independent_in_both_orders"
+        },
+        {
+          "rule": "Allow remaining parts of a direct repeated spell without another slot payment",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_sources.py::test_repeat_spell_spends_once_and_exposes_remaining_parts"
+        },
+        {
+          "rule": "Check shared turn limits across Pact Magic and ordinary slots",
+          "mode": "assisted",
           "status": "Unverified",
-          "notes": "Magic · pp. 104–105, 185"
+          "notes": "Spell slot exceptions · pp. 72–73, 105"
+        },
+        {
+          "rule": "Enforce slot payment on prompted reaction casts including Counterspell",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Spell slot exceptions · pp. 105, 120, 186"
+        },
+        {
+          "rule": "Leave interrupted spell slots unspent on successful Counterspell while losing the action",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Spell slot exceptions · p. 120. Resolve timing of pending responses and release only the interrupted payment."
+        },
+        {
+          "rule": "Preserve the slot allowance on a matching Boon of Spell Recall roll",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Spell slot exceptions · p. 88"
+        },
+        {
+          "rule": "Enforce Quickened Spell limits even on free level 1+ casts",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Spell slot exceptions · p. 67"
+        },
+        {
+          "rule": "Check slotless rituals, magic items and free Divine Smite and Hunter’s Mark against the turn allowance",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Spell slot exceptions · pp. 54, 58, 104"
+        },
+        {
+          "rule": "Check noncasting Font of Magic and Eldritch Smite costs against the turn allowance",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Spell slot exceptions · pp. 66, 72–73"
         },
         {
           "rule": "Require Magic each turn and Concentration for casting times of at least one minute",
