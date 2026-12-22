@@ -94,7 +94,7 @@ from dnd_board.rules.shared.condition_effects import (
 )
 from dnd_board.rules.shared.effects import CalculationType, ChoiceEffect, EndingConditionType, RepeatedEffect, ResolutionEventType
 from dnd_board.rules.shared.resources import (
-    SPELL_SLOT_RESOURCE_IDS, InsufficientResourceError,
+    CASTING_SLOT_IDS, InsufficientResourceError,
     allows_slot_instead, spell_slot_level,
     ResourceCost,
     ResourceId,
@@ -1651,7 +1651,7 @@ def validate_spell_slot_level(
     available_levels = {
         resource.spellSlotLevel
         for resource in sheet.resources
-        if resource.spellSlotLevel is not None
+        if resource.spellSlotLevel is not None and resource.resource != ResourceId.PACT_MAGIC_SLOTS
     }
     if spell_slot_level not in available_levels:
         raise ActionServiceError(400, "Spell slot level is not available")
@@ -1707,10 +1707,10 @@ async def resolve_slot_preservation(
     resume: Callable[[tuple[ResourceCost, ...]], Awaitable[dict[str, Any]]],
 ) -> dict[str, Any]:
     """Resolve a legal casting payment exactly once, before opening reactions."""
-    slot = next((cost for cost in costs if cost.resource in SPELL_SLOT_RESOURCE_IDS), None)
+    slot = next((cost for cost in costs if cost.resource in CASTING_SLOT_IDS), None)
     if slot is None:
         return await resume(costs)
-    level = spell_slot_level(slot.resource)
+    level = spell_slot_level(slot.resource) or next(r.spellSlotLevel for r in sheet.resources if r.resource == slot.resource)
     for feature in sheet.features:
         die = feature.mechanics.preserveSlotOnMatchingDie if feature.mechanics else None
         if die is None or level > die.value:
@@ -1805,7 +1805,7 @@ async def _declare_spell(
         room.pending_cast = None
         payable = costs if not interrupted else tuple(
             cost for cost in costs
-            if cost.resource != ResourceId.SPELL_SLOT and cost.resource not in SPELL_SLOT_RESOURCE_IDS
+            if cost.resource != ResourceId.SPELL_SLOT and cost.resource not in CASTING_SLOT_IDS
         )
         await consume_action_resources(
             room, sheet, player, payable, payload, operations, level,

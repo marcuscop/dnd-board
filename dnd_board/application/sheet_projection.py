@@ -186,6 +186,7 @@ def spell_slot_levels_for_cast(sheet: CharacterSheet, spell: SpellEntry) -> tupl
         resource.spellSlotLevel
         for resource in sheet.resources
         if resource.currentUses > 0
+        and resource.resource != ResourceId.PACT_MAGIC_SLOTS
         and resource.spellSlotLevel is not None
         and resource.spellSlotLevel >= spell.level
     }))

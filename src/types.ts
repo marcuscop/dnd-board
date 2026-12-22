@@ -439,6 +439,8 @@ export type ResourceId =
   | "heroicInspiration"
   | "spellSlot"
   | "sorceryPoints"
+  | "pactMagicSlots"
+  | "eldritchSmite"
   | "favoredEnemy"
   | "paladinsSmite"
   | "hitDieD6"
@@ -1169,7 +1171,7 @@ export type ResolutionInterceptorPrompt = {
   declineLabel: string;
   createdAt: number;
   interaction: { activation?: TimeEconomy };
-  interruptSlots?: { id: string; level: number; dc: number }[];
+  interruptSlots?: { pact?: boolean; id: string; level: number; dc: number }[];
   choiceOptions?: { id: string; label: string }[];
   ignoredInterceptors: string[];
   responseRolls?: RollPayload[];

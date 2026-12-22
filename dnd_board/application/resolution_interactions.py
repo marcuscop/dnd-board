@@ -248,7 +248,7 @@ def spell_interrupt_prompt(
                 continue
             if spell_timing_blocker(encounter, sheet.id, spell.level, False):
                 continue
-            slots = sorted({r.spellSlotLevel for r in sheet.resources
+            slots = sorted({(r.spellSlotLevel, r.resource == ResourceId.PACT_MAGIC_SLOTS) for r in sheet.resources
                             if r.spellSlotLevel and r.spellSlotLevel >= spell.level and r.currentUses > 0})
             if not slots:
                 continue
@@ -263,8 +263,9 @@ def spell_interrupt_prompt(
                     dc = spell_save_dc(sheet, prepared)
                 except ValueError:
                     continue
-                for level in slots:
-                    option = InterruptSlot(f"{level}-{dc}", level, dc)
+                for level, pact in slots:
+                    prefix = "pact-" if pact else ""
+                    option = InterruptSlot(f"{prefix}{level}-{dc}", level, dc, pact or None)
                     if option not in options:
                         options.append(option)
             if not options:

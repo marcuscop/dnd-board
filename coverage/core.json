@@ -830,9 +830,44 @@
         },
         {
           "rule": "Check shared turn limits across Pact Magic and ordinary slots",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Spell slot exceptions · pp. 72–73, 105"
+          "mode": "automated",
+          "status": "Partial",
+          "notes": "Decision 023. Direct level-only spell controls and Hunter’s Mark still need explicit source selection.",
+          "test": "tests/test_pact_magic.py::test_turn_allowance"
+        },
+        {
+          "rule": "Derive Pact slot capacity and level solely from Warlock level",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 66, 70–74, 105, 125. Decision 023.",
+          "test": "tests/test_pact_magic.py::test_pool"
+        },
+        {
+          "rule": "Allow a first-level Sorcerer slot to pay for a prepared Warlock table spell",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 66, 70–74, 105, 125. Decision 023.",
+          "test": "tests/test_pact_magic.py::test_first_level_spellcasting_and_pact_magic"
+        },
+        {
+          "rule": "Use the selected Pact slot for Counterspell and retain the interrupted slot",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 66, 70–74, 105, 125. Decision 023.",
+          "test": "tests/test_pact_magic.py::test_counterspell_and_retry"
+        },
+        {
+          "rule": "Check Spell Recall against the Pact slot rank for table casting",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 66, 70–74, 105, 125. Decision 023.",
+          "test": "tests/test_pact_magic.py::test_recall_uses_actual_level"
+        },
+        {
+          "rule": "Keep higher multiclass slots separate from Warlock spell preparation limits",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 pp. 25–26, 66, 70–74, 105, 125. Decision 023."
         },
         {
           "rule": "Enforce slot payment on prompted reaction casts including Counterspell",
@@ -1395,46 +1430,113 @@
           "test": "tests/test_font.py::test_failed_exchange_checkpoint_restores_points_slot_and_action"
         },
         {
-          "rule": "Convert slots from other eligible pools including Pact Magic",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD pp. 26, 66. Separate pool identity and recovery still required."
+          "rule": "Convert Pact slots at their actual level and restore them on Short and Long Rests",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 66, 70–74, 105, 125. Decision 023.",
+          "test": "tests/test_pact_magic.py::test_conversion_and_recovery"
         },
         {
           "rule": "Require Eldritch Smite, Warlock 5 and Pact of the Blade",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 66, 70–74, 105, 125. Decision 023.",
+          "test": "tests/test_eldritch_smite.py::test_prerequisites"
+        },
+        {
+          "rule": "Validate invocation capacity, selection and replacement at each class level",
           "mode": "unsupported",
           "status": "Missing",
-          "notes": "SRD pp. 26, 54, 72–74, 105, 125. Requires pact weapon and Pact Magic support."
+          "notes": "SRD 5.2.1 pp. 25–26, 66, 70–74, 105, 125. Decision 023."
+        },
+        {
+          "rule": "Conjure a melee pact weapon or bond an eligible touched magic weapon with a Bonus Action",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 pp. 25–26, 66, 70–74, 105, 125. Decision 023."
+        },
+        {
+          "rule": "Check attunement and other bonds, end on replacement, death or sustained separation and dismiss conjurations",
+          "mode": "automated",
+          "status": "Partial",
+          "notes": "Only an authored bond is supported. Death clears the configured ID. Expiry, creation and ownership require further work.",
+          "test": "tests/test_eldritch_smite.py::test_prerequisites"
+        },
+        {
+          "rule": "Grant pact weapon proficiency, focus use and per-attack ability and damage choices",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "Proficiency is granted for an equipped bound instance. Focus, Charisma and damage choices remain open."
         },
         {
           "rule": "Offer Eldritch Smite once per turn on a pact weapon hit against a creature, including on another turn",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD pp. 26, 54, 72–74, 105, 125. Requires pact weapon and Pact Magic support."
+          "mode": "automated",
+          "status": "Partial",
+          "notes": "Authored weapon instance only. Verify transformed attacks, NPC classification and hit reversals separately.",
+          "test": "tests/test_eldritch_smite.py::test_another_turn_and_decline"
+        },
+        {
+          "rule": "Reject an unarmed hit and refuse ordinary payment when Pact slots run out",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 66, 70–74, 105, 125. Decision 023.",
+          "test": "tests/test_eldritch_smite.py::test_empty_pool_and_unarmed"
         },
         {
           "rule": "Spend only a Pact Magic slot for Eldritch Smite independently of a paid cast in either order",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD pp. 26, 54, 72–74, 105, 125. Requires pact weapon and Pact Magic support."
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 66, 70–74, 105, 125. Decision 023.",
+          "test": "tests/test_eldritch_smite.py::test_paid_spell_in_either_order"
+        },
+        {
+          "rule": "Keep Eldritch Smite separate from Quickened Spell and Spell Recall in both orders",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 67, 72–74, 88. Decision 023.",
+          "test": "tests/test_eldritch_smite.py::test_quickening_and_recall_are_independent"
         },
         {
           "rule": "Add one d8 Force plus one d8 per slot level to the hit, including critical dice",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD pp. 26, 54, 72–74, 105, 125. Requires pact weapon and Pact Magic support."
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 66, 70–74, 105, 125. Decision 023.",
+          "test": "tests/test_eldritch_smite.py::test_damage"
         },
         {
           "rule": "Offer Prone only for Huge or smaller targets",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD pp. 26, 54, 72–74, 105, 125. Requires pact weapon and Pact Magic support."
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "Authored size and condition immunity are checked independently of Force damage. Unknown size needs explicit DM adjudication.",
+          "test": "tests/test_eldritch_smite.py::test_optional_condition"
         },
         {
           "rule": "Resolve a qualifying Divine Smite separately from Eldritch Smite, including free use and interruption",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD pp. 26, 54, 72–74, 105, 125. Requires pact weapon and Pact Magic support."
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 66, 70–74, 105, 125. Decision 023.",
+          "test": "tests/test_eldritch_smite.py::test_same_hit"
+        },
+        {
+          "rule": "Offer spell-first resolution and recheck the final Pact slot after interruption",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 66, 70–74, 105, 125. Decision 023.",
+          "test": "tests/test_eldritch_smite.py::test_spell_first_with_last_pact_slot"
+        },
+        {
+          "rule": "Retry failed hit and interruption checkpoints without double payment or damage",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 66, 70–74, 105, 125. Decision 023.",
+          "test": "tests/test_eldritch_smite.py::test_failed_hit_checkpoint"
+        },
+        {
+          "rule": "Retry a failed Inspiration decision without advancing the damage generator twice",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26, 66, 70–74, 105, 125. Decision 023.",
+          "test": "tests/test_eldritch_smite.py::test_damage_inspiration_retry"
         },
         {
           "rule": "Require Magic each turn and Concentration for casting times of at least one minute",

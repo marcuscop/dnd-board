@@ -8,7 +8,7 @@ from dnd_board.rules.encounter import (
     EncounterState, UsageScope, interaction_usage_allowed, record_interaction_usage,
 )
 from dnd_board.rules.shared.resources import (
-    SPELL_SLOT_RESOURCE_IDS,
+    CASTING_SLOT_IDS,
     RESOURCE_DEFINITIONS,
     ResourceCost,
     ResourceDefinition,
@@ -60,7 +60,7 @@ class SpellSlotLimitError(ValueError):
 def check_cast_payment(encounter: EncounterState | None, actor: str, costs: tuple[ResourceCost, ...]) -> bool:
     """Return whether this casting spends a slot. Other uses of slots do not count."""
     count = sum(cost.amount for cost in costs
-                if cost.resource == ResourceId.SPELL_SLOT or cost.resource in SPELL_SLOT_RESOURCE_IDS)
+                if cost.resource == ResourceId.SPELL_SLOT or cost.resource in CASTING_SLOT_IDS)
     if count and (count > 1 or not interaction_usage_allowed(
         encounter, actor, ResourceId.SPELL_SLOT, UsageScope.ONCE_ON_ANY_TURN,
     )):

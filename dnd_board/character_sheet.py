@@ -1153,6 +1153,20 @@ CLASS_HIT_DICE: dict[ClassType, int] = {
 }
 
 
+class Invocation(Enum):
+    PACT_OF_THE_BLADE = auto()
+    ELDRITCH_SMITE = auto()
+
+
+class CreatureSize(Enum):
+    TINY = auto()
+    SMALL = auto()
+    MEDIUM = auto()
+    LARGE = auto()
+    HUGE = auto()
+    GARGANTUAN = auto()
+
+
 class MetamagicOption(Enum):
     QUICKENED_SPELL = "Quickened Spell"
 
@@ -1550,6 +1564,10 @@ class PartyMemberSheet:
     alignment: str | None = None
     classes: list[CharacterClassLevel] | None = None
     metamagic: list[MetamagicOption] | None = None
+    invocations: list[Invocation] | None = None
+    pactWeaponId: str | None = None
+    creatureSize: CreatureSize | None = None
+    conditionImmunities: list[ConditionType] | None = None
     armorClass: int | None = None
     speed: int | None = None
     proficiencyBonus: int | None = None
@@ -1688,6 +1706,8 @@ class CharacterSheet:
     damageImmunities: list[DamageType]
     attacks: list[AttackAction]
     equipment: list[EquipmentItem]
+    creatureSize: CreatureSize | None = None
+    conditionImmunities: list[ConditionType] = field(default_factory=list)
     purse: Purse = field(default_factory=Purse)
     activeConcentration: ActiveConcentrationStatus | None = None
     ongoingEffects: list[ActiveOngoingEffect] = field(default_factory=list)
@@ -1846,6 +1866,7 @@ class InterruptSlot:
     id: str
     level: int
     dc: int
+    pact: bool | None = None
 
 
 @dataclass
@@ -1873,6 +1894,7 @@ class ResolutionInterceptorPrompt:
     effectExecutionId: int | None = None
     continuation: ResolutionPromptContinuation = ResolutionPromptContinuation.RESOLVE_AGAINST_TARGET
     choiceOptions: list[EffectChoicePromptOption] | None = None
+    weaponBenefit: bool = False
     interruptSlots: list[InterruptSlot] | None = None
 
 
@@ -1991,12 +2013,22 @@ def build_character_sheet(
         configured_resources = [*configured_resources, *default_resources(classes, ability_scores, configured_feats, proficiency_bonus)]
     from dnd_board.rules.metamagic import metamagic_grants, sorcerer_slots
 
+    from dnd_board.rules.pact_magic import pact_pool, spellcasting_classes
+
+    ordinary_classes = spellcasting_classes(classes)
+    # Derive capacity from class level. Only the runtime balance is mutable.
+    configured_resources = [r for r in configured_resources if r.resource != ResourceId.PACT_MAGIC_SLOTS]
     magic_features, magic_resources = metamagic_grants(classes, sheet_config.metamagic if sheet_config else None)
-    if magic_features and not any(r.spellSlotLevel for r in configured_resources):
-        magic_resources.extend(sorcerer_slots(classes))
+    if not any(r.spellSlotLevel for r in configured_resources):
+        magic_resources.extend(sorcerer_slots(ordinary_classes))
     from dnd_board.rules.half_casters import half_caster_grants
 
-    configured_spells, half_caster_resources = half_caster_grants(classes, configured_spells, configured_resources)
+    configured_spells, half_caster_resources = half_caster_grants(ordinary_classes, configured_spells, configured_resources)
+    if pact := pact_pool(classes):
+        from dnd_board.rules.pact_magic import invocation_features
+        magic_resources.append(pact)
+        if sheet_config:
+            magic_features.extend(invocation_features(sheet_config, pact))
     magic_resources.extend(half_caster_resources)
     existing = {r.resource for r in configured_resources}
     configured_resources = [*configured_resources, *(r for r in magic_resources if r.resource not in existing)]
@@ -2092,6 +2124,8 @@ def build_character_sheet(
         proficiencies=proficiencies,
         conditions=sheet_config.conditions if sheet_config and sheet_config.conditions else [],
         exhaustionLevel=1 if sheet_config and sheet_config.conditions and ConditionType.EXHAUSTION in sheet_config.conditions else 0,
+        creatureSize=sheet_config.creatureSize if sheet_config else None,
+        conditionImmunities=(sheet_config.conditionImmunities or []) if sheet_config else [],
         creatureTypes=sheet_config.creatureTypes if sheet_config and sheet_config.creatureTypes else [CreatureType.HUMANOID] if kind == TokenKind.CHARACTER else [],
         damageResistances=sheet_config.damageResistances if sheet_config and sheet_config.damageResistances else [],
         damageVulnerabilities=sheet_config.damageVulnerabilities if sheet_config and sheet_config.damageVulnerabilities else [],
@@ -2348,6 +2382,10 @@ def attack_is_proficient(sheet: CharacterSheet, action: AttackAction) -> bool:
     from dnd_board.rules.feats import catalog_weapon_proficiency
 
     if action.attackType == AttackActionType.UNARMED_STRIKE:
+        return True
+    if attack_equipment_item(sheet, action) and any(
+        f.mechanics and f.mechanics.proficientWeaponId == action.id for f in sheet.features
+    ):
         return True
     training = catalog_weapon_proficiency(sheet, action)
     return action.proficient if training is None else training
@@ -4665,6 +4703,8 @@ def typed_json_registry() -> dict[str, type[Any]]:
             CharacterClassLevel,
             ClassOptionKind,
             MetamagicOption,
+            Invocation,
+            CreatureSize,
             ClassOptionSelection,
             ClassType,
             CurrencyUnit,

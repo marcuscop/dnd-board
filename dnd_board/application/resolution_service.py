@@ -36,7 +36,7 @@ from dnd_board.application.resolution_interactions import (
 from dnd_board.application.resource_service import SpellSlotLimitError, spend_sheet_resources
 from dnd_board.application.history import public_subject
 from dnd_board.application.marks import mark_damage
-from dnd_board.application.hit_spells import hit_spell_choices, hit_spell_damage, hit_spell_declaration, hit_spell_prompt
+from dnd_board.application.hit_spells import hit_spell_choices, hit_spell_damage, hit_spell_declaration, hit_spell_prompt, weapon_hit_benefit
 from dnd_board.application.save_choice import SaveRequest, choose_failure, offer_save, voluntary_save
 from dnd_board.application.inspiration import offer_inspiration, single_die
 from dnd_board.application.encounter_service import authorize_action, commit_action_authorization
@@ -135,7 +135,7 @@ from dnd_board.rules.shared.effects import (
     dispatch_scheduled_effects,
     recurring_effects_for_event,
 )
-from dnd_board.rules.shared.resources import InsufficientResourceError, ResourceCost, ResourceUpdate, spell_slot_resource_id
+from dnd_board.rules.shared.resources import InsufficientResourceError, ResourceCost, ResourceId, ResourceUpdate, spell_slot_resource_id
 from dnd_board.rules.encounter import (
     record_spell_cast,
     interaction_usage_allowed,
@@ -314,7 +314,7 @@ async def _respond_to_interrupt(
     )
     ignored: set[str] = set()
 
-    payment = (ResourceCost(spell_slot_resource_id(selected.level)),)
+    payment = (ResourceCost(ResourceId.PACT_MAGIC_SLOTS if selected.pact else spell_slot_resource_id(selected.level)),)
 
     async def declare_response(costs: tuple[ResourceCost, ...]) -> dict[str, Any]:
         nonlocal payment
@@ -762,6 +762,7 @@ def continue_effect_resolution(
         if pending.interactionEvent != event_key:
             pending.interactionEvent = event_key
             pending.hitSpellAnswered = False
+            pending.weaponBenefitAnswered = False
             pending.ignoredInterceptors.clear()
         node_roll = pending.roll
         if advanced.effectNodeId is not None:
@@ -818,9 +819,12 @@ def continue_effect_resolution(
             room.encounter,
         )
         if (prompt is None and advanced.eventType == ResolutionEventType.ATTACK_ROLLED
-                and advanced.rollOutcome == RollOutcome.HIT and not pending.hitSpellAnswered):
-            prompt = hit_spell_prompt(current_source, current_target, node_roll, pending.roll,
-                                      room.encounter, pending.active.execution.resolutionId.value)
+                and advanced.rollOutcome == RollOutcome.HIT and not (pending.hitSpellAnswered and pending.weaponBenefitAnswered)):
+            # Earlier choices on this hit may have spent the last eligible slot.
+            payer = _sheet_by_id(operations.all_sheets(room), current_source.id) or current_source
+            prompt = hit_spell_prompt(payer, current_target, node_roll, pending.roll,
+                                      room.encounter, pending.active.execution.resolutionId.value,
+                                      offer_benefit=not pending.weaponBenefitAnswered, offer_spell=not pending.hitSpellAnswered)
         if prompt is not None:
             execution_id = pending.active.execution.resolutionId.value
             room.pending_effect_executions[execution_id] = pending
@@ -1226,6 +1230,38 @@ async def _respond_to_hit_spell(
         room.pending_resolution_prompts.pop(prompt.id)
         await operations.broadcast(room, {"type": "resolution_prompt_resolved", "promptId": prompt.id})
         raise ResolutionServiceError(409, "The hit was canceled because participants changed. Roll again.")
+    if prompt.weaponBenefit:
+        from dnd_board.rules.shared.effects import ApplyEffect, ConditionChangeEffect, ConditionOperation
+        benefit = weapon_hit_benefit(owner, target, prompt.pendingRoll, room.encounter)
+        if not benefit or not any(o.id == choice for o in prompt.choiceOptions):
+            raise ResolutionServiceError(409, "Choose an available weapon benefit")
+        feature, rule, pool, can_apply = benefit
+        if choice == "spell-first":
+            next_prompt = hit_spell_prompt(owner, target, prompt.pendingRoll, prompt.sourceRoll, room.encounter,
+                                           prompt.effectExecutionId, offer_benefit=False)
+            if not next_prompt or pending.hitSpellAnswered:
+                raise ResolutionServiceError(409, "Hit spell no longer available")
+            room.pending_resolution_prompts.pop(prompt.id)
+            await operations.broadcast(room, {"type": "resolution_prompt_resolved", "promptId": prompt.id})
+            return await _publish_prompt_result(room, prompt, next_prompt, operations)
+        if choice == "condition" and not can_apply:
+            raise ResolutionServiceError(409, "Target cannot receive this condition")
+        if choice != "skip":
+            spend_sheet_resources(room, owner, (rule.cost,))
+            if room.encounter:
+                room.encounter = record_interaction_usage(room.encounter, owner.id, rule.usage, rule.scope)
+            additions = pending.active.execution.stack[-1].hitAdditions
+            additions.append(ApplyEffect(rule.damage))
+            if choice == "condition":
+                additions.append(ApplyEffect(ConditionChangeEffect(rule.optionalCondition, ConditionOperation.ADD)))
+            pending.outcomePrefixes.append(f"{owner.name} uses {feature.name} ({pool.name})")
+        pending.weaponBenefitAnswered = True
+        room.pending_resolution_prompts.pop(prompt.id)
+        await operations.broadcast(room, {"type": "resolution_prompt_resolved", "promptId": prompt.id})
+        return await _publish_prompt_result(
+            room, prompt, continue_effect_resolution(room, pending, target, operations), operations,
+        )
+
     selected = next(((spell, slot) for option, spell, slot in hit_spell_choices(owner, room.encounter)
                      if option.id == choice), None)
     if choice != "skip" and (selected is None or not any(o.id == choice for o in prompt.choiceOptions)):
@@ -1236,6 +1272,8 @@ async def _respond_to_hit_spell(
     await operations.broadcast(room, {"type": "resolution_prompt_resolved", "promptId": prompt.id})
 
     async def finish(interrupted: bool):
+        # A failed checkpoint may have restored a fresh copy of this execution.
+        pending = room.pending_effect_executions[prompt.effectExecutionId]
         if selected is not None and not interrupted:
             spell, slot = selected
             pending.active.execution.stack[-1].hitAdditions.append(hit_spell_damage(owner, target, spell, slot))

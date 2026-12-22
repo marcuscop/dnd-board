@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, Awaitable, Callable
+from typing import TYPE_CHECKING, Awaitable, Callable, Any
 
 if TYPE_CHECKING:
     from .save_choice import PendingSave
@@ -184,6 +184,7 @@ class PendingCharacterResolution:
     participantSnapshots: dict[str, CharacterRuntimeSnapshot]
     interactionEvent: InteractionEventKey | None = None
     hitSpellAnswered: bool = False
+    weaponBenefitAnswered: bool = False
     dispatchedEvents: set[InteractionEventKey] = field(default_factory=set)
     scheduledEffectStates: dict[str, list[ActiveScheduledEffect]] = field(default_factory=dict)
     touchedScheduledTargets: set[str] = field(default_factory=set)
@@ -244,6 +245,7 @@ class Room(CampaignRuntime):
     inspiration_awards: dict[str, InspirationAward] = field(default_factory=dict)
     pending_save: PendingSave | None = None
     pending_cast: PendingCast | None = None
+    retry_decision: Callable[..., Awaitable[dict[str, Any]]] | None = None
     casting_notifications: list[Callable[[], Awaitable[None]]] | None = None
     pending_inspiration: PendingInspiration | None = None
     prepared_proactive_resources: dict[str, ResourceId] = field(default_factory=dict)

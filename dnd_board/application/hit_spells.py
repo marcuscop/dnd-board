@@ -41,32 +41,52 @@ def hit_spell_choices(owner: CharacterSheet, encounter: EncounterState | None):
         if interaction_usage_allowed(encounter, owner.id, ResourceId.SPELL_SLOT, UsageScope.ONCE_ON_ANY_TURN):
             for r in owner.resources:
                 if r.spellSlotLevel and r.spellSlotLevel >= spell.level and r.currentUses > 0:
+                    if r.resource == ResourceId.PACT_MAGIC_SLOTS:
+                        paid = replace(spell, status=replace(spell.status, resourceId=None),
+                                       resourceCosts=(ResourceCost(r.resource),))
+                        yield EffectChoicePromptOption(f"{key}-pact-{r.spellSlotLevel}", r.name), paid, r.spellSlotLevel
+                        continue
                     yield EffectChoicePromptOption(f"{key}-{r.spellSlotLevel}", f"Level {r.spellSlotLevel} slot"), spell, r.spellSlotLevel
 
 
 def hit_spell_prompt(
     owner: CharacterSheet, target: CharacterSheet, attack: RollPayload, source: RollPayload,
-    encounter: EncounterState | None, execution_id: int,
+    encounter: EncounterState | None, execution_id: int, *, offer_benefit: bool = True, offer_spell: bool = True,
 ) -> ResolutionInterceptorPrompt | None:
     if not attack.boundAttackId and attack.source.section != SheetSectionType.ATTACKS:
         return None
     weapon = next((a for a in owner.attacks if a.id == (attack.boundAttackId or attack.source.sourceId)), None)
-    if weapon is None or (weapon.attackType != AttackActionType.UNARMED_STRIKE
-                          and weapon.weaponCategory != WeaponCategory.MELEE):
-        return None
-    choices = list(hit_spell_choices(owner, encounter))
-    if not choices:
-        return None
-    label = enum_label(choices[0][1].name)
+    benefit = weapon_hit_benefit(owner, target, attack, encounter) if offer_benefit else None
+    can_cast = offer_spell and weapon and (weapon.attackType == AttackActionType.UNARMED_STRIKE
+                                            or weapon.weaponCategory == WeaponCategory.MELEE)
+    choices = list(hit_spell_choices(owner, encounter)) if can_cast else []
+    if benefit:
+        feature, rule, pool, can_apply = benefit
+        label = feature.name
+        description = f"{feature.description} Spend 1 {pool.name}. Confirm the weapon bond is active."
+        if not encounter:
+            description += " Confirm this is your first use this turn."
+        options = [EffectChoicePromptOption("damage", "Damage only")]
+        if can_apply:
+            suffix = "" if target.creatureSize else f" (confirm {enum_label(rule.maximumSize)} or smaller)"
+            options.append(EffectChoicePromptOption("condition", f"Damage + {enum_label(rule.optionalCondition)}{suffix}"))
+        if choices:
+            options.append(EffectChoicePromptOption("spell-first", f"Decide {enum_label(choices[0][1].name)} first"))
+    else:
+        if not choices:
+            return None
+        label = enum_label(choices[0][1].name)
+        description = "Spend a Bonus Action to add damage to this hit. Confirm you can speak."
+        options = [choice for choice, _, _ in choices]
     now = time_ns()
     return ResolutionInterceptorPrompt(
         id=f"hit-spell-{now}", interceptorType=ResolutionInterceptorType.HIT_SPELL,
         trigger=ResolutionInterceptorTrigger.AFTER_HIT, sourceRoll=source, pendingRoll=attack,
         targetSheetId=target.id, targetTokenId=target.tokenId, targetName=target.name,
         ownerSheetId=owner.id, ownerTokenId=owner.tokenId, ownerName=owner.name, ownerPlayerKey=owner.owner,
-        label=label, description="Spend a Bonus Action to add damage to this hit. Confirm you can speak.",
+        label=label, description=description, weaponBenefit=bool(benefit),
         useLabel=label, declineLabel="Skip", createdAt=now, interaction=None, effectExecutionId=execution_id,
-        choiceOptions=[*(choice for choice, _, _ in choices), EffectChoicePromptOption("skip", "Skip")],
+        choiceOptions=[*options, EffectChoicePromptOption("skip", "Skip")],
     )
 
 
@@ -100,3 +120,27 @@ def hit_spell_damage(owner: CharacterSheet, target: CharacterSheet, spell: Spell
     if base is None:
         raise ValueError("Missing hit spell damage")
     return ApplyEffect(replace(base, amount=DiceAmount(count, base.amount.diceType, bonus), scaling=[]))
+
+
+def weapon_hit_benefit(owner, target, attack, encounter):
+    from dnd_board.character_sheet import TokenKind, attack_equipment_item
+
+    if target.kind != TokenKind.CHARACTER and not target.creatureTypes:
+        return None
+    if not attack.boundAttackId and attack.source.section != SheetSectionType.ATTACKS:
+        return None
+    weapon_id = attack.boundAttackId or attack.source.sourceId
+    weapon = next((a for a in owner.attacks if a.id == weapon_id), None)
+    item = attack_equipment_item(owner, weapon) if weapon else None
+    if not item or item.quantity != 1:
+        return None
+    for feature in owner.features:
+        rule = feature.mechanics.weaponHitBenefit if feature.mechanics else None
+        if not rule or rule.weaponId != item.id:
+            continue
+        pool = next((r for r in owner.resources if r.resource == rule.cost.resource), None)
+        if (pool and pool.currentUses >= rule.cost.amount
+                and interaction_usage_allowed(encounter, owner.id, rule.usage, rule.scope)):
+            eligible = (not target.creatureSize or target.creatureSize.value <= rule.maximumSize.value)
+            return feature, rule, pool, eligible and rule.optionalCondition not in target.conditionImmunities
+    return None

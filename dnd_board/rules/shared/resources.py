@@ -28,6 +28,8 @@ class ResourceId(Enum):
     HIT_DIE_D8 = "Hit Die d8"
     HIT_DIE_D10 = "Hit Die d10"
     HIT_DIE_D12 = "Hit Die d12"
+    ELDRITCH_SMITE = "Eldritch Smite"
+    PACT_MAGIC_SLOTS = "Pact Magic Slots"
     FIRST_LEVEL_SPELL_SLOTS = "First Level Spell Slots"
     SECOND_LEVEL_SPELL_SLOTS = "Second Level Spell Slots"
     THIRD_LEVEL_SPELL_SLOTS = "Third Level Spell Slots"
@@ -227,6 +229,9 @@ SPELL_SLOT_RESOURCE_IDS: tuple[ResourceId, ...] = (
 )
 
 
+CASTING_SLOT_IDS = (*SPELL_SLOT_RESOURCE_IDS, ResourceId.PACT_MAGIC_SLOTS)
+
+
 def spell_slot_resource_id(level: int) -> ResourceId:
     if level < 1 or level > len(SPELL_SLOT_RESOURCE_IDS):
         raise ValueError(f"Invalid spell slot level: {level}")
@@ -245,6 +250,16 @@ def full_recovery(trigger: ResourceRecoveryTrigger) -> ResourceRecovery:
 
 
 RESOURCE_DEFINITIONS: Mapping[ResourceId, ResourceDefinition] = {
+    # The encounter tracks this use by turn ID, separately from the slot balance.
+    ResourceId.ELDRITCH_SMITE: ResourceDefinition(
+        ResourceKey(ResourceId.ELDRITCH_SMITE, ResourceKind.FEATURE_USE),
+        ResourceId.ELDRITCH_SMITE.value,
+    ),
+    ResourceId.PACT_MAGIC_SLOTS: ResourceDefinition(
+        ResourceKey(ResourceId.PACT_MAGIC_SLOTS, ResourceKind.SPELL_SLOT),
+        ResourceId.PACT_MAGIC_SLOTS.value,
+        (full_recovery(ResourceRecoveryTrigger.SHORT_REST), full_recovery(ResourceRecoveryTrigger.LONG_REST)),
+    ),
     ResourceId.SORCERY_POINTS: ResourceDefinition(
         ResourceKey(ResourceId.SORCERY_POINTS, ResourceKind.FEATURE_USE),
         ResourceId.SORCERY_POINTS.value,

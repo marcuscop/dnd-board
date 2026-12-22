@@ -45,3 +45,4 @@ UIStringFormatter.clean_name(AbilityType.STRENGTH.name)
 - The board remains independent from character movement rules; sheets are tools for play, not a rules cage.
 - Add or update focused backend and frontend tests for every gameplay or UI feature change.
 - Separate the source of a spell from how it is paid for. A slotless declaration can count as a levelled cast. Maintaining a longer casting consumes Magic actions without redeclaring the spell. See decisions 009, 018 and 021.
+- Preserve the identity of the slot pool through payment, recovery and interruption. A noncasting expenditure on a hit adds its effects to the original attack. See decision 023.

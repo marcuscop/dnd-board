@@ -16,6 +16,7 @@ from dnd_board.character_sheet import (
     ClassType,
     ConditionType,
     CreatureType,
+    CreatureSize,
     DamageType,
     DiceType,
     RestType,
@@ -1511,6 +1512,17 @@ class ResourceExchange:
 
 
 @dataclass(frozen=True)
+class WeaponHitBenefit:
+    weaponId: str
+    cost: ResourceCost
+    usage: ResourceId
+    scope: UsageScope
+    damage: DamageEffect
+    optionalCondition: ConditionType
+    maximumSize: CreatureSize
+
+
+@dataclass(frozen=True)
 class FeatureMechanics:
     activatedEffects: list[EffectNode] = field(default_factory=list)
     passiveModifiers: list[Modifier] = field(default_factory=list)
@@ -1520,6 +1532,8 @@ class FeatureMechanics:
     preserveSlotOnMatchingDie: DiceType | None = None
     quickeningCost: ResourceCost | None = None
     meleeHitSpell: bool = False
+    proficientWeaponId: str | None = None
+    weaponHitBenefit: WeaponHitBenefit | None = None
     spellbookRituals: bool = False
     weaponAndUnarmedCriticalMinimum: int | None = None
     activationLimit: ActivationLimit | None = None
@@ -2389,6 +2403,7 @@ def effect_model_types() -> list[type[object]]:
         EndingCondition,
         EndingConditionType,
         FeatureMechanics,
+        WeaponHitBenefit,
         ResourceExchange,
         ActivationLimit,
         FixedAmount,

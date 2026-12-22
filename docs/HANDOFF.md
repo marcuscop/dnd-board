@@ -4,15 +4,13 @@ Work on `dev`. Inspect `git status -sb`, `git worktree list` and recent commits 
 
 ## Current work
 
-Phase 2, **Actions and timing**. Font of Magic now exchanges points and ordinary slots using server-projected controls. See [decision 022](decisions/022-resource-exchanges.md), [reconciliation](../coverage/reviews/noncasting-review.md) and tests/test_font.py.
+Phase 2, **Actions and timing**. The [Pact Magic batch](decisions/023-pact-spending.md) includes independent balances and recovery, conversion, table casting, Counterspell, and Eldritch Smite on an authored bonded weapon. See [first pass](../coverage/reviews/pact-source.md) frozen at 102aecb and [reconciliation and independent review](../coverage/reviews/pact-review.md). Tests live in tests/test_pact_magic.py, tests/test_eldritch_smite.py and tests/e2e/pact.spec.ts.
 
-The Comprehend Languages batch covers ordinary payment, ritual casting and the worn Helm of Comprehending Languages. See [decision 021](decisions/021-slotless.md) and [independent review](../coverage/reviews/slotless-review.md). The reviewed cases passed. Other durations, charged items, scrolls, stored spells and table rulings remain open in [core.json](../coverage/core.json). Phase 2 needs inventory reconciliation and sign-off.
+The earlier [Font](decisions/022-resource-exchanges.md) and [ritual](decisions/021-slotless.md) batches remain part of the same open inventory. Keep decisions 019–020 and the outstanding items in [core.json](../coverage/core.json) in scope.
 
 ## Verification · 2026-12-22
 
-The full backend run started after the ritual batch (873e855) and before Font changes passed 1,203 tests. For Font (640a84b), 207 targeted regression cases passed, including dashboard checks. The final tests/test_font.py passed 18 cases. TypeScript, production build, all 41 browser flows and the 31 signed audit cases passed. The three browser cases for armor, exchanges and rituals passed again after the activation label update.
-
-The Phase 2 audit remains blocked with 0 of 58 tracked records signed off. Review the scope inventory and resolve remaining requirements before treating any entire record as audited.
+The independent reviewers cleared the checkpoint fixes and the authored Pact interaction. All 43 browser flows, TypeScript, production build, 16 dashboard cases and 31 signed audit cases passed. Phase 2 audit still reports 0 of 58 tracked records signed off. Check the exact tip on origin/dev and its CI on resume.
 
 ## Casting checkpoint review · 2026-12-22
 
@@ -20,11 +18,9 @@ Independent reviewer **review** checked decisions 002 and 021, the slotless inve
 
 ## Next batch
 
-1. Continue with **Eldritch Smite**. The [independent noncasting inventory](../coverage/reviews/noncasting-source.md) was frozen in 7ad55ac. Its [reconciliation](../coverage/reviews/noncasting-review.md) splits the requirements in core.json. Obtain a fresh source pass on the prerequisites for this interaction, including Pact Magic and Pact of the Blade, from [SRD 5.2.1](https://www.dndbeyond.com/srd) pp. 26, 70–74 and relevant cross-references. Preserve it before comparison.
-2. Model Pact Magic separately from ordinary slot trackers. Check the slot source on conversion and casting, and tie a qualifying hit to an actual pact weapon. Compare the hit window in dnd_board/application/hit_spells.py with [decision 019](decisions/019-hit-spells.md). Keep noncasting expenditure independent of spell declaration, Quickening and Spell Recall.
-3. Test both orders with paid casting, cross-turn hits, denial, reload, critical damage, size and Prone, and Divine Smite on the same hit. Follow the [three-role process](../coverage/README.md#independent-review) through review and fixes. The existing chime path in inventory_service.py also needs a separate review of item spell restrictions.
-
-Run the linked tests, dashboard validation, applicable checks in AGENTS.md and `npm run audit -- --phase 2`. Preserve open requirements under decisions 019–020. Only open a dev-to-main PR after review and phase audit pass.
+1. Continue PACT-01–03 in the [source inventory](../coverage/reviews/pact-source.md). The current party sheet takes typed invocations and pactWeaponId for an already bonded instance. Implement the Bonus Action for conjuration and binding, check ownership, attunement, death and distance expiry, and add per-attack ability and damage choices. Review the source again before expanding scope. Test denial, reload, failed saves and resumed choices.
+2. Extend explicit Pact payment to level-only casting controls, including repeated parts and Hunter’s Mark. Preserve cast keys, Quickening, Spell Recall, recovery and decision 009. Check untyped NPC targets and DM size decisions. Keep the chime in inventory_service.py on a separate item restrictions review.
+3. Reconcile the remaining action, combat, condition and rest inventories in both directions. Follow the three-role process, run the linked evidence and both audits. Run campaign verification at the phase boundary. Only open a dev-to-main PR after independent review and phase audit pass.
 
 ## Table judgment
 

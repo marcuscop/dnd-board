@@ -37,7 +37,7 @@ export function ResolutionPromptPanel({ isDm, prompts, onRespond }: ResolutionPr
                 <>
                   {prompt.interruptSlots ? prompt.interruptSlots.map(slot => (
                     <button key={slot.id} onClick={() => onRespond(prompt, true, slot.id)}>
-                      {prompt.useLabel} · Level {slot.level} · DC {slot.dc}
+                      {prompt.useLabel} · {slot.pact && "Pact Magic · "}Level {slot.level} · DC {slot.dc}
                     </button>
                   )) : prompt.interceptorType === "rerollSavingThrow" && prompt.pendingRoll.dice.length === 2
                     ? prompt.pendingRoll.dice.map((face, index) => (

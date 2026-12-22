@@ -271,12 +271,42 @@ rooms: dict[str, Room] = {}
 next_connection_id = 1
 
 
+def decision_retry(room, endpoint, arguments, result, messages):
+    """A completed generator cannot be advanced again. Keep its unpublished result
+    for an identical retry under the room write lock, without replaying dice."""
+    completed = {key: value for key, value in vars(room).items()
+                 if key not in {"players", "tokens", "fog", "board_id", "next_token_number", "retry_decision"}}
+
+    async def retry(handler, request_arguments):
+        if handler is not endpoint or request_arguments != arguments:
+            raise HTTPException(409, "Retry the same decision to finish saving")
+        staged = copy(room)
+        vars(staged).update(completed)
+        staged.retry_decision = None
+        try:
+            save_room_to_disk(staged)
+        except OSError as error:
+            raise HTTPException(503, "Could not save. Retry the same decision") from error
+        vars(room).update(completed)
+        room.retry_decision = None
+        for send in messages:
+            await send()
+        return result
+
+    return retry
+
+
 def casting_checkpoint(endpoint):
-    """Commit one table-casting request, including a resumed decision, before publishing."""
+    """Commit a table cast, on-hit choice or interruption before publishing its outcome."""
     @wraps(endpoint)
     async def execute(room_id, *args, **kwargs):
         room = get_or_create_room(sanitize_room_id(room_id))
-        if room.casting_notifications is None and execute is not cast_table_spell:
+        if room.retry_decision:
+            return await room.retry_decision(endpoint, (args, kwargs))
+        prompt = room.pending_resolution_prompts.get(kwargs.get("prompt_id"))
+        starts_hit = (execute is respond_to_resolution_prompt and prompt and
+                      (prompt.interceptorType == ResolutionInterceptorType.HIT_SPELL or room.pending_cast))
+        if room.casting_notifications is None and execute is not cast_table_spell and not starts_hit:
             return await endpoint(room_id, *args, **kwargs)
         # Preserve sockets and board state. A resumed callback still references this room
         # and the shared set of responders reserved by the entire interruption chain.
@@ -286,20 +316,27 @@ def casting_checkpoint(endpoint):
         reserved = set(pending.unavailable) if pending else set()
         room.casting_notifications = []
         denial = None
+        retry = None
         try:
             try:
                 result = await endpoint(room_id, *args, **kwargs)
             except HTTPException as error:
                 from dnd_board.character_sheet import RollLogEntryType
                 # Pre-declaration denials produce a blocked roll, which belongs in history.
-                if (execute is not cast_table_spell or not room.roll_history
-                        or room.roll_history[-1].entryType != RollLogEntryType.ROLL_BLOCKED
-                        or room.roll_history[-1] in before["roll_history"]):
+                blocked = (execute is cast_table_spell and room.roll_history
+                           and room.roll_history[-1].entryType == RollLogEntryType.ROLL_BLOCKED
+                           and room.roll_history[-1] not in before["roll_history"])
+                # A stale hit is intentionally canceled so it cannot lock the room.
+                canceled = (starts_hit and prompt.id not in room.pending_resolution_prompts
+                            and prompt.effectExecutionId not in room.pending_effect_executions)
+                if not blocked and not canceled:
                     raise
                 denial = error
             messages = room.casting_notifications
             if checkpoint_ready(room):
                 room.casting_notifications = None
+                if execute in (respond_to_inspiration, respond_to_save):
+                    retry = decision_retry(room, endpoint, (args, kwargs), result, messages)
                 save_room_to_disk(room)
             else:
                 room.casting_notifications = []
@@ -310,6 +347,9 @@ def casting_checkpoint(endpoint):
                 pending.unavailable.clear()
                 pending.unavailable.update(reserved)
             if isinstance(error, OSError):
+                if retry:
+                    room.retry_decision = retry
+                    raise HTTPException(503, "Could not save. Retry the same decision") from error
                 raise HTTPException(503, "Could not save the casting") from error
             raise
         for send in messages:
@@ -3020,6 +3060,8 @@ def set_member_conditions(member: PartyMemberConfig, conditions: list[ConditionT
     if member.sheet is None:
         member.sheet = PartyMemberSheet()
     member.sheet.conditions = conditions or None
+    if ConditionType.DEAD in conditions:
+        member.sheet.pactWeaponId = None
 
 
 def persist_sheet_conditions(

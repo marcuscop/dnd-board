@@ -57,6 +57,10 @@ def seed_multiclass_party(work: Path, campaign: str, *, repeated: bool = False) 
             resources=background_spell_resources(BackgroundType.SAGE, ids),
         ),
     )])
+    if campaign == "pact":
+        config = party.members[0].sheet
+        config.classes = [CharacterClassLevel(ClassType.SORCERER, 5), CharacterClassLevel(ClassType.WARLOCK, 5)]
+        config.spells = [sorcerer_spell_entry(SpellId.COMPREHEND_LANGUAGES)]
     if campaign == "ritual":
         from dnd_board.rules.equipment import EquipmentId, equipment_item
         from dnd_board.character_sheet import EquipmentSlot
@@ -103,6 +107,14 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
+    if campaign == "eldritch":
+        from dnd_board.character_sheet import EquipmentItem, EquipmentSlot, EquipmentType, Invocation, CreatureSize
+        config = party.members[0].sheet
+        config.classes.append(CharacterClassLevel(ClassType.WARLOCK, 5))
+        config.invocations = [Invocation.PACT_OF_THE_BLADE, Invocation.ELDRITCH_SMITE]
+        config.pactWeaponId = "blade"
+        config.equipment = [EquipmentItem("blade", "Blade", itemType=EquipmentType.WEAPON, slot=EquipmentSlot.MAIN_HAND)]
+        party.members[1].sheet.creatureSize = CreatureSize.HUGE
     folder = work / "campaigns" / campaign / "party"
     folder.mkdir(parents=True)
     (folder / "party.json").write_text(json.dumps(typed_json_from_value(party)))
@@ -117,6 +129,8 @@ def main() -> None:
             shutil.copytree(source, work / source, ignore=shutil.ignore_patterns("saves"))
         (work / "shared").symlink_to(root / "shared", target_is_directory=True)
         seed_hit_party(work, "smite")
+        seed_hit_party(work, "eldritch")
+        seed_multiclass_party(work, "pact")
         seed_hit_party(work, "mark")
         seed_training_party(work, "feat-training")
         seed_training_party(work, "unarmed")

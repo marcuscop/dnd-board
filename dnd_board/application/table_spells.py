@@ -63,11 +63,15 @@ def casting_options(sheet: CharacterSheet):
         for pool in sheet.resources:
             level = pool.spellSlotLevel
             if level and level >= spell.level and pool.currentUses:
+                pact = pool.resource == ResourceId.PACT_MAGIC_SLOTS
+                prefix = "pact" if pact else "slot"
+                payment = pool.resource if pact else ResourceId.SPELL_SLOT
+                label = pool.name if pact else f"Level {level} slot"
                 yield CastingOption(
-                    f"slot-{spell_cast_key(sheet, spell)}-{level}",
-                    f"{enum_label(spell.name)} · {spell.sourceLabel} · Level {level} slot",
+                    f"{prefix}-{spell_cast_key(sheet, spell)}-{level}",
+                    f"{enum_label(spell.name)} · {spell.sourceLabel} · {label}",
                     component_note(spell),
-                    replace(spell, resourceCosts=(ResourceCost(ResourceId.SPELL_SLOT),)), Method.SLOT, level,
+                    replace(spell, resourceCosts=(ResourceCost(payment),)), Method.SLOT, level,
                 )
     for spell, requirement in rituals.values():
         if spell.castingTime != TimeEconomy.ACTION or spell.castingDuration:

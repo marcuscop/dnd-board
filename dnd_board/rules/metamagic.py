@@ -15,12 +15,14 @@ QUICKENED_KEY_PREFIX = "quickened-"
 CREATED_SLOTS = ((1, 2, 2), (2, 3, 3), (3, 5, 5), (4, 6, 7), (5, 7, 9))
 
 
-def font_of_magic(level: int) -> SheetFeature:
+def font_of_magic(level: int, pact: ResourceTracker | None = None) -> SheetFeature:
     points = ResourceId.SORCERY_POINTS
     exchanges = [
         ResourceExchange(ResourceCost(slot), points, rank, TimeEconomy.SPECIAL)
         for rank, slot in enumerate(SPELL_SLOT_RESOURCE_IDS, 1)
     ]
+    if pact:
+        exchanges.append(ResourceExchange(ResourceCost(pact.resource), points, pact.spellSlotLevel, TimeEconomy.SPECIAL))
     exchanges.extend(
         ResourceExchange(ResourceCost(points, cost), SPELL_SLOT_RESOURCE_IDS[rank - 1], 1,
                          TimeEconomy.BONUS_ACTION, extendUntilLongRest=True)
@@ -40,7 +42,9 @@ def metamagic_grants(
     level = sum(entry.level for entry in classes if entry.name == ClassType.SORCERER)
     if level < 2:
         return [], []
-    features = [font_of_magic(level)]
+    from dnd_board.rules.pact_magic import pact_pool
+
+    features = [font_of_magic(level, pact_pool(classes))]
     if MetamagicOption.QUICKENED_SPELL in (options or []):
         features.append(SheetFeature(
             "quickenedSpell", "Quickened Spell", "Sorcerer", TimeEconomy.SPECIAL,
