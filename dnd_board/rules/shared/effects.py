@@ -967,6 +967,7 @@ class Interaction:
     activationTiming: ActivationTiming = ActivationTiming.UNRESTRICTED
     usageScope: UsageScope | None = None
     usageResource: ResourceId | None = None
+    actionCategory: ActionCategory = ActionCategory.FEATURE
 
     def __post_init__(self) -> None:
         if self.usageScope is not None and self.usageResource is None:
@@ -1509,6 +1510,7 @@ class FeatureMechanics:
     optionalTurnStartInspiration: bool = False
     weaponAndUnarmedCriticalMinimum: int | None = None
     activationLimit: ActivationLimit | None = None
+    actionCategory: ActionCategory = ActionCategory.FEATURE
 
 
 class GrantedActionId(Enum):
@@ -2466,6 +2468,8 @@ def effect_model_types() -> list[type[object]]:
         TurnParticipantReference,
         TurnTiming,
         UsageScope,
+        ActionCategory,
+        AllowanceExpiration,
         WeaponHasPropertyPredicate,
         WeaponHasAnyPropertyPredicate,
         WeaponAbilityReference,

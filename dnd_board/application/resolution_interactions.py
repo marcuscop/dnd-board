@@ -56,7 +56,7 @@ from dnd_board.rules.shared.effects import (
 )
 from dnd_board.rules.shared.resources import ResourceId
 from dnd_board.rules.shared.weapon_effects import light_weapon_property_mechanics
-from dnd_board.rules.encounter import ActionCategory, EncounterState, action_resource, authorize_activation, interaction_usage_allowed
+from dnd_board.rules.encounter import EncounterState, action_resource, authorize_activation, interaction_usage_allowed
 
 
 @dataclass(frozen=True)
@@ -624,15 +624,14 @@ def interaction_blocker(sheet: CharacterSheet, interaction: Interaction) -> Cond
 
 
 def _can_offer_interaction(
-    sheet: CharacterSheet, interaction: Interaction, roll: RollPayload, encounter: EncounterState | None,
+    sheet: CharacterSheet, interaction: Interaction, encounter: EncounterState | None,
 ) -> bool:
     if interaction.decision.decisionType != InteractionDecisionType.PROMPT:
         return True
     if interaction_blocker(sheet, interaction) is not None:
         return False
-    category = ActionCategory.MAGIC if roll.source.section == SheetSectionType.SPELLS else ActionCategory.FEATURE
     return authorize_activation(
-        encounter, sheet.id, interaction.activation, category,
+        encounter, sheet.id, interaction.activation, interaction.actionCategory,
         timing=interaction.activationTiming, resolution_response=True,
     ).allowed and interaction_usage_allowed(
         encounter, sheet.id, interaction.usageResource, interaction.usageScope,
@@ -653,7 +652,7 @@ def matching_sheet_interactions(
         interaction_source
         for interaction_source in sheet_interaction_sources(sheet)
         if interaction_source.interaction.trigger == event_type
-        and _can_offer_interaction(sheet, interaction_source.interaction, roll, encounter)
+        and _can_offer_interaction(sheet, interaction_source.interaction, encounter)
         and _interaction_predicates_match(
             interaction_source.interaction,
             sheet,

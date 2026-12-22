@@ -13,3 +13,9 @@ The party in the campaign save owns the purse and item instances. The catalog ow
 - Consuming food records a quantity change. The table handles hunger and time. A healer’s kit spends a use and, in combat, an action. The table decides physical reach.
 
 Revisit when starting gear is generated in Phase 5, or when a campaign needs finite merchants or conditional exchanges. Regression evidence lives in tests/test_inventory.py and tests/test_core_mechanics.py::test_merchant.
+
+## Magic item activations · 2026-12-21
+
+The DM can grant unpriced items. Merchants offer only priced stock. A use spends the category specified by its definition, so an ordinary Healer's Kit use and a Magic action draw on different extra-action allowances.
+
+For the Chime of Opening the player names a visible object within 60 feet. The board tracks the Magic action during combat, the ten charges and the ring in history. The DM confirms the target, handles what opens, and tracks the ten-minute suppression of Arcane Lock. The spent chime remains as a cracked item. See [SRD 5.2.1, pp. 143–144, 206 and 215](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=215).

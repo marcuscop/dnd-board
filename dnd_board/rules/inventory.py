@@ -8,6 +8,7 @@ from dnd_board.character_sheet import (
     AbilityScores, AbilityType, AttackAction, AttackActionType, AttackRangeType, CurrencyUnit,
     EquipmentItem, EquipmentSlot, EquipmentType, Purse, WeaponProperty, enum_key, enum_label,
 )
+from dnd_board.rules.encounter import ActionCategory
 from dnd_board.rules.equipment import EquipmentDefinition, EquipmentId, equipment_definition, equipment_item
 from dnd_board.rules.shared.effects import WeaponAttackModification, WeaponAttackOption, WeaponAttackOptionId
 
@@ -15,18 +16,21 @@ from dnd_board.rules.shared.effects import WeaponAttackModification, WeaponAttac
 class Use(str, Enum):
     CONSUME = "consume"
     STABILIZE = "stabilize"
+    KNOCK = "knock"
 
 
 @dataclass(frozen=True)
 class Stock:
     use: Use | None = None
     charges: int | None = None
+    category: ActionCategory = ActionCategory.ITEM
 
 
 STOCK = {
     EquipmentId.DAGGER: Stock(),
     EquipmentId.RATIONS: Stock(Use.CONSUME),
     EquipmentId.HEALERS_KIT: Stock(Use.STABILIZE, 10),
+    EquipmentId.CHIME_OF_OPENING: Stock(Use.KNOCK, 10, ActionCategory.MAGIC),
 }
 CP = {CurrencyUnit.GP: 100, CurrencyUnit.SP: 10, CurrencyUnit.CP: 1}
 
@@ -44,12 +48,14 @@ def change(value):
 
 
 def catalog():
-    return [dict(id=enum_key(key), name=d.name, price=d.costLabel, use=stock.use, charges=stock.charges)
+    return [dict(id=enum_key(key), name=d.name, price=d.costLabel if d.cost.money else None, use=stock.use, charges=stock.charges)
             for key, stock in STOCK.items() if (d := equipment_definition(key))]
 
 
 def price(key, count):
     money = equipment_definition(key).cost.money
+    if money is None:
+        raise ValueError("This item is only available as a DM grant")
     return money.quantity * CP[money.unit] * count
 
 

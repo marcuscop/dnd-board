@@ -995,6 +995,7 @@ async def create_sheet_entry_action(
             turn_id,
         )
     source_label = entry.name if resource_entry else entry.source
+    category = action.mechanics.actionCategory if action.mechanics else ActionCategory.FEATURE
     await assert_activation_allowed(
         room,
         sheet,
@@ -1003,7 +1004,7 @@ async def create_sheet_entry_action(
         source_label,
         enum_label(action.name),
         operations,
-        ActionCategory.FEATURE,
+        category,
         turn_id,
         timing=action.activationTiming,
     )
@@ -1037,7 +1038,7 @@ async def create_sheet_entry_action(
         payload,
         operations,
         activation=action.activation or entry.activation,
-        category=ActionCategory.FEATURE,
+        category=category,
         turn_id=turn_id,
         timing=action.activationTiming,
         activation_key=ActivationKey(ActivationKind.FEATURE, entry.id, enum_key(action.id)),

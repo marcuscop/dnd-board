@@ -252,3 +252,17 @@ Independent review by economy_review on 2026-12-21 checked the implementation, t
 - Ready is distinct from Magic, but readying a spell involves immediate casting. The specific Surge interaction requires a ruling (186–187).
 
 Independent implementation review by surge_review on 2026-12-21 covered the inventory, UI and 11 passing API cases. The Incapacitated case confirmed the existing guard rejects activation before payment. Browser coverage checks the extra action appears separately, persists on reload and pays for the next attack. Decision 016 records the encounter requirement and order of payment. Magic-action features and items, spell-slot limits, Ready, Haste, Loading, Nick, Sneak Attack, movement and multiclass interactions remain unverified.
+
+## Magic actions and restricted allowances · magic_source · 2026-12-21
+
+Independent source inventory from [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf), printed pages.
+
+- Only the additional action excludes Magic. An ordinary action remains eligible in either order. Magic includes one-action spells and specified feature and item activations (48, 185).
+- Divine Spark and Turn Undead (37), Cape of the Mountebank and Carpet of Flying (215) require Magic. An item's activation instructions govern (206). Breaking an Elemental Gem uses Utilize instead (220).
+- Potions (204) and qualifying Thief Fast Hands uses (64) have separate Bonus Action rules. Action Surge supplies no extra Bonus Action.
+
+Selected example for the item path after source reconciliation: Chime of Opening (215), Magic to cast Knock (143–144), ten uses then cracked. The ring is audible up to 300 feet. Choose a visible object within 60 feet. Release one mundane lock or fastening, or suppress Arcane Lock for ten minutes. Item casting does not spend the character's spell slot (206).
+
+Independent review by magic_review on 2026-12-21 found that item casting bypassed the armor restriction (92, 177). Knock now rejects untrained armor before payment. The reviewer reran that case and both prompted feature cases successfully. The authored fixture exercises Magic and ordinary feature categories with the same identity. It does not certify the individual class catalog. A saved custom resource list previously lost the Fighter roll actions on reload. The registry now restores those identifiers and allowance categories.
+
+The browser test checks DM grant, the object prompt, charge count, history summary and the live action balance. Decision 004 records table handling of object state. The Chime currently records the casting via inventory. Spell interruptions, complete catalog classification and item-specific exceptions remain open.

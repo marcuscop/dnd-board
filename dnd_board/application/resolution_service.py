@@ -129,7 +129,6 @@ from dnd_board.rules.shared.effects import (
 )
 from dnd_board.rules.shared.resources import InsufficientResourceError, ResourceUpdate
 from dnd_board.rules.encounter import (
-    ActionCategory,
     interaction_usage_allowed,
     record_interaction_usage,
 )
@@ -1332,7 +1331,7 @@ async def _claim_prompt(
         room,
         owner.id,
         prompt.interaction.activation if use else None,
-        ActionCategory.MAGIC if prompt.pendingRoll.source.section == SheetSectionType.SPELLS else ActionCategory.FEATURE,
+        prompt.interaction.actionCategory,
         room.encounter.turnId if room.encounter is not None else None,
         timing=prompt.interaction.activationTiming,
         resolution_response=True,

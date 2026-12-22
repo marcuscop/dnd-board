@@ -81,6 +81,7 @@ class EquipmentId(Enum):
     HALBERD = "Halberd"
     HAND_CROSSBOW = "Hand Crossbow"
     HEAVY_CROSSBOW = "Heavy Crossbow"
+    CHIME_OF_OPENING = "Chime of Opening"
     HEALERS_KIT = "Healer's Kit"
     HOLY_SYMBOL = "Holy Symbol"
     HOLY_WATER = "Holy Water"
@@ -429,6 +430,10 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.GAMING_SET: gear_definition(EquipmentId.GAMING_SET, 0, VARIABLE_COST, category=EquipmentCategory.TOOL),
     EquipmentId.GLASS_BOTTLE: gear_definition(EquipmentId.GLASS_BOTTLE, 2, cost_gp(2)),
     EquipmentId.GRAPPLING_HOOK: gear_definition(EquipmentId.GRAPPLING_HOOK, 4, cost_gp(2)),
+    EquipmentId.CHIME_OF_OPENING: gear_definition(
+        EquipmentId.CHIME_OF_OPENING, 1, VARIABLE_COST,
+        "Rare wondrous item. Strike to cast Knock as a Magic action. Cracks after ten uses.",
+    ),
     EquipmentId.HEALERS_KIT: gear_definition(EquipmentId.HEALERS_KIT, 3, cost_gp(5)),
     EquipmentId.HOLY_SYMBOL: gear_definition(EquipmentId.HOLY_SYMBOL, 0, cost_gp(5), category=EquipmentCategory.FOCUS),
     EquipmentId.HOLY_WATER: gear_definition(EquipmentId.HOLY_WATER, 1, cost_gp(25)),

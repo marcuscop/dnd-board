@@ -4580,7 +4580,7 @@ def typed_primitive_value(type_name: str, value: Any) -> Any:
 
 def typed_json_registry() -> dict[str, type[Any]]:
     from dnd_board.rules.classes.fighter.archetypes import FighterSubclassResourceType, FighterSubclassRollActionType
-    from dnd_board.rules.classes.fighter.base import FighterSubclassType
+    from dnd_board.rules.classes.fighter.base import FighterFeatureType, FighterRollActionType, FighterSubclassType
     from dnd_board.rules.classes.rogue.archetypes import RogueSubclassAbilityType, RogueSubclassAttackType, RogueSubclassResourceType, RogueSubclassRollActionType
     from dnd_board.rules.classes.rogue.base import RogueAbilityType, RogueFeatureType, RogueResourceType, RogueSubclassType
     from dnd_board.rules.classes.wizard.archetypes import WizardSubclassFeatureType, WizardSubclassResourceType
@@ -4611,6 +4611,8 @@ def typed_json_registry() -> dict[str, type[Any]]:
             BattleMasterManeuverType,
             BattleMasterResourceType,
             MonsterHunterSuperiorityActionType,
+            FighterFeatureType,
+            FighterRollActionType,
             FighterSubclassResourceType,
             FighterSubclassRollActionType,
             CharacterClassLevel,

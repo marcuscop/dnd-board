@@ -73,6 +73,7 @@ def main() -> None:
         seed_training_party(work, "feat-training")
         seed_training_party(work, "unarmed")
         seed_training_party(work, "surge")
+        seed_training_party(work, "chime")
         seed_training_party(work, "grapple")
         seed_training_party(work, "reaction-cost")
         seed_training_party(work, "close-hit")

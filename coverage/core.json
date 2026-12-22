@@ -63,7 +63,7 @@
   },
   "batches": {
     "Actions and timing": {
-      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105 · Monsters pp. 254, 318 · Fighter p. 48 · Marilith p. 306",
+      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105 · Monsters pp. 254, 318 · Fighter p. 48 · Marilith p. 306 · Knock pp. 143–144 · Items pp. 92, 177, 204, 206, 215, 220",
       "audited": false,
       "requirements": [
         {
@@ -511,10 +511,58 @@
           "test": "tests/test_encounter.py::test_choose_narrow_turn_allowance_before_flexible_or_longer_lived_actions"
         },
         {
-          "rule": "Exclude features and items requiring the Magic action from Action Surge",
+          "rule": "Honor the declared Magic action cost for authored feature rolls after reload and exclude Action Surge",
+          "mode": "automated",
+          "test": "tests/test_action_surge.py::test_authored_feature_category_survives_reload_and_controls_payment",
+          "status": "Complete"
+        },
+        {
+          "rule": "Check a prompted feature’s own Magic action category when offering and paying for a response",
+          "mode": "automated",
+          "test": "tests/test_action_surge.py::test_prompt_uses_its_own_magic_cost_on_a_nonspell_roll",
+          "status": "Complete"
+        },
+        {
+          "rule": "Require an ordinary Magic-capable action to use a Chime of Opening when Action Surge is available",
+          "mode": "automated",
+          "test": "tests/test_action_surge.py::test_chime_requires_magic_and_spends_one_charge_only_on_success",
+          "status": "Complete"
+        },
+        {
+          "rule": "Track all ten Chime uses and preserve a cracked item after reload and transfer",
+          "mode": "automated",
+          "test": "tests/test_inventory.py::test_chime_is_grant_only_and_cracks_after_ten_uses",
+          "status": "Complete"
+        },
+        {
+          "rule": "Verify Magic costs for Divine Spark, Turn Undead, Cape of the Mountebank and Carpet of Flying",
           "mode": "assisted",
           "status": "Unverified",
-          "notes": "Action Surge interactions · pp. 48, 185"
+          "notes": "Specific feature and item grants · pp. 37, 215"
+        },
+        {
+          "rule": "Keep Utilize available for an Elemental Gem despite its magical effect",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Activation exceptions · pp. 206, 220"
+        },
+        {
+          "rule": "Apply Bonus Action timing to potion use and qualifying Thief Fast Hands activations",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Activation exceptions · pp. 64, 204"
+        },
+        {
+          "rule": "Block Knock from a Chime while wearing untrained armor before paying an action or charge",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_action_surge.py::test_chime_rejects_untrained_armor_before_spending"
+        },
+        {
+          "rule": "Enforce remaining item spellcasting restrictions and reactions when a Chime casts Knock",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Item spells · pp. 143–144, 206, 215. Object state, visibility and distance remain with the DM under decision 004."
         },
         {
           "rule": "Preserve spell-slot limits when combining an ordinary action with Action Surge",
@@ -723,8 +771,8 @@
         {
           "rule": "Use Magic for action-time spells, magic items and features with matching activation",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Magic · pp. 104–105, 185"
+          "status": "Partial",
+          "notes": "Magic · pp. 104–105, 185. Spell, item and authored feature costs have focused tests. Full catalog classification and item casting interactions remain open."
         },
         {
           "rule": "Respect explicit Bonus Action or Reaction casting times and triggers",

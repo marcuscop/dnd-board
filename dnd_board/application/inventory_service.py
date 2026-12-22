@@ -4,9 +4,8 @@ from enum import Enum
 from pydantic import BaseModel, StrictInt
 
 from dnd_board.application.encounter_service import authorize_action, commit_action_authorization
-from dnd_board.character_sheet import ConditionType, PartyMemberSheet, TimeEconomy, enum_value
+from dnd_board.character_sheet import ConditionType, PartyMemberSheet, TimeEconomy, enum_value, untrained_worn_armor
 from dnd_board.rules.dying import DeathSaves, stabilize
-from dnd_board.rules.encounter import ActionCategory
 from dnd_board.rules.equipment import EquipmentId
 from dnd_board.rules.inventory import STOCK, Use, acquire, balance, change, price, take
 
@@ -25,6 +24,7 @@ class Command(BaseModel):
     quantity: StrictInt = 1
     item: str = ""
     target: str = ""
+    objectName: str = ""
     merchant: str = ""
     turnId: str | None = None
 
@@ -100,19 +100,32 @@ def apply(room, cmd, source, target, members, participants):
             raise ValueError("Finish the encounter before eating")
         take(owner, item, count)
         return f"{source.name} consumed {count} × {item.name}"
-    if stock.use != Use.STABILIZE or count != 1 or not item.charges:
+    if count != 1 or not item.charges or item.charges < 1:
         raise ValueError("No use available")
-    config(target)
-    state = room.death_saves.get(target.id, DeathSaves(addedUnconscious=False))
-    if (state.stable or target.hp.current or ConditionType.DEAD in target.conditions
-            or ConditionType.UNCONSCIOUS not in target.conditions):
-        raise ValueError("Choose a dying, unconscious character at zero HP")
-    authorization = authorize_action(room, source.id, TimeEconomy.ACTION, ActionCategory.ITEM,
+    if stock.use == Use.STABILIZE:
+        config(target)
+        state = room.death_saves.get(target.id, DeathSaves(addedUnconscious=False))
+        if (state.stable or target.hp.current or ConditionType.DEAD in target.conditions
+                or ConditionType.UNCONSCIOUS not in target.conditions):
+            raise ValueError("Choose a dying, unconscious character at zero HP")
+    elif stock.use == Use.KNOCK:
+        if untrained_worn_armor(source) is not None:
+            raise ValueError("Untrained armor prevents spellcasting")
+        object_name = " ".join(cmd.objectName.split())
+        if not 1 <= len(object_name) <= 100:
+            raise ValueError("Name a visible object within 60 feet (up to 100 characters)")
+    else:
+        raise ValueError("No use available")
+    authorization = authorize_action(room, source.id, TimeEconomy.ACTION, stock.category,
                                      cmd.turnId, sheet=source, participant_sheets=participants)
     if not authorization.allowed:
         raise ValueError(authorization.reason)
     commit_action_authorization(room, source.id, authorization)
-    room.death_saves[target.id] = stabilize(state)
     original = next(i for i in owner.equipment if i.id == item.id)
     original.charges -= 1
+    if stock.use == Use.KNOCK:
+        result = f"{original.charges} uses left" if original.charges else "cracked and unusable"
+        return (f"{source.name} cast Knock on {object_name} with {item.name} · "
+                f"ring audible up to 300 feet · {result}")
+    room.death_saves[target.id] = stabilize(state)
     return f"{source.name} stabilized {target.name} with {item.name} · {original.charges} uses left"

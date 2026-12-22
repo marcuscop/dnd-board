@@ -1368,8 +1368,11 @@ async def inventory_command(room_id: str, sheet_id: str, playerKey: str, command
         save_room_to_disk(staged)
     except (OSError, ValueError) as exc:
         raise HTTPException(503, "Inventory changes could not be saved") from exc
+    budget_changed = room.encounter != staged.encounter
     for field in ("party", "events", "death_saves", "equipment_slots", "encounter"):
         setattr(room, field, getattr(staged, field))
+    if budget_changed:
+        await broadcast_room_state(room)
     await broadcast_sheet_state(room)
     return {"summary": summary}
 
