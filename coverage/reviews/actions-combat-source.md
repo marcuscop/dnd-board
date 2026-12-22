@@ -277,3 +277,18 @@ The browser test checks DM grant, the object prompt, charge count, history summa
 - Ready pays on casting, before release (186–187). Interrupted long casting (105), successful Counterspell against the caster (120) and matching Boon of Spell Recall (88) do not expend the affected slot. By inference those casts leave no expenditure toward the limit. Counterspell still costs the interrupted action. Nested pending casts need an explicit timing decision.
 
 Independent review by slots_review on 2026-12-21 covered the direct casting routes, payment checks, decision 009 and ledger. The reviewer caught a missing React prop and requested tests for different casters and noncasting costs. After corrections the reviewer verified all 31 spell source cases. The browser test confirms paid darts remain available after reloading while new slot payments are disabled. Direct Reaction controls test timing of payment only. Trigger adjudication, Counterspell, interrupted payments, alternate slot pools and definitions lacking costs remain open.
+
+## Counterspell · independent source pass by counter_source · 2026-12-21
+
+[SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf), printed pages. Inventory produced before repository access.
+
+- A level 3 instantaneous Abjuration for Sorcerers, Warlocks and Wizards. Somatic only. See a creature within 60 feet casting with a verbal, somatic or material component. Require a clear path. Hearing alone is insufficient. No hostility, identification or relative spell-level requirement (105–106, 120).
+- Interrupt before effects. Pay the Reaction and normally a level 3 or higher slot regardless of outcome. Check the caster's one-slot limit and independent Reaction recovery. Slotless grants have their own costs (10, 104–105).
+- The original caster makes a Constitution save against the responder’s spell save DC. Success continues the spell. Failure prevents all effects, wastes the activation and leaves the spell slot unspent. Other costs have no general refund. Higher slots grant no automatic success or additional benefit (120).
+- Component-bearing cantrips and free casts qualify. Subtle Spell may retain costly or consumed materials (67). Item spells default to no components (206). Check Ready when casting, never upon release (187). Counterspell can itself trigger a further response.
+
+### Direct declarations · 2026-12-21
+
+The previous target-level prompt could cancel automatically for free and repeat for each target. The new flow asks at declaration, checks components and eligibility, charges the chosen response slot and Reaction and resolves the caster's Constitution save. The table confirms sight, range, clear path and hand availability. See decision 017, tests/test_spell_interrupt.py, tests/test_server.py::test_counterspell_prompt_can_cancel_spell_resolution and tests/e2e/spell-interrupt.spec.ts.
+
+Independent reviewer counter_review found incorrect save attribution and totals, a transient client save card and first-preparation DC selection. Both outcomes now log the actual save, and the responder selects an available slot and DC. After checking SRD pp. 105–106 and 120 and rerunning all nine API cases the reviewer accepted paid Counterspell against direct declarations. Nested responses, alternate pools, slotless responses, modified components, item casting and Ready remain open.

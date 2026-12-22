@@ -2152,10 +2152,11 @@ def test_counterspell_prompt_can_cancel_spell_resolution(tmp_path, monkeypatch) 
     monkeypatch.setattr("dnd_board.character_sheet.random.randint", lambda minimum, maximum: 4)
     client = TestClient(server.app)
 
-    damage_roll = client.post("/api/rooms/counterspell-interceptor-test/sheet/player-1/spells/fireball/rolls/damage?playerKey=player-1").json()["roll"]
-    prompt_response = client.post(f"/api/rooms/counterspell-interceptor-test/rolls/{damage_roll['id']}/resolve?playerKey=dm&targetSheetId=player-3")
-    prompt = prompt_response.json()["prompt"]
-    final_response = client.post(f"/api/rooms/counterspell-interceptor-test/resolution-prompts/{prompt['id']}/respond?playerKey=dm&use=true")
+    base = "/api/rooms/counterspell-interceptor-test"
+    declared = client.post(base + "/sheet/player-1/spells/fireball/rolls/damage?playerKey=player-1")
+    assert declared.json()["awaitingReaction"]
+    prompt = client.get(base + "/sheet?playerKey=player-2").json()["pendingResolutionPrompts"][0]
+    final_response = client.post(f"{base}/resolution-prompts/{prompt['id']}/respond?playerKey=dm&use=true&choice={prompt['interruptSlots'][0]['id']}")
     target = client.get("/api/rooms/counterspell-interceptor-test/sheet/player-3?playerKey=player-3").json()["sheet"]
 
     assert prompt["label"] == "Counterspell"

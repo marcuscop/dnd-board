@@ -16,4 +16,4 @@ Tests in tests/test_spell_sources.py and tests/e2e/spell-sources.spec.ts cover s
 
 Record the expenditure only when payment succeeds. A different slot level or preparation uses the same limit. A failed payment, a noncasting use of a slot or an already paid part of a cast does not add an expenditure. The player can still select an eligible free use. A turn change renews this allowance independently of Reaction recovery.
 
-Direct spell controls use this check when the definition charges a slot. Legacy spells without a payment definition, prompted spellcasting and interrupted cast refunds require separate review. See tests/test_spell_sources.py.
+Direct spell controls use this check when the definition charges a slot. See [017](017-spell-interruptions.md) for paid Counterspell. Other prompted spells and legacy spells without payment definitions require separate review. See tests/test_spell_sources.py.

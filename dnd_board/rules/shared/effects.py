@@ -856,7 +856,7 @@ class ActionModificationType(Enum):
 
 @dataclass(frozen=True)
 class CancelPendingAction:
-    pass
+    saveAbility: AbilityType | None = None
 
 
 @dataclass(frozen=True)

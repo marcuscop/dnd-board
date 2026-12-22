@@ -57,6 +57,12 @@ def seed_multiclass_party(work: Path, campaign: str, *, repeated: bool = False) 
             resources=background_spell_resources(BackgroundType.SAGE, ids),
         ),
     )])
+    if campaign == "interrupt":
+        party.members.append(PartyMemberConfig(
+            id="player-2", name="Ward", maxHp=30, abilityScores=AbilityScores(10, 12, 14, 18, 10, 12),
+            sheet=PartyMemberSheet(classes=[CharacterClassLevel(ClassType.WIZARD, 5)],
+                                   spells=[wizard_spell_entry(SpellId.COUNTERSPELL)]),
+        ))
     folder = work / "campaigns" / campaign / "party"
     folder.mkdir(parents=True)
     (folder / "party.json").write_text(json.dumps(typed_json_from_value(party)))
@@ -78,6 +84,7 @@ def main() -> None:
         seed_training_party(work, "reaction-cost")
         seed_training_party(work, "close-hit")
         seed_training_party(work, "armor-choice", mage_armor=True)
+        seed_multiclass_party(work, "interrupt")
         seed_multiclass_party(work, "spell-sources")
         seed_multiclass_party(work, "slot-turn", repeated=True)
         seed_multiclass_party(work, "spell-parts", repeated=True)

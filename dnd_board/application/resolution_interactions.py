@@ -9,6 +9,7 @@ from dnd_board.character_sheet import (
     AbilityType,
     CharacterSheet,
     ConditionType,
+    InterruptSlot,
     D20TestType,
     ResolutionInterceptorPrompt,
     ResolutionInterceptorTrigger,
@@ -16,7 +17,8 @@ from dnd_board.character_sheet import (
     ResolutionPromptContinuation,
     RollPayload,
     RollResolutionMode,
-    SheetSectionType,
+    SpellEntry,
+    spell_save_dc,
     enum_key,
     enum_label,
     sanitize_identifier,
@@ -56,13 +58,14 @@ from dnd_board.rules.shared.effects import (
 )
 from dnd_board.rules.shared.resources import ResourceId
 from dnd_board.rules.shared.weapon_effects import light_weapon_property_mechanics
-from dnd_board.rules.encounter import EncounterState, action_resource, authorize_activation, interaction_usage_allowed
+from dnd_board.rules.encounter import EncounterState, UsageScope, action_resource, authorize_activation, interaction_usage_allowed
 
 
 @dataclass(frozen=True)
 class SheetInteractionSource:
     label: str
     interaction: Interaction
+    spell: SpellEntry | None = None
 
 
 def resolution_prompt_for_d20_test(
@@ -164,16 +167,6 @@ def resolution_prompt_for_effect_event(
             event.rollOutcome,
             encounter,
         )
-    if event.eventType == ResolutionEventType.SPELL_DECLARED:
-        return _spell_cancellation_prompt(
-            source_roll,
-            target,
-            ignored,
-            response_rolls,
-            sheets,
-            action_source,
-            encounter,
-        )
     if event.eventType in {ResolutionEventType.TURN_STARTED, ResolutionEventType.TURN_ENDED}:
         return _turn_boundary_prompt(
             source_roll,
@@ -230,19 +223,15 @@ def _turn_boundary_prompt(
     return None
 
 
-def _spell_cancellation_prompt(
+def spell_interrupt_prompt(
     source_roll: RollPayload,
-    target: CharacterSheet,
+    source: CharacterSheet,
     ignored: set[str],
-    response_rolls: list[RollPayload],
     sheets: list[CharacterSheet],
-    source: CharacterSheet | None,
     encounter: EncounterState | None,
 ) -> ResolutionInterceptorPrompt | None:
-    if source_roll.source.section != SheetSectionType.SPELLS:
-        return None
     for sheet in sheets:
-        if source is not None and sheet.id == source.id:
+        if sheet.id == source.id or sheet.id in ignored:
             continue
         for interaction_source in matching_sheet_interactions(
             sheet,
@@ -250,26 +239,52 @@ def _spell_cancellation_prompt(
             source_roll,
             encounter=encounter,
             source_sheet=source,
-            target=target,
+            target=source,
         ):
+            spell = interaction_source.spell
+            if spell not in sheet.spells or not interaction_usage_allowed(
+                encounter, sheet.id, ResourceId.SPELL_SLOT, UsageScope.ONCE_ON_ANY_TURN,
+            ):
+                continue
+            slots = sorted({r.spellSlotLevel for r in sheet.resources
+                            if r.spellSlotLevel and r.spellSlotLevel >= spell.level and r.currentUses > 0})
+            if not slots:
+                continue
+            if not any(isinstance(op, CancelPendingAction) and op.saveAbility is not None
+                       for op in interaction_source.interaction.operations):
+                continue
+            options = []
+            for prepared in sheet.spells:
+                if prepared.id != spell.id or prepared.mechanics != spell.mechanics:
+                    continue
+                try:
+                    dc = spell_save_dc(sheet, prepared)
+                except ValueError:
+                    continue
+                for level in slots:
+                    option = InterruptSlot(f"{level}-{dc}", level, dc)
+                    if option not in options:
+                        options.append(option)
+            if not options:
+                continue
             interceptor_type = interceptor_type_for_interaction(interaction_source.interaction)
             if interceptor_type != ResolutionInterceptorType.CANCEL_ACTION:
                 continue
-            key = resolution_interceptor_key_for(interceptor_type, sheet.id, interaction_source.label)
-            if key in ignored:
-                continue
-            return _prompt(
+            prompt = _prompt(
                 interceptor_type=interceptor_type,
                 trigger=ResolutionInterceptorTrigger.BEFORE_SPELL_RESOLVES,
                 source_roll=source_roll,
                 pending_roll=source_roll,
-                target=target,
+                target=source,
                 owner=sheet,
                 interaction_source=interaction_source,
-                description=f"{source_roll.sourceLabel} is about to resolve against {target.name}.",
+                description=(f"{source.name} is casting a spell. Confirm you can see the caster within "
+                             f"{spell.targeting.distanceFeet} feet, have a clear path and a free hand."),
                 ignored=ignored,
-                response_rolls=response_rolls,
+                response_rolls=[],
             )
+            prompt.interruptSlots = options
+            return prompt
     return None
 
 
@@ -551,14 +566,14 @@ def _prompt(
 def sheet_interaction_sources(sheet: CharacterSheet) -> list[SheetInteractionSource]:
     sources: list[SheetInteractionSource] = []
 
-    def add_mechanics(label: str, mechanics) -> None:
+    def add_mechanics(label: str, mechanics, spell=None) -> None:
         if mechanics is not None:
             available = {
                 resource.resource: resource.currentUses
                 for resource in sheet.resources
             }
             sources.extend(
-                SheetInteractionSource(label, interaction)
+                SheetInteractionSource(label, interaction, spell)
                 for interaction in mechanics.interactions
                 if _interaction_resources_available(interaction, available)
             )
@@ -571,7 +586,7 @@ def sheet_interaction_sources(sheet: CharacterSheet) -> list[SheetInteractionSou
             if spell.id in seen_spells:
                 continue
             seen_spells.add(spell.id)
-            add_mechanics(enum_label(spell.name), spell.mechanics)
+            add_mechanics(enum_label(spell.name), spell.mechanics, spell)
     for feature in sheet.features:
         add_mechanics(feature.name, feature.mechanics)
         for action in feature.rollActions or []:

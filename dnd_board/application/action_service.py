@@ -14,8 +14,9 @@ from dnd_board.rules.dying import death_save, DeathSaves
 from dnd_board.rules.shared.condition_effects import normalize_conditions
 from dnd_board.application.resource_service import (
     SpellSlotLimitError, check_cast_payment, payable_resource_costs, spend_sheet_resources,
+    validate_resource_payment, resolved_resource_costs,
 )
-from dnd_board.application.resolution_interactions import resolution_prompt_for_d20_test
+from dnd_board.application.resolution_interactions import resolution_prompt_for_d20_test, spell_interrupt_prompt
 from dnd_board.application.encounter_service import authorize_action, commit_action_authorization
 from dnd_board.application.room_state import Player, Room
 from dnd_board.rules.shared.tool_types import SELECTABLE_TOOL_TYPES, ToolType
@@ -93,7 +94,7 @@ from dnd_board.rules.shared.condition_effects import (
 )
 from dnd_board.rules.shared.effects import CalculationType, ChoiceEffect, EndingConditionType, RepeatedEffect, ResolutionEventType
 from dnd_board.rules.shared.resources import (
-    InsufficientResourceError,
+    SPELL_SLOT_RESOURCE_IDS, InsufficientResourceError,
     allows_slot_instead,
     ResourceCost,
     ResourceId,
@@ -628,8 +629,7 @@ async def create_spell_attack_action(
         payload = build_spell_attack_roll_payload(sheet, player.player_key, spell)
     except ValueError as error:
         raise ActionServiceError(400, str(error)) from error
-    await _spend_spell_resources(room, sheet, player, spell, payload, spell_slot_level, operations, turn_id)
-    return await store_outgoing_roll(room, sheet, payload, operations)
+    return await _declare_spell(room, sheet, player, spell, payload, spell_slot_level, operations, turn_id)
 
 
 async def create_bound_weapon_spell_action(
@@ -676,8 +676,7 @@ async def create_bound_weapon_spell_action(
             operations,
         )
         raise ActionServiceError(400, str(error)) from error
-    await _spend_spell_resources(room, sheet, player, spell, payload, None, operations, turn_id)
-    return await store_outgoing_roll(room, sheet, payload, operations)
+    return await _declare_spell(room, sheet, player, spell, payload, None, operations, turn_id)
 
 
 async def create_spell_damage_action(
@@ -732,7 +731,7 @@ async def create_spell_damage_action(
         )
     except ValueError as error:
         raise ActionServiceError(404, str(error)) from error
-    await _spend_spell_resources(
+    return await _declare_spell(
         room,
         sheet,
         player,
@@ -741,11 +740,11 @@ async def create_spell_damage_action(
         spell_slot_level,
         operations,
         turn_id,
+        continuation=activation_authorization.activeAction is not None,
         activation_instances=activation_instances,
         activation_key=activation_key,
         part_id=instance_index,
     )
-    return await store_outgoing_roll(room, sheet, payload, operations)
 
 
 async def create_spell_simple_action(
@@ -828,7 +827,7 @@ async def create_spell_simple_action(
                 operations,
             )
         raise ActionServiceError(400 if equipment_instance_id is not None else 404, str(error)) from error
-    await _spend_spell_resources(
+    return await _declare_spell(
         room,
         sheet,
         player,
@@ -838,7 +837,6 @@ async def create_spell_simple_action(
         operations,
         turn_id,
     )
-    return await store_outgoing_roll(room, sheet, payload, operations)
 
 
 async def create_ability_score_action(
@@ -1490,6 +1488,14 @@ async def log_roll_note(
         total=sum(dice),
         createdAt=created_at,
     )
+    return await log_roll_payload(room, payload, operations, entry_type=entry_type, message_type=message_type)
+
+
+async def log_roll_payload(
+    room: Room, payload: RollPayload, operations: ActionOperations, *,
+    entry_type: RollLogEntryType = RollLogEntryType.ROLL_CREATED,
+    message_type: str = "roll_logged",
+) -> RollLogEntry:
     log_entry = append_roll_log_entry(
         room,
         RollLogEntry(
@@ -1678,7 +1684,13 @@ def spell_payment(spell: SpellEntry, slot_level: int | None) -> tuple[ResourceCo
     return (*other_costs, ResourceCost(payment))
 
 
-async def _spend_spell_resources(
+@dataclass
+class PendingCast:
+    prompt_id: str
+    resume: Callable[[bool], Awaitable[dict[str, Any]]]
+
+
+async def _declare_spell(
     room: Room,
     sheet: CharacterSheet,
     player: Player,
@@ -1688,26 +1700,48 @@ async def _spend_spell_resources(
     operations: ActionOperations,
     turn_id: str | None = None,
     *,
+    continuation: bool = False,
     activation_instances: int = 1,
     activation_key: ActivationKey | None = None,
     part_id: int | None = None,
-) -> None:
-    await consume_action_resources(
-        room,
-        sheet,
-        player,
-        spell_payment(spell, spell_slot_level),
-        payload,
-        operations,
-        spell_slot_level or spell.level,
-        casting_spell=True,
-        activation=spell.castingTime,
-        category=ActionCategory.MAGIC,
-        turn_id=turn_id,
-        activation_instances=activation_instances,
-        activation_key=activation_key,
-        part_id=part_id,
-    )
+) -> dict[str, Any]:
+    costs = spell_payment(spell, spell_slot_level)
+    level = spell_slot_level or spell.level
+    ignored: set[str] = set()
+
+    async def resume(interrupted: bool) -> dict[str, Any]:
+        if not interrupted and not continuation and spell.components:
+            prompt = spell_interrupt_prompt(payload, sheet, ignored, operations.all_sheets(room), room.encounter)
+            if prompt is not None:
+                try:
+                    validate_resource_payment(sheet, resolved_resource_costs(costs, level))
+                except InsufficientResourceError as error:
+                    await log_blocked_roll(room, sheet, player, payload.sourceLabel, payload.label, str(error), operations)
+                    raise ActionServiceError(409, str(error)) from error
+                ignored.add(prompt.ownerSheetId)
+                room.pending_cast = PendingCast(prompt.id, resume)
+                room.pending_resolution_prompts[prompt.id] = prompt
+                data = resolution_interceptor_prompt_to_dict(prompt)
+                await operations.broadcast(room, {"type": "resolution_prompt_created", "prompt": data})
+                return {"roomId": room.id, "awaitingReaction": True}
+
+        room.pending_cast = None
+        payable = costs if not interrupted else tuple(
+            cost for cost in costs
+            if cost.resource != ResourceId.SPELL_SLOT and cost.resource not in SPELL_SLOT_RESOURCE_IDS
+        )
+        await consume_action_resources(
+            room, sheet, player, payable, payload, operations, level,
+            casting_spell=True, activation=spell.castingTime, category=ActionCategory.MAGIC,
+            turn_id=turn_id, activation_instances=1 if interrupted else activation_instances,
+            activation_key=activation_key, part_id=part_id,
+        )
+        if interrupted:
+            await operations.broadcast_room(room)
+            return {"roomId": room.id, "interrupted": True}
+        return await store_outgoing_roll(room, sheet, payload, operations)
+
+    return await resume(False)
 
 
 def _roll_resolves_immediately(roll: RollPayload) -> bool:

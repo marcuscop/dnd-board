@@ -1821,6 +1821,13 @@ class EffectChoicePromptOption:
 
 
 @dataclass
+class InterruptSlot:
+    id: str
+    level: int
+    dc: int
+
+
+@dataclass
 class ResolutionInterceptorPrompt:
     id: str
     interceptorType: ResolutionInterceptorType
@@ -1845,6 +1852,7 @@ class ResolutionInterceptorPrompt:
     effectExecutionId: int | None = None
     continuation: ResolutionPromptContinuation = ResolutionPromptContinuation.RESOLVE_AGAINST_TARGET
     choiceOptions: list[EffectChoicePromptOption] | None = None
+    interruptSlots: list[InterruptSlot] | None = None
 
 
 @dataclass
@@ -4757,7 +4765,12 @@ def roll_log_entry_to_dict(entry: RollLogEntry) -> dict[str, Any]:
 
 
 def resolution_interceptor_prompt_to_dict(prompt: ResolutionInterceptorPrompt) -> dict[str, Any]:
-    return serialize_dataclass(prompt)
+    data = serialize_dataclass(prompt)
+    if prompt.interruptSlots:
+        # The responder has seen a casting, not its dice or the caster's resources.
+        for key in ("sourceRoll", "pendingRoll"):
+            data[key] = {"id": prompt.sourceRoll.id}
+    return data
 
 
 def serialize_dataclass(value: Any) -> Any:

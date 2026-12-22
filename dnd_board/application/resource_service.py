@@ -66,6 +66,12 @@ def check_cast_payment(encounter: EncounterState | None, actor: str, costs: tupl
     return count > 0
 
 
+def validate_resource_payment(sheet: CharacterSheet, costs: tuple[ResourceCost, ...]) -> list[ResourceState]:
+    """Compute balances without committing them while an interruption is possible."""
+    states = {r.resource: ResourceState(r.resource, r.currentUses, r.maxUses) for r in sheet.resources}
+    return spend_resources(list(states.values()), costs)
+
+
 def spend_sheet_resources(
     room: Room,
     sheet: CharacterSheet,
@@ -81,21 +87,15 @@ def spend_sheet_resources(
         raise ValueError("A spell-slot cost requires a selected slot level")
 
     resources_by_id = {resource.resource: resource for resource in sheet.resources}
-    states = [
-        ResourceState(resource_id, resource.currentUses, resource.maxUses)
-        for resource_id, resource in resources_by_id.items()
-    ]
     uses_slot = casting_spell and check_cast_payment(room.encounter, sheet.id, resolved_costs)
-    updated_states = spend_resources(states, resolved_costs)
+    updated_states = validate_resource_payment(sheet, resolved_costs)
     if uses_slot and room.encounter is not None:
         room.encounter = record_interaction_usage(
             room.encounter, sheet.id, ResourceId.SPELL_SLOT, UsageScope.ONCE_ON_ANY_TURN,
         )
-    previous_by_id = {state.resource: state for state in states}
     updates: list[ResourceUpdate] = []
     for state in updated_states:
-        previous = previous_by_id[state.resource]
-        if state.current == previous.current:
+        if state.current == resources_by_id[state.resource].currentUses:
             continue
         tracker = resources_by_id[state.resource]
         room.resource_uses.setdefault(sheet.tokenId, {})[tracker.id] = state.current

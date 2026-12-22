@@ -784,7 +784,7 @@
           "rule": "Limit expenditure of spell slots to cast spells to one per turn",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Magic · pp. 104–105, 185. Direct paid casts checked in initiative. Prompted and interrupted casts and legacy or multi-control spells with missing costs remain open. Outside initiative the table tracks turns."
+          "notes": "Magic · pp. 104–105, 185. Direct paid casts checked in initiative. Paid Counterspell checks direct declarations. Other prompted casts and legacy or multi-control spells with missing costs remain open. Outside initiative the table tracks turns."
         },
         {
           "rule": "Limit direct paid action and Bonus Action spells in either order across slot levels and reload, allowing cantrips",
@@ -837,14 +837,50 @@
         {
           "rule": "Enforce slot payment on prompted reaction casts including Counterspell",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Spell slot exceptions · pp. 105, 120, 186"
+          "status": "Partial",
+          "notes": "SRD pp. 105, 120, 186. Paid Counterspell covered for direct declarations. Other triggers, nested responses, alternate pools and slotless responses remain open."
         },
         {
-          "rule": "Leave interrupted spell slots unspent on successful Counterspell while losing the action",
+          "rule": "Spend the selected Counterspell slot and Reaction on either Constitution save outcome, preserving an interrupted Fireball slot and losing its action across restart",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_interrupt.py::test_save_boundary_costs_and_reload"
+        },
+        {
+          "rule": "Use the selected prepared Counterspell DC against a cantrip",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_interrupt.py::test_responder_selects_between_prepared_save_dcs"
+        },
+        {
+          "rule": "Exclude book-only Counterspell and responders already spending a casting slot this turn",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_interrupt.py::test_ineligible_responder_gets_no_prompt"
+        },
+        {
+          "rule": "Skip a Counterspell response with only lower-level slots left",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_interrupt.py::test_cantrip_and_no_available_reaction_slot"
+        },
+        {
+          "rule": "Allow voluntary failure and cancel all darts before paying the Magic Missile slot",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_interrupt.py::test_voluntary_failure_loses_all_darts"
+        },
+        {
+          "rule": "Declining Counterspell preserves the Reaction and covers subsequent darts",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_interrupt.py::test_decline_covers_every_dart"
+        },
+        {
+          "rule": "Check Counterspell triggers across casting paths and apply interrupted costs",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Spell slot exceptions · p. 120. Resolve timing of pending responses and release only the interrupted payment."
+          "status": "Partial",
+          "notes": "SRD pp. 67, 105–106, 120, 187, 206. Table confirms sight, range, clear path and hand availability. Review modified components, item spells, Ready, nested casts and special payments. See decision 017."
         },
         {
           "rule": "Preserve the slot allowance on a matching Boon of Spell Recall roll",

@@ -14,6 +14,7 @@ from dnd_board.application.action_service import (
     damage_save_can_succeed,
     log_blocked_roll,
     log_roll_note,
+    log_roll_payload,
     resolve_damage_save_for_roll,
     response_ability_roll,
     skill_modifier,
@@ -29,9 +30,9 @@ from dnd_board.application.resolution_interactions import (
     resolution_prompt_for_d20_test,
     resolution_prompt_for_effect_event,
 )
-from dnd_board.application.resource_service import spend_sheet_resources
+from dnd_board.application.resource_service import SpellSlotLimitError, spend_sheet_resources
 from dnd_board.application.history import public_subject
-from dnd_board.application.save_choice import SaveRequest, choose_failure, offer_save
+from dnd_board.application.save_choice import SaveRequest, choose_failure, offer_save, voluntary_save
 from dnd_board.application.inspiration import offer_inspiration, single_die
 from dnd_board.application.encounter_service import authorize_action, commit_action_authorization
 from dnd_board.application.room_state import CharacterRuntimeSnapshot, InteractionEventKey, PendingCharacterResolution, Player, Room
@@ -65,6 +66,7 @@ from dnd_board.character_sheet import (
     attack_roll_with_target_condition_modifiers,
     ability_modifier,
     build_attack_roll_payload,
+    build_saving_throw_roll_payload,
     effect_saving_throw_dc,
     enum_key,
     enum_label,
@@ -99,6 +101,7 @@ from dnd_board.rules.shared.effects import (
     BoundEffect,
     ChoiceEffect,
     CalculatedAmount,
+    CancelPendingAction,
     CombinedAmount,
     DiceAmount,
     DifficultyClassType,
@@ -127,7 +130,7 @@ from dnd_board.rules.shared.effects import (
     dispatch_scheduled_effects,
     recurring_effects_for_event,
 )
-from dnd_board.rules.shared.resources import InsufficientResourceError, ResourceUpdate
+from dnd_board.rules.shared.resources import InsufficientResourceError, ResourceCost, ResourceUpdate, spell_slot_resource_id
 from dnd_board.rules.encounter import (
     interaction_usage_allowed,
     record_interaction_usage,
@@ -278,6 +281,53 @@ async def _publish_resolution(
     return response
 
 
+async def _respond_to_interrupt(
+    room: Room, prompt: ResolutionInterceptorPrompt, player: Player, caster: CharacterSheet,
+    use: bool, choice: str | None, operations: ResolutionOperations,
+) -> dict[str, Any]:
+    cast = room.pending_cast
+    selected = next((slot for slot in prompt.interruptSlots if use and slot.id == choice), None)
+    if use and selected is None:
+        raise ResolutionServiceError(400, "Choose an available spell slot")
+    await _claim_prompt(room, prompt, player, caster, use, operations,
+                        interrupt_slot=selected.level if selected else None)
+    await operations.broadcast(room, {"type": "resolution_prompt_resolved", "promptId": prompt.id})
+    if not use:
+        return await cast.resume(False)
+
+    ability = next(op.saveAbility for op in prompt.interaction.operations if isinstance(op, CancelPendingAction))
+    dc = selected.dc
+
+    def resist():
+        if (yield from choose_failure(caster, ability, dc, prompt.label)):
+            return voluntary_save(caster, ability, dc, prompt.label)
+        save = build_saving_throw_roll_payload(caster, caster.owner, ability)
+        save.testDifficultyClass = dc
+        consume_circumstance(room, caster, save)
+        return (yield caster, save)
+
+    async def finish(save):
+        success = not save.voluntarySaveFailure and not save.automaticSaveFailure and save.total >= dc
+        result = "voluntary failure" if save.voluntarySaveFailure else str(save.total)
+        summary = f"{caster.name} {enum_label(ability)} save {result} against DC {dc}"
+        save.label = f"{prompt.label} · {summary} {'succeeds' if success else 'fails'}"
+        await log_roll_payload(room, save, operations.action_operations)
+        if success:
+            return await cast.resume(False)
+        await cast.resume(True)
+        resolution = RollResolution(
+            id=f"resolution-{time_ns()}", roll=prompt.sourceRoll, targetSheetId=caster.id,
+            targetTokenId=caster.tokenId, targetName=caster.name, targetArmorClass=caster.armorClass,
+            targetHp=caster.hp, targetConditions=caster.conditions, createdAt=time_ns(),
+            outcome=f"{summary} fails. {prompt.ownerName} counters {prompt.sourceRoll.sourceLabel}",
+        )
+        response, message = _record_resolution(room, prompt.sourceRoll, resolution, operations)
+        await operations.broadcast(room, message)
+        return response
+
+    return await _run_resolution(room, resist(), finish)
+
+
 async def respond_to_prompt(
     room: Room,
     prompt: ResolutionInterceptorPrompt,
@@ -287,6 +337,10 @@ async def respond_to_prompt(
     operations: ResolutionOperations,
     choice: str | None = None,
 ) -> dict[str, Any]:
+    if room.pending_cast is not None:
+        if prompt.id != room.pending_cast.prompt_id:
+            raise ResolutionServiceError(409, "Finish the spell interruption first")
+        return await _respond_to_interrupt(room, prompt, player, target, use, choice, operations)
     if prompt.choiceOptions is not None:
         return await _respond_to_effect_choice(room, prompt, target, choice, operations)
     die_index = None
@@ -1318,6 +1372,8 @@ async def _claim_prompt(
     target: CharacterSheet,
     use: bool,
     operations: ResolutionOperations,
+    *,
+    interrupt_slot: int | None = None,
 ) -> None:
     if room.pending_resolution_prompts.get(prompt.id) is not prompt:
         raise ResolutionServiceError(409, "Resolution prompt has already been answered")
@@ -1357,7 +1413,10 @@ async def _claim_prompt(
         prompt.interaction.usageScope,
     ):
         raise ResolutionServiceError(409, "This interaction has already been used for its current timing scope")
-    if use and prompt.interaction.resourceCosts:
+    costs = prompt.interaction.resourceCosts
+    if interrupt_slot is not None:
+        costs = (*costs, ResourceCost(spell_slot_resource_id(interrupt_slot)))
+    if use and costs:
         resource_payload = replace(
             prompt.pendingRoll,
             sourceLabel=prompt.label,
@@ -1365,8 +1424,8 @@ async def _claim_prompt(
             resourcesSpent=None,
         )
         try:
-            updates = spend_sheet_resources(room, owner, prompt.interaction.resourceCosts)
-        except InsufficientResourceError as error:
+            updates = spend_sheet_resources(room, owner, costs, casting_spell=interrupt_slot is not None)
+        except (InsufficientResourceError, SpellSlotLimitError) as error:
             await log_blocked_roll(
                 room,
                 owner,

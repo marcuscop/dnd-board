@@ -23,7 +23,7 @@ export function ResolutionPromptPanel({ isDm, prompts, onRespond }: ResolutionPr
               <span>{prompt.ownerName}{isDm ? " · DM override available" : ""}</span>
               <p>{prompt.description}</p>
               {!prompt.choiceOptions && prompt.interaction?.activation === "reaction" && (
-                <small>Uses 1 Reaction. Declining keeps it available.</small>
+                <small>Uses 1 Reaction{prompt.interruptSlots ? " and the selected spell slot, even if the caster saves" : ""}. Declining keeps it available.</small>
               )}
             </div>
             <div className="resolution-prompt-actions">
@@ -31,7 +31,11 @@ export function ResolutionPromptPanel({ isDm, prompts, onRespond }: ResolutionPr
                 <button key={option.id} onClick={() => onRespond(prompt, true, option.id)}>{option.label}</button>
               )) : (
                 <>
-                  {prompt.interceptorType === "rerollSavingThrow" && prompt.pendingRoll.dice.length === 2
+                  {prompt.interruptSlots ? prompt.interruptSlots.map(slot => (
+                    <button key={slot.id} onClick={() => onRespond(prompt, true, slot.id)}>
+                      {prompt.useLabel} · Level {slot.level} · DC {slot.dc}
+                    </button>
+                  )) : prompt.interceptorType === "rerollSavingThrow" && prompt.pendingRoll.dice.length === 2
                     ? prompt.pendingRoll.dice.map((face, index) => (
                       <button key={index} onClick={() => onRespond(prompt, true, String(index))}>
                         Reroll die {index + 1} · {face}

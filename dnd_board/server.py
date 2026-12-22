@@ -241,6 +241,10 @@ async def guard_pending_roll(connection: HTTPConnection):
             raise HTTPException(409, "Finish the rest before changing the party")
         if room and room.pending_save and connection.scope["endpoint"] != respond_to_save:
             raise HTTPException(409, "Finish the saving throw decision first")
+        if room and room.pending_cast and connection.scope["endpoint"] not in (
+            respond_to_save, respond_to_inspiration, respond_to_resolution_prompt,
+        ):
+            raise HTTPException(409, "Finish the spell interruption first")
         save = room.pending_save if room else None
         previous = room.pending_inspiration if room else None
         awards = tuple(room.inspiration_awards) if room else ()
@@ -2693,7 +2697,7 @@ def save_room_to_disk(room: Room) -> None:
 
 
 def checkpoint_ready(room: Room) -> bool:
-    return not (room.pending_save or room.inspiration_awards or room.pending_inspiration or room.pending_effect_executions or room.pending_resolution_prompts or room.pending_rest
+    return not (room.pending_cast or room.pending_save or room.inspiration_awards or room.pending_inspiration or room.pending_effect_executions or room.pending_resolution_prompts or room.pending_rest
                 or room.encounter and room.encounter.status == EncounterStatus.TRANSITIONING)
 
 
