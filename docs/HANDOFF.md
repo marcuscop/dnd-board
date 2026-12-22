@@ -14,13 +14,9 @@ The full backend run started after the ritual batch (873e855) and before Font ch
 
 The Phase 2 audit remains blocked with 0 of 58 tracked records signed off. Review the scope inventory and resolve remaining requirements before treating any entire record as audited.
 
-## Open regression before the next batch
+## Casting checkpoint review · 2026-12-22
 
-On local `dev` at `051dff4`, forcing `write_room_save` to raise `OSError` during Comprehend Languages left the live action spent and a history entry recorded. The paid cast also spent a slot. The ritual instead started concentration. Reloading hid both failures by restoring the old snapshot.
-
-Start in [table_spells.py](../dnd_board/application/table_spells.py) and [test_table_spells.py](../tests/test_table_spells.py). Follow the [failed checkpoint tests](../coverage/README.md#failed-checkpoint-tests) for both cases. Check whether the worn item and ritual continuation share the fix. Record the review outcome here before moving on.
-
-At review time `origin/dev` was `de8b064`. Five commits through `051dff4` were local only. Recheck the live remote and include outstanding delivery and CI status in the next handoff.
+Independent reviewer **review** checked decisions 002 and 021, the slotless inventory and live casting paths. The first fix missed condition removal in the live party when replacing concentration. The revised snapshot includes the party. Blocked rolls retain their history. All twelve failure cases in tests/test_table_spells.py passed, including replacement, ritual completion, Counterspell, saving throw and Inspiration retries. All 31 signed Phase 1 cases passed before digest renewal.
 
 ## Next batch
 

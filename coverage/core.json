@@ -1269,6 +1269,13 @@
           "test": "tests/test_table_spells.py::test_ritual_completion_in_initiative"
         },
         {
+          "rule": "Roll back failed table casting checkpoints and retry once, including resumed interruptions",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decisions 002 and 021. Test live state, saved file, notifications and reload.",
+          "test": "tests/test_table_spells.py::test_cast_checkpoint"
+        },
+        {
           "rule": "Add ten minutes to every ritual casting time including spells already measured in minutes or hours",
           "mode": "assisted",
           "status": "Partial",

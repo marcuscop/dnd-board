@@ -201,3 +201,106 @@ def test_failed_correction_preserves_ritual(monkeypatch):
     assert live()[1].activeConcentration.ritualActionsLeft == 100
     server.rooms.clear()
     assert live()[1].activeConcentration.ritualActionsLeft == 100
+
+
+@pytest.mark.parametrize("path", [SLOT, RITUAL, ITEM, "continue", "last", "outside", "stop", "replace",
+                                  "decline", "counter", "save", "inspiration"])
+def test_cast_checkpoint(monkeypatch, path):
+    from copy import deepcopy
+
+    ward = path in {"decline", "counter", "save", "inspiration"}
+    client = setup(ward=ward)
+    room, _ = live()
+    notifications = []
+
+    async def sent(*args):
+        notifications.append(args)
+
+    for name in ("broadcast", "broadcast_room_state", "broadcast_sheet_state"):
+        monkeypatch.setattr(server, name, sent)
+    key = path
+    if path in {"continue", "last", "outside", "stop", "replace"}:
+        assert cast(client, RITUAL).is_success
+        if path == "outside":
+            assert client.delete(BASE + "/encounter?playerKey=dm").is_success
+        elif path != "stop":
+            advance(client)
+            advance(client)
+        if path == "replace":
+            from dnd_board.application.room_state import ActiveConditionSource, ActiveConcentration
+            from dnd_board.character_sheet import ConditionType
+            actor = "player-1"
+            server.persist_sheet_conditions(room.id, actor, [ConditionType.INVISIBLE])
+            source = ActiveConditionSource(actor, ConditionType.INVISIBLE, SpellId.INVISIBILITY, actor)
+            room.active_concentrations[actor] = ActiveConcentration(actor, SpellId.INVISIBILITY, "Invisibility", [source])
+            server.save_room_to_disk(room)
+        if path == "last":
+            room.active_concentrations["player-1"].ritualActionsLeft = 1
+            server.save_room_to_disk(room)
+        key = "stop" if path == "stop" else RITUAL if path == "replace" else "continue"
+    if ward:
+        monkeypatch.setattr(random, "randint", lambda a, b: 1)
+        if path == "inspiration":
+            room.resource_uses.setdefault("player-1", {})["heroicInspiration"] = 1
+            server.save_room_to_disk(room)
+        room.party.members[0].sheet.askBeforeSave = path == "save"
+        assert cast(client, SLOT, 1).json()["awaitingReaction"]
+        prompt, = room.pending_resolution_prompts.values()
+        choice = next(o.id for o in prompt.interruptSlots if o.level == 3)
+        url = f"{BASE}/resolution-prompts/{prompt.id}/respond?playerKey=player-2&use={path != 'decline'}&choice={choice}"
+        if path == "inspiration":
+            assert client.post(url).is_success
+            url = f"{BASE}/inspiration/{room.pending_inspiration.id}?playerKey=player-1&dieIndex=0"
+        if path == "save":
+            assert client.post(url).is_success
+            url = f"{BASE}/save-choices/{room.pending_save.id}?playerKey=player-1&fail=true"
+
+    def attempt():
+        return client.post(url) if ward else cast(client, key, 1 if key == SLOT else None)
+
+    def durable(r):
+        return deepcopy((r.resource_uses, r.encounter, r.events, r.active_concentrations, r.ongoing_effects))
+
+    def state():
+        return (durable(room), deepcopy(room.party), deepcopy(room.condition_overrides),
+                deepcopy(room.roll_history), deepcopy(room.pending_resolution_prompts),
+                room.pending_save, deepcopy(room.pending_cast), deepcopy(room.pending_inspiration),
+                server.save_path(room.id).read_bytes())
+
+    def fail(*args):
+        raise OSError("disk full")
+
+    notifications.clear()
+    before = state()
+    with monkeypatch.context() as patch:
+        patch.setattr(server, "write_room_save", fail)
+        assert attempt().status_code == 503
+    assert not notifications
+    assert state() == before
+    assert live()[0] is room
+    count = sum(e.kind == "casting" for e in room.events)
+    response = attempt()
+    assert response.is_success, response.text
+    assert notifications and server.checkpoint_ready(room)
+    assert sum(e.kind == "casting" for e in room.events) == count + 1
+    assert slots() == (3 if path in {SLOT, "decline"} else 4)
+    active = room.active_concentrations.get("player-1")
+    assert (active.ritualActionsLeft if active else None) == {
+        RITUAL: 100, "replace": 100, "continue": 99,
+    }.get(path)
+    if path == "replace":
+        assert ConditionType.INVISIBLE not in live()[1].conditions
+    after = durable(room)
+    server.rooms.clear()
+    assert durable(live()[0]) == after
+    if path == "replace":
+        assert ConditionType.INVISIBLE not in live()[1].conditions
+
+
+def test_denial_still_logs_blocked_roll():
+    from dnd_board.character_sheet import RollLogEntryType
+    client = setup()
+    assert cast(client, ITEM).is_success
+    assert cast(client, RITUAL).status_code == 409
+    assert live()[0].roll_history[-1].entryType == RollLogEntryType.ROLL_BLOCKED
+    assert not live()[1].activeConcentration

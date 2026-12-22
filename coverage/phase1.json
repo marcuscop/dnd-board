@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "checkpoints (independent Phase 2 regression review)",
+    "reviewer": "review (independent casting checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "c49a0823db5d4d2374370e3871d3121ad91a73499cb52f1ae037ba0302bd07e1"
+    "digest": "e0db1e5ed28335b7835688beee540e1743107a833df6f0fc16eb45843a2ae786"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "checkpoints (independent Phase 2 regression review)",
+    "reviewer": "review (independent casting checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "5d12f0ed6c9e827e68208dbb017363798751f695ab49108e6352fba842be61b5"
+    "digest": "056ef5300546f487fcfac172277938c6a21842487aa295c5f2670ec2d464828d"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "checkpoints (independent Phase 2 regression review)",
+    "reviewer": "review (independent casting checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "5e7578d180cdf6c3df1de89e880616cb9a1b5277593dad1a51d823da98eff568"
+    "digest": "c6184a0056042ff4b7590732f4077671b977d5c98a59a6ddbfa8846604da4588"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "checkpoints (independent Phase 2 regression review)",
+    "reviewer": "review (independent casting checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "61c203fa0d983ea06b983b91afddd54e5e20e29dec50462b6db2e726a1ce62e5"
+    "digest": "a7924659a20fe1fcb5eabfb702a30b2cdd9028b8d744705b3dce803563dfad46"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "checkpoints (independent Phase 2 regression review)",
+    "reviewer": "review (independent casting checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "7ab98a61f938b95cbc8960f66a51ed36c39e44e0ae80953c18e080df9973cca3"
+    "digest": "ebae9e9735356e9a91706a833bbebcc81937a616fb02f3123acf02992d690e42"
   }
 }

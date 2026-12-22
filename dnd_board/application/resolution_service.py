@@ -331,20 +331,24 @@ async def _respond_to_interrupt(
             return {"roomId": room.id, "awaitingReaction": True}
         updates = spend_sheet_resources(room, responder, payment, casting_spell=True)
         await _publish_resource_updates(room, responder, player, prompt, updates, operations)
-        return await _run_resolution(room, resist(), finish)
+        # A checkpoint retry must be able to answer the same decision again.
+        # A generator would already be exhausted after the first answer.
+        if caster.askBeforeSave:
+            return offer_save(room, SaveRequest(caster, ability, dc, prompt.label), resist)
+        return await resist(False)
 
     ability = next(op.saveAbility for op in prompt.interaction.operations if isinstance(op, CancelPendingAction))
     dc = selected.dc
 
-    def resist():
-        if (yield from choose_failure(caster, ability, dc, prompt.label)):
-            return voluntary_save(caster, ability, dc, prompt.label)
+    async def resist(fail):
+        if fail:
+            return await finish(voluntary_save(caster, ability, dc, prompt.label))
         # The same caster may already have saved against a later interruption.
         caster.circumstance = room.circumstances.get(caster.id)
         save = build_saving_throw_roll_payload(caster, caster.owner, ability)
         save.testDifficultyClass = dc
         consume_circumstance(room, caster, save)
-        return (yield caster, save)
+        return await offer_inspiration(room, caster, save, finish) or await finish(save)
 
     async def finish(save):
         success = not save.voluntarySaveFailure and not save.automaticSaveFailure and save.total >= dc

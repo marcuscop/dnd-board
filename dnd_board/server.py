@@ -4,6 +4,7 @@ import json
 import asyncio
 from copy import copy, deepcopy
 from dataclasses import asdict, fields, replace
+from functools import partial, wraps
 from io import BytesIO
 from pathlib import Path
 from time import time_ns
@@ -270,6 +271,63 @@ rooms: dict[str, Room] = {}
 next_connection_id = 1
 
 
+def casting_checkpoint(endpoint):
+    """Commit one table-casting request, including a resumed decision, before publishing."""
+    @wraps(endpoint)
+    async def execute(room_id, *args, **kwargs):
+        room = get_or_create_room(sanitize_room_id(room_id))
+        if room.casting_notifications is None and execute is not cast_table_spell:
+            return await endpoint(room_id, *args, **kwargs)
+        # Preserve sockets and board state. A resumed callback still references this room
+        # and the shared set of responders reserved by the entire interruption chain.
+        before = deepcopy({k: v for k, v in vars(room).items()
+                           if k not in {"players", "tokens", "fog", "pending_cast"}})
+        pending = room.pending_cast
+        reserved = set(pending.unavailable) if pending else set()
+        room.casting_notifications = []
+        denial = None
+        try:
+            try:
+                result = await endpoint(room_id, *args, **kwargs)
+            except HTTPException as error:
+                from dnd_board.character_sheet import RollLogEntryType
+                # Pre-declaration denials produce a blocked roll, which belongs in history.
+                if (execute is not cast_table_spell or not room.roll_history
+                        or room.roll_history[-1].entryType != RollLogEntryType.ROLL_BLOCKED
+                        or room.roll_history[-1] in before["roll_history"]):
+                    raise
+                denial = error
+            messages = room.casting_notifications
+            if checkpoint_ready(room):
+                room.casting_notifications = None
+                save_room_to_disk(room)
+            else:
+                room.casting_notifications = []
+        except Exception as error:
+            vars(room).update(before)
+            room.pending_cast = pending
+            if pending:
+                pending.unavailable.clear()
+                pending.unavailable.update(reserved)
+            if isinstance(error, OSError):
+                raise HTTPException(503, "Could not save the casting") from error
+            raise
+        for send in messages:
+            await send()
+        if denial:
+            raise denial
+        return result
+    return execute
+
+
+def after_checkpoint(send):
+    async def notify(room, *args):
+        if room.casting_notifications is None:
+            return await send(room, *args)
+        room.casting_notifications.append(partial(send, room, *args))
+    return notify
+
+
 def resolution_operations() -> ResolutionOperations:
     return ResolutionOperations(
         source_sheet=source_sheet_for_roll,
@@ -277,8 +335,8 @@ def resolution_operations() -> ResolutionOperations:
         state_persistence=character_state_persistence(),
         action_operations=action_operations(),
         save=save_room_to_disk,
-        broadcast=broadcast,
-        broadcast_room=broadcast_room_state,
+        broadcast=after_checkpoint(broadcast),
+        broadcast_room=after_checkpoint(broadcast_room_state),
         history_limit=ROLL_HISTORY_LIMIT,
     )
 
@@ -296,12 +354,12 @@ def character_state_persistence() -> CharacterStatePersistence:
 
 def action_operations() -> ActionOperations:
     return ActionOperations(
-        broadcast_sheets=broadcast_sheet_state,
+        broadcast_sheets=after_checkpoint(broadcast_sheet_state),
         all_sheets=all_room_sheets,
         state_persistence=character_state_persistence(),
         save=save_room_to_disk,
-        broadcast=broadcast,
-        broadcast_room=broadcast_room_state,
+        broadcast=after_checkpoint(broadcast),
+        broadcast_room=after_checkpoint(broadcast_room_state),
         history_limit=ROLL_HISTORY_LIMIT,
     )
 
@@ -731,6 +789,7 @@ async def exchange_resource(room_id: str, sheet_id: str, key: str, playerKey: st
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/casting/{key}")
+@casting_checkpoint
 async def cast_table_spell(room_id: str, sheet_id: str, key: str, playerKey: str,
                            turnId: str | None = None, spellSlotLevel: int | None = None) -> dict[str, Any]:
     from dnd_board.application.table_spells import cast
@@ -879,6 +938,7 @@ async def unarmed_action(room_id: str, sheet_id: str, playerKey: str, request: u
 
 
 @app.post("/api/rooms/{room_id}/save-choices/{decision_id}")
+@casting_checkpoint
 async def respond_to_save(room_id: str, decision_id: str, playerKey: str, fail: bool, ability: str | None = None) -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
     pending = room.pending_save
@@ -1789,6 +1849,7 @@ async def respond_to_award(
 
 
 @app.post("/api/rooms/{room_id}/inspiration/{decision_id}")
+@casting_checkpoint
 async def respond_to_inspiration(
     room_id: str, decision_id: str, playerKey: str, dieIndex: list[int] | None = Query(None),
 ) -> dict[str, Any]:
@@ -1818,6 +1879,7 @@ async def respond_to_inspiration(
 
 
 @app.post("/api/rooms/{room_id}/resolution-prompts/{prompt_id}/respond")
+@casting_checkpoint
 async def respond_to_resolution_prompt(room_id: str, prompt_id: str, playerKey: str, use: bool | None = None, choice: str | None = None) -> dict[str, Any]:
     sanitized_room_id = sanitize_room_id(room_id)
     room = get_or_create_room(sanitized_room_id)
@@ -2749,7 +2811,7 @@ def normalize_player_key(player_key: str, campaign_id: str | None = None) -> str
 def save_room_to_disk(room: Room) -> None:
     # A reaction or turn transition cannot be reconstructed without its pending decision.
     unarmed.end_invalid_holds(room)
-    if checkpoint_ready(room):
+    if room.casting_notifications is None and checkpoint_ready(room):
         write_room_save(room, save_path(room.id))
 
 
