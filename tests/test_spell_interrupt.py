@@ -6,7 +6,8 @@ from fastapi.testclient import TestClient
 
 from dnd_board import server
 from dnd_board.character_sheet import (
-    AbilityScores, CharacterClassLevel, ClassType, PartyManifest, PartyMemberConfig,
+    AbilityScores, CharacterClassLevel, CircumstanceMode, ClassType, D20Circumstance, D20TestType,
+    PartyManifest, PartyMemberConfig,
     PartyMemberSheet, SpellId,
 )
 from dnd_board.rules.encounter import UsageScope, participant_state, record_interaction_usage
@@ -17,7 +18,7 @@ BASE = "/api/rooms/interrupt"
 CASTER, WARD = "player-1", "player-2"
 
 
-def party(monkeypatch, face=1, *, ask=False):
+def party(monkeypatch, face=1, *, ask=False, defenders=0, defend_self=False):
     room = server.get_or_create_room("interrupt")
     room.party = PartyManifest(members=[
         PartyMemberConfig(
@@ -33,9 +34,18 @@ def party(monkeypatch, face=1, *, ask=False):
             (WARD, "Ward", 7, [SpellId.COUNTERSPELL]),
         )
     ])
+    if defend_self:
+        room.party.members[0].sheet.spells.append(wizard_spell_entry(SpellId.COUNTERSPELL))
+    for number in range(3, 3 + defenders):
+        room.party.members.append(PartyMemberConfig(
+            id=f"player-{number}", name=f"Mage {number}", maxHp=40,
+            abilityScores=AbilityScores(10, 10, 14, 18, 10, 10),
+            sheet=PartyMemberSheet(classes=[CharacterClassLevel(ClassType.WIZARD, 5)],
+                                   spells=[wizard_spell_entry(SpellId.COUNTERSPELL)]),
+        ))
     server.save_room_to_disk(room)
     client = TestClient(server.app)
-    order = [dict(participantId=actor, initiative=18-i) for i, actor in enumerate((CASTER, WARD))]
+    order = [dict(participantId=actor, initiative=18-i) for i, actor in enumerate(m.id for m in room.party.members)]
     assert client.post(BASE + "/encounter?playerKey=dm", json=order).is_success
     monkeypatch.setattr(random, "randint", lambda low, high: min(high, face))
     return client, room
@@ -154,3 +164,98 @@ def test_ineligible_responder_gets_no_prompt(monkeypatch, blocked):
     assert cast(client, room).is_success
     assert not room.pending_cast and not room.pending_resolution_prompts
     assert left(room, WARD, ResourceId.REACTION) == 1
+
+
+def answer(client, actor, *, use=True):
+    prompt, = client.get(BASE + "/sheet", params={"playerKey": actor}).json()["pendingResolutionPrompts"]
+    response = client.post(f"{BASE}/resolution-prompts/{prompt['id']}/respond",
+                           params=dict(playerKey=actor, use=use, choice="3-15"))
+    assert response.is_success, response.text
+    return response.json()
+
+
+@pytest.mark.parametrize("face", [1, 20])
+def test_nested_counterspell_saves_and_payments(monkeypatch, face):
+    client, room = party(monkeypatch, face, defenders=1, defend_self=True)
+    assert cast(client, room).json()["awaitingReaction"]
+    assert answer(client, WARD)["awaitingReaction"]
+    assert left(room, WARD, ResourceId.REACTION) == 0
+    assert slots(room, WARD, 3) == 3
+    assert not server.checkpoint_ready(room)
+    # The original caster has a pending slot payment, so only the third wizard may defend.
+    assert "roll" in answer(client, "player-3")
+    saves = [entry.roll.roller for entry in room.roll_history if "Counterspell ·" in entry.roll.label]
+    assert saves == ([WARD] if face == 1 else [WARD, CASTER])
+    assert len(room.pending_rolls) == 1 and server.checkpoint_ready(room)
+    server.rooms.clear()
+    room = server.get_or_create_room("interrupt")
+    assert slots(room, CASTER, 3) == slots(room, "player-3", 3) == 1
+    assert slots(room, WARD, 3) == (3 if face == 1 else 2)
+    assert left(room, WARD, ResourceId.REACTION) == left(room, "player-3", ResourceId.REACTION) == 0
+    assert left(room, CASTER, ResourceId.REACTION) == 1
+    assert left(room, CASTER, ResourceId.ACTION) == 0
+    assert not room.pending_cast
+
+
+def test_defend_own_cantrip_with_paid_reaction(monkeypatch):
+    client, room = party(monkeypatch, defend_self=True)
+    assert cast(client, room, "fireBolt/rolls/attack").json()["awaitingReaction"]
+    assert answer(client, WARD)["awaitingReaction"]
+    assert "roll" in answer(client, CASTER)
+    assert slots(room, CASTER, 3) == 1 and slots(room, WARD, 3) == 3
+    assert left(room, CASTER, ResourceId.REACTION) == left(room, CASTER, ResourceId.ACTION) == 0
+    assert not room.pending_cast
+
+
+def test_three_reactions_resolve_in_reverse_order(monkeypatch):
+    client, room = party(monkeypatch, defenders=2)
+    assert cast(client, room).json()["awaitingReaction"]
+    assert answer(client, WARD)["awaitingReaction"]
+    assert answer(client, "player-3")["awaitingReaction"]
+    response = answer(client, "player-4")
+    assert "counters Fireball" in response["resolution"]["outcome"]
+    assert not room.pending_rolls and not room.pending_cast
+    assert slots(room, CASTER, 3) == slots(room, WARD, 3) == slots(room, "player-3", 3) == 2
+    assert slots(room, "player-4", 3) == 1
+    assert [entry.roll.roller for entry in room.roll_history if "Counterspell ·" in entry.roll.label] == [
+        "player-3", CASTER,
+    ]
+
+
+def test_decline_is_local_to_the_trigger(monkeypatch):
+    client, room = party(monkeypatch, 20, defenders=1)
+    assert cast(client, room).json()["awaitingReaction"]
+    assert answer(client, WARD)["awaitingReaction"]
+    # Decline against Ward. After the original caster saves, the third
+    # wizard still has a Reaction and can respond to Fireball itself.
+    assert answer(client, "player-3", use=False)["awaitingReaction"]
+    prompt, = room.pending_resolution_prompts.values()
+    assert prompt.targetSheetId == CASTER and prompt.ownerSheetId == "player-3"
+    assert "roll" in answer(client, "player-3")
+    assert slots(room, WARD, 3) == 2 and slots(room, "player-3", 3) == 1
+    assert slots(room, CASTER, 3) == 1 and not room.pending_cast
+
+
+def test_restart_during_response_chain_restores_last_checkpoint(monkeypatch):
+    client, room = party(monkeypatch, defenders=1)
+    assert cast(client, room).json()["awaitingReaction"]
+    assert answer(client, WARD)["awaitingReaction"]
+    assert left(room, WARD, ResourceId.REACTION) == 0
+    server.save_room_to_disk(room)
+    server.rooms.clear()
+    room = server.get_or_create_room("interrupt")
+    assert not room.pending_cast and not room.pending_resolution_prompts
+    assert left(room, WARD, ResourceId.REACTION) == left(room, CASTER, ResourceId.ACTION) == 1
+    assert slots(room, WARD, 3) == 3 and slots(room, CASTER, 3) == 2
+
+
+def test_defending_caster_uses_one_save_ruling_once(monkeypatch):
+    client, room = party(monkeypatch, defenders=1, defend_self=True)
+    room.circumstances[CASTER] = D20Circumstance(D20TestType.SAVING_THROW, CircumstanceMode.ADVANTAGE)
+    assert cast(client, room, "fireBolt/rolls/attack").json()["awaitingReaction"]
+    assert answer(client, WARD)["awaitingReaction"]
+    assert answer(client, CASTER)["awaitingReaction"]
+    assert "resolution" in answer(client, "player-3")
+    saves = [e.roll for e in room.roll_history if "Counterspell ·" in e.roll.label]
+    assert [(s.roller, len(s.dice)) for s in saves] == [(CASTER, 2), (CASTER, 1)]
+    assert CASTER not in room.circumstances

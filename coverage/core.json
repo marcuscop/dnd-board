@@ -784,7 +784,7 @@
           "rule": "Limit expenditure of spell slots to cast spells to one per turn",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Magic · pp. 104–105, 185. Direct paid casts checked in initiative. Paid Counterspell checks direct declarations. Other prompted casts and legacy or multi-control spells with missing costs remain open. Outside initiative the table tracks turns."
+          "notes": "Magic · pp. 104–105, 185. Direct paid casts checked in initiative. Paid Counterspell checks direct declarations and nested paid responses. Other prompted casts and legacy or multi-control spells with missing costs remain open. Outside initiative the table tracks turns."
         },
         {
           "rule": "Limit direct paid action and Bonus Action spells in either order across slot levels and reload, allowing cantrips",
@@ -838,7 +838,7 @@
           "rule": "Enforce slot payment on prompted reaction casts including Counterspell",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "SRD pp. 105, 120, 186. Paid Counterspell covered for direct declarations. Other triggers, nested responses, alternate pools and slotless responses remain open."
+          "notes": "SRD pp. 105, 120, 186. Paid Counterspell covered for direct declarations and nested paid responses. Other triggers, alternate pools and slotless responses remain open."
         },
         {
           "rule": "Spend the selected Counterspell slot and Reaction on either Constitution save outcome, preserving an interrupted Fireball slot and losing its action across restart",
@@ -877,10 +877,46 @@
           "test": "tests/test_spell_interrupt.py::test_decline_covers_every_dart"
         },
         {
+          "rule": "Resolve a paid Counterspell against another, preserving the canceled slot and spending both Reactions across restart",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_interrupt.py::test_nested_counterspell_saves_and_payments"
+        },
+        {
+          "rule": "Allow the original caster to defend a cantrip with a paid Reaction",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_interrupt.py::test_defend_own_cantrip_with_paid_reaction"
+        },
+        {
+          "rule": "Resolve three paid interruptions latest first and skip canceled saves",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_interrupt.py::test_three_reactions_resolve_in_reverse_order"
+        },
+        {
+          "rule": "Keep a declined response available against a different declaration in the same exchange",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_interrupt.py::test_decline_is_local_to_the_trigger"
+        },
+        {
+          "rule": "Recover the previous checkpoint on restart during a nested response",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_interrupt.py::test_restart_during_response_chain_restores_last_checkpoint"
+        },
+        {
+          "rule": "Apply the DM’s next-save ruling once when a defending caster saves twice in the same exchange",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_interrupt.py::test_defending_caster_uses_one_save_ruling_once"
+        },
+        {
           "rule": "Check Counterspell triggers across casting paths and apply interrupted costs",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "SRD pp. 67, 105–106, 120, 187, 206. Table confirms sight, range, clear path and hand availability. Review modified components, item spells, Ready, nested casts and special payments. See decision 017."
+          "notes": "SRD pp. 67, 105–106, 120, 187, 206. Table confirms sight, range, clear path and hand availability. Review modified components, item spells, Ready, simultaneous ordering and special payments. See decision 017."
         },
         {
           "rule": "Preserve the slot allowance on a matching Boon of Spell Recall roll",

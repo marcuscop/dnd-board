@@ -1688,6 +1688,30 @@ def spell_payment(spell: SpellEntry, slot_level: int | None) -> tuple[ResourceCo
 class PendingCast:
     prompt_id: str
     resume: Callable[[bool], Awaitable[dict[str, Any]]]
+    response_spell: SpellEntry
+    unavailable: set[str]
+
+
+async def offer_spell_interrupt(
+    room: Room, sheet: CharacterSheet, payload: RollPayload,
+    ignored: set[str], unavailable: set[str], resume: Callable[[bool], Awaitable[dict[str, Any]]],
+    operations: ActionOperations,
+) -> bool:
+    # Declines apply only to this declaration. Spent Reactions and reserved
+    # payments apply across the entire chain, even outside initiative.
+    candidate = spell_interrupt_prompt(
+        payload, sheet, ignored | unavailable, operations.all_sheets(room), room.encounter,
+    )
+    if candidate is None:
+        return False
+    prompt, spell = candidate
+    ignored.add(prompt.ownerSheetId)
+    room.pending_cast = PendingCast(prompt.id, resume, spell, unavailable)
+    room.pending_resolution_prompts[prompt.id] = prompt
+    await operations.broadcast(room, {
+        "type": "resolution_prompt_created", "prompt": resolution_interceptor_prompt_to_dict(prompt),
+    })
+    return True
 
 
 async def _declare_spell(
@@ -1708,21 +1732,19 @@ async def _declare_spell(
     costs = spell_payment(spell, spell_slot_level)
     level = spell_slot_level or spell.level
     ignored: set[str] = set()
+    unavailable: set[str] = set()
+    if not continuation and spell.components:
+        if spell.castingTime == TimeEconomy.REACTION or check_cast_payment(room.encounter, sheet.id, costs):
+            unavailable.add(sheet.id)
+        try:
+            validate_resource_payment(sheet, resolved_resource_costs(costs, level))
+        except InsufficientResourceError as error:
+            await log_blocked_roll(room, sheet, player, payload.sourceLabel, payload.label, str(error), operations)
+            raise ActionServiceError(409, str(error)) from error
 
     async def resume(interrupted: bool) -> dict[str, Any]:
         if not interrupted and not continuation and spell.components:
-            prompt = spell_interrupt_prompt(payload, sheet, ignored, operations.all_sheets(room), room.encounter)
-            if prompt is not None:
-                try:
-                    validate_resource_payment(sheet, resolved_resource_costs(costs, level))
-                except InsufficientResourceError as error:
-                    await log_blocked_roll(room, sheet, player, payload.sourceLabel, payload.label, str(error), operations)
-                    raise ActionServiceError(409, str(error)) from error
-                ignored.add(prompt.ownerSheetId)
-                room.pending_cast = PendingCast(prompt.id, resume)
-                room.pending_resolution_prompts[prompt.id] = prompt
-                data = resolution_interceptor_prompt_to_dict(prompt)
-                await operations.broadcast(room, {"type": "resolution_prompt_created", "prompt": data})
+            if await offer_spell_interrupt(room, sheet, payload, ignored, unavailable, resume, operations):
                 return {"roomId": room.id, "awaitingReaction": True}
 
         room.pending_cast = None
@@ -1737,6 +1759,7 @@ async def _declare_spell(
             activation_key=activation_key, part_id=part_id,
         )
         if interrupted:
+            operations.save(room)
             await operations.broadcast_room(room)
             return {"roomId": room.id, "interrupted": True}
         return await store_outgoing_roll(room, sheet, payload, operations)

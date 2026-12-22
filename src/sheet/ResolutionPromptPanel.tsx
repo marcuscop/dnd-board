@@ -23,7 +23,11 @@ export function ResolutionPromptPanel({ isDm, prompts, onRespond }: ResolutionPr
               <span>{prompt.ownerName}{isDm ? " · DM override available" : ""}</span>
               <p>{prompt.description}</p>
               {!prompt.choiceOptions && prompt.interaction?.activation === "reaction" && (
-                <small>Uses 1 Reaction{prompt.interruptSlots ? " and the selected spell slot, even if the caster saves" : ""}. Declining keeps it available.</small>
+                <small>
+                  {prompt.interruptSlots
+                    ? "Uses 1 Reaction. You spend the slot even if the caster saves. If your response is countered, you keep the slot."
+                    : "Uses 1 Reaction. Declining keeps it available."}
+                </small>
               )}
             </div>
             <div className="resolution-prompt-actions">

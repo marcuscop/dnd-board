@@ -229,7 +229,7 @@ def spell_interrupt_prompt(
     ignored: set[str],
     sheets: list[CharacterSheet],
     encounter: EncounterState | None,
-) -> ResolutionInterceptorPrompt | None:
+) -> tuple[ResolutionInterceptorPrompt, SpellEntry] | None:
     for sheet in sheets:
         if sheet.id == source.id or sheet.id in ignored:
             continue
@@ -284,7 +284,7 @@ def spell_interrupt_prompt(
                 response_rolls=[],
             )
             prompt.interruptSlots = options
-            return prompt
+            return prompt, spell
     return None
 
 

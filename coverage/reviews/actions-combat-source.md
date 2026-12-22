@@ -292,3 +292,18 @@ Independent review by slots_review on 2026-12-21 covered the direct casting rout
 The previous target-level prompt could cancel automatically for free and repeat for each target. The new flow asks at declaration, checks components and eligibility, charges the chosen response slot and Reaction and resolves the caster's Constitution save. The table confirms sight, range, clear path and hand availability. See decision 017, tests/test_spell_interrupt.py, tests/test_server.py::test_counterspell_prompt_can_cancel_spell_resolution and tests/e2e/spell-interrupt.spec.ts.
 
 Independent reviewer counter_review found incorrect save attribution and totals, a transient client save card and first-preparation DC selection. Both outcomes now log the actual save, and the responder selects an available slot and DC. After checking SRD pp. 105–106 and 120 and rerunning all nine API cases the reviewer accepted paid Counterspell against direct declarations. Nested responses, alternate pools, slotless responses, modified components, item casting and Ready remain open.
+
+## Nested paid interruptions · chain_source · 2026-12-21
+
+Independent inventory before implementation, [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf), printed pages.
+
+- Recheck components, visibility, range, clear path, available Reaction, ability to act and level 3+ slot for each paid link. A somatic Counterspell qualifies (104–106, 120, 184).
+- Resolve the latest interruption first. Failure on the target's Constitution save cancels that cast alone. Keep its slot, lose its activation and skip its effects. An uninterrupted responder pays even when resisted (10, 104, 106, 120).
+- Enforce each caster's slot limit on the current turn and Reaction recovery at their next turn. Defending a free cast can qualify on your own turn (10, 105, 186).
+- The text leaves pending slot reservation, self-interruption and response windows unclear. Record the timing ruling separately. Review simultaneous ordering separately (187).
+
+### Review · 2026-12-21
+
+Removed the catalog exclusion that prevented somatic Counterspell from triggering a response. Decision 017 records the pending slot reservation and sequential ordering. Tests cover defending a cantrip, two or three paid responses, both save outcomes, distinct decline windows, and checkpoint rollback and recovery. A restart test caught a missing final checkpoint after an interrupted direct spell. The direct cancellation now saves after the activation commits.
+
+Independent reviewer chain_review reproduced a stale DM circumstance when the original caster saved twice. The save now reads the current ruling before rolling. The responder prompt explains when a slot is retained. After rereading the source, reviewing the corrections and running all 15 cases in tests/test_spell_interrupt.py, the reviewer signed off on sequential nested paid responses. See tests/e2e/spell-interrupt.spec.ts for the DM exchange. Simultaneous ordering and special casting paths remain open.

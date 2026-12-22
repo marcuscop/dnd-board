@@ -1060,7 +1060,7 @@ def test_suppress_condition_keeps_marker_but_disables_its_mechanics() -> None:
     )
 
 
-def test_source_spell_predicate_keeps_counterspell_recursion_policy_in_its_definition() -> None:
+def test_negative_source_spell_predicate_excludes_only_the_selected_spell() -> None:
     caster = build_character_sheet(
         token_id="counterspell-caster",
         kind=TokenKind.ASSET,
