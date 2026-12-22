@@ -3,7 +3,7 @@ from dataclasses import replace
 
 from dnd_board.character_sheet import (
     CharacterClassLevel, CharacterSheet, ClassType, MetamagicOption, ResourceTracker, SheetFeature,
-    SpellEntry, TimeEconomy, enum_key,
+    SpellEntry, TimeEconomy,
 )
 from dnd_board.rules.shared.effects import FeatureMechanics, ResourceExchange
 from dnd_board.rules.shared.resources import ResourceCost, ResourceId, SPELL_SLOT_RESOURCE_IDS
@@ -58,21 +58,6 @@ def metamagic_grants(
         source="Sorcerer",
     )]
     return features, resources
-
-
-def sorcerer_slots(classes: list[CharacterClassLevel]) -> list[ResourceTracker]:
-    # Single-class full casters share the same slot progression. Do not
-    # combine a second pool with a multiclass or authored pool.
-    if len(classes) != 1 or classes[0].name != ClassType.SORCERER:
-        return []
-    from dnd_board.rules.classes.wizard.base import WIZARD_LEVELS
-
-    counts = WIZARD_LEVELS[min(classes[0].level, max(WIZARD_LEVELS))].spell_slots
-    return [
-        ResourceTracker(enum_key(resource), resource.value, count, count, TimeEconomy.SPECIAL,
-                        f"Level {level} Sorcerer spell slots.", resource, source="Sorcerer", spellSlotLevel=level)
-        for level, (resource, count) in enumerate(zip(SPELL_SLOT_RESOURCE_IDS, counts), 1) if count
-    ]
 
 
 def quickening_cost(sheet: CharacterSheet, spell: SpellEntry) -> ResourceCost | None:

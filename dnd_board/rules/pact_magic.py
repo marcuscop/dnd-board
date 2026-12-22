@@ -17,10 +17,6 @@ def pact_pool(classes: list[CharacterClassLevel]) -> ResourceTracker | None:
     )
 
 
-def spellcasting_classes(classes: list[CharacterClassLevel]) -> list[CharacterClassLevel]:
-    return [c for c in classes if c.name != ClassType.WARLOCK]
-
-
 def invocation_features(config, pool: ResourceTracker):
     """An authored bond identifies a weapon instance, independent of its equipped slot."""
     from dnd_board.character_sheet import (

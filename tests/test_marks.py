@@ -240,7 +240,7 @@ def test_ranger_grant_table_and_duplicate_preparation():
 
     for level, uses in enumerate([2] * 4 + [3] * 4 + [4] * 4 + [5] * 4 + [6] * 4, 1):
         spells, resources = half_caster_grants(
-            [CharacterClassLevel(ClassType.RANGER, level)], [ranger_spell_entry(SpellId.HUNTER_S_MARK)], [],
+            [CharacterClassLevel(ClassType.RANGER, level)], [ranger_spell_entry(SpellId.HUNTER_S_MARK)],
         )
         spell, = spells
         assert spell.id == SpellId.HUNTER_S_MARK and spell.resourceId == ResourceId.FAVORED_ENEMY

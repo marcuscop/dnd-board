@@ -2010,25 +2010,21 @@ def build_character_sheet(
         ],
     )
     _, shield_trained = effective_armor_training(classes, configured_feats, proficiencies)
+    from dnd_board.rules.half_casters import half_caster_grants
+    from dnd_board.rules.metamagic import metamagic_grants
+    from dnd_board.rules.pact_magic import pact_pool
     from dnd_board.rules.shared.resources import allows_slot_instead
+    from dnd_board.rules.slot_capacity import with_ordinary_slots
 
     configured_resources = sheet_config.resources if sheet_config and sheet_config.resources else []
-    # A background free cast supplements class resources. Preserve full authored resource lists.
+    # Background free casts supplement class resources. Other authored trackers replace their defaults.
+    defaults = []
     if all(allows_slot_instead(resource.resource) for resource in configured_resources):
-        configured_resources = [*configured_resources, *default_resources(classes, ability_scores, configured_feats, proficiency_bonus)]
-    from dnd_board.rules.metamagic import metamagic_grants, sorcerer_slots
-
-    from dnd_board.rules.pact_magic import pact_pool, spellcasting_classes
-
-    ordinary_classes = spellcasting_classes(classes)
-    # Derive capacity from class level. Only the runtime balance is mutable.
+        defaults = default_resources(classes, ability_scores, configured_feats, proficiency_bonus)
+    configured_resources = with_ordinary_slots(classes, configured_resources, defaults, resource_overrides)
     configured_resources = [r for r in configured_resources if r.resource != ResourceId.PACT_MAGIC_SLOTS]
     magic_features, magic_resources = metamagic_grants(classes, sheet_config.metamagic if sheet_config else None)
-    if not any(r.spellSlotLevel for r in configured_resources):
-        magic_resources.extend(sorcerer_slots(ordinary_classes))
-    from dnd_board.rules.half_casters import half_caster_grants
-
-    configured_spells, half_caster_resources = half_caster_grants(ordinary_classes, configured_spells, configured_resources)
+    configured_spells, half_caster_resources = half_caster_grants(classes, configured_spells)
     if pact := pact_pool(classes):
         from dnd_board.rules.pact_magic import invocation_features
         magic_resources.append(pact)

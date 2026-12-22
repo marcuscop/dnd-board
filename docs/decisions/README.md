@@ -28,3 +28,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [023 · Pact Magic and weapon hits](023-pact-spending.md) — Phase 2
 - [024 · Weapon bonds](024-weapon-bonds.md) — Phase 2
 - [025 · Payment for direct spells](025-direct-cast-payment.md) — Phase 2
+- [026 · Ordinary spell slot capacity](026-slot-capacity.md) — Phase 2, dual half-caster rounding provisional

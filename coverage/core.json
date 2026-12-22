@@ -913,10 +913,100 @@
           "test": "tests/test_cast_payment.py::test_mark_lifecycle_retry"
         },
         {
-          "rule": "Derive ordinary capacity across multiple Spellcasting classes independently of Pact Magic",
+          "rule": "Match all twenty full and half caster slot rows and the combined progression",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26. Decision 026. See slot-capacity-source.md for the class tables.",
+          "test": "tests/test_slot_capacity.py::test_capacity_rows"
+        },
+        {
+          "rule": "Derive one ordinary pool across Spellcasting classes in either order independently of Pact Magic",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26. Decision 026.",
+          "test": "tests/test_slot_capacity.py::test_class_order"
+        },
+        {
+          "rule": "Round odd Paladin and Ranger contributions when both are present",
           "mode": "automated",
           "status": "Partial",
-          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025. Default Wizard plus Sorcerer resources can omit combined levels. Review the multiclass table and authored capacity."
+          "notes": "SRD 5.2.1 pp. 25–26. Decision 026. Per-class rounding is provisional. Review if the table chooses a combined sum.",
+          "test": "tests/test_slot_capacity.py::test_class_order"
+        },
+        {
+          "rule": "Count Eldritch Knight and Arcane Trickster thirds only in shared progression",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26. Decision 026. Basic Rules 2024, Creating a Character, Multiclassing.",
+          "test": "tests/test_slot_capacity.py::test_class_order"
+        },
+        {
+          "rule": "Preserve the individual progression of a sole Spellcasting subclass alongside a Warlock",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26. Decision 026. Use the existing class table when only one class grants Spellcasting.",
+          "test": "tests/test_slot_capacity.py::test_only_one_spellcasting_subclass"
+        },
+        {
+          "rule": "Verify individual Eldritch Knight and Arcane Trickster slot counts against the 2024 Player’s Handbook",
+          "mode": "automated",
+          "status": "Blocked",
+          "notes": "The individual PHB tables were inaccessible. Regression tests preserve the existing counts. The Basic Rules only verify their shared contribution.",
+          "test": "tests/test_slot_capacity.py::test_only_one_spellcasting_subclass"
+        },
+        {
+          "rule": "Honor an authored ordinary pool without filling missing ranks from class defaults",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26. Decision 026.",
+          "test": "tests/test_slot_capacity.py::test_authored_pool"
+        },
+        {
+          "rule": "Separate custom resource balances from generated slot keys and legacy aliases",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26. Decision 026.",
+          "test": "tests/test_slot_capacity.py::test_authored_tracker_keeps_own_balance"
+        },
+        {
+          "rule": "Recover a legacy Arcane Trickster balance without adding a second ordinary pool",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26. Decision 026.",
+          "test": "tests/test_slot_capacity.py::test_legacy_trickster_balance"
+        },
+        {
+          "rule": "Upcast from combined levels without granting a new spell, preserve balances and distinguish rest recovery",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26. Decision 026. See decisions 009, 023 and 025. Class preparation validation remains open.",
+          "test": "tests/test_slot_capacity.py::test_saved_balances_and_preparation"
+        },
+        {
+          "rule": "Keep generated capacity, Font additions, conversions and payments consistent across failure, retry and rest",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 25–26. Decision 026. SRD pp. 65–66. Decisions 002 and 022.",
+          "test": "tests/test_slot_capacity.py::test_shared_pool_retry_and_expiry"
+        },
+        {
+          "rule": "Enforce individual preparation counts, levels and always-prepared exceptions across all Spellcasting classes",
+          "mode": "automated",
+          "status": "Partial",
+          "notes": "SRD 5.2.1 pp. 25–26. Decision 026. See slot-capacity-source.md items 6–7. Casting an absent spell is denied. Authored preparations still need validation.",
+          "test": "tests/test_slot_capacity.py::test_saved_balances_and_preparation"
+        },
+        {
+          "rule": "Exchange Wild Shape uses and slots through Wild Resurgence and Nature Magician",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 pp. 25–26. Decision 026. SRD pp. 41, 43. Audit creation and recovery separately from Font of Magic."
+        },
+        {
+          "rule": "Recover spent Bardic Inspiration with a slot through Font of Inspiration",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 pp. 25–26. Decision 026. SRD p. 32. See slot-capacity-source.md item 12."
         },
         {
           "rule": "Share payments across separate controls, nested repetitions and later actions of a sustained spell",

@@ -57,8 +57,8 @@ def seed_multiclass_party(work: Path, campaign: str, *, repeated: bool = False) 
             resources=background_spell_resources(BackgroundType.SAGE, ids),
         ),
     )])
-    if campaign == "pact-parts":
-        party.members[0].sheet.classes = [CharacterClassLevel(ClassType.SORCERER, 5), CharacterClassLevel(ClassType.WARLOCK, 5)]
+    if campaign in {"pact-parts", "combined-slots"}:
+        party.members[0].sheet.classes.append(CharacterClassLevel(ClassType.WARLOCK, 5))
     if campaign == "pact":
         config = party.members[0].sheet
         config.classes = [CharacterClassLevel(ClassType.SORCERER, 5), CharacterClassLevel(ClassType.WARLOCK, 5)]
@@ -146,6 +146,7 @@ def main() -> None:
         seed_hit_party(work, "eldritch")
         seed_multiclass_party(work, "pact")
         seed_multiclass_party(work, "pact-parts", repeated=True)
+        seed_multiclass_party(work, "combined-slots")
         seed_hit_party(work, "mark")
         seed_hit_party(work, "pact-mark")
         seed_training_party(work, "feat-training")

@@ -48,3 +48,4 @@ UIStringFormatter.clean_name(AbilityType.STRENGTH.name)
 - Preserve the identity of the slot pool through payment, recovery and interruption. A noncasting expenditure on a hit adds its effects to the original attack. See decision 023.
 - A weapon bond follows one item instance across changes of grip. Touch leaves possession and attunement unchanged. Ending a bond removes only a weapon created by that bond. See decision 024.
 - Remaining parts of a spell inherit the original preparation and payment pool, including when two pools have slots of the same level. See decisions 009 and 025.
+- Derive a single ordinary slot pool per rank from classes granting Spellcasting. Keep preparation limits class-specific and Pact capacity separate. See decision 026.
