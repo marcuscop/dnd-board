@@ -4,10 +4,15 @@ test("the DM decides distance separately for each attack drop, including Shift d
   await page.goto("/close-hit/player=dm/sheet");
   await page.getByRole("button", { name: "Open Scout" }).click();
   const row = page.locator(".attack-actions").filter({ hasText: "Unarmed Strike" });
+  // The socket may show the roll before the attack's HTTP sheet refresh finishes.
+  const sheetRefresh = () => page.waitForResponse(r => new URL(r.url()).pathname.endsWith("/close-hit/sheet"));
+  const initialRefresh = sheetRefresh();
   await row.getByRole("button", { name: "Attack", exact: true }).click();
+  await (await initialRefresh).finished();
   await expect(row.locator(".roll-card.draggable")).toBeVisible();
   await page.getByRole("button", { name: "Back to sheets" }).click();
 
+  await expect(page.locator(".sheet-sections")).toHaveAttribute("aria-busy", "false");
   const roll = page.locator(".sheet-card .roll-card.draggable");
   const marina = page.getByRole("button", { name: "Open Marina" });
   const dialog = page.getByRole("dialog", { name: "Is the attacker within 5 feet of Marina?" });
@@ -23,10 +28,17 @@ test("the DM decides distance separately for each attack drop, including Shift d
     await roll.hover();
     const source = await roll.boundingBox();
     if (!source) throw new Error("No pending roll to drag");
+    const destination = await marina.boundingBox();
+    if (!destination) throw new Error("Target left the sheet");
     if (preserve) await page.keyboard.down("Shift");
     await page.mouse.down();
     try {
-      await page.mouse.move(source.x + source.width / 2 + 12, source.y + source.height / 2, { steps: 3 });
+      // Move toward the destination far enough for Chromium to initiate a native drag.
+      await page.mouse.move(
+        (source.x + source.width / 2 + destination.x + destination.width / 2) / 2,
+        (source.y + source.height / 2 + destination.y + destination.height / 2) / 2,
+        { steps: 10 }
+      );
       await expect(card).toHaveClass(/drop-ready/);
       const target = await marina.boundingBox();
       if (!target) throw new Error("Target left the sheet");
@@ -47,7 +59,7 @@ test("the DM decides distance separately for each attack drop, including Shift d
 
   for (const close of [false, true]) {
     await drop(!close);
-    const refresh = page.waitForResponse(r => new URL(r.url()).pathname.endsWith("/close-hit/sheet"));
+    const refresh = sheetRefresh();
     const response = page.waitForResponse(r => new URL(r.url()).pathname.endsWith("/resolve"));
     await dialog.getByRole("button", { name: close ? "Within 5 feet" : "Farther away" }).click();
     expect((await response).ok()).toBeTruthy();
