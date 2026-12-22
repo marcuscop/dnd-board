@@ -17,17 +17,26 @@ from dnd_board.rules.shared.effects import EffectNodeId, SourceAttackRangePredic
 
 
 SIMPLE = {
-    EquipmentId.CLUB, EquipmentId.DAGGER, EquipmentId.GREATCLUB, EquipmentId.JAVELIN,
+    EquipmentId.CLUB, EquipmentId.DAGGER, EquipmentId.GREATCLUB, EquipmentId.HANDAXE, EquipmentId.JAVELIN,
     EquipmentId.LIGHT_HAMMER, EquipmentId.MACE, EquipmentId.QUARTERSTAFF,
     EquipmentId.SICKLE, EquipmentId.SPEAR, EquipmentId.LIGHT_CROSSBOW, EquipmentId.SHORTBOW,
 }
 MARTIAL = {
-    EquipmentId.GLAIVE, EquipmentId.HALBERD, EquipmentId.PIKE,
+    EquipmentId.BATTLEAXE, EquipmentId.FLAIL, EquipmentId.GLAIVE, EquipmentId.GREATAXE,
+    EquipmentId.GREATSWORD, EquipmentId.HALBERD, EquipmentId.LANCE, EquipmentId.LONGSWORD,
+    EquipmentId.MAUL, EquipmentId.MORNINGSTAR, EquipmentId.PIKE, EquipmentId.RAPIER,
+    EquipmentId.SCIMITAR, EquipmentId.SHORTSWORD, EquipmentId.TRIDENT, EquipmentId.WARHAMMER,
+    EquipmentId.WAR_PICK, EquipmentId.WHIP,
     EquipmentId.HAND_CROSSBOW, EquipmentId.HEAVY_CROSSBOW,
 }
 RANGED = {EquipmentId.LIGHT_CROSSBOW, EquipmentId.SHORTBOW, EquipmentId.HAND_CROSSBOW, EquipmentId.HEAVY_CROSSBOW}
-THROWN = {EquipmentId.DAGGER, EquipmentId.JAVELIN, EquipmentId.LIGHT_HAMMER, EquipmentId.SPEAR}
+THROWN = {
+    EquipmentId.DAGGER, EquipmentId.HANDAXE, EquipmentId.JAVELIN,
+    EquipmentId.LIGHT_HAMMER, EquipmentId.SPEAR, EquipmentId.TRIDENT,
+}
+FINESSE = {EquipmentId.DAGGER, EquipmentId.RAPIER, EquipmentId.SCIMITAR, EquipmentId.SHORTSWORD, EquipmentId.WHIP}
 TWO_HANDS = {
+    EquipmentId.GREATAXE, EquipmentId.GREATSWORD, EquipmentId.LANCE, EquipmentId.MAUL,
     EquipmentId.GREATCLUB, EquipmentId.GLAIVE, EquipmentId.HALBERD, EquipmentId.PIKE,
     EquipmentId.LIGHT_CROSSBOW, EquipmentId.HEAVY_CROSSBOW, EquipmentId.SHORTBOW,
 }
@@ -49,7 +58,7 @@ def test_catalog_weapon_modes_and_training(weapon, authored):
                           1, DiceType.D6, proficient=False, toHitBonus=2, damageBonus=1)
     for character_class in (ClassType.WIZARD, ClassType.ROGUE, ClassType.FIGHTER):
         trained = (weapon in SIMPLE or character_class == ClassType.FIGHTER
-                   or (character_class == ClassType.ROGUE and weapon == EquipmentId.HAND_CROSSBOW))
+                   or (character_class == ClassType.ROGUE and weapon in FINESSE | {EquipmentId.HAND_CROSSBOW}))
         member = PartyMember("hero", "Hero", "player-1", None, AbilityScores(12, 18, 10, 10, 10, 10), 30,
                              PartyMemberSheet(classes=[CharacterClassLevel(character_class, 5)],
                                               attacks=[attack] if authored else [], equipment=[item]))
@@ -59,11 +68,13 @@ def test_catalog_weapon_modes_and_training(weapon, authored):
         action, = [entry for entry in sheet.attacks if entry.id == item.id]
         assert action.proficient == trained
         assert action.attackRange == (AttackRangeType.RANGED if weapon in RANGED else AttackRangeType.MELEE)
-        modes = {None: 4 if weapon in RANGED or weapon == EquipmentId.DAGGER else 1}
+        modes = {None: 4 if weapon in RANGED | FINESSE else 1}
         if weapon in THROWN:
             modes.update(strength=1, throwStrength=1)
-        if weapon == EquipmentId.DAGGER:
-            modes.update(dexterity=4, throwDexterity=4)
+        if weapon in FINESSE:
+            modes.update(strength=1, dexterity=4)
+            if weapon in THROWN:
+                modes.update(throwDexterity=4)
         assert {enum_key(option.id) for option in action.weaponAttackOptions or []} == modes.keys() - {None}
         for mode, modifier in modes.items():
             roll = build_combined_attack_roll_payload(sheet, "player-1", action, mode)

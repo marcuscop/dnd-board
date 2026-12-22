@@ -15,3 +15,7 @@
 **review** reproduced an exhaustion write failure through an uppercase sheet ID that bypassed protection. Normalize sheet, target, roll and prompt IDs consistently before selecting the checkpoint. Independent probes covered mixed-case sheet and roll IDs and attacker-only resolution. The signed Phase 1 records cover shared campaign state. The Phase 2 action inventory stays open.
 
 On recheck, **blade_review** passed all 29 bond tests, verified the Heavy ranged threshold and reviewed the corrected replacement row and source references. **review** confirmed both death and exhaustion retries save and notify once and return the updated sheet. All 31 signed cases passed before renewing the five digests. Codex reran the signed audit, dashboard validation and 44 browser flows. No Phase 2 record was signed.
+
+## Catalog regression · 2026-12-22
+
+[CI on ee90ba8](https://github.com/marcuscop/dnd-board/actions/runs/51138131417) caught a second independent inventory in tests/test_catalog_attacks.py that still expected 16 weapons. Codex reproduced the failure and expanded the explicit expected sets to 28 melee and four ranged entries. Keep the exact catalog comparison and exercise generated and authored modes for each. **blade_review** checked training, Finesse, Thrown and grip against the source and passed all 68 cases. The Lance assumes an unmounted wielder. Include this file when changing the catalog.
