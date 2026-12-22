@@ -640,3 +640,20 @@ def test_own_turn_reaction_is_separate_from_action_and_bonus():
         assert authorization.allowed
         encounter = spend_activation(encounter, "a", authorization)
         assert not authorize_activation(encounter, "a", activation, ActionCategory.FEATURE).allowed
+
+
+def test_choose_narrow_turn_allowance_before_flexible_or_longer_lived_actions():
+    encounter = start_encounter_state("encounter", "turn", (EncounterParticipant("a", 10),))
+    broad = ActionAllowance(ResourceId.ACTION, 1, AllowanceSource(ResourceId.ACTION, 1),
+                            (ActionCategory.ATTACK, ActionCategory.ITEM))
+    narrow = ActionAllowance(ResourceId.ACTION, 1, AllowanceSource(ResourceId.ACTION, 2),
+                             (ActionCategory.ATTACK,))
+    later = replace(narrow, source=AllowanceSource(ResourceId.ACTION, 3),
+                    expires=AllowanceExpiration.ENCOUNTER_END)
+    for allowance in (later, broad, narrow):
+        encounter = grant_action_allowance(encounter, "a", allowance)
+    for expected in (narrow, broad, None, later):
+        payment = authorize_activation(encounter, "a", TimeEconomy.ACTION, ActionCategory.ATTACK)
+        assert payment.allowed and payment.allowance == expected
+        encounter = spend_activation(encounter, "a", payment)
+    assert not authorize_activation(encounter, "a", TimeEconomy.ACTION, ActionCategory.ATTACK).allowed

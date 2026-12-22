@@ -1338,8 +1338,11 @@ function FullSheet({
     (!encounter || (encounter.currentParticipantId === sheet.id && encounter.turnId !== sheet.deathSaves?.lastTurn));
   const encounterParticipant = encounter?.participantStates.find((participant) => participant.participantId === sheet.id);
   const actionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "action");
+  const extraItemAction = encounterParticipant?.allowances.some(grant =>
+    grant.resource === "action" && (!grant.allowedCategories.length || grant.allowedCategories.includes("item"))
+  );
   const canUtilize = canRoll && (!encounter ||
-    (encounter.currentParticipantId === sheet.id && (actionBudget?.current ?? 0) > 0));
+    (encounter.currentParticipantId === sheet.id && ((actionBudget?.current ?? 0) > 0 || !!extraItemAction)));
   const bonusActionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "bonusAction");
   const reactionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "reaction");
 
@@ -1375,6 +1378,15 @@ function FullSheet({
           {deathSaveDue ? "Death save due · Roll in Saving Throws before advancing the turn" : encounter.currentParticipantId === sheet.id
             ? `Current turn · Action ${actionBudget?.current ?? 0}/${actionBudget?.maximum ?? 0} · Bonus Action ${bonusActionBudget?.current ?? 0}/${bonusActionBudget?.maximum ?? 0} · Reaction ${reactionBudget?.current ?? 0}/${reactionBudget?.maximum ?? 0}`
             : `Waiting for ${currentParticipantName ?? "current participant"} · Reactions ${reactionBudget?.current ?? 0}/${reactionBudget?.maximum ?? 0}`}
+          {encounterParticipant?.allowances.map(grant => {
+            const source = sheet.resources.find(resource => resource.resource === grant.sourceResource);
+            return (
+              <span key={`${grant.sourceResource}-${grant.sourceGrantIndex}`}>
+                {" · "}{source?.name ?? cleanName(grant.sourceResource)} · +{grant.amount} {grant.resource}
+                {grant.allowedCategories.length > 0 && ` (${grant.allowedCategories.join(", ")})`}
+              </span>
+            );
+          })}
         </div>
       )}
 

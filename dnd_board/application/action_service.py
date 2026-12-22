@@ -97,7 +97,9 @@ from dnd_board.rules.shared.resources import (
     ResourceId,
     ResourceUpdate,
 )
-from dnd_board.rules.encounter import ActionCategory, ActivationKey, ActivationKind
+from dnd_board.rules.encounter import (
+    ActionCategory, ActivationKey, ActivationKind, interaction_usage_allowed, record_interaction_usage,
+)
 
 if TYPE_CHECKING:
     from dnd_board.application.character_state_service import CharacterStatePersistence
@@ -1005,6 +1007,16 @@ async def create_sheet_entry_action(
         turn_id,
         timing=action.activationTiming,
     )
+    limit = action.mechanics.activationLimit if action.mechanics else None
+    if limit is not None:
+        reason = None
+        if room.encounter is None:
+            reason = "Start an encounter before using this turn-limited feature"
+        elif not interaction_usage_allowed(room.encounter, sheet.id, limit.resource, limit.scope):
+            reason = "This feature has already been used this turn or round"
+        if reason:
+            await log_blocked_roll(room, sheet, player, source_label, enum_label(action.name), reason, operations)
+            raise ActionServiceError(409, reason)
     source = RollSource(
         section=SheetSectionType.RESOURCES if resource_entry else SheetSectionType.ABILITIES,
         sourceId=entry.id,
@@ -1030,6 +1042,8 @@ async def create_sheet_entry_action(
         timing=action.activationTiming,
         activation_key=ActivationKey(ActivationKind.FEATURE, entry.id, enum_key(action.id)),
     )
+    if limit is not None and room.encounter is not None:
+        room.encounter = record_interaction_usage(room.encounter, sheet.id, limit.resource, limit.scope)
     return await store_outgoing_roll(room, sheet, payload, operations)
 
 

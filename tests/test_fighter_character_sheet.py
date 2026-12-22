@@ -196,11 +196,13 @@ def test_ongoing_allocation_modifier_uses_originating_participant_context() -> N
 def test_fighter_progression_resources_level_1_to_20() -> None:
     cases = {
         1: {"secondWind": 2},
+        2: {"secondWind": 2, "actionSurge": 1},
         4: {"secondWind": 3, "actionSurge": 1},
         9: {"secondWind": 3, "actionSurge": 1, "indomitable": 1},
         10: {"secondWind": 4, "actionSurge": 1, "indomitable": 1},
         12: {"secondWind": 4, "actionSurge": 1, "indomitable": 1},
         13: {"secondWind": 4, "actionSurge": 1, "indomitable": 2},
+        16: {"secondWind": 4, "actionSurge": 1, "indomitable": 2},
         17: {"secondWind": 4, "actionSurge": 2, "indomitable": 3},
         20: {"secondWind": 4, "actionSurge": 2, "indomitable": 3},
     }

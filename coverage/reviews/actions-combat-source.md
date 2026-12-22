@@ -239,3 +239,16 @@ From [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5
 - Audit additional allowances separately, including Action Surge excluding Magic (48) and the Marilith’s per-turn Reaction (306).
 
 Independent review by economy_review on 2026-12-21 checked the implementation, tests and revised inventory against the book. The reviewer ran 38 focused cases, the own-turn Reaction case and the reload check and found no material gaps in the completed rows. The browser test checks that the shield bearer sees the cost before accepting Protection. Prescribed timing, Ready, Opportunity Attacks, other prohibitions and exceptional allowances remain open. Outside initiative the tests cover condition eligibility only, since the board has no turn boundary there.
+
+## Action Surge · independent source pass by surge_source · 2026-12-21
+
+[SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf), printed pp. 47–49, read independently of the repository.
+
+- Fighter levels 2–16 grant one use, 17+ two. Recover all on either rest. Once on your own turn gain one extra action, with no activation action or prescribed order. Champion adds no exception. Second Wind has separate recovery.
+- Only the extra action excludes Magic. Preserve the ordinary action for Magic in either order. Include action spells and features or items requiring Magic. Keep the spell-slot limit (105, 185).
+- No extra movement, Bonus Action, Reaction or turn. Incapacitated prevents actions (10, 13–14, 184).
+- At Fighter levels 2, 5, 11 and 20 each Attack action gives 1, 2, 3 or 4 attacks respectively. Multiclass Extra Attack does not stack (25, 48, 177).
+- Loading limits shots per action. Nick and Sneak Attack remain limited per turn (61–62, 90). Haste has independent restrictions (139).
+- Ready is distinct from Magic, but readying a spell involves immediate casting. The specific Surge interaction requires a ruling (186–187).
+
+Independent implementation review by surge_review on 2026-12-21 covered the inventory, UI and 11 passing API cases. The Incapacitated case confirmed the existing guard rejects activation before payment. Browser coverage checks the extra action appears separately, persists on reload and pays for the next attack. Decision 016 records the encounter requirement and order of payment. Magic-action features and items, spell-slot limits, Ready, Haste, Loading, Nick, Sneak Attack, movement and multiclass interactions remain unverified.

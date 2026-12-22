@@ -463,10 +463,88 @@
           "test": "tests/test_reaction_economy.py::test_recheck_reaction_balance_before_payment"
         },
         {
-          "rule": "Apply the Action Surge exception to the normal action limit while excluding Magic",
+          "rule": "Grant Action Surge at Fighter 2 and a second use at Fighter 17",
           "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_fighter_character_sheet.py::test_fighter_progression_resources_level_1_to_20"
+        },
+        {
+          "rule": "Require an active encounter before charging for a turn-limited extra action",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_action_surge.py::test_no_spending_without_a_turn"
+        },
+        {
+          "rule": "Limit Action Surge to once on the Fighter’s own turn across reload, expire unused actions and restore all uses on either rest",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_action_surge.py::test_once_per_own_turn_even_after_reload_and_full_rest_recovery"
+        },
+        {
+          "rule": "Preserve the ordinary action for a spell in either order and prohibit paying for a spell with Action Surge",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_action_surge.py::test_only_the_ordinary_action_can_pay_for_magic"
+        },
+        {
+          "rule": "Grant a full second Attack action at Fighter levels 2, 5, 11 and 20",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_action_surge.py::test_each_attack_action_grants_its_full_sequence"
+        },
+        {
+          "rule": "Reject Action Surge without charging an Incapacitated character",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_action_surge.py::test_cannot_spend_surge_while_unable_to_act"
+        },
+        {
+          "rule": "Spending the extra action preserves turn identity, other budgets and the once-per-turn limit",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_action_surge.py::test_spending_extra_action_does_not_reset_turn_limit_or_other_budgets"
+        },
+        {
+          "rule": "Spend narrower compatible turn allowances before the ordinary action and preserve longer-lived grants",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_encounter.py::test_choose_narrow_turn_allowance_before_flexible_or_longer_lived_actions"
+        },
+        {
+          "rule": "Exclude features and items requiring the Magic action from Action Surge",
+          "mode": "assisted",
           "status": "Unverified",
-          "notes": "Fighter · p. 48"
+          "notes": "Action Surge interactions · pp. 48, 185"
+        },
+        {
+          "rule": "Preserve spell-slot limits when combining an ordinary action with Action Surge",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Action Surge interactions · pp. 48, 105"
+        },
+        {
+          "rule": "Adjudicate Ready with immediate spellcasting when using Action Surge",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Action Surge interactions · pp. 48, 186–187"
+        },
+        {
+          "rule": "Keep Haste action restrictions separate from Action Surge",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Action Surge interactions · pp. 48, 139"
+        },
+        {
+          "rule": "Apply Loading per Attack action and preserve Nick and Sneak Attack turn limits across Action Surge",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Action Surge interactions · pp. 48, 61–62, 90"
+        },
+        {
+          "rule": "Preserve movement limits and multiclass Extra Attack limits across Action Surge",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Action Surge interactions · pp. 13–14, 25, 48"
         },
         {
           "rule": "Allow a Marilith one Reaction per turn",

@@ -275,9 +275,9 @@ def authorize_activation(
             partId=part_id,
         )
     state = next((entry for entry in participant.resources if entry.resource == resource_id), None)
-    if state is not None and state.current > 0:
-        return ActivationAuthorization(True, resource=resource_id, category=category)
-    allowance = next(
+    # Spend the narrowest compatible turn allowance first so an unrestricted
+    # action remains available for other categories later in the turn.
+    allowance = min(
         (
             entry
             for entry in participant.allowances
@@ -285,8 +285,14 @@ def authorize_activation(
             and entry.amount > 0
             and (not entry.allowedCategories or category in entry.allowedCategories)
         ),
-        None,
+        key=lambda entry: (entry.expires != AllowanceExpiration.TURN_END,
+                           len(entry.allowedCategories) or len(ActionCategory)),
+        default=None,
     )
+    if state is not None and state.current > 0 and (
+        allowance is None or allowance.expires != AllowanceExpiration.TURN_END
+    ):
+        return ActivationAuthorization(True, resource=resource_id, category=category)
     if allowance is not None:
         return ActivationAuthorization(True, resource=resource_id, allowance=allowance, category=category)
     return ActivationAuthorization(False, f"No {resource_id.value} remains")

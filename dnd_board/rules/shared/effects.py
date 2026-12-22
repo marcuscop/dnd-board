@@ -1495,6 +1495,12 @@ class HitDieAction:
 
 
 @dataclass(frozen=True)
+class ActivationLimit:
+    resource: ResourceId
+    scope: UsageScope
+
+
+@dataclass(frozen=True)
 class FeatureMechanics:
     activatedEffects: list[EffectNode] = field(default_factory=list)
     passiveModifiers: list[Modifier] = field(default_factory=list)
@@ -1502,6 +1508,7 @@ class FeatureMechanics:
     hitDieActions: list[HitDieAction] = field(default_factory=list)
     optionalTurnStartInspiration: bool = False
     weaponAndUnarmedCriticalMinimum: int | None = None
+    activationLimit: ActivationLimit | None = None
 
 
 class GrantedActionId(Enum):
@@ -2361,6 +2368,7 @@ def effect_model_types() -> list[type[object]]:
         EndingCondition,
         EndingConditionType,
         FeatureMechanics,
+        ActivationLimit,
         FixedAmount,
         GrantedAction,
         GrantedActionId,
