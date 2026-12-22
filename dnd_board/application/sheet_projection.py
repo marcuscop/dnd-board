@@ -106,6 +106,15 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
         }
         for attack, serialized in zip(sheet.attacks, projected["attacks"])
     ]
+    from dnd_board.application.weapon_bonds import attack_choices, control
+    if bond := control(sheet):
+        projected["weaponBond"] = bond
+        for attack, data in zip(sheet.attacks, projected["attacks"]):
+            options = [{"id": c.key, "label": c.label} for c in attack_choices(sheet, attack)]
+            if options:
+                if attack.activeSpellConditions:
+                    options.extend(data.get("weaponAttackOptions", []))
+                data["weaponAttackOptions"] = options
     projected["stock"] = catalog()
     projected["equipment"] = [
         {

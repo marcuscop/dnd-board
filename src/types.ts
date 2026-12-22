@@ -27,6 +27,7 @@ export enum D20TestType {
 
 export enum D20DisadvantageSource {
   SURPRISE = "surprise",
+  HEAVY_WEAPON = "heavyWeapon",
   UNTRAINED_ARMOR = "untrainedArmor"
 }
 
@@ -759,6 +760,10 @@ export type Circumstance = {
 };
 
 export type CharacterSheet = {
+  weaponBond?: {
+    name: string; description: string; current?: string; weapon?: string;
+    distance: number; minutes: number; forms: { key: string; name: string }[];
+  };
   exchanges?: {key: string; label: string; activation: string; temporary: boolean}[];
   tableCasts?: {key: string; label: string; requirement: string; effect: string; slot?: number | null}[];
   circumstance?: Circumstance;
@@ -973,6 +978,8 @@ export type CharacterSheet = {
     definitionId?: string;
     charges?: number;
     inventoryManaged?: boolean;
+    magicWeapon?: boolean;
+    attunedTo?: string;
     name: string;
     equipped: boolean;
     quantity: number;

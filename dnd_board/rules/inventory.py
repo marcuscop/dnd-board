@@ -135,6 +135,9 @@ def catalog_attack(
             option.modification.fixedAbility != action.ability,
         ))
     default = options[0].modification
+    if WeaponProperty.VERSATILE in definition.properties and item.slot == EquipmentSlot.TWO_HANDS:
+        from dnd_board.character_sheet import DiceType
+        action = replace(action, damageDiceType={DiceType.D6: DiceType.D8, DiceType.D8: DiceType.D10}[definition.damageDiceType])
     return replace(
         action, ability=default.fixedAbility, attackRange=default.attackRange,
         attackType=default.attackType, weaponCategory=definition.weaponCategory,
@@ -154,5 +157,7 @@ def sheet_weapon_attacks(
             action = catalog_attack(item, definition, scores, action)
         yield action
     for item in weapons.values():
-        if item.inventoryManaged:
-            yield catalog_attack(item, equipment_definition(item.definitionId), scores)
+        if item.inventoryManaged or item.conjuredBy or item.magicWeapon:
+            definition = equipment_definition(item.definitionId) if item.definitionId else None
+            if definition and definition.weaponTraining:
+                yield catalog_attack(item, definition, scores)

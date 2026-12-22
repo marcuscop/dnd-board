@@ -600,17 +600,21 @@ def set_equipment_slot(
         effective_slot = token_slots.get(item.id, item.slot)
         if effective_slot in wielded_slots:
             continue
-        for target_sheet_id, active in list(room.ongoing_effects.items()):
-            remaining = ongoing_effects_after_ending(
-                active,
-                EndingConditionType.SOURCE_UNEQUIPPED,
-                source_sheet_id=sheet.tokenId,
-                equipment_instance_id=item.id,
-            )
-            if remaining:
-                room.ongoing_effects[target_sheet_id] = remaining
-            else:
-                room.ongoing_effects.pop(target_sheet_id, None)
+        end_unequipped_effects(room, sheet.tokenId, item.id)
+
+
+def end_unequipped_effects(room: Room, source: str, item_id: str) -> None:
+    for target_sheet_id, active in list(room.ongoing_effects.items()):
+        remaining = ongoing_effects_after_ending(
+            active,
+            EndingConditionType.SOURCE_UNEQUIPPED,
+            source_sheet_id=source,
+            equipment_instance_id=item_id,
+        )
+        if remaining:
+            room.ongoing_effects[target_sheet_id] = remaining
+        else:
+            room.ongoing_effects.pop(target_sheet_id, None)
 
 
 def remove_active_ongoing_effect(

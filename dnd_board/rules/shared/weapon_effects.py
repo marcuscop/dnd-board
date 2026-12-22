@@ -5,6 +5,7 @@ from dataclasses import replace
 from dnd_board.character_sheet import (
     ActivationTiming,
     AttackAction,
+    AttackActionType,
     AttackDamageAbilityModifierMode,
     AttackKind,
     CharacterSheet,
@@ -314,6 +315,12 @@ def apply_weapon_attack_modification(
 
     damage_count = attack.damageDiceCount
     damage_type = attack.damageDiceType
+    if modification.attackType == AttackActionType.THROWN_WEAPON and WeaponProperty.VERSATILE in (attack.properties or []):
+        from dnd_board.rules.equipment import equipment_definition
+        item = attack_equipment_item(sheet, attack)
+        definition = equipment_definition(item.definitionId) if item and item.definitionId else None
+        if definition:
+            damage_type = definition.damageDiceType
     if modification.damageDice is not None:
         replacement = threshold_dice(sheet, modification.damageDice)
         damage_count = replacement.diceCount

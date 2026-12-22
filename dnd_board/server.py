@@ -18,7 +18,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import inventory_service, unarmed
+from dnd_board.application import inventory_service, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application.campaign_state import CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -296,17 +296,27 @@ def decision_retry(room, endpoint, arguments, result, messages):
     return retry
 
 
-def casting_checkpoint(endpoint):
-    """Commit a table cast, on-hit choice or interruption before publishing its outcome."""
+def gameplay_checkpoint(endpoint):
+    """Commit the action or resumed decision before publishing its outcome."""
     @wraps(endpoint)
     async def execute(room_id, *args, **kwargs):
         room = get_or_create_room(sanitize_room_id(room_id))
         if room.retry_decision:
             return await room.retry_decision(endpoint, (args, kwargs))
-        prompt = room.pending_resolution_prompts.get(kwargs.get("prompt_id"))
+        prompt = room.pending_resolution_prompts.get(sanitize_identifier(kwargs.get("prompt_id") or ""))
         starts_hit = (execute is respond_to_resolution_prompt and prompt and
                       (prompt.interceptorType == ResolutionInterceptorType.HIT_SPELL or room.pending_cast))
-        if room.casting_notifications is None and execute is not cast_table_spell and not starts_hit:
+        starts_action = execute in (cast_table_spell, change_weapon_bond)
+        if execute in (roll_sheet_death_saving_throw, update_sheet_condition, update_sheet_exhaustion,
+                       resolve_roll, roll_sheet_attack, roll_sheet_damage):
+            affected = {sanitize_identifier(kwargs.get("targetSheetId") or ""), sanitize_identifier(kwargs.get("sheet_id") or "")}
+            if execute is resolve_roll:
+                affected.update(r.sheetId for r in room.pending_rolls.values() if r.id == sanitize_identifier(kwargs.get("roll_id") or ""))
+            starts_action = bool(room.party and any(
+                m.sheet and m.sheet.pactWeaponId and normalize_party_member_id(m.id, f"player-{i}") in affected
+                for i, m in enumerate(room.party.members, 1)
+            ))
+        if room.casting_notifications is None and not starts_action and not starts_hit:
             return await endpoint(room_id, *args, **kwargs)
         # Preserve sockets and board state. A resumed callback still references this room
         # and the shared set of responders reserved by the entire interruption chain.
@@ -323,7 +333,8 @@ def casting_checkpoint(endpoint):
             except HTTPException as error:
                 from dnd_board.character_sheet import RollLogEntryType
                 # Pre-declaration denials produce a blocked roll, which belongs in history.
-                blocked = (execute is cast_table_spell and room.roll_history
+                blocked = (execute in (cast_table_spell, roll_sheet_attack, roll_sheet_damage, change_weapon_bond)
+                           and room.roll_history
                            and room.roll_history[-1].entryType == RollLogEntryType.ROLL_BLOCKED
                            and room.roll_history[-1] not in before["roll_history"])
                 # A stale hit is intentionally canceled so it cannot lock the room.
@@ -350,7 +361,7 @@ def casting_checkpoint(endpoint):
                 if retry:
                     room.retry_decision = retry
                     raise HTTPException(503, "Could not save. Retry the same decision") from error
-                raise HTTPException(503, "Could not save the casting") from error
+                raise HTTPException(503, "Could not save the action") from error
             raise
         for send in messages:
             await send()
@@ -809,13 +820,32 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/attack")
+@gameplay_checkpoint
 async def roll_sheet_attack(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None) -> dict[str, Any]:
     return await create_attack_roll(room_id, sheet_id, playerKey, attackId, weaponOption, turnId)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/damage")
+@gameplay_checkpoint
 async def roll_sheet_damage(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None) -> dict[str, Any]:
     return await create_damage_roll(room_id, sheet_id, playerKey, attackId, weaponOption, turnId)
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/weapon-bond/{action}")
+@gameplay_checkpoint
+async def change_weapon_bond(room_id: str, sheet_id: str, action: weapon_bonds.BondAction, playerKey: str,
+                             key: str, holder: str | None = None, confirmed: bool = False,
+                             turnId: str | None = None) -> dict[str, Any]:
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    members = {normalize_party_member_id(m.id, f"player-{i}"): m
+               for i, m in enumerate(room.party.members if room.party else [], 1)}
+    if action == weapon_bonds.BondAction.TOUCH and (not holder or not get_visible_sheet(room, player, holder)):
+        raise HTTPException(404, "Choose a visible weapon holder")
+    return await action_service_response(weapon_bonds.change(
+        room, player, sheet, members, action, key, holder, confirmed, turnId, action_operations(),
+    ))
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/exchange/{key}")
@@ -829,7 +859,7 @@ async def exchange_resource(room_id: str, sheet_id: str, key: str, playerKey: st
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/casting/{key}")
-@casting_checkpoint
+@gameplay_checkpoint
 async def cast_table_spell(room_id: str, sheet_id: str, key: str, playerKey: str,
                            turnId: str | None = None, spellSlotLevel: int | None = None) -> dict[str, Any]:
     from dnd_board.application.table_spells import cast
@@ -978,7 +1008,7 @@ async def unarmed_action(room_id: str, sheet_id: str, playerKey: str, request: u
 
 
 @app.post("/api/rooms/{room_id}/save-choices/{decision_id}")
-@casting_checkpoint
+@gameplay_checkpoint
 async def respond_to_save(room_id: str, decision_id: str, playerKey: str, fail: bool, ability: str | None = None) -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
     pending = room.pending_save
@@ -1020,13 +1050,14 @@ async def roll_sheet_saving_throw(
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/death-saving-throw")
+@gameplay_checkpoint
 async def roll_sheet_death_saving_throw(room_id: str, sheet_id: str, playerKey: str) -> dict[str, Any]:
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
     response = await action_service_response(
         create_death_saving_throw_action(room, player, sheet, action_operations())
     )
     if "roll" in response:
-        await broadcast_sheet_state(room)
+        await after_checkpoint(broadcast_sheet_state)(room)
     return response
 
 
@@ -1705,6 +1736,7 @@ async def correct_hp(room_id: str, sheet_id: str, playerKey: str, current: int =
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/conditions/{condition}")
+@gameplay_checkpoint
 async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, playerKey: str, active: bool) -> dict[str, Any]:
     sanitized_room_id = sanitize_room_id(room_id)
     room = get_or_create_room(sanitized_room_id)
@@ -1719,7 +1751,7 @@ async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, pl
     if condition_type is None:
         raise HTTPException(status_code=400, detail="Invalid condition")
     if condition_type == ConditionType.EXHAUSTION:
-        return await update_sheet_exhaustion(room_id, sheet_id, playerKey, 1 if active else 0)
+        return await _update_exhaustion(room_id, sheet_id, playerKey, 1 if active else 0)
 
     updated_sheet_id = update_condition_state(
         room,
@@ -1728,14 +1760,20 @@ async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, pl
         active,
         character_state_persistence(),
     )
-    updated = get_visible_sheet(room, player, updated_sheet_id)
     record_event(room, player, sheet.id, "condition", f'{sheet.name} · {enum_label(condition_type)} {"added" if active else "removed"}')
     save_room_to_disk(room)
+    await after_checkpoint(broadcast_sheet_state)(room)
+    updated = get_visible_sheet(room, player, updated_sheet_id)
     return {"roomId": room.id, "sheet": project_sheet(updated) if updated else None}
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/exhaustion")
+@gameplay_checkpoint
 async def update_sheet_exhaustion(room_id: str, sheet_id: str, playerKey: str, level: int) -> dict[str, Any]:
+    return await _update_exhaustion(room_id, sheet_id, playerKey, level)
+
+
+async def _update_exhaustion(room_id: str, sheet_id: str, playerKey: str, level: int) -> dict[str, Any]:
     sanitized_room_id = sanitize_room_id(room_id)
     room = get_or_create_room(sanitized_room_id)
     player = Player(id="http-sheet-exhaustion", name="Sheet Exhaustion", player_key=normalize_player_key(playerKey, room.id), websocket=None, room_id=room.id)
@@ -1756,6 +1794,8 @@ async def update_sheet_exhaustion(room_id: str, sheet_id: str, playerKey: str, l
         room.hit_points[updated_sheet_id] = updated.hp.current
     record_event(room, player, sheet.id, "exhaustion", f'{sheet.name} · exhaustion {level}')
     save_room_to_disk(room)
+    await after_checkpoint(broadcast_sheet_state)(room)
+    updated = get_visible_sheet(room, player, updated_sheet_id)
     return {"roomId": room.id, "sheet": project_sheet(updated) if updated else None}
 
 
@@ -1796,6 +1836,7 @@ async def update_sheet_damage_defense(room_id: str, sheet_id: str, defense: str,
 
 
 @app.post("/api/rooms/{room_id}/rolls/{roll_id}/resolve")
+@gameplay_checkpoint
 async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId: str,
                        preserveRoll: bool = False, withinFiveFeet: bool = False) -> dict[str, Any]:
     sanitized_room_id = sanitize_room_id(room_id)
@@ -1889,7 +1930,7 @@ async def respond_to_award(
 
 
 @app.post("/api/rooms/{room_id}/inspiration/{decision_id}")
-@casting_checkpoint
+@gameplay_checkpoint
 async def respond_to_inspiration(
     room_id: str, decision_id: str, playerKey: str, dieIndex: list[int] | None = Query(None),
 ) -> dict[str, Any]:
@@ -1919,7 +1960,7 @@ async def respond_to_inspiration(
 
 
 @app.post("/api/rooms/{room_id}/resolution-prompts/{prompt_id}/respond")
-@casting_checkpoint
+@gameplay_checkpoint
 async def respond_to_resolution_prompt(room_id: str, prompt_id: str, playerKey: str, use: bool | None = None, choice: str | None = None) -> dict[str, Any]:
     sanitized_room_id = sanitize_room_id(room_id)
     room = get_or_create_room(sanitized_room_id)
@@ -2849,6 +2890,13 @@ def normalize_player_key(player_key: str, campaign_id: str | None = None) -> str
 
 
 def save_room_to_disk(room: Room) -> None:
+    if room.party:
+        for i, member in enumerate(room.party.members, 1):
+            config = member.sheet
+            if config and config.pactWeaponId:
+                actor = normalize_party_member_id(member.id, f"player-{i}")
+                if ConditionType.DEAD in room.condition_overrides.get(actor, config.conditions or []):
+                    weapon_bonds.end_bond(room, config, actor)
     # A reaction or turn transition cannot be reconstructed without its pending decision.
     unarmed.end_invalid_holds(room)
     if room.casting_notifications is None and checkpoint_ready(room):
@@ -3060,8 +3108,6 @@ def set_member_conditions(member: PartyMemberConfig, conditions: list[ConditionT
     if member.sheet is None:
         member.sheet = PartyMemberSheet()
     member.sheet.conditions = conditions or None
-    if ConditionType.DEAD in conditions:
-        member.sheet.pactWeaponId = None
 
 
 def persist_sheet_conditions(

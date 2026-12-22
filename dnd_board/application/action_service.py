@@ -452,6 +452,10 @@ async def create_attack_action(
     turn_id: str | None = None,
 ) -> dict[str, Any]:
     attack = find_attack(sheet, attack_id)
+    if weapon_option and weapon_option.startswith("bond-"):
+        from dnd_board.application.weapon_bonds import select_attack
+        attack = select_attack(sheet, attack, weapon_option)
+        weapon_option = None
     return await _create_attack_action_for(
         room,
         player,

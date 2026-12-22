@@ -130,6 +130,7 @@ class D20Circumstance:
 class D20DisadvantageSource(Enum):
     SURPRISE = "Surprise"
     UNTRAINED_ARMOR = "Untrained armor"
+    HEAVY_WEAPON = "Heavy weapon"
 
 
 class UIStringFormatter:
@@ -1555,6 +1556,9 @@ class EquipmentItem:
     armorClassBonus: int = 0
     charges: int | None = None
     inventoryManaged: bool = False
+    magicWeapon: bool = False
+    attunedTo: str | None = None
+    conjuredBy: str | None = None
 
 
 @dataclass
@@ -2172,6 +2176,10 @@ def build_attack_roll_payload(
     advantage_conditions = condition_outgoing_attack_advantage_conditions(sheet)
     disadvantage_conditions = condition_outgoing_attack_disadvantage_conditions(sheet)
     disadvantage_sources = armor_training_disadvantage_sources(sheet, action.ability)
+    if WeaponProperty.HEAVY in (action.properties or []):
+        score = sheet.abilityScores.strength if action.weaponCategory == WeaponCategory.MELEE else sheet.abilityScores.dexterity
+        if score < 13:
+            disadvantage_sources.append(D20DisadvantageSource.HEAVY_WEAPON)
     circumstance = matching_circumstance(sheet, D20TestType.ATTACK_ROLL)
     positive, negative = d20_sources(
         bool(advantage_conditions), bool(disadvantage_conditions or disadvantage_sources), circumstance,
@@ -2403,7 +2411,12 @@ def effective_attack_action(
 
 
 def weapon_attack_is_wielded(sheet: CharacterSheet, action: AttackAction) -> bool:
-    return not attack_requires_wielded_weapon(sheet, action) or attack_equipment_item(sheet, action) is not None
+    if not attack_requires_wielded_weapon(sheet, action):
+        return True
+    item = attack_equipment_item(sheet, action)
+    if not item:
+        return False
+    return WeaponProperty.TWO_HANDED not in (action.properties or []) or item.slot == EquipmentSlot.TWO_HANDS
 
 
 def attack_requires_wielded_weapon(sheet: CharacterSheet, action: AttackAction) -> bool:
@@ -4318,22 +4331,8 @@ def apply_resource_overrides(resources: list[ResourceTracker], overrides: dict[s
 
 def apply_equipment_slot_overrides(equipment: list[EquipmentItem], overrides: dict[str, EquipmentSlot]) -> list[EquipmentItem]:
     return [
-        EquipmentItem(
-            id=item.id,
-            name=item.name,
-            definitionId=item.definitionId,
-            charges=item.charges,
-            inventoryManaged=item.inventoryManaged,
-            equipped=overrides.get(item.id, item.slot) != EquipmentSlot.CARRIED,
-            quantity=item.quantity,
-            weight=item.weight,
-            notes=item.notes,
-            itemType=item.itemType,
-            slot=overrides.get(item.id, item.slot),
-            armorCategory=item.armorCategory,
-            armorClass=item.armorClass,
-            armorClassBonus=item.armorClassBonus,
-        )
+        replace(item, slot=overrides.get(item.id, item.slot),
+                equipped=overrides.get(item.id, item.slot) != EquipmentSlot.CARRIED)
         for item in equipment
     ]
 

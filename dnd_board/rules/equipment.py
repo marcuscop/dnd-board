@@ -50,6 +50,22 @@ MULTICLASS_ARMOR_TRAINING: dict[ClassType, tuple[tuple[ArmorCategory, ...], bool
 
 
 class EquipmentId(Enum):
+    HANDAXE = "Handaxe"
+    BATTLEAXE = "Battleaxe"
+    FLAIL = "Flail"
+    GREATAXE = "Greataxe"
+    GREATSWORD = "Greatsword"
+    LANCE = "Lance"
+    LONGSWORD = "Longsword"
+    MAUL = "Maul"
+    MORNINGSTAR = "Morningstar"
+    RAPIER = "Rapier"
+    SCIMITAR = "Scimitar"
+    SHORTSWORD = "Shortsword"
+    TRIDENT = "Trident"
+    WARHAMMER = "Warhammer"
+    WAR_PICK = "War Pick"
+    WHIP = "Whip"
     HELM_OF_COMPREHENDING_LANGUAGES = "Helm of Comprehending Languages"
     ACID = "Acid"
     ALCHEMISTS_FIRE = "Alchemist's Fire"
@@ -398,6 +414,86 @@ def gear_definition(equipment_id: EquipmentId, weight: float, cost: EquipmentCos
 
 
 EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
+    EquipmentId.HANDAXE: weapon_definition(
+        EquipmentId.HANDAXE, WeaponTrainingCategory.SIMPLE, WeaponCategory.MELEE,
+        1, DiceType.D6, DamageType.SLASHING, (WeaponProperty.LIGHT, WeaponProperty.THROWN,),
+        WeaponMastery.VEX, 2, cost_gp(5), 20, 60,
+    ),
+    EquipmentId.BATTLEAXE: weapon_definition(
+        EquipmentId.BATTLEAXE, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D8, DamageType.SLASHING, (WeaponProperty.VERSATILE,),
+        WeaponMastery.TOPPLE, 4, cost_gp(10),
+    ),
+    EquipmentId.FLAIL: weapon_definition(
+        EquipmentId.FLAIL, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D8, DamageType.BLUDGEONING, (),
+        WeaponMastery.SAP, 2, cost_gp(10),
+    ),
+    EquipmentId.GREATAXE: weapon_definition(
+        EquipmentId.GREATAXE, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D12, DamageType.SLASHING, (WeaponProperty.HEAVY, WeaponProperty.TWO_HANDED,),
+        WeaponMastery.CLEAVE, 7, cost_gp(30),
+    ),
+    EquipmentId.GREATSWORD: weapon_definition(
+        EquipmentId.GREATSWORD, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        2, DiceType.D6, DamageType.SLASHING, (WeaponProperty.HEAVY, WeaponProperty.TWO_HANDED,),
+        WeaponMastery.GRAZE, 6, cost_gp(50),
+    ),
+    EquipmentId.LANCE: weapon_definition(
+        EquipmentId.LANCE, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D10, DamageType.PIERCING, (WeaponProperty.HEAVY, WeaponProperty.REACH, WeaponProperty.TWO_HANDED,),
+        WeaponMastery.TOPPLE, 6, cost_gp(10),
+    ),
+    EquipmentId.LONGSWORD: weapon_definition(
+        EquipmentId.LONGSWORD, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D8, DamageType.SLASHING, (WeaponProperty.VERSATILE,),
+        WeaponMastery.SAP, 3, cost_gp(15),
+    ),
+    EquipmentId.MAUL: weapon_definition(
+        EquipmentId.MAUL, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        2, DiceType.D6, DamageType.BLUDGEONING, (WeaponProperty.HEAVY, WeaponProperty.TWO_HANDED,),
+        WeaponMastery.TOPPLE, 10, cost_gp(10),
+    ),
+    EquipmentId.MORNINGSTAR: weapon_definition(
+        EquipmentId.MORNINGSTAR, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D8, DamageType.PIERCING, (),
+        WeaponMastery.SAP, 4, cost_gp(15),
+    ),
+    EquipmentId.RAPIER: weapon_definition(
+        EquipmentId.RAPIER, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D8, DamageType.PIERCING, (WeaponProperty.FINESSE,),
+        WeaponMastery.VEX, 2, cost_gp(25),
+    ),
+    EquipmentId.SCIMITAR: weapon_definition(
+        EquipmentId.SCIMITAR, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D6, DamageType.SLASHING, (WeaponProperty.FINESSE, WeaponProperty.LIGHT,),
+        WeaponMastery.NICK, 3, cost_gp(25),
+    ),
+    EquipmentId.SHORTSWORD: weapon_definition(
+        EquipmentId.SHORTSWORD, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D6, DamageType.PIERCING, (WeaponProperty.FINESSE, WeaponProperty.LIGHT,),
+        WeaponMastery.VEX, 2, cost_gp(10),
+    ),
+    EquipmentId.TRIDENT: weapon_definition(
+        EquipmentId.TRIDENT, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D8, DamageType.PIERCING, (WeaponProperty.THROWN, WeaponProperty.VERSATILE,),
+        WeaponMastery.TOPPLE, 4, cost_gp(5), 20, 60,
+    ),
+    EquipmentId.WARHAMMER: weapon_definition(
+        EquipmentId.WARHAMMER, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D8, DamageType.BLUDGEONING, (WeaponProperty.VERSATILE,),
+        WeaponMastery.PUSH, 5, cost_gp(15),
+    ),
+    EquipmentId.WAR_PICK: weapon_definition(
+        EquipmentId.WAR_PICK, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D8, DamageType.PIERCING, (WeaponProperty.VERSATILE,),
+        WeaponMastery.SAP, 2, cost_gp(5),
+    ),
+    EquipmentId.WHIP: weapon_definition(
+        EquipmentId.WHIP, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D4, DamageType.SLASHING, (WeaponProperty.FINESSE, WeaponProperty.REACH,),
+        WeaponMastery.SLOW, 3, cost_gp(2),
+    ),
     EquipmentId.DAGGER: weapon_definition(EquipmentId.DAGGER, WeaponTrainingCategory.SIMPLE, WeaponCategory.MELEE, 1, DiceType.D4, DamageType.PIERCING, (WeaponProperty.FINESSE, WeaponProperty.LIGHT, WeaponProperty.THROWN), WeaponMastery.NICK, 1, cost_gp(2), 20, 60),
     EquipmentId.CLUB: weapon_definition(EquipmentId.CLUB, WeaponTrainingCategory.SIMPLE, WeaponCategory.MELEE, 1, DiceType.D4, DamageType.BLUDGEONING, (WeaponProperty.LIGHT,), WeaponMastery.SLOW, 2, cost_sp(1)),
     EquipmentId.GREATCLUB: weapon_definition(EquipmentId.GREATCLUB, WeaponTrainingCategory.SIMPLE, WeaponCategory.MELEE, 1, DiceType.D8, DamageType.BLUDGEONING, (WeaponProperty.TWO_HANDED,), WeaponMastery.PUSH, 10, cost_sp(2)),

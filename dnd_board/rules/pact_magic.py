@@ -24,25 +24,33 @@ def spellcasting_classes(classes: list[CharacterClassLevel]) -> list[CharacterCl
 def invocation_features(config, pool: ResourceTracker):
     """An authored bond identifies a weapon instance, independent of its equipped slot."""
     from dnd_board.character_sheet import (
-        ConditionType, CreatureSize, DamageType, DiceType, Invocation, SheetFeature,
+        AbilityType, ConditionType, CreatureSize, DamageType, DiceType, Invocation, SheetFeature, WeaponCategory,
     )
     from dnd_board.rules.encounter import UsageScope
-    from dnd_board.rules.shared.effects import DamageEffect, DiceAmount, FeatureMechanics, WeaponHitBenefit
+    from dnd_board.rules.equipment import EQUIPMENT_DEFINITIONS, WeaponTrainingCategory
+    from dnd_board.rules.shared.effects import DamageEffect, DiceAmount, FeatureMechanics, WeaponBondRule, WeaponHitBenefit
     from dnd_board.rules.shared.resources import ResourceCost
 
     choices = config.invocations or []
     weapon = config.pactWeaponId
-    if (not weapon or Invocation.PACT_OF_THE_BLADE not in choices or len(set(choices)) != len(choices)
+    if (Invocation.PACT_OF_THE_BLADE not in choices or len(set(choices)) != len(choices)
             or ConditionType.DEAD in (config.conditions or [])):
         return
     yield SheetFeature(
         "pactOfTheBlade", "Pact of the Blade", "Warlock", TimeEconomy.BONUS_ACTION,
-        "Your bonded weapon grants proficiency and can serve as a focus. End the bond on death, "
-        "replacement or separation by more than 5 feet for 1 minute.",
-        mechanics=FeatureMechanics(proficientWeaponId=weapon),
+        "Conjure a melee weapon in hand or touch a magic weapon to bond. Gain proficiency. "
+        "While held it can replace unconsumed material components without a stated cost.",
+        mechanics=FeatureMechanics(proficientWeaponId=weapon, weaponBond=WeaponBondRule(
+            forms=tuple(key for key, d in EQUIPMENT_DEFINITIONS.items()
+                        if d.weaponCategory == WeaponCategory.MELEE
+                        and d.weaponTraining in (WeaponTrainingCategory.SIMPLE, WeaponTrainingCategory.MARTIAL)),
+            alternateAbility=AbilityType.CHARISMA,
+            alternateDamage=(DamageType.NECROTIC, DamageType.PSYCHIC, DamageType.RADIANT),
+            distanceFeet=5, separationMinutes=1,
+        )),
     )
     level = sum(c.level for c in config.classes if c.name == ClassType.WARLOCK)
-    if level >= 5 and Invocation.ELDRITCH_SMITE in choices:
+    if weapon and level >= 5 and Invocation.ELDRITCH_SMITE in choices:
         dice = 1 + pool.spellSlotLevel
         yield SheetFeature(
             "eldritchSmite", "Eldritch Smite", "Warlock", TimeEconomy.SPECIAL,

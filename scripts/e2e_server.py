@@ -107,6 +107,15 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
+    if campaign == "blade":
+        from dnd_board.character_sheet import Invocation
+        from dnd_board.rules.equipment import EquipmentId, equipment_item
+        config = party.members[0].sheet
+        config.classes = [CharacterClassLevel(ClassType.WARLOCK, 5)]
+        config.invocations = [Invocation.PACT_OF_THE_BLADE, Invocation.ELDRITCH_SMITE]
+        bow = equipment_item(EquipmentId.SHORTBOW)
+        bow.magicWeapon = True
+        config.equipment = [bow]
     if campaign == "eldritch":
         from dnd_board.character_sheet import EquipmentItem, EquipmentSlot, EquipmentType, Invocation, CreatureSize
         config = party.members[0].sheet
@@ -129,6 +138,7 @@ def main() -> None:
             shutil.copytree(source, work / source, ignore=shutil.ignore_patterns("saves"))
         (work / "shared").symlink_to(root / "shared", target_is_directory=True)
         seed_hit_party(work, "smite")
+        seed_hit_party(work, "blade")
         seed_hit_party(work, "eldritch")
         seed_multiclass_party(work, "pact")
         seed_hit_party(work, "mark")

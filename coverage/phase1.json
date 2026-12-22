@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "review (independent spell and hit checkpoint review)",
+    "reviewer": "review (independent weapon bond checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "17b8fcaa9292a520c600f35b64aae9fd67605d6913add451af62542d742ddbbc"
+    "digest": "8f71e2227df98c88b15a2016115006ac1a2b4940ffd8a24164e5d1bdc499bc25"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "review (independent spell and hit checkpoint review)",
+    "reviewer": "review (independent weapon bond checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "8a1de4b20b10f602c7efe397c3b416b0f34fd2aa59f04be4b160658c4884d5e0"
+    "digest": "b6b571708e6593698d671e04eb17302bc9e626016c75a4d80d9894eb33a7312c"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "review (independent spell and hit checkpoint review)",
+    "reviewer": "review (independent weapon bond checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "5e4855901eeb8f9b4b5092ffc1d94da06442e4a2cf6a6d98d694964797780d19"
+    "digest": "f9e33ca35f429ec88843deb123f8ac612d6ba8e0532b32d30f279aae3e298773"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "review (independent spell and hit checkpoint review)",
+    "reviewer": "review (independent weapon bond checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "82fe60e233135ea0ba65433b1f9692af5fc61c14c428cd78ca00c081849aabcb"
+    "digest": "f26b596ffabd296e35524a3bc8a55c30980e2a36da6b2c448c3a502f6d62e447"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "review (independent spell and hit checkpoint review)",
+    "reviewer": "review (independent weapon bond checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "109b25365600b25418c76629449bd44edab114901884e3529204b405cc1b331e"
+    "digest": "5527de881745381e5c096ad2e3974d313d6d43ff3c18d9b6baa5a58255b9c4c2"
   }
 }

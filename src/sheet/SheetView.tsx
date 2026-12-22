@@ -34,6 +34,7 @@ import { EncounterControls } from "./EncounterControls";
 import { ResolutionPromptPanel } from "./ResolutionPromptPanel";
 import { AwardInspiration, InspirationAwardPanel, InspirationPanel } from "./InspirationPanel";
 import { CircumstanceControl, QueuedRuling } from "./Circumstance";
+import { WeaponBond } from "./WeaponBond";
 import { ResourceExchange } from "./ResourceExchange";
 import { TableCasting } from "./TableCasting";
 import { MarkControl, type MarkContext } from "./MarkControl";
@@ -1646,6 +1647,8 @@ function FullSheet({
         onUpdateResource={onUpdateResource}
       />
 
+      <WeaponBond key={"bond-" + sheet.id} {...markContext} sheet={sheet} isDm={isDm}
+        hasBonus={!encounter || (encounter.currentParticipantId === sheet.id && (bonusActionBudget?.current ?? 0) > 0)} />
       <ResourceExchange key={"exchange-" + sheet.id} {...markContext} sheet={sheet}
         hasBonus={!encounter || (encounter.currentParticipantId === sheet.id && (bonusActionBudget?.current ?? 0) > 0)} />
       <SheetSpellList
@@ -1674,7 +1677,8 @@ function FullSheet({
         <h2>Attacks</h2>
         {unarmedActions}
         {sheet.attacks.map((attack) => {
-          const weaponOption = selectedWeaponOptions[attack.id] ?? attack.weaponAttackOptions?.[0]?.id;
+          const weaponOption = attack.weaponAttackOptions?.find(o => o.id === selectedWeaponOptions[attack.id])?.id
+            ?? attack.weaponAttackOptions?.[0]?.id;
           return <div className="attack-actions" key={attack.id}>
             <span>
               {attack.name} · {(attack.weaponAttackOptions?.length ?? 0) < 2 && `${attack.abilityLabel} · `}{attack.damageDie} {attack.damageTypeLabel}

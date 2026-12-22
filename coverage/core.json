@@ -1450,29 +1450,161 @@
           "notes": "SRD 5.2.1 pp. 25–26, 66, 70–74, 105, 125. Decision 023."
         },
         {
-          "rule": "Conjure a melee pact weapon or bond an eligible touched magic weapon with a Bonus Action",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD 5.2.1 pp. 25–26, 66, 70–74, 105, 125. Decision 023."
-        },
-        {
-          "rule": "Check attunement and other bonds, end on replacement, death or sustained separation and dismiss conjurations",
+          "rule": "Allow Blade at Warlock 1 and reject duplicate grants",
           "mode": "automated",
           "status": "Partial",
-          "notes": "Only an authored bond is supported. Death clears the configured ID. Expiry, creation and ownership require further work.",
-          "test": "tests/test_eldritch_smite.py::test_prerequisites"
+          "notes": "SRD 5.2.1 p. 74. Decision 024. See test_forms for first-level use. General selection remains open.",
+          "test": "tests/test_weapon_bonds.py::test_missing_or_duplicate"
         },
         {
-          "rule": "Grant pact weapon proficiency, focus use and per-attack ability and damage choices",
+          "rule": "Spend the current turn’s Bonus Action without spending a slot or a spell allowance",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 74. Decision 024.",
+          "test": "tests/test_weapon_bonds.py::test_budget"
+        },
+        {
+          "rule": "Require a free hand to conjure and reject activation while incapacitated",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 74. Decision 024.",
+          "test": "tests/test_weapon_bonds.py::test_free_hand_and_incapacitation"
+        },
+        {
+          "rule": "Conjure one of the 28 Simple or Martial Melee forms in hand and grant instance proficiency",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 74, 89–91. Decision 024.",
+          "test": "tests/test_weapon_bonds.py::test_forms"
+        },
+        {
+          "rule": "Confirm touch of a magic weapon including a ranged weapon without transferring it",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 74. Decision 024.",
+          "test": "tests/test_weapon_bonds.py::test_touch_does_not_transfer"
+        },
+        {
+          "rule": "Reject mundane weapons, other attunements and competing bonds while preserving own attunement",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 74. Decision 024.",
+          "test": "tests/test_weapon_bonds.py::test_touch_and_attunement"
+        },
+        {
+          "rule": "Distinguish identical weapons and allow renewing the same bond",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 74. Decision 024.",
+          "test": "tests/test_weapon_bonds.py::test_identical_magic_weapons_need_distinct_instances"
+        },
+        {
+          "rule": "Support all eligible magic weapon forms and their attunement restrictions",
+          "mode": "automated",
+          "status": "Partial",
+          "notes": "SRD 5.2.1 p. 74. Decision 024. BL-11 and BL-13 require the full item catalog and attunement lifecycle. Eligibility currently uses authored facts.",
+          "test": "tests/test_weapon_bonds.py::test_touch_and_attunement"
+        },
+        {
+          "rule": "End the bond after more than 5 feet of separation for at least one continuous minute",
+          "mode": "manual",
+          "status": "Manual",
+          "notes": "SRD 5.2.1 p. 74. Decision 024. The DM confirms the interval because the board lacks item positions and elapsed time. See tests/e2e/blade.spec.ts for both views.",
+          "test": "tests/test_weapon_bonds.py::test_budget"
+        },
+        {
+          "rule": "End the previous bond on reuse and remove only a conjured weapon",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 74. Decision 024. See also test_touch_and_attunement for survival of an existing weapon.",
+          "test": "tests/test_weapon_bonds.py::test_versatile_and_expiry"
+        },
+        {
+          "rule": "Remove the conjuration and dependent effects on death",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 74. Decision 024.",
+          "test": "tests/test_weapon_bonds.py::test_bonded_club_keeps_spell_choices_and_cleans_up"
+        },
+        {
+          "rule": "Remove the bond on death and retain it through unconsciousness",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 74. Decision 024.",
+          "test": "tests/test_weapon_bonds.py::test_death_cleanup_retry"
+        },
+        {
+          "rule": "Restore activation, equipment, history and bond on failed saves",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 74. Decision 024.",
+          "test": "tests/test_weapon_bonds.py::test_failed_checkpoint"
+        },
+        {
+          "rule": "Allow the held weapon as a focus for eligible components",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Proficiency is granted for an equipped bound instance. Focus, Charisma and damage choices remain open."
+          "notes": "SRD 5.2.1 p. 74. Decision 024. The sheet explains the restriction. Component checks remain open."
+        },
+        {
+          "rule": "Choose Charisma and normal, Necrotic, Psychic or Radiant damage independently for direct attacks including throws",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 74. Decision 024.",
+          "test": "tests/test_weapon_bonds.py::test_attack_options"
+        },
+        {
+          "rule": "Keep independent damage choices for a weapon with another attack ability",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 74. Decision 024.",
+          "test": "tests/test_weapon_bonds.py::test_magic_weapon_custom_ability"
+        },
+        {
+          "rule": "Preserve Heavy thresholds and Two-Handed grip requirements on foot",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 74, 89–91. Decision 024.",
+          "test": "tests/test_weapon_bonds.py::test_hands_and_heavy"
+        },
+        {
+          "rule": "Use the Versatile die for two-handed melee attacks and the base die for throws",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 74, 89–91. Decision 024.",
+          "test": "tests/test_weapon_bonds.py::test_versatile_and_expiry"
+        },
+        {
+          "rule": "Keep bond choices with transformed attacks, Light follow-ups and independent riders",
+          "mode": "automated",
+          "status": "Partial",
+          "notes": "SRD 5.2.1 p. 74. Decision 024. Original spell choices remain available. Combined choices, mounted Lance, Loading and rider interactions need separate evidence.",
+          "test": "tests/test_weapon_bonds.py::test_bonded_club_keeps_spell_choices_and_cleans_up"
+        },
+        {
+          "rule": "Restore a bonded attack or damage roll and its pending Inspiration decision after failed writes",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 74. Decision 024.",
+          "test": "tests/test_weapon_bonds.py::test_attack_retry"
+        },
+        {
+          "rule": "Apply Lifedrinker damage and optional healing with a Hit Point Die",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 pp. 73–74. Decision 024. See BL-15–16, pp. 25, 72–74. Requires dependent invocation grants."
+        },
+        {
+          "rule": "Apply Thirsting Blade and Devouring Blade attack limits and multiclass exclusions",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 p. 74. Decision 024. See BL-15–16, pp. 25, 72–74. Requires dependent invocation grants."
         },
         {
           "rule": "Offer Eldritch Smite once per turn on a pact weapon hit against a creature, including on another turn",
           "mode": "automated",
           "status": "Partial",
-          "notes": "Authored weapon instance only. Verify transformed attacks, NPC classification and hit reversals separately.",
+          "notes": "Authored and live bonds. Verify transformed attacks, NPC classification and hit reversals separately.",
           "test": "tests/test_eldritch_smite.py::test_another_turn_and_decline"
         },
         {

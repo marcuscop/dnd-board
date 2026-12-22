@@ -1512,6 +1512,15 @@ class ResourceExchange:
 
 
 @dataclass(frozen=True)
+class WeaponBondRule:
+    forms: tuple[EquipmentId, ...]
+    alternateAbility: AbilityType
+    alternateDamage: tuple[DamageType, ...]
+    distanceFeet: int
+    separationMinutes: int
+
+
+@dataclass(frozen=True)
 class WeaponHitBenefit:
     weaponId: str
     cost: ResourceCost
@@ -1533,6 +1542,7 @@ class FeatureMechanics:
     quickeningCost: ResourceCost | None = None
     meleeHitSpell: bool = False
     proficientWeaponId: str | None = None
+    weaponBond: WeaponBondRule | None = None
     weaponHitBenefit: WeaponHitBenefit | None = None
     spellbookRituals: bool = False
     weaponAndUnarmedCriticalMinimum: int | None = None
@@ -2404,6 +2414,7 @@ def effect_model_types() -> list[type[object]]:
         EndingConditionType,
         FeatureMechanics,
         WeaponHitBenefit,
+        WeaponBondRule,
         ResourceExchange,
         ActivationLimit,
         FixedAmount,
