@@ -63,7 +63,7 @@
   },
   "batches": {
     "Actions and timing": {
-      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105",
+      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105 · Monsters pp. 254, 318",
       "audited": false,
       "requirements": [
         {
@@ -203,10 +203,46 @@
           "notes": "SRD pp. 13, 184 and decision 015. See initiative-groups.spec.ts for DM controls."
         },
         {
-          "rule": "Use a published monster’s listed Initiative modifier and fixed score, including proficiency where specified",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD p. 254. Generated NPCs currently use Dexterity. See decision 015."
+          "rule": "Use the listed modifier without adding Dexterity or proficiency twice",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_printed_initiative.py::test_stat_block_uses_exact_modifier_and_score_after_reload",
+          "notes": "SRD pp. 13, 184, 188–189, 254, 318. Decision 015. DM enters values on the sheet."
+        },
+        {
+          "rule": "Use the listed score for fixed Initiative, and restore generated values after clearing the override",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_printed_initiative.py::test_stat_block_uses_exact_modifier_and_score_after_reload",
+          "notes": "SRD pp. 13, 184, 188–189, 254, 318. Decision 015. DM enters values on the sheet."
+        },
+        {
+          "rule": "Apply changes to Dexterity and net Advantage or Disadvantage once to printed values",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_printed_initiative.py::test_printed_values_apply_live_dexterity_and_advantage_once",
+          "notes": "SRD pp. 13, 184, 188–189, 254, 318. Decision 015. DM enters values on the sheet."
+        },
+        {
+          "rule": "Copy printed values independently and reject divergent groups without disturbing accepted order",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_printed_initiative.py::test_stat_block_copy_group_adjustments_and_order_are_independent",
+          "notes": "SRD pp. 13, 184, 188–189, 254, 318. Decision 015. DM enters values on the sheet."
+        },
+        {
+          "rule": "Restrict edits to the DM and NPCs, reject incomplete pairs and preserve prior state when saving fails",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_printed_initiative.py::test_stat_block_rejects_unauthorized_and_malformed_edits",
+          "notes": "SRD pp. 13, 184, 188–189, 254, 318. Decision 015. DM enters values on the sheet."
+        },
+        {
+          "rule": "Preserve private Initiative corrections after revealing an NPC",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_printed_initiative.py::test_hidden_stat_block_edits_stay_private_after_reveal",
+          "notes": "SRD pp. 13, 184, 188–189, 254, 318. Decision 015. DM enters values on the sheet."
         },
         {
           "rule": "Apply surprise once to Initiative scores, rolls and Inspiration rerolls, canceling Advantage",

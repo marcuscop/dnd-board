@@ -1,3 +1,4 @@
+import { NpcInitiative } from "./NpcInitiative";
 import { Trade } from "./Trade";
 import { Inventory } from "./Inventory";
 import { CampaignHistory } from "./CampaignHistory";
@@ -381,6 +382,10 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
             <UnarmedActions key={expandedSheet.id} roomId={roomId} playerKey={playerKey}
               sheet={expandedSheet} sheets={sheets} turnId={encounter?.turnId}
               reload={onReloadSheets} disabled={pendingDecision} />
+          )}
+          npcInitiative={isDm && expandedSheet.kind === TokenKind.ASSET && (
+            <NpcInitiative key={JSON.stringify([expandedSheet.id, expandedSheet.printedInitiative])}
+              roomId={roomId} playerKey={playerKey} sheet={expandedSheet} reload={onReloadSheets} disabled={pendingDecision} />
           )}
           armorPreference={canRollSheet(expandedSheet, playerKey, isDm) && (
             <ArmorPreference key={expandedSheet.id} roomId={roomId} playerKey={playerKey} sheet={expandedSheet}
@@ -1236,6 +1241,7 @@ function FullSheet({
   inventory,
   circumstance,
   unarmedActions,
+  npcInitiative,
   armorPreference,
   savePreference,
   awardInspiration,
@@ -1277,6 +1283,7 @@ function FullSheet({
 }: {
   circumstance: React.ReactNode;
   unarmedActions: React.ReactNode;
+  npcInitiative: React.ReactNode;
   armorPreference: React.ReactNode;
   savePreference: React.ReactNode;
   awardInspiration: React.ReactNode;
@@ -1474,6 +1481,8 @@ function FullSheet({
       </div>
 
       {sheet.challengeRating && <small>Challenge rating {sheet.challengeRating}</small>}
+      {sheet.printedInitiative && <small>Stat block Initiative {formatSigned(sheet.printedInitiative.modifier)} ({sheet.printedInitiative.score})</small>}
+      {npcInitiative}
       {armorPreference}
 
       {(inspiration || proactiveResources.length > 0) && (

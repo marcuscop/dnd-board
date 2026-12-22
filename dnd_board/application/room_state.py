@@ -17,6 +17,7 @@ from dnd_board.character_sheet import (
     AbilityType,
     PartyManifest,
     CharacterSheet,
+    PrintedInitiative,
     D20Circumstance,
     ConditionDuration,
     ConditionType,
@@ -61,6 +62,7 @@ class Token:
     challengeRating: str | None = None
     armorPreference: str | None = None
     npcStatSeed: str | None = None
+    printedInitiative: PrintedInitiative | None = None
 
 
 @dataclass

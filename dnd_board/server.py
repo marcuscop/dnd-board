@@ -134,6 +134,7 @@ from dnd_board.application.rest_service import apply_rest_grants, choose_rest_gr
 from dnd_board.character_sheet import (
     AbilityType,
     CharacterSheet,
+    PrintedInitiative,
     CircumstanceMode, D20Circumstance, D20TestType,
     ClassType,
     ConditionType,
@@ -1252,6 +1253,21 @@ class NpcRequest(BaseModel):
     challengeRating: str | None = None
 
 
+class InitiativeValues(BaseModel):
+    modifier: StrictInt
+    score: StrictInt
+
+
+class NpcInitiativeSettings(BaseModel):
+    npc: str
+    initiative: InitiativeValues | None
+
+
+@app.post("/api/rooms/{room_id}/npcs/initiative")
+async def configure_npc_initiative(room_id: str, playerKey: str, settings: NpcInitiativeSettings):
+    return await update_npc(room_id, playerKey, settings)
+
+
 class TradeSettings(BaseModel):
     npc: str
     opened: StrictBool
@@ -1267,7 +1283,7 @@ async def configure_trade(room_id: str, playerKey: str, settings: TradeSettings)
     return await update_npc(room_id, playerKey, settings)
 
 
-async def update_npc(room_id: str, player_key: str, request: NpcRequest | TradeSettings):
+async def update_npc(room_id: str, player_key: str, request: NpcRequest | TradeSettings | NpcInitiativeSettings):
     if player_key != "dm":
         raise HTTPException(403, "Only the DM can configure NPCs")
     room = get_or_create_room(sanitize_room_id(room_id))
@@ -1293,16 +1309,24 @@ async def update_npc(room_id: str, player_key: str, request: NpcRequest | TradeS
                 raise HTTPException(400, "Copied NPCs inherit the original challenge rating")
             npc.npcStatSeed = source.npcStatSeed or source.id
             npc.challengeRating = source.challengeRating
+            npc.printedInitiative = source.printedInitiative
         summary = f"{npc.name} joined the scene"
         kind = "npc"
     else:
         npc = copy(room.tokens.get(request.npc))
         if npc is None or npc.kind != TokenKind.ASSET:
             raise HTTPException(404, "NPC not found")
-        npc.tradeOpen = request.opened
+        if isinstance(request, NpcInitiativeSettings):
+            values = request.initiative
+            npc.printedInitiative = PrintedInitiative(values.modifier, values.score) if values else None
+            label = f"{values.modifier:+d} ({values.score})" if values else "generated values"
+            summary = f"{npc.name} · Initiative set to {label}"
+            kind = "initiative"
+        else:
+            npc.tradeOpen = request.opened
+            summary = f"{npc.name} · Trading {'open' if npc.tradeOpen else 'closed'}"
+            kind = "trade"
         staged.tokens[npc.id] = npc
-        summary = f"{npc.name} · Trading {'open' if npc.tradeOpen else 'closed'}"
-        kind = "trade"
     player = Player("npc", "DM", "dm", None, room.id)
     record_event(staged, player, npc.id, kind, summary)
     try:
@@ -2222,6 +2246,7 @@ def token_to_sheet(
         equipment_slot_overrides=equipment_slot_overrides,
         challenge_rating=token.challengeRating,
         npc_stat_seed=token.npcStatSeed,
+        printed_initiative=token.printedInitiative,
     )
     if room is not None:
         base_speed = sheet.speed
@@ -2725,6 +2750,12 @@ def saved_fog_from_data(saved: LoadedRoomSave | None, board: Board) -> FogState:
         return default_fog()
 
 
+def saved_printed_initiative(raw: Any) -> PrintedInitiative | None:
+    if isinstance(raw, dict) and type(raw.get("modifier")) is int and type(raw.get("score")) is int:
+        return PrintedInitiative(raw["modifier"], raw["score"])
+    return None
+
+
 def token_from_dict(data: dict[str, Any], board: Board | None = None, campaign_id: str | None = None) -> Token:
     active_board = board or fallback_board()
 
@@ -2740,6 +2771,7 @@ def token_from_dict(data: dict[str, Any], board: Board | None = None, campaign_i
         inScene=bool(data["inScene"]),
         armorPreference=data.get("armorPreference") if isinstance(data.get("armorPreference"), str) else None,
         challengeRating=validated_rating(data.get("challengeRating")),
+        printedInitiative=saved_printed_initiative(data.get("printedInitiative")),
         npcStatSeed=data.get("npcStatSeed") if isinstance(data.get("npcStatSeed"), str) else None,
         tradeOpen=data.get("tradeOpen") if type(data.get("tradeOpen")) is bool else None,
         avatarUrl=str(data["avatarUrl"]) if data.get("avatarUrl") else None,

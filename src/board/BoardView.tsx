@@ -90,7 +90,7 @@ function AddNpc({ roomId, playerKey, tokens }: { roomId: string; playerKey: stri
         {npcs.map(npc => <option key={npc.id} value={npc.id}>Copy {npc.name} ({npc.id})</option>)}
       </select>
     </label>}
-    {source ? <small className="hint">Copies ability scores, maximum HP and challenge rating. Starts at full health with no conditions.</small> : <label>Challenge rating
+    {source ? <small className="hint">Copies ability scores, maximum HP, challenge rating and stat block Initiative. Starts at full health with no conditions.</small> : <label>Challenge rating
       <select value={rating} disabled={busy} onChange={event => setRating(event.target.value)}>
         <option value="">Unspecified</option>
         {["0", "1/8", "1/4", "1/2", ...Array.from({ length: 30 }, (_, i) => String(i + 1))].map(cr =>

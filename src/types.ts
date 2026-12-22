@@ -793,6 +793,7 @@ export type CharacterSheet = {
   armorPreference?: string;
   challengeRating?: string;
   initiativeBonus: number;
+  printedInitiative?: { modifier: number; score: number };
   speed: number;
   askBeforeSave?: boolean;
   savingThrows: {

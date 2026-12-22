@@ -281,7 +281,7 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
               ))}
             </div>
           )}
-          <small>Scores start at 10 + Dexterity modifier. Advantage adds 5, Disadvantage subtracts 5, and both cancel. Mark surprise before using scores or rolling to apply Disadvantage. Queued rulings apply only to rolls.</small>
+          <small>Scores start at 10 + Dexterity modifier or the NPC’s stat block score. Advantage adds 5, Disadvantage subtracts 5, and both cancel. Mark surprise before using scores or rolling to apply Disadvantage. Queued rulings apply only to rolls.</small>
           <div className="encounter-setup-actions">
             <button disabled={busy || !participants.length} onClick={() => requestInitiative(true)}>Use Scores</button>
             <button disabled={busy || !participants.length} onClick={() => requestInitiative(false)}>Roll Initiative</button>

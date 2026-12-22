@@ -1623,6 +1623,12 @@ class Grapple:
     dc: int
 
 
+@dataclass(frozen=True)
+class PrintedInitiative:
+    modifier: int
+    score: int
+
+
 @dataclass
 class CharacterSheet:
     id: str
@@ -1669,6 +1675,7 @@ class CharacterSheet:
     deathSaves: DeathSaves | None = None
     tradeOpen: bool | None = None
     challengeRating: str | None = None
+    printedInitiative: PrintedInitiative | None = None
     armorOptions: list[ArmorClassOption] = field(default_factory=list)
     armorPreference: str | None = None
     armorBonus: int = 0
@@ -1908,7 +1915,10 @@ def build_character_sheet(
     equipment_slot_overrides: dict[str, EquipmentSlot] | None = None,
     challenge_rating: str | None = None,
     npc_stat_seed: str | None = None,
+    printed_initiative: PrintedInitiative | None = None,
 ) -> CharacterSheet:
+    if kind != TokenKind.ASSET:
+        printed_initiative = None
     seed = npc_stat_seed if kind == TokenKind.ASSET and npc_stat_seed else token_id
     ability_scores = party_member.abilityScores if party_member and party_member.abilityScores else generated_ability_scores(seed)
     max_hp = party_member.maxHp if party_member and party_member.maxHp is not None else generated_max_hp(seed, ability_scores)
@@ -2017,7 +2027,11 @@ def build_character_sheet(
         armorClass=armor_class + armor_bonus,
         armorBonus=armor_bonus,
         challengeRating=challenge_rating,
-        initiativeBonus=dexterity_modifier + default_feat_initiative_bonus(configured_feats, proficiency_bonus),
+        printedInitiative=printed_initiative,
+        initiativeBonus=(
+            printed_initiative.modifier if printed_initiative is not None
+            else dexterity_modifier + default_feat_initiative_bonus(configured_feats, proficiency_bonus)
+        ),
         speed=speed,
         savingThrows=build_saving_throws(ability_modifiers, save_proficiencies, proficiency_bonus),
         skills=build_skills(ability_modifiers, skill_proficiencies, proficiency_bonus),

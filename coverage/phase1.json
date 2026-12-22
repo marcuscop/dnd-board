@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "2a67a1b695734ca8277521b86720754ecffbd4643d55b64439bb830bd9e9cf42"
+    "digest": "c44ac1c7ed19a896bf66ef12a8952a338af6d52bf01ce927fc8cb17607ac935c"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "640246f362c368006ea76064e969c077b19709dee24a4c214fc658e27ffe9821"
+    "digest": "3a83c829c9fba9ccc63512275a7bdc56b8a8617a5cce514fcc6012c862643978"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "fe80b8a60d96db57faa20c9c602d6c3b0af20bf8c24cbb8c6a1d6b1fc303058a"
+    "digest": "8bb6245c13d7979b1a1331171945ba983906abbfd14ace9232e769306e1aeac3"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "807a4cfba073a9f593bb1703e08f3e26874b27dcbbb9e772e5b576036bd9da17"
+    "digest": "9a8cd11415cfb65791fc9730a8a99353796da3a119f9eab74db3591f6ae43c8a"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "6d7381a25f38b6addda7f2798d8cd8066ea31a2b5c464b210c063db8bf28e35c"
+    "digest": "30795451b04075b146e3eaeca418dc7c1722d471897845dd9f0ebfeb29e7085c"
   }
 }

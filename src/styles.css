@@ -1962,3 +1962,19 @@ canvas.is-dragging,
 .circumstance-actions select {
   max-width: 100%;
 }
+
+.npc-initiative {
+  margin: 8px 0;
+  font-size: 0.9rem;
+}
+
+.npc-initiative summary { cursor: pointer; }
+.npc-initiative form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.npc-initiative label { display: grid; gap: 4px; }
+.npc-initiative input { width: 8rem; }

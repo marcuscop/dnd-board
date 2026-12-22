@@ -164,7 +164,7 @@ def _group_initiative_inputs(sheet: CharacterSheet, surprised: bool):
     dex = AbilityType.DEXTERITY
     return (
         sheet.challengeRating, sheet.abilityScores, sheet.creatureTypes, sheet.initiativeBonus, sheet.exhaustionLevel,
-        _initiative_sources(sheet, surprised), matching_circumstance(sheet, D20TestType.INITIATIVE),
+        sheet.printedInitiative, _initiative_sources(sheet, surprised), matching_circumstance(sheet, D20TestType.INITIATIVE),
         condition_modifiers(sheet.conditions, calculation, ability=dex, explicit_suppressions=sheet.suppressedConditions),
         [effect for _, effect in active_ongoing_modifiers(sheet, calculation, ability=dex)],
     )
@@ -206,7 +206,13 @@ def initiative_scores(
     for sheet in _initiative_participants(participant_ids, sheets, surprised, groups or {}):
         advantages, disadvantages, other_sources = _initiative_sources(sheet, sheet.id in surprised)
         adjustment = 5 * (bool(advantages) - bool(disadvantages or other_sources))
-        total = 10 + ability_modifier(sheet.abilityScores.dexterity) + adjustment
+        printed = sheet.printedInitiative
+        if printed is None:
+            base = 10 + ability_modifier(sheet.abilityScores.dexterity)
+        else:
+            # Preserve the printed score and any subsequent Dexterity change.
+            base = printed.score + (sheet.initiativeBonus - printed.modifier)
+        total = base + adjustment
         scores.append({"participantId": sheet.id, "total": total})
     return scores
 

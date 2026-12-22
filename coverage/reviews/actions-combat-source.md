@@ -212,3 +212,16 @@ initiative_review checked duplicate starts, resource identifiers and order handl
 group_source independently reviewed pp. 13, 184 and 254. A group of identical creatures shares one roll. Each combatant takes a turn and order persists across rounds. The DM handles ties involving monsters. Surprise affects the combatant’s roll. Ordinary fixed scores start at 10 plus Dexterity modifier with a five-point adjustment for net Advantage or Disadvantage. Published monsters can have distinct printed modifiers and scores. Identity, mixed surprise and interleaving outside ties need table judgment. See decision 015.
 
 groups_review found that matching Dexterity and challenge rating could conceal other differences and that names alone could make the selectors ambiguous. Validation now checks all six ability scores and creature types. Matching names display token IDs. The DM confirms creature identity. Printed stat blocks remain outstanding.
+
+### Printed monster Initiative · 2026-12-21
+
+Independent source pass by printed_source, SRD 5.2.1 printed page numbers.
+
+- Use the listed modifier for a roll and the parenthesized score for a fixed result (254). Proficiency may already be included.
+- Young and Adult Red Dragons have the same Dexterity modifier of zero. Their Initiative entries are +4 (14) and +12 (22) respectively (318). Computing from Dexterity and one proficiency bonus misses the adult’s entry.
+- Check the ordinary fixed score, net Advantage or Disadvantage adjustment of five, Invisibility (184), surprise (189), and the shared roll and tie rules (13).
+- Some magical creatures have no listed Initiative (188). Keep manual order available and treat absent data separately from a printed zero.
+
+The previous inventory treated listed Initiative as one missing rule. The new checks separate the two numbers, copies, group validation, adjustments, authority, rollback and visibility. Decision 015 documents generated fallback and live Dexterity changes.
+
+Independent implementation review by printed_review on 2026-12-21 checked the source and gameplay paths and ran 71 passing backend cases. No material issues were found. The browser test verifies entry, score use after navigation, and reset. As in decision 002, DM permissions assume trusted player keys. Actions and timing remains open.
