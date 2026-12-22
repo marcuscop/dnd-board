@@ -325,7 +325,7 @@ def campaign_data(state: CampaignState) -> dict[str, Any]:
 
 def token_to_dict(token: Token, *, saving: bool = False) -> dict[str, Any]:
     data = asdict(token)
-    for key in ("armorPreference", "challengeRating"):
+    for key in ("armorPreference", "challengeRating", "npcStatSeed"):
         if not saving or data[key] is None:
             data.pop(key)
     if token.tradeOpen is None:

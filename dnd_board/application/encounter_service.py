@@ -9,7 +9,7 @@ from dnd_board.application.inspiration import offer_turn_award, single_die
 from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
     AbilityType, ActivationTiming, CharacterSheet, D20DisadvantageSource, D20TestType, RollModifierBreakdown,
-    RollModifierEffectTarget, RollPayload, RollResolutionMode, TimeEconomy,
+    RollModifierEffectTarget, RollPayload, RollResolutionMode, TimeEconomy, TokenKind,
     ability_modifier, active_roll_modifier_breakdown, armor_training_disadvantage_sources, condition_d20_roll,
     d20_sources, enum_key, exhaustion_d20_modifier_breakdown, matching_circumstance, modifier_conditions,
 )
@@ -155,8 +155,24 @@ def _initiative_roll(sheet: CharacterSheet, surprised: bool) -> RollPayload:
     )
 
 
+def _group_initiative_inputs(sheet: CharacterSheet, surprised: bool):
+    """Compare roll inputs before rolling even the first modifier die."""
+    from dnd_board.rules.shared.character_effects import active_ongoing_modifiers
+    from dnd_board.rules.shared.condition_effects import condition_modifiers
+
+    calculation = CalculationType.INITIATIVE
+    dex = AbilityType.DEXTERITY
+    return (
+        sheet.challengeRating, sheet.abilityScores, sheet.creatureTypes, sheet.initiativeBonus, sheet.exhaustionLevel,
+        _initiative_sources(sheet, surprised), matching_circumstance(sheet, D20TestType.INITIATIVE),
+        condition_modifiers(sheet.conditions, calculation, ability=dex, explicit_suppressions=sheet.suppressedConditions),
+        [effect for _, effect in active_ongoing_modifiers(sheet, calculation, ability=dex)],
+    )
+
+
 def _initiative_participants(
     participant_ids: Iterable[str], sheets: Iterable[CharacterSheet], surprised: frozenset[str],
+    groups: dict[str, int],
 ) -> list[CharacterSheet]:
     sheets_by_id = {sheet.id: sheet for sheet in sheets}
     participants = tuple(participant_ids)
@@ -168,15 +184,26 @@ def _initiative_participants(
 
     if surprised.difference(participants):
         raise EncounterServiceError(400, "Surprise requires a selected participant")
+    if set(groups).difference(participants):
+        raise EncounterServiceError(400, "Groups require selected participants")
+    inputs = {}
+    for key, group in groups.items():
+        sheet = sheets_by_id[key]
+        if sheet.kind != TokenKind.ASSET or group < 1:
+            raise EncounterServiceError(400, "Only NPCs can share a numbered Initiative group")
+        values = _group_initiative_inputs(sheet, key in surprised)
+        if inputs.setdefault(group, values) != values:
+            raise EncounterServiceError(400, f"Group {group} has different stats or Initiative modifiers. Split the group or check surprise.")
     return [sheets_by_id[key] for key in participants]
 
 
 def initiative_scores(
     participant_ids: Iterable[str], sheets: Iterable[CharacterSheet], *, surprised: frozenset[str] = frozenset(),
+    groups: dict[str, int] | None = None,
 ) -> list[dict[str, int | str]]:
     """Preview fixed scores without rolling dice or consuming next-roll choices."""
     scores = []
-    for sheet in _initiative_participants(participant_ids, sheets, surprised):
+    for sheet in _initiative_participants(participant_ids, sheets, surprised, groups or {}):
         advantages, disadvantages, other_sources = _initiative_sources(sheet, sheet.id in surprised)
         adjustment = 5 * (bool(advantages) - bool(disadvantages or other_sources))
         total = 10 + ability_modifier(sheet.abilityScores.dexterity) + adjustment
@@ -190,11 +217,24 @@ def roll_initiatives(
     *,
     rolls: dict[str, RollPayload] | None = None,
     surprised: frozenset[str] = frozenset(),
+    groups: dict[str, int] | None = None,
 ) -> list[dict[str, int | str]]:
     results: list[dict[str, int | str]] = []
-    for sheet in _initiative_participants(participant_ids, sheets, surprised):
+    shared: dict[int, RollPayload] = {}
+    for sheet in _initiative_participants(participant_ids, sheets, surprised, groups or {}):
         participant_id = sheet.id
-        roll = _initiative_roll(sheet, sheet.id in surprised)
+        group = groups.get(sheet.id) if groups else None
+        if group is None or group not in shared:
+            roll = _initiative_roll(sheet, sheet.id in surprised)
+            if group is not None:
+                shared[group] = roll
+        else:
+            original = shared[group]
+            roll = replace(
+                original, sheetId=sheet.id, tokenId=sheet.tokenId, sourceLabel=sheet.name,
+                source=replace(original.source, sourceId=sheet.id),
+                circumstance=matching_circumstance(sheet, D20TestType.INITIATIVE),
+            )
         if rolls is not None:
             rolls[participant_id] = roll
         results.append({

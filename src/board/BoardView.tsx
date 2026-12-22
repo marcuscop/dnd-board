@@ -59,21 +59,24 @@ type BoardViewProps = {
   onSidebarPointerUp: (event: PointerEvent<HTMLElement>) => void;
 };
 
-function AddNpc({ roomId, playerKey }: { roomId: string; playerKey: string }) {
+function AddNpc({ roomId, playerKey, tokens }: { roomId: string; playerKey: string; tokens: Token[] }) {
+  const npcs = tokens.filter((token) => token.kind === TokenKind.ASSET);
+  const [source, setSource] = useState("");
   const [name, setName] = useState("");
   const [rating, setRating] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  return <form className="asset-loader" onSubmit={async event => {
+  return <form className="asset-loader npc-form" onSubmit={async event => {
     event.preventDefault();
     if (busy || !name.trim()) return;
     setBusy(true);
     setMessage("");
     try {
-      await postJson("/api/rooms/" + encodeURIComponent(roomId) + "/npcs", { playerKey }, { name: name.trim(), challengeRating: rating || undefined });
+      await postJson("/api/rooms/" + encodeURIComponent(roomId) + "/npcs", { playerKey }, { name: name.trim(), copyStatsFrom: source || undefined, challengeRating: source ? undefined : rating || undefined });
       setMessage(name.trim() + " added. Enable trading from their NPC sheet.");
       setName("");
       setRating("");
+      setSource("");
     } catch {
       setMessage("Could not add NPC. Check the map and finish any pending decisions.");
     } finally {
@@ -81,13 +84,19 @@ function AddNpc({ roomId, playerKey }: { roomId: string; playerKey: string }) {
     }
   }}>
     <label>NPC name<input type="text" maxLength={40} disabled={busy} value={name} onChange={e => setName(e.target.value)} /></label>
-    <label>Challenge rating
+    {npcs.length > 0 && <label>Base stats
+      <select disabled={busy} value={source} onChange={event => setSource(event.target.value)}>
+        <option value="">Generate new stats</option>
+        {npcs.map(npc => <option key={npc.id} value={npc.id}>Copy {npc.name} ({npc.id})</option>)}
+      </select>
+    </label>}
+    {source ? <small className="hint">Copies ability scores, maximum HP and challenge rating. Starts at full health with no conditions.</small> : <label>Challenge rating
       <select value={rating} disabled={busy} onChange={event => setRating(event.target.value)}>
         <option value="">Unspecified</option>
         {["0", "1/8", "1/4", "1/2", ...Array.from({ length: 30 }, (_, i) => String(i + 1))].map(cr =>
           <option key={cr} value={cr}>{cr}</option>)}
       </select>
-    </label>
+    </label>}
     <button disabled={busy || !name.trim()}>Add NPC</button>
     {message && <small className="hint" role="status">{message}</small>}
   </form>;
@@ -125,7 +134,7 @@ export function BoardView(props: BoardViewProps) {
                 </select>
               </label>
             )}
-            <AddNpc roomId={props.roomId} playerKey={playerKey} />
+            <AddNpc roomId={props.roomId} playerKey={playerKey} tokens={tokens} />
             {assets.length > 0 && (
               <div className="asset-loader">
                 <label className="asset-search">Search

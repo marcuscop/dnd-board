@@ -157,6 +157,9 @@ h2 {
   gap: 8px;
 }
 
+.npc-form label, .npc-form select { min-width: 0; max-width: 100%; }
+.npc-form label { grid-column: 1 / -1; }
+
 .asset-loader .asset-search {
   grid-column: 1 / -1;
 }
@@ -590,6 +593,22 @@ canvas.is-dragging,
   display: flex;
   align-items: center;
   gap: 7px;
+}
+
+.initiative-groups {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  border: 1px solid rgba(247, 223, 170, 0.4);
+  border-radius: 6px;
+}
+
+.initiative-groups label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
 }
 
 .encounter-order {

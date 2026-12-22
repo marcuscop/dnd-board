@@ -420,11 +420,16 @@ async def get_room_state(room_id: str) -> dict[str, Any]:
     return room_state_message(room)
 
 
+class GroupedInitiativeRequest(BaseModel):
+    participants: list[str]
+    groups: dict[str, StrictInt]
+
+
 @app.post("/api/rooms/{room_id}/encounter/initiative")
 async def roll_encounter_initiative(
     room_id: str,
     playerKey: str,
-    participantIds: list[str] = Body(),
+    participantIds: list[str] | GroupedInitiativeRequest = Body(),
     fixed: bool = False,
     surprised: list[str] | None = Query(default=None),
 ) -> dict[str, Any]:
@@ -434,11 +439,15 @@ async def roll_encounter_initiative(
         raise HTTPException(status_code=403, detail="Only the DM can manage encounters")
     try:
         sheets = visible_sheets(room, player)
+        groups = {}
+        if isinstance(participantIds, GroupedInitiativeRequest):
+            groups = participantIds.groups
+            participantIds = participantIds.participants
         surprised_ids = frozenset(surprised or [])
         if fixed:
-            return {"initiatives": initiative_scores(participantIds, sheets, surprised=surprised_ids)}
+            return {"initiatives": initiative_scores(participantIds, sheets, surprised=surprised_ids, groups=groups)}
         rolls = {}
-        results = roll_initiatives(participantIds, sheets, rolls=rolls, surprised=surprised_ids)
+        results = roll_initiatives(participantIds, sheets, rolls=rolls, surprised=surprised_ids, groups=groups)
     except EncounterServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
     by_id = {sheet.id: sheet for sheet in sheets}
@@ -1239,6 +1248,7 @@ def validated_rating(value: str | None) -> str | None:
 
 class NpcRequest(BaseModel):
     name: str
+    copyStatsFrom: str | None = None
     challengeRating: str | None = None
 
 
@@ -1275,6 +1285,14 @@ async def update_npc(room_id: str, player_key: str, request: NpcRequest | TradeS
             npc.challengeRating = validated_rating(request.challengeRating)
         except ValueError as error:
             raise HTTPException(400, str(error)) from error
+        if request.copyStatsFrom is not None:
+            source = room.tokens.get(request.copyStatsFrom)
+            if source is None or source.kind != TokenKind.ASSET:
+                raise HTTPException(400, "Choose an existing NPC to copy base stats")
+            if request.challengeRating is not None and request.challengeRating != source.challengeRating:
+                raise HTTPException(400, "Copied NPCs inherit the original challenge rating")
+            npc.npcStatSeed = source.npcStatSeed or source.id
+            npc.challengeRating = source.challengeRating
         summary = f"{npc.name} joined the scene"
         kind = "npc"
     else:
@@ -2203,6 +2221,7 @@ def token_to_sheet(
         resource_overrides=resource_overrides,
         equipment_slot_overrides=equipment_slot_overrides,
         challenge_rating=token.challengeRating,
+        npc_stat_seed=token.npcStatSeed,
     )
     if room is not None:
         base_speed = sheet.speed
@@ -2721,6 +2740,7 @@ def token_from_dict(data: dict[str, Any], board: Board | None = None, campaign_i
         inScene=bool(data["inScene"]),
         armorPreference=data.get("armorPreference") if isinstance(data.get("armorPreference"), str) else None,
         challengeRating=validated_rating(data.get("challengeRating")),
+        npcStatSeed=data.get("npcStatSeed") if isinstance(data.get("npcStatSeed"), str) else None,
         tradeOpen=data.get("tradeOpen") if type(data.get("tradeOpen")) is bool else None,
         avatarUrl=str(data["avatarUrl"]) if data.get("avatarUrl") else None,
         lockedBy=None,

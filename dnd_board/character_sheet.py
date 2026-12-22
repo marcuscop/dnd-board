@@ -1907,9 +1907,11 @@ def build_character_sheet(
     resource_overrides: dict[str, int],
     equipment_slot_overrides: dict[str, EquipmentSlot] | None = None,
     challenge_rating: str | None = None,
+    npc_stat_seed: str | None = None,
 ) -> CharacterSheet:
-    ability_scores = party_member.abilityScores if party_member and party_member.abilityScores else generated_ability_scores(token_id)
-    max_hp = party_member.maxHp if party_member and party_member.maxHp is not None else generated_max_hp(token_id, ability_scores)
+    seed = npc_stat_seed if kind == TokenKind.ASSET and npc_stat_seed else token_id
+    ability_scores = party_member.abilityScores if party_member and party_member.abilityScores else generated_ability_scores(seed)
+    max_hp = party_member.maxHp if party_member and party_member.maxHp is not None else generated_max_hp(seed, ability_scores)
     dexterity_modifier = ability_modifier(ability_scores.dexterity)
     sheet_config = party_member.sheet if party_member else None
     classes = sheet_config.classes if sheet_config and sheet_config.classes else [CharacterClassLevel(name=ClassType.ADVENTURER if kind == TokenKind.CHARACTER else ClassType.CREATURE, level=1)]

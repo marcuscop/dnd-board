@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { TokenKind } from "../types";
 import type { CharacterSheet, EncounterParticipant, EncounterState, InitiativeResult, InspirationChoice, ResourceId, Token } from "../types";
 
 type EncounterControlsProps = {
@@ -17,9 +18,18 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
   const [setupOpen, setSetupOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [groups, setGroups] = useState<Record<string, number>>({});
   const [surprised, setSurprised] = useState<string[]>([]);
   const [participants, setParticipants] = useState<EncounterParticipant[]>([]);
   const sheetsById = useMemo(() => new Map(sheets.map((sheet) => [sheet.id, sheet])), [sheets]);
+  const npcs = sheets.filter((sheet) => sheet.kind === TokenKind.ASSET);
+  const selectedNpcs = npcs.filter((npc) => participants.some((p) => p.participantId === npc.id));
+  const participantName = (id: string) => {
+    const sheet = sheetsById.get(id);
+    if (!sheet) return id;
+    return sheets.some((other) => other.id !== id && other.name === sheet.name)
+      ? `${sheet.name} (${id})` : sheet.name;
+  };
   const tokensById = useMemo(() => new Map(tokens.map((token) => [token.id, token])), [tokens]);
   const currentSheet = encounter ? sheetsById.get(encounter.currentParticipantId) : undefined;
   const canEndTurn = encounter && (isDm || currentSheet?.owner === playerKey);
@@ -28,12 +38,18 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
     const initial = encounter?.participants ?? sheets
       .filter((sheet) => tokensById.get(sheet.tokenId)?.inScene)
       .map((sheet) => ({ participantId: sheet.id, initiative: 0 }));
+    setGroups({});
     setSurprised([]);
     setParticipants(initial);
     setSetupOpen(true);
   };
 
   const toggleParticipant = (participantId: string) => {
+    setGroups((current) => {
+      const next = { ...current };
+      delete next[participantId];
+      return next;
+    });
     setSurprised((current) => current.filter((id) => id !== participantId));
     setParticipants((current) => current.some((entry) => entry.participantId === participantId)
       ? current.filter((entry) => entry.participantId !== participantId)
@@ -76,14 +92,19 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
     setBusy(true);
     setError(null);
     try {
+      const ids = participants.map((p) => p.participantId);
+      const assigned = Object.fromEntries(Object.entries(groups).filter(([, group]) => group > 0));
       const params = new URLSearchParams({ fixed: String(fixed), playerKey });
       surprised.forEach((id) => params.append("surprised", id));
       const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter/initiative?${params}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(participants.map((entry) => entry.participantId))
+        body: JSON.stringify(Object.keys(assigned).length ? { participants: ids, groups: assigned } : ids)
       });
-      if (!response.ok) throw new Error(await response.text());
+      if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(typeof error?.detail === "string" ? error.detail : "Unable to calculate initiative");
+      }
       const result = await response.json() as { initiatives: Pick<InitiativeResult, "participantId" | "total">[] } | { inspiration: InspirationChoice };
       if ("initiatives" in result) applyInitiatives(result.initiatives);
     } catch (requestError) {
@@ -175,7 +196,7 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
               return (
                 <li className={participant.participantId === encounter.currentParticipantId ? "current" : ""} key={participant.participantId}>
                   {(token?.avatarUrl || sheet?.avatarUrl) && <img alt="" src={token?.avatarUrl || sheet?.avatarUrl} />}
-                  <span className="encounter-name">{sheet?.name ?? participant.participantId}</span>
+                  <span className="encounter-name">{participantName(participant.participantId)}</span>
                   <span>{participant.initiative}</span>
                 </li>
               );
@@ -198,18 +219,39 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
             {sheets.map((sheet) => (
               <label key={sheet.id}>
                 <input checked={participants.some((entry) => entry.participantId === sheet.id)} onChange={() => toggleParticipant(sheet.id)} type="checkbox" />
-                {sheet.name}
+                {participantName(sheet.id)}
               </label>
             ))}
           </div>
+          {selectedNpcs.length >= 2 && (
+            <fieldset className="initiative-groups" disabled={busy}>
+              <legend>Group identical NPCs</legend>
+              <small>Use matching base stats from the map. Choose the same group to roll once, then take separate turns. Split groups for different modifiers or surprise.</small>
+              {selectedNpcs.map((npc) => (
+                <label key={npc.id}>
+                  {participantName(npc.id)}
+                  <select aria-label={`Initiative group for ${participantName(npc.id)}`} value={groups[npc.id] ?? 0}
+                    onChange={(event) => {
+                      const group = Number(event.target.value);
+                      setGroups((current) => ({ ...current, [npc.id]: group }));
+                    }}>
+                    <option value={0}>Individual</option>
+                    {Array.from({ length: Math.floor(npcs.length / 2) }, (_, i) => (
+                      <option key={i + 1} value={i + 1}>Group {i + 1}</option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </fieldset>
+          )}
           <small>Confirm starting positions. Players settle ties between their characters. The DM settles other ties. Use the arrows to set the final order.</small>
           <div className="encounter-order">
             {participants.map((participant, index) => (
               <div key={participant.participantId}>
-                <span>{sheetsById.get(participant.participantId)?.name ?? participant.participantId}</span>
+                <span>{participantName(participant.participantId)}</span>
                 <label>
                   <input type="checkbox" disabled={busy}
-                    aria-label={`Surprised — ${sheetsById.get(participant.participantId)?.name ?? participant.participantId}`}
+                    aria-label={`Surprised — ${participantName(participant.participantId)}`}
                     checked={surprised.includes(participant.participantId)}
                     onChange={() => setSurprised((ids) => ids.includes(participant.participantId)
                       ? ids.filter((id) => id !== participant.participantId)
@@ -226,7 +268,7 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
             <div className="encounter-budgets">
               {encounter.participantStates.map((participant) => (
                 <div key={participant.participantId}>
-                  <span>{sheetsById.get(participant.participantId)?.name ?? participant.participantId}</span>
+                  <span>{participantName(participant.participantId)}</span>
                   {participant.resources.map((resource) => (
                     <span className="encounter-budget" key={resource.resource}>
                       {resource.resource}

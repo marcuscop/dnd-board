@@ -206,3 +206,9 @@ initiative_review independently verified the source and ran 49 focused tests. Th
 ### Encounter edits · 2026-12-21
 
 initiative_review checked duplicate starts, resource identifiers and order handling. Follow-up tests cover unequal totals, ties and the round boundary on removal. Review found that editing out the current actor skipped end-of-turn effects. Removal now uses the regular turn transition and waits for pending decisions. The reviewer also exercised a real HTTP prompt on a temporary campaign. The existing encounter integration test now checks rejection while attacks are outstanding and answers the end prompt before asserting recovery. Decision 014 documents how the DM can edit the roster.
+
+### Group Initiative · 2026-12-21
+
+group_source independently reviewed pp. 13, 184 and 254. A group of identical creatures shares one roll. Each combatant takes a turn and order persists across rounds. The DM handles ties involving monsters. Surprise affects the combatant’s roll. Ordinary fixed scores start at 10 plus Dexterity modifier with a five-point adjustment for net Advantage or Disadvantage. Published monsters can have distinct printed modifiers and scores. Identity, mixed surprise and interleaving outside ties need table judgment. See decision 015.
+
+groups_review found that matching Dexterity and challenge rating could conceal other differences and that names alone could make the selectors ambiguous. Validation now checks all six ability scores and creature types. Matching names display token IDs. The DM confirms creature identity. Printed stat blocks remain outstanding.

@@ -60,6 +60,7 @@ class Token:
     tradeOpen: bool | None = None
     challengeRating: str | None = None
     armorPreference: str | None = None
+    npcStatSeed: str | None = None
 
 
 @dataclass

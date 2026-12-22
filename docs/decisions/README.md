@@ -17,3 +17,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [012 · Damage and healing in one action](012-ordered-hp.md) — accepted
 - [013 · Condition suppression and rest eligibility](013-conditions-rest.md) — accepted
 - [014 · Mid-round encounter edits](014-encounter-edits.md) — accepted
+- [015 · Initiative for identical creatures](015-group-initiative.md) — accepted

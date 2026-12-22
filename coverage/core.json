@@ -161,10 +161,52 @@
           "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
         },
         {
-          "rule": "Use one initiative roll for a group of identical monsters",
+          "rule": "Use one Initiative roll per group of identical monsters and retain each turn across rounds and reloads",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+          "status": "Complete",
+          "test": "tests/test_group_initiative.py::test_two_groups_share_one_roll_each_but_keep_individual_turns",
+          "notes": "SRD pp. 13, 184 and decision 015. See initiative-groups.spec.ts for DM controls."
+        },
+        {
+          "rule": "Validate selected NPCs, matching surprise and rulings before any dice or costs",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_group_initiative.py::test_validate_whole_group_before_any_dice_or_queued_rulings",
+          "notes": "SRD pp. 13, 184 and decision 015. See initiative-groups.spec.ts for DM controls."
+        },
+        {
+          "rule": "Check all ability scores for grouped creatures even when Dexterity matches",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_group_initiative.py::test_matching_dexterity_alone_does_not_identify_a_group",
+          "notes": "SRD pp. 13, 184 and decision 015. See initiative-groups.spec.ts for DM controls."
+        },
+        {
+          "rule": "Consume matching Initiative rulings for every member only when rolling",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_group_initiative.py::test_matching_rulings_spent_once_per_member_only_on_actual_group_roll",
+          "notes": "SRD pp. 13, 184 and decision 015. See initiative-groups.spec.ts for DM controls."
+        },
+        {
+          "rule": "Reuse generated NPC base stats independently from runtime effects and the original token",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_group_initiative.py::test_copy_base_stats_survives_deletion_without_copying_runtime_state",
+          "notes": "SRD pp. 13, 184 and decision 015. See initiative-groups.spec.ts for DM controls."
+        },
+        {
+          "rule": "Reject unauthorized or inconsistent stat copies without creating NPCs",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_group_initiative.py::test_deny_invalid_or_unauthorized_stat_copies_without_creating_tokens",
+          "notes": "SRD pp. 13, 184 and decision 015. See initiative-groups.spec.ts for DM controls."
+        },
+        {
+          "rule": "Use a published monster’s listed Initiative modifier and fixed score, including proficiency where specified",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD p. 254. Generated NPCs currently use Dexterity. See decision 015."
         },
         {
           "rule": "Apply surprise once to Initiative scores, rolls and Inspiration rerolls, canceling Advantage",
