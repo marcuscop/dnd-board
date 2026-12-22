@@ -84,6 +84,7 @@ export function useRoomConnection({
     setConnection("connecting");
 
     socket.addEventListener("open", () => {
+      if (socket !== socketRef.current) return;
       socket.send(JSON.stringify({
         type: "join_room",
         roomId,
@@ -91,8 +92,11 @@ export function useRoomConnection({
         playerKey: requestedPlayerKey
       }));
     });
-    socket.addEventListener("close", () => setConnection("disconnected"));
+    socket.addEventListener("close", () => {
+      if (socket === socketRef.current) setConnection("disconnected");
+    });
     socket.addEventListener("message", (event) => {
+      if (socket !== socketRef.current) return;
       const message = JSON.parse(event.data.toString()) as ServerMessage;
       switch (message.type) {
         case "hello":

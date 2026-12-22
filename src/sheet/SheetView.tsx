@@ -402,7 +402,7 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
           pendingDecision={pendingDecision}
           encounter={encounter}
           currentParticipantName={sheets.find((sheet) => sheet.id === encounter?.currentParticipantId)?.name}
-          canRoll={canRollSheet(expandedSheet, playerKey, isDm)}
+          canRoll={connection !== "connecting" && canRollSheet(expandedSheet, playerKey, isDm)}
           pendingRolls={rolls.filter((roll) => roll.tokenId === expandedSheet.tokenId)}
           resolvedRolls={cardResolvedRolls(expandedSheet, rollHistory, clearedCardRollIds)}
           rollDraggable={isDm}
