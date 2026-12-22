@@ -25,7 +25,7 @@ from dnd_board.application.room_state import (
 from dnd_board.character_sheet import (
     ActiveConcentrationStatus,
     ActiveConcentrationUpdate,
-    AbilityType,
+    AbilityType, ClassType, SpellId,
     CharacterSheet,
     TokenKind,
     ConditionDuration,
@@ -149,7 +149,7 @@ def apply_roll_result_flow(
     voluntary_concentration = False
     active = room.active_concentrations.get(target.id)
     damage_taken = _hit_point_damage_taken(target.hp, resolution.targetHp)
-    if active and damage_taken > 0 and not _concentration_ends_without_save(resolution):
+    if active and damage_taken > 0 and not protected_mark(target, active) and not _concentration_ends_without_save(resolution):
         voluntary_concentration = yield from choose_failure(
             target, AbilityType.CONSTITUTION, _concentration_dc(damage_taken), f"Concentration · {active.spellName}",
         )
@@ -188,6 +188,11 @@ def apply_roll_result_flow(
     }:
         room.hit_points[target.tokenId] = resolution.targetHp.current
         room.temporary_hit_points[target.tokenId] = resolution.targetHp.temporary
+    if target.hp.current > 0 and resolution.targetHp.current == 0:
+        for caster_id, concentration in room.active_concentrations.items():
+            if concentration.markedTargetId == target.id:
+                concentration.canMoveMark = True
+                concentration_update_sheet_ids.add(caster_id)
     death_outcome = _apply_zero_hp_rules(room, target, resolution)
     if death_outcome:
         resolution.outcome = f"{resolution.outcome}; {death_outcome}"
@@ -236,7 +241,14 @@ def active_concentration_status(
 ) -> ActiveConcentrationStatus | None:
     if active is None:
         return None
-    return ActiveConcentrationStatus(spellId=active.spellId, spellName=active.spellName)
+    return ActiveConcentrationStatus(active.spellId, active.spellName, active.markedTargetId,
+                                     active.markHours, active.canMoveMark if active.markedTargetId else None)
+
+
+def protected_mark(sheet: CharacterSheet, active: ActiveConcentration) -> bool:
+    return active.spellId == SpellId.HUNTER_S_MARK and any(
+        c.name == ClassType.RANGER and c.level >= 13 for c in sheet.classes
+    )
 
 
 def clear_active_concentration(
@@ -307,7 +319,7 @@ def remove_active_condition_sources(
             for source in concentration.conditionSources
             if source.targetSheetId != target_sheet_id or source.condition != condition
         ]
-        if not concentration.conditionSources:
+        if not concentration.conditionSources and not concentration.markedTargetId:
             room.active_concentrations.pop(caster_sheet_id, None)
 
 
@@ -516,8 +528,11 @@ def reset_character_for_rest(
     persistence: CharacterStatePersistence,
 ) -> list[ResourceUpdate]:
     recovered = reset_sheet_resources(room, sheet, rest_type)
-    if rest_type == RestType.LONG_REST:
+    active = room.active_concentrations.get(sheet.id)
+    if rest_type == RestType.LONG_REST or (active and active.markHours == 1):
         clear_active_concentration(room, sheet.id, persistence)
+    elif active and active.markHours:
+        active.markHours -= 1
     remaining_ongoing = ongoing_effects_after_ending(
         room.ongoing_effects.get(sheet.tokenId, []),
         EndingConditionType.REST_COMPLETED,
@@ -869,7 +884,7 @@ def _resolve_concentration_save_after_damage(
             f"{active.spellName} ends{removed_label}",
             None,
         )
-    if damage_taken <= 0:
+    if damage_taken <= 0 or protected_mark(target, active):
         return None, None
     save_dc = _concentration_dc(damage_taken)
     if voluntary_failure:

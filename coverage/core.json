@@ -1105,10 +1105,118 @@
           "notes": "Decision 019 · the prompt requests speech confirmation. Review silence and out-of-combat timing."
         },
         {
-          "rule": "Check slotless rituals, magic items and free Hunter’s Mark against the turn allowance",
+          "rule": "Grant one always-prepared Hunter’s Mark and 2–6 Favored Enemy casts by Ranger level",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_marks.py::test_ranger_grant_table_and_duplicate_preparation"
+        },
+        {
+          "rule": "Spend a Bonus Action and free use, retain the turn slot allowance and double mark dice on a critical hit after reload",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_marks.py::test_free_mark_and_critical_hit"
+        },
+        {
+          "rule": "Use Favored Enemy after a slotted cast, enforce exhaustion and recover free uses on a Long Rest",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_marks.py::test_prior_slot_and_recovery"
+        },
+        {
+          "rule": "Pay a slot for Hunter’s Mark and set the 1, 8 or 24 hour limit without using Favored Enemy",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_marks.py::test_paid_cast"
+        },
+        {
+          "rule": "Move the mark after zero HP across reloads, preserving its duration and payment",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_marks.py::test_transfer_after_zero"
+        },
+        {
+          "rule": "Spend a Bonus Action to move the mark without casting again",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_marks.py::test_move_on_later_turn_consumes_only_bonus_action"
+        },
+        {
+          "rule": "Counter a free Hunter’s Mark before it applies and charge the use",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_marks.py::test_interrupt"
+        },
+        {
+          "rule": "Reject unauthorized marking, independent damage and unrelated attacks",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_marks.py::test_target_ownership_and_standalone_roll"
+        },
+        {
+          "rule": "Apply the mark repeatedly on weapon and spell hits until concentration ends",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_marks.py::test_repeat_and_spell_attacks"
+        },
+        {
+          "rule": "Exclude misses from Hunter’s Mark damage",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_marks.py::test_miss"
+        },
+        {
+          "rule": "Ranger 13 protects mark concentration from damage",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_marks.py::test_relentless_hunter"
+        },
+        {
+          "rule": "Ranger 20 grants a d10 and an extended mark survives a Short Rest with an hour deducted",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_marks.py::test_foe_slayer_and_rest_clock"
+        },
+        {
+          "rule": "End Hunter’s Mark on a new concentration declaration",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_marks.py::test_new_concentration_ends_mark_at_declaration"
+        },
+        {
+          "rule": "End the mark on unconsciousness from an HP correction, retaining it on save rollback",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_marks.py::test_hp_correction_rollback_and_incapacitation"
+        },
+        {
+          "rule": "Verify sight, range, verbal availability and elapsed time outside rests for Hunter’s Mark",
           "mode": "assisted",
           "status": "Unverified",
-          "notes": "Spell slot exceptions · pp. 58, 104"
+          "notes": "Decision 020 · SRD pp. 58–61, 141, 179"
+        },
+        {
+          "rule": "Verify Wisdom (Perception and Survival) Advantage specifically to locate the marked target",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Decision 020 · SRD pp. 58–61, 141, 179"
+        },
+        {
+          "rule": "Verify Ranger 17 attack Advantage against the marked creature",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Decision 020 · SRD pp. 58–61, 141, 179"
+        },
+        {
+          "rule": "Review Hunter 3 defense information and Hunter 11 secondary damage against their separate subclass inventory",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Decision 020 · SRD pp. 58–61, 141, 179"
+        },
+        {
+          "rule": "Check slotless rituals and magic items against the turn allowance",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Spell slot exceptions · pp. 104–105"
         },
         {
           "rule": "Check noncasting Font of Magic and Eldritch Smite costs against the turn allowance",

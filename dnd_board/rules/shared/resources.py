@@ -58,6 +58,7 @@ class ResourceId(Enum):
     BOON_OF_FATE = "Boon of Fate"
     BOON_OF_RECOVERY = "Boon of Recovery"
     RECOVER_VITALITY = "Recover Vitality"
+    FAVORED_ENEMY = "Favored Enemy"
     PALADINS_SMITE = "Paladin’s Smite"
     MAGIC_INITIATE_FREE_CAST = "Magic Initiate Free Cast"
     GROUP_RECOVERY = "Group Recovery"
@@ -248,6 +249,12 @@ RESOURCE_DEFINITIONS: Mapping[ResourceId, ResourceDefinition] = {
         ResourceKey(ResourceId.SORCERY_POINTS, ResourceKind.FEATURE_USE),
         ResourceId.SORCERY_POINTS.value,
         (full_recovery(ResourceRecoveryTrigger.LONG_REST),),
+    ),
+    ResourceId.FAVORED_ENEMY: ResourceDefinition(
+        ResourceKey(ResourceId.FAVORED_ENEMY, ResourceKind.FEATURE_USE),
+        ResourceId.FAVORED_ENEMY.value,
+        (full_recovery(ResourceRecoveryTrigger.LONG_REST),),
+        allowsSpellSlotInstead=True,
     ),
     ResourceId.PALADINS_SMITE: ResourceDefinition(
         ResourceKey(ResourceId.PALADINS_SMITE, ResourceKind.FEATURE_USE),

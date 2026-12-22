@@ -18,6 +18,7 @@ from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
 from dnd_board.application import inventory_service, unarmed
+from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application.campaign_state import CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
 from dnd_board.application.room_state import (
@@ -295,6 +296,7 @@ def character_state_persistence() -> CharacterStatePersistence:
 
 def action_operations() -> ActionOperations:
     return ActionOperations(
+        broadcast_sheets=broadcast_sheet_state,
         all_sheets=all_room_sheets,
         state_persistence=character_state_persistence(),
         save=save_room_to_disk,
@@ -714,6 +716,19 @@ async def roll_sheet_attack(room_id: str, sheet_id: str, playerKey: str, attackI
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/damage")
 async def roll_sheet_damage(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None) -> dict[str, Any]:
     return await create_damage_roll(room_id, sheet_id, playerKey, attackId, weaponOption, turnId)
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/mark/{action}")
+async def update_mark(
+    room_id: str, sheet_id: str, action: MarkAction, playerKey: str,
+    targetSheetId: str | None = None, castKey: str | None = None,
+    spellSlotLevel: int | None = None, turnId: str | None = None,
+) -> dict[str, Any]:
+    room, player, caster = roll_context(room_id, sheet_id, playerKey)
+    target = get_visible_sheet(room, player, sanitize_identifier(targetSheetId)) if targetSheetId else None
+    return await action_service_response(change_mark(
+        room, player, caster, target, action, castKey, spellSlotLevel, turnId, action_operations(),
+    ))
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/attack")
@@ -1533,11 +1548,23 @@ async def correct_hp(room_id: str, sheet_id: str, playerKey: str, current: int =
             room.death_saves[sheet.id] = DeathSaves(addedUnconscious=ConditionType.UNCONSCIOUS not in sheet.conditions)
             room.condition_overrides[sheet.id] = list(dict.fromkeys([*sheet.conditions, ConditionType.UNCONSCIOUS]))
         room.hit_points[sheet.tokenId] = current
+        # A mark has no condition sources. Stage its removal with the reversible HP edit.
+        previous_mark = room.active_concentrations.get(sheet.id)
+        if current == 0 and previous_mark and previous_mark.markedTargetId:
+            room.active_concentrations.pop(sheet.id)
+        unlocked = [a for a in room.active_concentrations.values()
+                    if current == 0 and a.markedTargetId == sheet.id and not a.canMoveMark]
+        for mark in unlocked:
+            mark.canMoveMark = True
         record_event(room, player, sheet.id, "hpCorrection", f"{sheet.name} · HP {sheet.hp.current} → {current}")
         try:
             save_room_to_disk(room)
         except (OSError, ValueError) as exc:
             room.events.pop()
+            if previous_mark:
+                room.active_concentrations[sheet.id] = previous_mark
+            for mark in unlocked:
+                mark.canMoveMark = False
             if progress:
                 room.death_saves[sheet.id] = progress
             else:

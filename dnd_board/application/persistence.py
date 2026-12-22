@@ -236,7 +236,13 @@ def _active_concentrations(raw: Any) -> dict[str, ActiveConcentration]:
             source_caster = sanitize_identifier(str(raw_source.get("casterSheetId", caster_id)))
             if condition is not None and source_spell is not None and target_id and source_caster:
                 sources.append(ActiveConditionSource(target_id, condition, source_spell, source_caster, bool(raw_source.get("wasAlreadyActive", False))))
-        loaded[sheet_id] = ActiveConcentration(caster_id, spell_id, str(value.get("spellName") or enum_label(spell_id)), sources)
+        active = ActiveConcentration(caster_id, spell_id, str(value.get("spellName") or enum_label(spell_id)), sources)
+        if spell_id == SpellId.HUNTER_S_MARK and value.get("markedTargetId"):
+            active.markedTargetId = sanitize_identifier(str(value["markedTargetId"]))
+            hours = value.get("markHours")
+            active.markHours = hours if type(hours) is int and 1 <= hours <= 24 else 1
+            active.canMoveMark = value.get("canMoveMark") is True
+        loaded[sheet_id] = active
     return loaded
 
 
@@ -389,6 +395,8 @@ def active_concentrations_to_dict(
             "casterSheetId": concentration.casterSheetId,
             "spellId": enum_key(concentration.spellId),
             "spellName": concentration.spellName,
+            **({"markedTargetId": concentration.markedTargetId, "markHours": concentration.markHours,
+                "canMoveMark": concentration.canMoveMark} if concentration.markedTargetId else {}),
             "conditionSources": [
                 {
                     "targetSheetId": source.targetSheetId,

@@ -88,7 +88,7 @@ def seed_hit_party(work: Path, campaign: str) -> None:
     party = PartyManifest(members=[
         PartyMemberConfig(
             id="player-1", name="Rose", maxHp=40, abilityScores=AbilityScores(14, 10, 10, 10, 10, 16),
-            sheet=PartyMemberSheet(classes=[CharacterClassLevel(ClassType.PALADIN, 5)],
+            sheet=PartyMemberSheet(classes=[CharacterClassLevel(ClassType.RANGER if campaign == "mark" else ClassType.PALADIN, 5)],
                 attacks=[AttackAction("blade", "Blade", AbilityType.STRENGTH, 1, DiceType.D6, toHitBonus=20)]),
         ),
         PartyMemberConfig(
@@ -110,6 +110,7 @@ def main() -> None:
             shutil.copytree(source, work / source, ignore=shutil.ignore_patterns("saves"))
         (work / "shared").symlink_to(root / "shared", target_is_directory=True)
         seed_hit_party(work, "smite")
+        seed_hit_party(work, "mark")
         seed_training_party(work, "feat-training")
         seed_training_party(work, "unarmed")
         seed_training_party(work, "surge")

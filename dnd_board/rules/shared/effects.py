@@ -1579,7 +1579,7 @@ class EffectExecutionFrame:
     bindings: EffectParticipantBindings | None = None
     dispatchSource: EffectDispatchSource | None = None
     owningAttackNodeId: EffectNodeId | None = None
-    hitAddition: EffectNode | None = None
+    hitAdditions: list[EffectNode] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -2046,10 +2046,10 @@ class EffectEngine:
             raise TypeError(f"Unsupported roll branch: {effect.__class__.__name__}")
         frame.children = [] if branch is None else [branch]
         frame.childNodeIndexes = [] if branch is None else [branch_index]
-        if outcome == RollOutcome.HIT and frame.hitAddition is not None:
+        if outcome == RollOutcome.HIT and frame.hitAdditions:
             # Append to the hit without renumbering prepared damage or the miss branch.
-            frame.children.append(frame.hitAddition)
-            frame.childNodeIndexes.append(2)
+            frame.children.extend(frame.hitAdditions)
+            frame.childNodeIndexes.extend(range(2, 2 + len(frame.hitAdditions)))
         frame.nextChildIndex = 0
         frame.phase = EffectFramePhase.CHILDREN
 

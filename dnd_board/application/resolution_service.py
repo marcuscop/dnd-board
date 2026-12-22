@@ -35,6 +35,7 @@ from dnd_board.application.resolution_interactions import (
 )
 from dnd_board.application.resource_service import SpellSlotLimitError, spend_sheet_resources
 from dnd_board.application.history import public_subject
+from dnd_board.application.marks import mark_damage
 from dnd_board.application.hit_spells import hit_spell_choices, hit_spell_damage, hit_spell_declaration, hit_spell_prompt
 from dnd_board.application.save_choice import SaveRequest, choose_failure, offer_save, voluntary_save
 from dnd_board.application.inspiration import offer_inspiration, single_die
@@ -822,6 +823,11 @@ def continue_effect_resolution(
             return replace(prompt, effectExecutionId=execution_id)
 
         if advanced.eventType == ResolutionEventType.ATTACK_ROLLED and advanced.effectNodeId is not None:
+            if advanced.rollOutcome == RollOutcome.HIT:
+                extra = mark_damage(room, current_source, current_target)
+                if extra is not None:
+                    pending.active.execution.stack[-1].hitAdditions.append(extra)
+                    pending.outcomePrefixes.append("Hunter’s Mark")
             yield from finalize_attack_roll_event(pending, advanced.effectNodeId, current_source)
         response = default_effect_event_response(advanced)
         if pending.pendingBoundEffects:
@@ -1228,7 +1234,7 @@ async def _respond_to_hit_spell(
     async def finish(interrupted: bool):
         if selected is not None and not interrupted:
             spell, slot = selected
-            pending.active.execution.stack[-1].hitAddition = hit_spell_damage(owner, target, spell, slot)
+            pending.active.execution.stack[-1].hitAdditions.append(hit_spell_damage(owner, target, spell, slot))
             pending.outcomePrefixes.append(f"{owner.name} casts {prompt.label} ({'level ' + str(slot) if slot else 'free'})")
         return await _publish_prompt_result(
             room, prompt, continue_effect_resolution(room, pending, target, operations), operations,

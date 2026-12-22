@@ -439,6 +439,7 @@ export type ResourceId =
   | "heroicInspiration"
   | "spellSlot"
   | "sorceryPoints"
+  | "favoredEnemy"
   | "paladinsSmite"
   | "hitDieD6"
   | "hitDieD8"
@@ -949,11 +950,7 @@ export type CharacterSheet = {
   proficiencies: string[];
   conditions: ConditionType[];
   exhaustionLevel: number;
-  activeConcentration?: {
-    spellId: string;
-    spellIdLabel: string;
-    spellName: string;
-  };
+  activeConcentration?: ActiveConcentrationStatus;
   ongoingEffects: ActiveOngoingEffect[];
   suppressedConditions: ConditionType[];
   creatureTypes: CreatureType[];
@@ -1006,6 +1003,9 @@ export type ActiveOngoingEffect = {
 };
 
 export type ActiveConcentrationStatus = {
+  markedTargetId?: string;
+  markHours?: number;
+  canMoveMark?: boolean;
   spellId: string;
   spellIdLabel: string;
   spellName: string;

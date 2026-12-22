@@ -8,7 +8,7 @@ from dnd_board.character_sheet import (
     CharacterSheet,
     DamageType,
     EquipmentSlot,
-    SpellEntry,
+    SpellEntry, SpellId,
     spell_cast_key,
     enum_key,
     enum_label,
@@ -184,7 +184,7 @@ def spell_action_controls(
     spell: SpellEntry,
     spell_slot_level: int | None,
 ) -> tuple[EffectActionControl, ...]:
-    if spell.mechanics is None or spell.mechanics.meleeHitSpell:
+    if spell.mechanics is None or spell.mechanics.meleeHitSpell or spell.id == SpellId.HUNTER_S_MARK:
         return ()
 
     roots = spell.mechanics.activatedEffects

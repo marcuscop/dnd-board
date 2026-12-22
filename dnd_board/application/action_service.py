@@ -40,7 +40,7 @@ from dnd_board.character_sheet import (
     SheetSectionType,
     SkillType,
     SpellSaveOutcome,
-    SpellEntry,
+    SpellEntry, SpellId,
     spell_cast_key,
     TimeEconomy,
     active_roll_modifier_breakdown,
@@ -117,6 +117,7 @@ class ActionOperations:
     save: Callable[[Room], None]
     broadcast: Callable[[Room, dict[str, Any]], Awaitable[None]]
     broadcast_room: Callable[[Room], Awaitable[None]]
+    broadcast_sheets: Callable[[Room], Awaitable[None]]
     history_limit: int
 
 
@@ -1623,6 +1624,8 @@ def find_spell(sheet: CharacterSheet, spell_id: str) -> SpellEntry:
     key = requested.removeprefix(QUICKENED_KEY_PREFIX)
     candidates = [entry for entry in sheet.spells if spell_cast_key(sheet, entry).lower() == key]
     if len(candidates) == 1:
+        if candidates[0].id == SpellId.HUNTER_S_MARK:
+            raise ActionServiceError(409, "Choose a creature with the mark control")
         if candidates[0].mechanics and candidates[0].mechanics.meleeHitSpell:
             raise ActionServiceError(409, "Cast this spell from a qualifying hit")
         if requested != key:
@@ -1786,6 +1789,13 @@ async def _declare_spell(
         except InsufficientResourceError as error:
             await log_blocked_roll(room, sheet, player, payload.sourceLabel, payload.label, str(error), operations)
             raise ActionServiceError(409, str(error)) from error
+
+    if spell.concentration and not continuation and sheet.id in room.active_concentrations:
+        # End the old concentration only once the new declaration is legal.
+        from dnd_board.application.character_state_service import clear_active_concentration
+
+        clear_active_concentration(room, sheet.id, operations.state_persistence)
+        await operations.broadcast_sheets(room)
 
     async def resume(interrupted: bool) -> dict[str, Any]:
         if not interrupted and not continuation and spell.components:

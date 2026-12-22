@@ -34,6 +34,7 @@ import { EncounterControls } from "./EncounterControls";
 import { ResolutionPromptPanel } from "./ResolutionPromptPanel";
 import { AwardInspiration, InspirationAwardPanel, InspirationPanel } from "./InspirationPanel";
 import { CircumstanceControl, QueuedRuling } from "./Circumstance";
+import { MarkControl, type MarkContext } from "./MarkControl";
 import { UnarmedActions } from "./UnarmedActions";
 import { ArmorPreference, SaveChoicePanel, SavePreference } from "./SaveChoicePanel";
 import { RestGrantPromptPanel } from "./RestGrantPromptPanel";
@@ -378,6 +379,8 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
             <CircumstanceControl key={expandedSheet.id} sheet={expandedSheet} playerKey={playerKey}
               roomId={roomId} disabled={pendingDecision} reload={onReloadSheets} />
           ) : <QueuedRuling ruling={expandedSheet.circumstance} />}
+          markContext={{ roomId, playerKey, sheets, turnId: encounter?.turnId, reload: onReloadSheets,
+            disabled: pendingDecision || !canRollSheet(expandedSheet, playerKey, isDm) }}
           unarmedActions={canRollSheet(expandedSheet, playerKey, isDm) && (
             <UnarmedActions key={expandedSheet.id} roomId={roomId} playerKey={playerKey}
               sheet={expandedSheet} sheets={sheets} turnId={encounter?.turnId}
@@ -1240,6 +1243,7 @@ function ResourceStepper({
 function FullSheet({
   inventory,
   circumstance,
+  markContext,
   unarmedActions,
   npcInitiative,
   armorPreference,
@@ -1282,6 +1286,7 @@ function FullSheet({
   preparedProactiveResource
 }: {
   circumstance: React.ReactNode;
+  markContext: MarkContext;
   unarmedActions: React.ReactNode;
   npcInitiative: React.ReactNode;
   armorPreference: React.ReactNode;
@@ -1640,6 +1645,7 @@ function FullSheet({
       />
 
       <SheetSpellList
+        markContext={markContext}
         slotCastUsed={!!slotCastUsed}
         usedQuickened={!!encounterParticipant?.usedQuickenedSpell}
         canQuicken={!encounter || (encounter.currentParticipantId === sheet.id && !encounterParticipant?.castLevelledSpell
@@ -1794,6 +1800,7 @@ function FullSheet({
 }
 
 function SheetSpellList({
+  markContext,
   canRoll,
   slotCastUsed,
   usedQuickened,
@@ -1813,6 +1820,7 @@ function SheetSpellList({
   sheet
 }: {
   canRoll: boolean;
+  markContext: MarkContext;
   slotCastUsed: boolean;
   usedQuickened: boolean;
   canQuicken: boolean;
@@ -1853,6 +1861,7 @@ function SheetSpellList({
             : freeCast ? undefined : slotLevels[0];
           const selectedCastOption = spell.controls.castOptions.find((option) => option.slotLevel === selectedSlotLevel);
           const actions = selectedCastOption?.actions ?? spell.controls.actions;
+          const isMark = spell.id === "hunterSMark";
           const paysSlot = spell.controls.requiresSpellSlot || (freeCast && selectedSlotLevel !== undefined);
           const option = spell.quickened;
           const canSelect = !!option && canQuicken && !paidParts.length
@@ -1895,9 +1904,9 @@ function SheetSpellList({
                 />
               )}
               {spell.description && <p>{spell.description}</p>}
-              {(actions.length > 0 || matchingRolls.length > 0 || matchingResolvedRolls.length > 0) && (
+              {(isMark || actions.length > 0 || matchingRolls.length > 0 || matchingResolvedRolls.length > 0) && (
                 <div className="inline-roll-area">
-                  {actions.length > 0 && (
+                  {(isMark || actions.length > 0) && (
                     <div className="roll-action-buttons">
                       {option && !paidParts.length && (
                         <label>
@@ -1919,6 +1928,8 @@ function SheetSpellList({
                           ))}
                         </select>
                       )}
+                      {isMark && <MarkControl {...markContext} sheet={sheet} castKey={spell.castKey}
+                        slot={selectedSlotLevel} canCast={spellCanRoll} />}
                       {actions.map((action, actionIndex) => {
                         const choiceKey = `${spell.source}:${spell.castKey}:${action.kind}:${action.effectIndex ?? actionIndex}`;
                         const selectedChoice = selectedSpellChoices[choiceKey] ?? action.choices[0]?.index ?? 0;

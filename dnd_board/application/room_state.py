@@ -128,6 +128,9 @@ class ActiveConcentration:
     spellId: SpellId
     spellName: str
     conditionSources: list[ActiveConditionSource]
+    markedTargetId: str | None = None
+    markHours: int | None = None
+    canMoveMark: bool = False
 
 
 @dataclass

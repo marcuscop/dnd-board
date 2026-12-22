@@ -1600,6 +1600,9 @@ class CharacterClass:
 class ActiveConcentrationStatus:
     spellId: SpellId
     spellName: str
+    markedTargetId: str | None = None
+    markHours: int | None = None
+    canMoveMark: bool | None = None
 
 
 @dataclass
@@ -1980,10 +1983,10 @@ def build_character_sheet(
     magic_features, magic_resources = metamagic_grants(classes, sheet_config.metamagic if sheet_config else None)
     if magic_features and not any(r.spellSlotLevel for r in configured_resources):
         magic_resources.extend(sorcerer_slots(classes))
-    from dnd_board.rules.paladin import paladin_grants
+    from dnd_board.rules.half_casters import half_caster_grants
 
-    configured_spells, paladin_resources = paladin_grants(classes, configured_spells, configured_resources)
-    magic_resources.extend(paladin_resources)
+    configured_spells, half_caster_resources = half_caster_grants(classes, configured_spells, configured_resources)
+    magic_resources.extend(half_caster_resources)
     existing = {r.resource for r in configured_resources}
     configured_resources = [*configured_resources, *(r for r in magic_resources if r.resource not in existing)]
     resources = apply_resource_overrides(

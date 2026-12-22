@@ -354,3 +354,17 @@ Independent requirements before implementation, [SRD 5.2.1](https://media.dndbey
 Independent implementation review · smite_review · 2026-12-21
 
 Verified the slot table and trigger conditions. Reproduced a legacy empty payment bypass and a room lock after a participant changed during the prompt. The server now derives payment from the chosen option, limits writes to the active prompt and cancels stale executions. Rechecked both fixes, thrown weapon categories, off-turn use and an already spent Bonus Action. All five probes passed. Decision 019 records table adjudication and separate class work.
+
+## Favored Enemy and Hunter’s Mark · mark_source · 2026-12-21
+
+Independent source inventory before implementation, SRD 5.2.1 printed pages.
+
+- 58–60, 104–105. Always prepare outside the limit. Grant 2/3/4/5/6 slotless casts at Ranger 1/5/9/13/17, reset on Long Rest. A paid cast spends a slot and turn allowance. Both require a Bonus Action and speech.
+- 105, 141. Level 1 Divination, visible creature within 90 feet. Concentrate for up to 1/8/24 hours at levels 1/3/5. Leaving range does not end it. Once the target drops to zero HP, move to a new eligible creature as a Bonus Action without recasting or resetting duration.
+- 16, 141. Add 1d6 Force on each attack roll hit by the caster against the marked creature, including spells and critical dice. Advantage on Wisdom (Perception or Survival) to find it.
+- 59, 179. Ranger 13 protects concentration against damage, 17 grants attack Advantage against the target and 20 changes the die to d10.
+- 61. Hunter 3 reveals defenses. Hunter 11 allows extra damage to another visible creature within 30 feet once per turn on damaging the marked target. Review subclass features separately.
+
+Independent implementation review · mark_review · 2026-12-21
+
+The first review found that correcting the caster to zero HP and declaring another concentration spell left the mark active. The HP change now removes the mark and restores it on failed saves to disk. A legal concentration declaration ends prior concentration before interruption. All five independent probes and the rollback regression passed on recheck. The reviewed scope covers Favored Enemy payments, targeting, transfer, damage, concentration and Ranger levels 13 and 20. See decision 020 for manual and outstanding cases.
