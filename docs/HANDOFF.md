@@ -14,6 +14,14 @@ The full backend run started after the ritual batch (873e855) and before Font ch
 
 The Phase 2 audit remains blocked with 0 of 58 tracked records signed off. Review the scope inventory and resolve remaining requirements before treating any entire record as audited.
 
+## Open regression before the next batch
+
+On local `dev` at `051dff4`, forcing `write_room_save` to raise `OSError` during Comprehend Languages left the live action spent and a history entry recorded. The paid cast also spent a slot. The ritual instead started concentration. Reloading hid both failures by restoring the old snapshot.
+
+Start in [table_spells.py](../dnd_board/application/table_spells.py) and [test_table_spells.py](../tests/test_table_spells.py). Follow the [failed checkpoint tests](../coverage/README.md#failed-checkpoint-tests) for both cases. Check whether the worn item and ritual continuation share the fix. Record the review outcome here before moving on.
+
+At review time `origin/dev` was `de8b064`. Five commits through `051dff4` were local only. Recheck the live remote and include outstanding delivery and CI status in the next handoff.
+
 ## Next batch
 
 1. Continue with **Eldritch Smite**. The [independent noncasting inventory](../coverage/reviews/noncasting-source.md) was frozen in 7ad55ac. Its [reconciliation](../coverage/reviews/noncasting-review.md) splits the requirements in core.json. Obtain a fresh source pass on the prerequisites for this interaction, including Pact Magic and Pact of the Blade, from [SRD 5.2.1](https://www.dndbeyond.com/srd) pp. 26, 70–74 and relevant cross-references. Preserve it before comparison.

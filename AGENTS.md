@@ -6,8 +6,10 @@ For ongoing gameplay work, start with [docs/HANDOFF.md](docs/HANDOFF.md) for the
 - Follow coverage/README.md for content batches. Freeze source scope before claiming coverage. Enumerate each rule and exception, implement gaps, and test success, denial and relevant persistence paths. Use the three separate roles in coverage/README.md. Give the source auditor a fresh context with only the scope and source references. Require independent review before sign-off.
 - Run npm run audit -- --phase N before closing a gameplay phase. Resolve every incomplete or unverified requirement. Treat campaign scenarios as integration tests only. Keep later phases on hold while dependencies are open.
 - Use Poetry for Python 3.11 and npm for the React client. Run targeted pytest files, npm run check for TypeScript and npm run test:e2e for browser flows. CI runs the backend suite and frontend build.
+- For changes to saved gameplay state, follow the [failed checkpoint tests](coverage/README.md#failed-checkpoint-tests). Include these cases in independent review.
 - Use temporary campaign data for tests. The development sandbox resets on launch.
 - Record changes to shared assumptions in docs/decisions. Keep enduring rules in DESIGN.md and implementation details near their tests.
-- Commit phase work to dev. Review the dev-to-main diff and CI at each phase boundary before merging.
+- Commit phase work to `dev`. Before pushing, inspect `git log --oneline origin/dev..HEAD` for earlier local work. Push the authorized batch to `origin/dev`, compare `git rev-parse HEAD` with `git ls-remote origin refs/heads/dev`, and check CI for that exact commit. Report the commit, remote status and CI result separately. If delivery is blocked, record what remains local and why in docs/HANDOFF.md.
+- Review the dev-to-main diff and CI at each phase boundary before merging.
 - Use a pull request for dev-to-main merges. The repository requires PRs even when the account can bypass the rule.
 - Run npm run test:campaign at phase boundaries. Follow coverage/README.md for representative scenarios and alternate outcomes.

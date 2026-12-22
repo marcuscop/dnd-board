@@ -34,6 +34,15 @@ Use three separate people or agent contexts for each batch, including work alrea
 
 Listed means only a registry or module match. In review means the checklist has begun. Test references alone never promote a record to audited.
 
+## Failed checkpoint tests
+
+For each distinct path that changes saved gameplay state, test a failed write using a disposable campaign. The [Font of Magic rollback test](../tests/test_font.py) demonstrates the pattern. Include resumed actions when their commit path differs.
+
+1. Snapshot the live balances, action economy, effects, pending choices, history and saved file before the request, as applicable.
+2. Make the checkpoint writer raise `OSError`. Expect a controlled error. Verify the live state **before reloading**, the saved file and any client notifications. A rejected action must leave no spent resources, new effects or success events.
+3. Restore writes and retry in the same room. Verify the action applies exactly once, then reload and compare the persisted outcome.
+4. Have the independent reviewer run the regression and check for other paths that commit separately. Distinguish an intentionally deferred checkpoint under [decision 002](../docs/decisions/002-campaign-state.md) from a failed write.
+
 ## Phase and source filters
 
 Each catalog category has one primary delivery phase in manifest.json. Only phases with tracked entries appear. A spell granted by a feat stays in the spell catalog. Link its behavior from the feat checklist without duplicating the spell.
