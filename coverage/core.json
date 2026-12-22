@@ -1039,10 +1039,76 @@
           "notes": "SRD pp. 66–67, 187. Check Empowered and Seeking combinations, Innate Sorcery, level 20 free use and Ready. See decision 018."
         },
         {
-          "rule": "Check slotless rituals, magic items and free Divine Smite and Hunter’s Mark against the turn allowance",
+          "rule": "Paladin’s Smite leaves the slot allowance available and recovers only on a Long Rest",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_hit_spells.py::test_free_hit"
+        },
+        {
+          "rule": "An Unarmed Strike can trigger the free cast even after spending a slot",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_hit_spells.py::test_prior_slot_allows_free_unarmed"
+        },
+        {
+          "rule": "Require the caster’s turn and an available Bonus Action for Divine Smite",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_hit_spells.py::test_bonus_action_window"
+        },
+        {
+          "rule": "Exclude misses, Ranged weapons and unprepared level 1 Paladins",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_hit_spells.py::test_no_trigger"
+        },
+        {
+          "rule": "Use the thrown weapon’s category for Divine Smite eligibility",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_hit_spells.py::test_thrown_weapon_category"
+        },
+        {
+          "rule": "Allow a level 1 preparation to skip without payment and reject replay or another player’s answer",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_hit_spells.py::test_manual_preparation_and_skip"
+        },
+        {
+          "rule": "Charge a slot and its turn allowance on a paid Divine Smite even with legacy empty costs",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_hit_spells.py::test_legacy_preparation_still_pays_for_slot"
+        },
+        {
+          "rule": "Double upcast Radiant dice with the hit and count Fiend or Undead once",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_hit_spells.py::test_paid_critical"
+        },
+        {
+          "rule": "Interrupt Divine Smite without canceling the hit or spending a slot for the canceled spell",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_hit_spells.py::test_counterspell_preserves_original_hit"
+        },
+        {
+          "rule": "Cancel a stale hit without charging Smite or blocking play",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_hit_spells.py::test_stale_hit_cannot_lock_room"
+        },
+        {
+          "rule": "Adjudicate verbal availability and timing outside initiative for Divine Smite",
           "mode": "assisted",
           "status": "Unverified",
-          "notes": "Spell slot exceptions · pp. 54, 58, 104"
+          "notes": "Decision 019 · the prompt requests speech confirmation. Review silence and out-of-combat timing."
+        },
+        {
+          "rule": "Check slotless rituals, magic items and free Hunter’s Mark against the turn allowance",
+          "mode": "assisted",
+          "status": "Unverified",
+          "notes": "Spell slot exceptions · pp. 58, 104"
         },
         {
           "rule": "Check noncasting Font of Magic and Eldritch Smite costs against the turn allowance",

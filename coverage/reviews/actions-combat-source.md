@@ -340,3 +340,17 @@ Independent inventory before implementation, [SRD 5.2.1](https://media.dndbeyond
 The original slot limit could not distinguish a free spell from no cast. Decision 018 adds separate per-turn tracking for level 1+ casts and Quickening, including interrupted casts. The sheet exposes a per-cast choice for selected characters, and the server checks eligibility, timing and both payments. See tests/test_quickened_spell.py and tests/e2e/quickened-spell.spec.ts.
 
 Independent reviewer quick_review reproduced an invalid same-chain Counterspell offer outside initiative. The exchange now excludes the Quickening caster even when the table tracks separate turns. The reviewer also flagged a rest test attempting to rest before ending combat. After both corrections and the additional direct Reaction and Spell Recall checks, the reviewer reran all 14 focused cases and accepted the standard two-point option. Full Sorcerer progression, alternate recoveries, combinations, special free uses and Ready remain open.
+
+## Paladin’s Smite · smite_source · 2026-12-21
+
+Independent requirements before implementation, [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf), printed pages.
+
+- A Paladin can prepare Divine Smite at level 1. At Paladin level 2 always prepare it outside the limit and grant one level 1 slotless cast per Long Rest. Paying with a slot preserves the free use (53–56, 104).
+- Require a Bonus Action immediately on hitting with a Melee weapon or Unarmed Strike, including a thrown Melee weapon under the literal classification. No miss or off-turn use. Instantaneous, Self, verbal only. Confirm speech (10, 89–90, 105, 125).
+- Slot expenditure is independent. The free cast neither requires nor spends the turn allowance. Paid casts use it (104–105).
+- Add 2d8 Radiant to the same attack, +1d8 per higher slot level and +1d8 against Fiend or Undead, once. Double all these dice on a critical. No extra attack or save (16, 125, 179).
+- Radiant Strikes and Smite of Protection are separate level 11 and subclass level 15 effects (55–57).
+
+Independent implementation review · smite_review · 2026-12-21
+
+Verified the slot table and trigger conditions. Reproduced a legacy empty payment bypass and a room lock after a participant changed during the prompt. The server now derives payment from the chosen option, limits writes to the active prompt and cancels stale executions. Rechecked both fixes, thrown weapon categories, off-turn use and an already spent Bonus Action. All five probes passed. Decision 019 records table adjudication and separate class work.

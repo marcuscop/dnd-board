@@ -40,6 +40,7 @@ class RollLogEntryType(Enum):
 
 
 class ResolutionInterceptorType(Enum):
+    HIT_SPELL = auto()
     EFFECT_CHOICE = auto()
     CANCEL_ACTION = auto()
     REROLL_SAVING_THROW = auto()
@@ -54,6 +55,7 @@ class ResolutionInterceptorType(Enum):
 
 
 class ResolutionInterceptorTrigger(Enum):
+    AFTER_HIT = auto()
     BEFORE_EFFECT_CHOICE = auto()
     BEFORE_SPELL_RESOLVES = auto()
     BEFORE_ATTACK_RESOLVES = auto()
@@ -1978,6 +1980,10 @@ def build_character_sheet(
     magic_features, magic_resources = metamagic_grants(classes, sheet_config.metamagic if sheet_config else None)
     if magic_features and not any(r.spellSlotLevel for r in configured_resources):
         magic_resources.extend(sorcerer_slots(classes))
+    from dnd_board.rules.paladin import paladin_grants
+
+    configured_spells, paladin_resources = paladin_grants(classes, configured_spells, configured_resources)
+    magic_resources.extend(paladin_resources)
     existing = {r.resource for r in configured_resources}
     configured_resources = [*configured_resources, *(r for r in magic_resources if r.resource not in existing)]
     resources = apply_resource_overrides(

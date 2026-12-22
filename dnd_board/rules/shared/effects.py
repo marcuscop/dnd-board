@@ -1510,6 +1510,7 @@ class FeatureMechanics:
     optionalTurnStartInspiration: bool = False
     preserveSlotOnMatchingDie: DiceType | None = None
     quickeningCost: ResourceCost | None = None
+    meleeHitSpell: bool = False
     weaponAndUnarmedCriticalMinimum: int | None = None
     activationLimit: ActivationLimit | None = None
     actionCategory: ActionCategory = ActionCategory.FEATURE
@@ -1578,6 +1579,7 @@ class EffectExecutionFrame:
     bindings: EffectParticipantBindings | None = None
     dispatchSource: EffectDispatchSource | None = None
     owningAttackNodeId: EffectNodeId | None = None
+    hitAddition: EffectNode | None = None
 
 
 @dataclass(frozen=True)
@@ -2044,6 +2046,10 @@ class EffectEngine:
             raise TypeError(f"Unsupported roll branch: {effect.__class__.__name__}")
         frame.children = [] if branch is None else [branch]
         frame.childNodeIndexes = [] if branch is None else [branch_index]
+        if outcome == RollOutcome.HIT and frame.hitAddition is not None:
+            # Append to the hit without renumbering prepared damage or the miss branch.
+            frame.children.append(frame.hitAddition)
+            frame.childNodeIndexes.append(2)
         frame.nextChildIndex = 0
         frame.phase = EffectFramePhase.CHILDREN
 

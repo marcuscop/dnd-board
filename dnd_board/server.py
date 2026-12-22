@@ -151,6 +151,7 @@ from dnd_board.character_sheet import (
     RollResolutionMode,
     RollResolution,
     ResolutionInterceptorPrompt,
+    ResolutionInterceptorType,
     RestType,
     TokenKind,
     build_character_sheet,
@@ -241,6 +242,12 @@ async def guard_pending_roll(connection: HTTPConnection):
             raise HTTPException(409, "Finish the rest before changing the party")
         if room and room.pending_save and connection.scope["endpoint"] != respond_to_save:
             raise HTTPException(409, "Finish the saving throw decision first")
+        if room:
+            hit = next((p for p in room.pending_resolution_prompts.values()
+                        if p.interceptorType == ResolutionInterceptorType.HIT_SPELL), None)
+            if hit and (connection.scope["endpoint"] != respond_to_resolution_prompt
+                        or connection.path_params.get("prompt_id") != hit.id):
+                raise HTTPException(409, "Finish the on-hit spell decision first")
         if room and room.pending_cast and connection.scope["endpoint"] not in (
             respond_to_save, respond_to_inspiration, respond_to_resolution_prompt,
         ):

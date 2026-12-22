@@ -8,6 +8,7 @@ from typing import Any, TypeVar
 
 from dnd_board.application.action_service import (
     ActionOperations,
+    _declare_spell,
     append_roll_log_entry,
     ability_check_modifier,
     consume_circumstance,
@@ -34,6 +35,7 @@ from dnd_board.application.resolution_interactions import (
 )
 from dnd_board.application.resource_service import SpellSlotLimitError, spend_sheet_resources
 from dnd_board.application.history import public_subject
+from dnd_board.application.hit_spells import hit_spell_choices, hit_spell_damage, hit_spell_declaration, hit_spell_prompt
 from dnd_board.application.save_choice import SaveRequest, choose_failure, offer_save, voluntary_save
 from dnd_board.application.inspiration import offer_inspiration, single_die
 from dnd_board.application.encounter_service import authorize_action, commit_action_authorization
@@ -378,6 +380,8 @@ async def respond_to_prompt(
         if prompt.id != room.pending_cast.prompt_id:
             raise ResolutionServiceError(409, "Finish the spell interruption first")
         return await _respond_to_interrupt(room, prompt, player, target, use, choice, operations)
+    if prompt.interceptorType == ResolutionInterceptorType.HIT_SPELL:
+        return await _respond_to_hit_spell(room, prompt, player, target, choice, operations)
     if prompt.choiceOptions is not None:
         return await _respond_to_effect_choice(room, prompt, target, choice, operations)
     die_index = None
@@ -752,6 +756,7 @@ def continue_effect_resolution(
         event_key = InteractionEventKey(advanced.eventType, advanced.effectNodeId)
         if pending.interactionEvent != event_key:
             pending.interactionEvent = event_key
+            pending.hitSpellAnswered = False
             pending.ignoredInterceptors.clear()
         node_roll = pending.roll
         if advanced.effectNodeId is not None:
@@ -807,6 +812,10 @@ def continue_effect_resolution(
             current_source,
             room.encounter,
         )
+        if (prompt is None and advanced.eventType == ResolutionEventType.ATTACK_ROLLED
+                and advanced.rollOutcome == RollOutcome.HIT and not pending.hitSpellAnswered):
+            prompt = hit_spell_prompt(current_source, current_target, node_roll, pending.roll,
+                                      room.encounter, pending.active.execution.resolutionId.value)
         if prompt is not None:
             execution_id = pending.active.execution.resolutionId.value
             room.pending_effect_executions[execution_id] = pending
@@ -1193,6 +1202,47 @@ def default_effect_event_response(event: ResolutionEvent) -> ResolutionEventResp
     return ResolutionEventResponse(pendingEffect=event.pendingEffect)
 
 
+async def _respond_to_hit_spell(
+    room: Room, prompt: ResolutionInterceptorPrompt, player: Player, target: CharacterSheet,
+    choice: str | None, operations: ResolutionOperations,
+) -> dict[str, Any]:
+    pending = room.pending_effect_executions.get(prompt.effectExecutionId)
+    if room.pending_resolution_prompts.get(prompt.id) is not prompt:
+        raise ResolutionServiceError(409, "The hit is no longer pending")
+    sheets = operations.all_sheets(room)
+    owner = _sheet_by_id(sheets, prompt.ownerSheetId)
+    if pending is None or not owner or pending_execution_conflicts(pending, sheets):
+        room.pending_effect_executions.pop(prompt.effectExecutionId, None)
+        room.pending_resolution_prompts.pop(prompt.id)
+        await operations.broadcast(room, {"type": "resolution_prompt_resolved", "promptId": prompt.id})
+        raise ResolutionServiceError(409, "The hit was canceled because participants changed. Roll again.")
+    selected = next(((spell, slot) for option, spell, slot in hit_spell_choices(owner, room.encounter)
+                     if option.id == choice), None)
+    if choice != "skip" and (selected is None or not any(o.id == choice for o in prompt.choiceOptions)):
+        raise ResolutionServiceError(409, "Choose an available casting payment")
+
+    pending.hitSpellAnswered = True
+    room.pending_resolution_prompts.pop(prompt.id)
+    await operations.broadcast(room, {"type": "resolution_prompt_resolved", "promptId": prompt.id})
+
+    async def finish(interrupted: bool):
+        if selected is not None and not interrupted:
+            spell, slot = selected
+            pending.active.execution.stack[-1].hitAddition = hit_spell_damage(owner, target, spell, slot)
+            pending.outcomePrefixes.append(f"{owner.name} casts {prompt.label} ({'level ' + str(slot) if slot else 'free'})")
+        return await _publish_prompt_result(
+            room, prompt, continue_effect_resolution(room, pending, target, operations), operations,
+        )
+
+    if selected is None:
+        return await finish(False)
+    spell, slot = selected
+    return await _declare_spell(
+        room, owner, player, spell, hit_spell_declaration(owner, spell), slot, operations.action_operations,
+        room.encounter.turnId if room.encounter else None, after_cast=finish,
+    )
+
+
 async def _respond_to_effect_prompt(
     room: Room,
     prompt: ResolutionInterceptorPrompt,
@@ -1535,10 +1585,8 @@ async def _publish_prompt_result(
     if isinstance(resolution_or_prompt, ResolutionInterceptorPrompt):
         room.pending_resolution_prompts[resolution_or_prompt.id] = resolution_or_prompt
         prompt_data = resolution_interceptor_prompt_to_dict(resolution_or_prompt)
-        await operations.broadcast(
-            room,
-            {"type": "resolution_prompt_resolved", "promptId": answered_prompt.id},
-        )
+        if answered_prompt.interceptorType != ResolutionInterceptorType.HIT_SPELL:
+            await operations.broadcast(room, {"type": "resolution_prompt_resolved", "promptId": answered_prompt.id})
         await operations.broadcast(room, {"type": "resolution_prompt_created", "prompt": prompt_data})
         return {"roomId": room.id, "prompt": prompt_data}
 
@@ -1550,10 +1598,8 @@ async def _publish_prompt_result(
         resolution_or_prompt,
         operations,
     )
-    await operations.broadcast(
-        room,
-        {"type": "resolution_prompt_resolved", "promptId": answered_prompt.id},
-    )
+    if answered_prompt.interceptorType != ResolutionInterceptorType.HIT_SPELL:
+        await operations.broadcast(room, {"type": "resolution_prompt_resolved", "promptId": answered_prompt.id})
     await operations.broadcast(room, message)
     return response
 

@@ -184,7 +184,7 @@ def spell_action_controls(
     spell: SpellEntry,
     spell_slot_level: int | None,
 ) -> tuple[EffectActionControl, ...]:
-    if spell.mechanics is None:
+    if spell.mechanics is None or spell.mechanics.meleeHitSpell:
         return ()
 
     roots = spell.mechanics.activatedEffects

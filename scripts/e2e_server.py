@@ -80,6 +80,27 @@ def seed_multiclass_party(work: Path, campaign: str, *, repeated: bool = False) 
     (folder / "party.json").write_text(json.dumps(typed_json_from_value(party)))
 
 
+def seed_hit_party(work: Path, campaign: str) -> None:
+    from dnd_board.character_sheet import (
+        AbilityScores, AbilityType, AttackAction, CharacterClassLevel, ClassType, DiceType,
+        PartyManifest, PartyMemberConfig, PartyMemberSheet, typed_json_from_value,
+    )
+    party = PartyManifest(members=[
+        PartyMemberConfig(
+            id="player-1", name="Rose", maxHp=40, abilityScores=AbilityScores(14, 10, 10, 10, 10, 16),
+            sheet=PartyMemberSheet(classes=[CharacterClassLevel(ClassType.PALADIN, 5)],
+                attacks=[AttackAction("blade", "Blade", AbilityType.STRENGTH, 1, DiceType.D6, toHitBonus=20)]),
+        ),
+        PartyMemberConfig(
+            id="player-2", name="Guard", maxHp=100, abilityScores=AbilityScores(10, 10, 10, 10, 10, 10),
+            sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
+        ),
+    ])
+    folder = work / "campaigns" / campaign / "party"
+    folder.mkdir(parents=True)
+    (folder / "party.json").write_text(json.dumps(typed_json_from_value(party)))
+
+
 def main() -> None:
     root = Path.cwd()
     with TemporaryDirectory(prefix="dnd-e2e-") as directory:
@@ -88,6 +109,7 @@ def main() -> None:
             source = Path("campaigns") / name
             shutil.copytree(source, work / source, ignore=shutil.ignore_patterns("saves"))
         (work / "shared").symlink_to(root / "shared", target_is_directory=True)
+        seed_hit_party(work, "smite")
         seed_training_party(work, "feat-training")
         seed_training_party(work, "unarmed")
         seed_training_party(work, "surge")

@@ -1623,6 +1623,8 @@ def find_spell(sheet: CharacterSheet, spell_id: str) -> SpellEntry:
     key = requested.removeprefix(QUICKENED_KEY_PREFIX)
     candidates = [entry for entry in sheet.spells if spell_cast_key(sheet, entry).lower() == key]
     if len(candidates) == 1:
+        if candidates[0].mechanics and candidates[0].mechanics.meleeHitSpell:
+            raise ActionServiceError(409, "Cast this spell from a qualifying hit")
         if requested != key:
             try:
                 return quickened_variant(sheet, candidates[0])
@@ -1765,6 +1767,7 @@ async def _declare_spell(
     turn_id: str | None = None,
     *,
     continuation: bool = False,
+    after_cast: Callable[[bool], Awaitable[dict[str, Any]]] | None = None,
     activation_instances: int = 1,
     activation_key: ActivationKey | None = None,
     part_id: int | None = None,
@@ -1800,6 +1803,9 @@ async def _declare_spell(
             turn_id=turn_id, activation_instances=1 if interrupted else activation_instances,
             activation_key=activation_key, part_id=part_id,
         )
+        if after_cast is not None:
+            await operations.broadcast_room(room)
+            return await after_cast(interrupted)
         if interrupted:
             operations.save(room)
             await operations.broadcast_room(room)

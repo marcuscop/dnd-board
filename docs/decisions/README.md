@@ -21,3 +21,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [016 · Paying for extra actions](016-extra-actions.md) — accepted
 - [017 · Interrupting a direct spell](017-spell-interruptions.md) — accepted
 - [018 · Quickened Spell](018-quickened-spell.md) — accepted
+- [019 · Divine Smite on a hit](019-hit-spells.md) — accepted

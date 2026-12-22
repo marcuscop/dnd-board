@@ -439,6 +439,7 @@ export type ResourceId =
   | "heroicInspiration"
   | "spellSlot"
   | "sorceryPoints"
+  | "paladinsSmite"
   | "hitDieD6"
   | "hitDieD8"
   | "hitDieD10"

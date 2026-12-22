@@ -178,6 +178,7 @@ class PendingCharacterResolution:
     ignoredInterceptors: list[str]
     participantSnapshots: dict[str, CharacterRuntimeSnapshot]
     interactionEvent: InteractionEventKey | None = None
+    hitSpellAnswered: bool = False
     dispatchedEvents: set[InteractionEventKey] = field(default_factory=set)
     scheduledEffectStates: dict[str, list[ActiveScheduledEffect]] = field(default_factory=dict)
     touchedScheduledTargets: set[str] = field(default_factory=set)
