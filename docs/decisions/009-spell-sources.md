@@ -24,4 +24,4 @@ Direct spell controls use this check when the definition charges a slot. See [01
 
 The text leaves timing against Counterspell implicit. Our table rolls at declaration, including for paid responses, and lets the caster decide Heroic Inspiration immediately. Only the final die matters. A match releases the reservation in [017](017-spell-interruptions.md), so the caster may defend the spell if otherwise eligible. A later interruption cannot add another slot. Keep the activation, non-slot costs, scaling and remaining parts independent of the slot charge.
 
-An eligible older sheet carrying the exact previous catalog entry uses the current benefit when projected. Preserve saved data and custom definitions. Do not infer Spellcasting from known spells or Pact Magic alone.
+An eligible older sheet carrying the exact previous catalog entry uses the current benefit when projected. Preserve saved data and custom definitions. Accept Spellcasting from qualifying classes and explicit grants by feature ID or exact name. Known spells, descriptive mentions and Pact Magic alone do not grant Spellcasting.

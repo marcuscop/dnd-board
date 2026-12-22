@@ -153,3 +153,16 @@ def test_spell_recall_requires_spellcasting_not_just_access_to_spells():
     assert eligible(CharacterClassLevel(ClassType.WARLOCK, 18), CharacterClassLevel(ClassType.WIZARD, 1))
     assert eligible(CharacterClassLevel(ClassType.FIGHTER, 19, FighterSubclassType.ELDRITCH_KNIGHT))
     assert eligible(CharacterClassLevel(ClassType.ROGUE, 19, RogueSubclassType.ARCANE_TRICKSTER))
+
+
+def test_spell_recall_allows_explicit_spellcasting_grants_only():
+    sheet = SimpleNamespace(
+        classes=[CharacterClassLevel(ClassType.FIGHTER, 19)],
+        features=[SimpleNamespace(id="other", name="Training", description="Requires Spellcasting Feature")],
+    )
+    feat = GeneralFeatType.BOON_OF_SPELL_RECALL
+    assert not general_feat_prerequisites_met(feat, sheet)
+    sheet.features = [SimpleNamespace(id="spellcasting", name="Arcane Training")]
+    assert general_feat_prerequisites_met(feat, sheet)
+    sheet.features = [SimpleNamespace(id="custom", name="Spellcasting Feature")]
+    assert general_feat_prerequisites_met(feat, sheet)

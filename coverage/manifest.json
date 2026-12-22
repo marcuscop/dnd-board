@@ -127,6 +127,7 @@
       "audited": false,
       "requirements": [
         {"rule": "Require Spellcasting in addition to level 19", "mode": "automated", "test": "tests/test_general_feats.py::test_spell_recall_requires_spellcasting_not_just_access_to_spells"},
+        {"rule": "Accept explicit Spellcasting grants and exclude descriptions that only mention the prerequisite", "mode": "automated", "test": "tests/test_general_feats.py::test_spell_recall_allows_explicit_spellcasting_grants_only"},
         {"rule": "Grant the feat and score choice and remove both after level loss", "mode": "automated", "test": "tests/test_progression.py::test_spell_recall_real_grant_gate_score_and_rollback"},
         {"rule": "Apply the matching d4 to ordinary casting slots", "mode": "automated", "test": "tests/test_spell_sources.py::test_recall_uses_actual_slot_and_tracks_only_expenditure"},
         {"rule": "Refresh exact legacy definitions while preserving DM overrides", "mode": "automated", "test": "tests/test_spell_sources.py::test_legacy_recall_projection_preserves_dm_overrides"},

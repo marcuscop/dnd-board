@@ -2501,7 +2501,7 @@ def feat_prerequisite_met(prerequisite: FeatPrerequisite, sheet) -> bool:
     if prerequisite.prerequisiteType == FeatPrerequisiteType.WEAPON_PROFICIENCY:
         return any(has_weapon_proficiency(sheet, proficiency) for proficiency in prerequisite.weaponProficiencies) or any(enum_label(background) == sheet_background(sheet) for background in prerequisite.backgrounds)
     if prerequisite.prerequisiteType == FeatPrerequisiteType.CHARACTER_FEATURE:
-        return any(has_spellcasting_class(sheet) if feature == FeatCharacterFeatureType.SPELLCASTING
+        return any(has_spellcasting_feature(sheet) if feature == FeatCharacterFeatureType.SPELLCASTING
                    else has_character_feature(sheet, feature) for feature in prerequisite.features)
     if prerequisite.prerequisiteType == FeatPrerequisiteType.SPELLCASTING:
         return bool(sheet_value(sheet, FeatSheetField.SPELLS, None)) or any(has_character_feature(sheet, feature) for feature in prerequisite.features)
@@ -2614,9 +2614,20 @@ def has_weapon_proficiency(sheet, proficiency: WeaponTrainingCategory) -> bool:
     return effective_weapon_training(sheet.classes, sheet.features).permits_category(proficiency)
 
 
-def has_spellcasting_class(sheet) -> bool:
+def has_spellcasting_feature(sheet) -> bool:
     from dnd_board.rules.classes.fighter.base import FighterSubclassType
     from dnd_board.rules.classes.rogue.base import RogueSubclassType
+
+    # Explicit grants count. A feature can mention Spellcasting in its
+    # prerequisites or description without granting it.
+    feature = FeatCharacterFeatureType.SPELLCASTING
+    key = enum_key(feature)
+    names = {key, enum_label(feature).casefold()}
+    for field in (FeatSheetField.FEATURES, FeatSheetField.ABILITIES):
+        for entry in sheet_value(sheet, field, []) or []:
+            if (feature_text(entry, FeatFeatureField.ID) == key
+                    or feature_text(entry, FeatFeatureField.NAME).casefold() in names):
+                return True
 
     # Pact Magic or a spell granted by a feat alone does not grant Spellcasting.
     classes = sheet_value(sheet, FeatSheetField.CLASSES, []) or []
