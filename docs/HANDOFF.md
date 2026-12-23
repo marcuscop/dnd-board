@@ -4,7 +4,7 @@ Work on `dev`. Inspect `git status -sb`, `git worktree list` and recent commits 
 
 ## Delivery cadence
 
-Keep reviewed batches on local `dev` and run `npm run test:local` for each batch. Local commits ahead of `origin/dev` are expected. Preserve them across sessions. Push at the phase boundary after the audit and diff review, or earlier on explicit request. Follow AGENTS.md for remote verification, CI and the pull request.
+Run `npm run test:local` after each batch. Once local checks and independent review pass, commit and push to `dev`, verify the remote SHA and continue immediately. Check previous GitHub Actions runs for `dev` when resuming, between batches and periodically during longer work. Follow up on failures by commit. A pending run can carry across sessions. Follow AGENTS.md for delivery and require passing CI and PR checks before merging into `main` at a phase boundary.
 
 ## Current work
 
