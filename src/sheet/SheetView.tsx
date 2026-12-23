@@ -1,3 +1,4 @@
+import { ReadyControl } from "./ReadyControl";
 import { MovementControl } from "./MovementControl";
 import { DodgeControl } from "./DodgeControl";
 import { NpcInitiative } from "./NpcInitiative";
@@ -1424,6 +1425,10 @@ function FullSheet({
           {slotCastUsed && <span> · Spell slot used this turn</span>}
           {encounterParticipant && (canRoll || sheet.dodging) && (
             <DodgeControl key={sheet.id} {...markContext} sheet={sheet} available={canAct} />
+          )}
+          {encounterParticipant && canRoll && (
+            <ReadyControl key={`ready-${sheet.id}-${encounter.turnId}`} {...markContext} sheet={sheet} canAct={canAct}
+              canReact={encounter.status === "active" && (reactionBudget?.current ?? 0) > 0} />
           )}
           {encounterParticipant && (canRoll || sheet.disengaged || sheet.dashes.length > 0) && (
             <MovementControl key={sheet.id + encounter.turnId} {...markContext} sheet={sheet} isDm={isDm} participants={encounter.participantStates}

@@ -4,13 +4,17 @@ Work on `dev`. Inspect `git status -sb`, `git worktree list` and recent commits 
 
 ## Current work
 
-Phase 2, **Actions and timing**. [Ordinary Opportunity Attacks](decisions/032-opportunity.md) now resolve directly against the mover through the DM departure check. See [the source inventory](../coverage/reviews/opportunity-source.md) frozen at 8eee2dd and [review](../coverage/reviews/opportunity-review.md).
+Phase 2, **Actions and timing**. [Ready](decisions/033-ready.md) supports Move, Dodge, Dash and Disengage. See [the independent inventory](../coverage/reviews/ready-source.md) frozen at 59fda56 and [review](../coverage/reviews/ready-review.md).
+
+**Provisional assumption.** Ignore one occurrence without canceling the declaration. Require a new matching occurrence before the next turn. The table judges perception, timing and simultaneous order. The owner and DM see trigger text. Attacks, spells and other actions remain open.
+
+[Ordinary Opportunity Attacks](decisions/032-opportunity.md) now resolve directly against the mover through the DM departure check. See [the source inventory](../coverage/reviews/opportunity-source.md) frozen at 8eee2dd and [review](../coverage/reviews/opportunity-review.md).
 
 **Provisional assumption.** Recheck each exit after a prior interrupt in the order chosen by the current turn’s controller. Confirm the attacker’s choice at the table. Keep private creatures, ambiguous monster attacks, forced routes and specific ability exceptions manual. The dashboard shows stale signatures as In review during development. The audit still rejects them.
 
 [Dash and Disengage](decisions/031-movement.md) now spend encounter actions, including Action Surge and Rogue Cunning Action. The DM can check ordinary departures before moving. See the [source inventory](../coverage/reviews/dash-source.md) frozen at 068e802 and [review](../coverage/reviews/dash-review.md).
 
-**Provisional assumption.** Each Dash records the chosen modified speed when paid. Keep mixed-mode costs and distance with the table. Campaigns author special speeds. Keep readied movement, multiple reaches, simultaneous interrupts, compelled routes, mount and specific ability exceptions open.
+**Provisional assumption.** Each Dash records the chosen modified speed when paid. Keep mixed-mode costs and distance with the table. Campaigns author special speeds. Keep multiple reaches, simultaneous interrupts, compelled routes, mount and specific ability exceptions open.
 
 [Dodge](decisions/030-dodge.md) now uses encounter actions and the DM’s sight ruling on attack drops. Dexterity saves include Grapple and Call Lightning. See [the source inventory](../coverage/reviews/dodge-source.md) frozen at 3524b02 and [review](../coverage/reviews/dodge-review.md).
 
@@ -48,7 +52,7 @@ Independent reviewer **review** checked decisions 002 and 021, the slotless inve
 
 ## Next batch
 
-1. Freeze the next source pass for Ready. Separate declaring a trigger, using a Reaction, declining and expiration. Include readied movement and spells, concentration and interruption costs. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
+1. Continue Ready with spell declarations, concentration, interruption and release. Start from ready-source.md 7–9 and freeze an independent inventory of spell-specific cases. Keep readied Attack and remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
 2. Keep BL-01, 07–08 and 11–16 open for progression, focus enforcement, weapon transformations, dependent attacks and the broader item rules. Campaign authors currently supply invocation choices, unique equipment IDs, magicWeapon and attunedTo. Separate the mounted Lance exception, Loading and Light follow-ups from the direct attack evidence. Review these against the original source before expanding coverage.
 3. Reconcile the remaining action, combat, condition and rest inventories in both directions. Follow the three-role process, run the linked evidence and both audits. Run campaign verification at the phase boundary. Only open a dev-to-main PR after independent review and phase audit pass.
 

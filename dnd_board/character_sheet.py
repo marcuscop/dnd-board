@@ -1076,6 +1076,20 @@ class MovementRate:
     feet: int
 
 
+class ReadyResponse(Enum):
+    MOVE = "move"
+    DODGE = "dodge"
+    DASH = "dash"
+    DISENGAGE = "disengage"
+
+
+@dataclass(frozen=True)
+class ReadiedAction:
+    id: str
+    trigger: str
+    response: ReadyResponse
+
+
 class TimeEconomy(Enum):
     ACTION = auto()
     BONUS_ACTION = auto()
@@ -1757,6 +1771,7 @@ class CharacterSheet:
     creatureSize: CreatureSize | None = None
     conditionImmunities: list[ConditionType] = field(default_factory=list)
     dodging: bool = False
+    readied: tuple[ReadiedAction, ...] = ()
     dashes: tuple[MovementRate, ...] = ()
     disengaged: bool = False
     specialSpeeds: list[MovementRate] = field(default_factory=list)
@@ -4768,6 +4783,8 @@ def typed_json_registry() -> dict[str, type[Any]]:
         type_.__name__: type_
         for type_ in [
             AbilityScores,
+            ReadiedAction,
+            ReadyResponse,
             MovementRate,
             MovementAction,
             SpeedMode,

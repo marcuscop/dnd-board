@@ -9,7 +9,7 @@ from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
     CharacterSheet, MovementAction, MovementRate, SpeedMode, TimeEconomy, condition_adjusted_speed_for_exhaustion,
 )
-from dnd_board.rules.encounter import ActionCategory, EncounterState, participant_state, replace_participant_state
+from dnd_board.rules.encounter import ActionCategory, EncounterParticipantState, EncounterState, participant_state, replace_participant_state
 
 
 class Departure(StrEnum):
@@ -47,27 +47,37 @@ async def take(room: Room, player: Player, sheet: CharacterSheet, turn: str, act
         raise ActionServiceError(409, "No Bonus Action permission for this action")
     if action == MovementAction.DISENGAGE and mode is not None:
         raise ActionServiceError(400, "Disengage does not choose a speed")
-    rate = MovementRate(SpeedMode.SPEED, max(0, sheet.speed))
-    if mode and mode != SpeedMode.SPEED:
-        rate = next((r for r in sheet.specialSpeeds if r.mode == mode), None)
-        if rate is None:
-            raise ActionServiceError(400, "This creature lacks that speed")
+    rate = current_rate(sheet, mode)
     label = action.value.capitalize()
     cost = TimeEconomy.BONUS_ACTION if bonus else TimeEconomy.ACTION
     authorization = await assert_activation_allowed(
         room, sheet, player, cost, label, label, operations, ActionCategory.OTHER, turn,
     )
     commit_action_authorization(room, sheet.id, authorization)
-    state = participant_state(room.encounter, sheet.id)
+    state, outcome = apply(participant_state(room.encounter, sheet.id), action, rate)
+    room.encounter = replace_participant_state(room.encounter, state)
+    payment = "Bonus Action" if bonus else "Action"
+    record_event(room, player, sheet.id, action.value, f"{sheet.name} · {label} ({payment}) · {outcome}")
+    await operations.broadcast_room(room)
+    await operations.broadcast_sheets(room)
+    return {"roomId": room.id, "extraMovement": sum(r.feet for r in state.dashes),
+            "disengaged": state.disengaged}
+
+
+def current_rate(sheet: CharacterSheet, mode: SpeedMode | None) -> MovementRate:
+    rate = MovementRate(SpeedMode.SPEED, max(0, sheet.speed))
+    if mode and mode != SpeedMode.SPEED:
+        rate = next((r for r in sheet.specialSpeeds if r.mode == mode), None)
+        if rate is None:
+            raise ActionServiceError(400, "This creature lacks that speed")
+    return rate
+
+
+def apply(state: EncounterParticipantState, action: MovementAction, rate: MovementRate) -> tuple[EncounterParticipantState, str]:
     if action == MovementAction.DASH:
         state = replace(state, dashes=(*state.dashes, rate))
         outcome = f"+{rate.feet} ft this turn ({rate.mode.value})"
     else:
         state = replace(state, disengaged=True)
         outcome = "movement no longer provokes Opportunity Attacks this turn"
-    room.encounter = replace_participant_state(room.encounter, state)
-    payment = "Bonus Action" if bonus else "Action"
-    record_event(room, player, sheet.id, action.value, f"{sheet.name} · {label} ({payment}) · {outcome}")
-    await operations.broadcast_room(room)
-    await operations.broadcast_sheets(room)
-    return {"roomId": room.id, "extraMovement": sum(r.feet for r in state.dashes), "disengaged": state.disengaged}
+    return state, outcome

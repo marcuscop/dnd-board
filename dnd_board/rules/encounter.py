@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Iterable
 
-from dnd_board.character_sheet import ActivationTiming, MovementRate, TimeEconomy
+from dnd_board.character_sheet import ActivationTiming, MovementRate, ReadiedAction, TimeEconomy
 from dnd_board.rules.shared.resources import (
     RESOURCE_DEFINITIONS,
     ResourceId,
@@ -153,6 +153,7 @@ class EncounterParticipantState:
     dodging: bool = False
     dashes: tuple[MovementRate, ...] = ()
     disengaged: bool = False
+    readied: tuple[ReadiedAction, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -393,7 +394,10 @@ def transition_encounter(encounter: EncounterState, turn_id: str) -> EncounterSt
                 participant,
                 round_ended=next_round != encounter.round,
             )
-        elif next_round != encounter.round:
+        elif participant.dashes or participant.disengaged:
+            # A readied Dash or Disengage can belong to someone other than the turn owner.
+            participant = replace(participant, dashes=(), disengaged=False)
+        if participant.participantId != outgoing_id and next_round != encounter.round:
             participant = replace(
                 participant,
                 allowances=tuple(
@@ -453,6 +457,7 @@ def participant_state_after_turn_start(
     return replace(
         participant,
         dodging=False,
+        readied=(),
         resources=tuple(recover_resources(
             participant.resources,
             RESOURCE_DEFINITIONS,

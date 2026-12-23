@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "oa_checkpoint (independent Opportunity Attack checkpoint review)",
+    "reviewer": "oa_checkpoint (independent Ready checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "569440f084ef73f41830534c98eacaac3eeda1751ebb2227bbca730f1fd03ee8"
+    "digest": "b57726928c95e84af1633e3e32c022f1e5cce749bfbba0c114357a500f2f9098"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "oa_checkpoint (independent Opportunity Attack checkpoint review)",
+    "reviewer": "oa_checkpoint (independent Ready checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "457e0152b0f32930c861aeeeae35c0f7d2b941f62cae7a4f602cb0bcd6402764"
+    "digest": "cf1fab843b4f186f55695ac4b8f3cb6378bf30a24bd59cb6104048d4d0a6f3c8"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "oa_checkpoint (independent Opportunity Attack checkpoint review)",
+    "reviewer": "oa_checkpoint (independent Ready checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "7c984765011c90ca2b336bf141f5101c44c42d4d2ab1130fd1ce7033e0a4251f"
+    "digest": "10694eaa89260b91ff3034540d1ef93bac9cc5342a1c13709c8091794ff19525"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "oa_checkpoint (independent Opportunity Attack checkpoint review)",
+    "reviewer": "oa_checkpoint (independent Ready checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "0b23976d9aeb16eafd539b80c3f36935aa5a320c47ef2ff879f31a69f2b9fdc9"
+    "digest": "b151650d6bf1bef1047daedad366cfeca91806d92998f6b574f76d2a3e06b74d"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "oa_checkpoint (independent Opportunity Attack checkpoint review)",
+    "reviewer": "oa_checkpoint (independent Ready checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "34c3006d39ed36b915b65f5a631fd6e92e93c210f22edb0665bf7b81a549a684"
+    "digest": "7fec72a2aaf842f312b77da5b453bf2c42416a917d918b280c911b1a7b1bceff"
   }
 }

@@ -627,44 +627,48 @@
         {
           "rule": "Spend an action to declare a perceivable trigger and a response",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Ready · pp. 186–187"
+          "status": "Complete",
+          "notes": "SRD pp. 186–187. Decision 033. See ready-source.md 1, 3. Owner or DM confirms perception. See test_private_trigger.",
+          "test": "tests/test_ready.py::test_declaration"
         },
         {
           "rule": "Choose either an action or movement up to Speed as the response",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Ready · pp. 186–187"
+          "status": "Partial",
+          "notes": "SRD pp. 186–187. Decision 033. See ready-source.md 1, 5–9. Move, Dash, Dodge and Disengage supported. Attack, spells and other actions open.",
+          "test": "tests/test_ready.py::test_movement"
         },
         {
           "rule": "Allow ignoring the trigger or spending a Reaction immediately after the trigger finishes",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Ready · pp. 186–187"
+          "status": "Complete",
+          "notes": "SRD pp. 186–187. Decision 033. See ready-source.md 2–3. Table confirms a fresh occurrence. See test_competing_reactions and tests/e2e/ready.spec.ts.",
+          "test": "tests/test_ready.py::test_window"
         },
         {
           "rule": "Expire an unused readied response at the start of the next turn",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Ready · pp. 186–187"
+          "status": "Complete",
+          "notes": "SRD pp. 186–187. Decision 033. See ready-source.md 4. See test_checkpoint for removal, expiry and retries.",
+          "test": "tests/test_ready.py::test_declaration"
         },
         {
           "rule": "Restrict readied spells to those with a casting time of one action",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Ready · pp. 186–187"
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 105–106, 120, 186–187. See ready-source.md 7–9. Declaration, Counterspell, hold and release need a shared casting path."
         },
         {
           "rule": "Pay casting costs when readying a spell and maintain Concentration until release",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Ready · pp. 186–187"
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 105–106, 120, 186–187. See ready-source.md 7–9. Declaration, Counterspell, hold and release need a shared casting path."
         },
         {
           "rule": "Lose the readied spell when Concentration breaks or the response expires",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Ready · pp. 186–187"
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 105–106, 120, 186–187. See ready-source.md 7–9. Declaration, Counterspell, hold and release need a shared casting path."
         },
         {
           "rule": "Grant one weapon attack or Unarmed Strike for the Attack action unless modified",
@@ -765,9 +769,10 @@
         },
         {
           "rule": "Apply readied movement actions on the response turn",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 16, 32."
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 186–187. Decision 033. See ready-source.md 5. See dash-source.md 16 and 32.",
+          "test": "tests/test_ready.py::test_response_turn"
         },
         {
           "rule": "Resolve compulsory Dash and action restrictions from Wind Walk, Fear, Eyebite and Mace of Terror",
@@ -838,9 +843,10 @@
         },
         {
           "rule": "Start readied Dodge only after the completed trigger",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 11."
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 186–187. Decision 033. See ready-source.md 2–3. See dodge-source.md 11.",
+          "test": "tests/test_ready.py::test_window"
         },
         {
           "rule": "Enforce Haste and Slow limits on Dodge",
