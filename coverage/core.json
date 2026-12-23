@@ -711,20 +711,99 @@
         {
           "rule": "Impose Disadvantage on incoming attacks only when the dodging defender sees the attacker",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack, Dash, Disengage and Dodge · pp. 177, 180–181"
+          "status": "Partial",
+          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 3–5, 8. DM judges sight per drop. Nested retargeting remains open.",
+          "test": "tests/test_dodge.py::test_attacks"
         },
         {
           "rule": "Grant Advantage on Dexterity saves while dodging",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack, Dash, Disengage and Dodge · pp. 177, 180–181"
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 6–9.",
+          "test": "tests/test_dodge.py::test_saves"
         },
         {
           "rule": "Expire Dodge at the start of the next turn or earlier on Incapacitated or zero Speed",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 2, 9–10. Initiative only.",
+          "test": "tests/test_dodge.py::test_checkpoint"
+        },
+        {
+          "rule": "Pay one action for Dodge on the actor’s turn, including Action Surge",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 1–2, 12.",
+          "test": "tests/test_dodge.py::test_payment"
+        },
+        {
+          "rule": "Allow Dodge at Speed 0 without granting benefits",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 10.",
+          "test": "tests/test_dodge.py::test_zero"
+        },
+        {
+          "rule": "Apply Dodge to a chosen Dexterity Grapple save before losing Speed",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 7.",
+          "test": "tests/test_dodge.py::test_grapple"
+        },
+        {
+          "rule": "Apply the same sight ruling to a nested spell attack against the same defender",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack, Dash, Disengage and Dodge · pp. 177, 180–181"
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 3–5.",
+          "test": "tests/test_dodge.py::test_nested_spell"
+        },
+        {
+          "rule": "Start readied Dodge only after the completed trigger",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 11."
+        },
+        {
+          "rule": "Enforce Haste and Slow limits on Dodge",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 12."
+        },
+        {
+          "rule": "Resolve Patient Defense and Heightened Focus costs and benefits",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 13."
+        },
+        {
+          "rule": "Distinguish Cunning Action, Uncanny Dodge, Danger Sense and Evasion from Dodge",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 14."
+        },
+        {
+          "rule": "Track a controlled mount’s Dodge separately from the rider",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 15."
+        },
+        {
+          "rule": "Apply Bestow Curse and Mace of Terror Dodge restrictions",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 16."
+        },
+        {
+          "rule": "Default uncommanded animated creatures and undead to Dodge subject to standing orders",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 17."
+        },
+        {
+          "rule": "Default Giant Insect and Summon Dragon allies to Dodge without commands",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 18."
         },
         {
           "rule": "Apply the Invisible checklist for Hide eligibility, Stealth, detection and ending triggers",
@@ -1072,9 +1151,10 @@
         },
         {
           "rule": "Adjudicate Dodge Advantage on bolt saves, including loss of benefits",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD 5.2.1 p. 114. Decision 028. See lightning-source.md items 7. Review with the Dodge action."
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 6. See also lightning-source.md 7, p. 114.",
+          "test": "tests/test_dodge.py::test_lightning"
         },
         {
           "rule": "Use a fresh Magic action for a new bolt without a second declaration or turn-based recharge",
@@ -2912,8 +2992,10 @@
         },
         {
           "rule": "End Dodge benefits on Incapacitation or zero Speed",
-          "mode": "unsupported",
-          "status": "Unverified"
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 9–10.",
+          "test": "tests/test_dodge.py::test_loss"
         },
         {
           "rule": "Resolve falling on Incapacitation, Prone or zero Fly Speed unless hovering",

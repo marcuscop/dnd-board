@@ -674,6 +674,9 @@ def continue_effect_resolution(
                 current_target,
                 advanced.effectNodeId,
                 advanced.pendingEffect.attack,
+                defender_sees_attacker=(pending.roll.defenderSeesAttacker
+                                        if current_source.id == pending.roll.sheetId and current_target.id == pending.targetSheetId
+                                        else None),
                 within_five_feet=(pending.roll.withinFiveFeet and current_source.id == pending.roll.sheetId
                                   and current_target.id == pending.targetSheetId),
             )
@@ -934,6 +937,8 @@ def resolve_roll_or_prompt(
         None,
         operations.all_sheets(room),
         operations.state_persistence,
+        # The target already contributed its modifiers before the Inspiration offer.
+        target_modifiers_applied=True,
     )
     return attach_resolution_context(resolution, prefixes, pre_response_rolls)
 
@@ -1030,7 +1035,7 @@ def runtime_attack_roll_for_effect(
     target: CharacterSheet,
     node_id: EffectNodeId,
     attack: AttackRoll,
-    *, within_five_feet: bool = False,
+    *, within_five_feet: bool = False, defender_sees_attacker: bool | None = None,
 ) -> RollPayload:
     ability = attack.ability
     if ability is None and attack.attackType == AttackRollType.SPELL:
@@ -1052,7 +1057,7 @@ def runtime_attack_roll_for_effect(
         source=parent_roll.source,
         sourceLabel=parent_roll.sourceLabel,
         label="Spell Attack" if attack.attackType == AttackRollType.SPELL else "Attack Roll",
-        withinFiveFeet=within_five_feet,
+        withinFiveFeet=within_five_feet, defenderSeesAttacker=defender_sees_attacker,
         criticalMinimum=20 if attack.attackType == AttackRollType.SPELL else attack_roll.criticalMinimum,
     )
     return attack_roll_with_target_condition_modifiers(attack_roll, target, source)

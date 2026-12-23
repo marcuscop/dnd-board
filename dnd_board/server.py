@@ -18,7 +18,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import inventory_service, protections, sustained_areas, unarmed, weapon_bonds
+from dnd_board.application import dodge, inventory_service, protections, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application.campaign_state import CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -313,9 +313,9 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute is change_weapon_bond
-        protected = any(a.timed for a in room.active_concentrations.values())
-        if execute in (start_room_encounter, edit_room_encounter, advance_room_encounter,
+        starts_action = casting or execute in (change_weapon_bond, take_dodge)
+        protected = bool(dodge.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
+        if execute in (start_room_encounter, edit_room_encounter, advance_room_encounter, end_room_encounter, unarmed_action,
                        rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
             starts_action = protected
         if execute in (roll_sheet_death_saving_throw, update_sheet_condition, update_sheet_exhaustion,
@@ -347,7 +347,7 @@ def gameplay_checkpoint(endpoint):
             except HTTPException as error:
                 from dnd_board.character_sheet import RollLogEntryType
                 # Pre-declaration denials produce a blocked roll, which belongs in history.
-                blocked = ((casting or execute in (roll_sheet_attack, roll_sheet_damage, change_weapon_bond))
+                blocked = ((casting or execute in (roll_sheet_attack, roll_sheet_damage, change_weapon_bond, take_dodge))
                            and room.roll_history
                            and room.roll_history[-1].entryType == RollLogEntryType.ROLL_BLOCKED
                            and room.roll_history[-1] not in before["roll_history"])
@@ -357,6 +357,8 @@ def gameplay_checkpoint(endpoint):
                 if not blocked and not canceled:
                     raise
                 denial = error
+            if dodge.actors(before["encounter"]) - dodge.actors(room.encounter):
+                await after_checkpoint(broadcast_sheet_state)(room)
             messages = room.casting_notifications
             if checkpoint_ready(room):
                 room.casting_notifications = None
@@ -707,6 +709,7 @@ async def advance_room_encounter(room_id: str, playerKey: str, turnId: str) -> d
 
 
 @app.delete("/api/rooms/{room_id}/encounter")
+@gameplay_checkpoint
 async def end_room_encounter(room_id: str, playerKey: str) -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
     player = Player("http-encounter-end", "DM", normalize_player_key(playerKey, room.id), None, room.id)
@@ -1076,7 +1079,17 @@ async def set_save_preference(room_id: str, sheet_id: str, playerKey: str, enabl
     return sheet_state_message(room, player)
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/dodge")
+@gameplay_checkpoint
+async def take_dodge(room_id: str, sheet_id: str, playerKey: str, turnId: str):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(dodge.take(room, player, sheet, turnId, action_operations()))
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/unarmed")
+@gameplay_checkpoint
 async def unarmed_action(room_id: str, sheet_id: str, playerKey: str, request: unarmed.Move,
                          turnId: str | None = None) -> dict[str, Any]:
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
@@ -1089,7 +1102,7 @@ async def unarmed_action(room_id: str, sheet_id: str, playerKey: str, request: u
         room, player, sheet, target, request.action, turnId, action_operations(),
     ))
     if not room.pending_save and not room.pending_inspiration:
-        await broadcast_sheet_state(room)
+        await after_checkpoint(broadcast_sheet_state)(room)
     return result
 
 
@@ -1784,7 +1797,9 @@ async def correct_hp(room_id: str, sheet_id: str, playerKey: str, current: int =
         raise HTTPException(409, "Finish pending decisions first")
     if current != sheet.hp.current:
         previous = room.hit_points.get(sheet.tokenId)
-        previous_conditions = room.condition_overrides.get(sheet.id)
+        # Incapacitating a grappler also releases every target during save.
+        previous_conditions = room.condition_overrides.copy()
+        previous_grapples = room.grapples.copy()
         progress = room.death_saves.get(sheet.id)
         if current > 0 and progress:
             room.condition_overrides[sheet.id] = clear_death_saves(room, sheet.id, sheet.conditions)
@@ -1813,10 +1828,8 @@ async def correct_hp(room_id: str, sheet_id: str, playerKey: str, current: int =
                 room.death_saves[sheet.id] = progress
             else:
                 room.death_saves.pop(sheet.id, None)
-            if previous_conditions is None:
-                room.condition_overrides.pop(sheet.id, None)
-            else:
-                room.condition_overrides[sheet.id] = previous_conditions
+            room.condition_overrides = previous_conditions
+            room.grapples = previous_grapples
             if previous is None:
                 room.hit_points.pop(sheet.tokenId)
             else:
@@ -1929,7 +1942,8 @@ async def update_sheet_damage_defense(room_id: str, sheet_id: str, defense: str,
 @app.post("/api/rooms/{room_id}/rolls/{roll_id}/resolve")
 @gameplay_checkpoint
 async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId: str,
-                       preserveRoll: bool = False, withinFiveFeet: bool = False) -> dict[str, Any]:
+                       preserveRoll: bool = False, withinFiveFeet: bool = False,
+                       defenderSeesAttacker: bool | None = None) -> dict[str, Any]:
     sanitized_room_id = sanitize_room_id(room_id)
     room = get_or_create_room(sanitized_room_id)
     player = Player(id="http-roll-resolve", name="DM", player_key=normalize_player_key(playerKey, room.id), websocket=None, room_id=room.id)
@@ -1952,7 +1966,10 @@ async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId
 
     if roll.containsAttack:
         # A preserved card can be applied to another target at a different distance.
-        roll = replace(roll, withinFiveFeet=withinFiveFeet)
+        if target.dodging and defenderSeesAttacker is None:
+            raise HTTPException(409, "Confirm whether the dodging defender can see the attacker")
+        roll = replace(roll, withinFiveFeet=withinFiveFeet,
+                       defenderSeesAttacker=defenderSeesAttacker if target.dodging else None)
     try:
         return await resolve_pending_roll(room, roll, target, preserveRoll, resolution_operations())
     except ResolutionServiceError as error:
@@ -2630,6 +2647,7 @@ def token_to_sheet(
         from dnd_board.rules.encounter import ActivationKind
 
         if room.encounter:
+            sheet.dodging = sheet.id in dodge.actors(room.encounter) and dodge.eligible(sheet)
             casts = [cast for state in room.encounter.participantStates if state.participantId == sheet.id
                      for cast in state.activeActions if cast.key.kind == ActivationKind.SPELL]
         else:
@@ -3007,8 +3025,18 @@ def save_room_to_disk(room: Room) -> None:
                     weapon_bonds.end_bond(room, config, actor)
     # A reaction or turn transition cannot be reconstructed without its pending decision.
     unarmed.end_invalid_holds(room)
+    prior = room.encounter
+    # A benefit lost during the turn cannot return when the impediment clears.
+    for actor in dodge.actors(prior):
+        token = room.tokens.get(actor)
+        if token is None or not dodge.eligible(token_to_sheet(token, room.id, room.hit_points.get(actor))):
+            dodge.end(room, actor)
     if room.casting_notifications is None and checkpoint_ready(room):
-        write_room_save(room, save_path(room.id))
+        try:
+            write_room_save(room, save_path(room.id))
+        except (OSError, ValueError):
+            room.encounter = prior
+            raise
 
 
 def checkpoint_ready(room: Room) -> bool:

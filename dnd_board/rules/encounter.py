@@ -150,6 +150,7 @@ class EncounterParticipantState:
     interactionUsages: tuple[InteractionUsage, ...] = ()
     levelledCastTurn: str | None = None
     quickenedTurn: str | None = None
+    dodging: bool = False
 
 
 @dataclass(frozen=True)
@@ -447,6 +448,7 @@ def participant_state_after_turn_start(
 ) -> EncounterParticipantState:
     return replace(
         participant,
+        dodging=False,
         resources=tuple(recover_resources(
             participant.resources,
             RESOURCE_DEFINITIONS,

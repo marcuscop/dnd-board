@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "area_checkpoint (independent sustained area review)",
+    "reviewer": "dodge_checkpoint (independent Dodge checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "d254ad306ee9528ea40717f311e8f43882d934b6e2f8d9b9fbe06b5af75836c4"
+    "digest": "2ec266bc6a904ac1b9e17694147f17e98839e71a391a936619610780a74aa8a6"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "area_checkpoint (independent sustained area review)",
+    "reviewer": "dodge_checkpoint (independent Dodge checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "bffe597d03aaf976db47ce82417854a2d7012164475a9ff58e93baf80fa54ad2"
+    "digest": "21b5a7b08edc2e27c5a744cd6fea6ee8ed9278aae23eadd6dcaf49ac4fe84a37"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "area_checkpoint (independent sustained area review)",
+    "reviewer": "dodge_checkpoint (independent Dodge checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "092d0c1fcd35a6f3fddfb4a5a6855bc16c6e15e069d83c7b350838c5fbc5931b"
+    "digest": "122011892b1e090b6ce714206c1f34d6ca07f0004c20c6466579bd9d14bcea9f"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "area_checkpoint (independent sustained area review)",
+    "reviewer": "dodge_checkpoint (independent Dodge checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "f1177c3fcdf2c4e6d81ff02a2638dea4230d4adbcbadf0e4c208f5dbf5e96030"
+    "digest": "905de5286e506fd283811997d64335e79f1d96fa84ad1feb9f7d3c0c7e0c9da8"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "area_checkpoint (independent sustained area review)",
+    "reviewer": "dodge_checkpoint (independent Dodge checkpoint review)",
     "date": "2026-12-22",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "1da2fa928fbd0692636fecf5b6e778cabdef92cbc12f59204fe8863f0c1b5fbf"
+    "digest": "69b29af5af62c3917e39042bb47dfdf512b058b5b8b33b70dcb3cff4f5e3744b"
   }
 }

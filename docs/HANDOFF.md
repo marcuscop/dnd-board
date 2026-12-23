@@ -4,7 +4,11 @@ Work on `dev`. Inspect `git status -sb`, `git worktree list` and recent commits 
 
 ## Current work
 
-Phase 2, **Actions and timing**. [Call Lightning](decisions/028-sustained-areas.md) now retains one casting and one storm ruling across later Magic actions. A strike shares a damage card across distinct targets. Releasing concentration stops new strikes. Recheck [the source inventory](../coverage/reviews/lightning-source.md) frozen at 6cde39a against [the review](../coverage/reviews/lightning-review.md).
+Phase 2, **Actions and timing**. [Dodge](decisions/030-dodge.md) now uses encounter actions and the DM’s sight ruling on attack drops. Dexterity saves include Grapple and Call Lightning. See [the source inventory](../coverage/reviews/dodge-source.md) frozen at 3524b02 and [review](../coverage/reviews/dodge-review.md).
+
+**Provisional assumptions.** Require a fresh Dodge after recovery from zero Speed or Incapacitation. Track duration manually outside initiative. Removing a participant ends its Dodge. Same-pair nested attacks share a ruling. Keep changes of target or sight mid-resolution, controlled mount turn boundaries, compelled uses, summons and Patient Defense open.
+
+[Call Lightning](decisions/028-sustained-areas.md) now retains one casting and one storm ruling across later Magic actions. A strike shares a damage card across distinct targets. Releasing concentration stops new strikes. Recheck [the source inventory](../coverage/reviews/lightning-source.md) frozen at 6cde39a against [the review](../coverage/reviews/lightning-review.md).
 
 **Provisional assumptions.** Expire before the caster’s 100th subsequent turn, and track elapsed time manually outside initiative or without a caster in the order. The DM judges the footprint of an existing storm, obstruction and cover relative to the strike point. Unresolved damage cards remain session-only under decision 002.
 
@@ -36,7 +40,7 @@ Independent reviewer **review** checked decisions 002 and 021, the slotless inve
 
 ## Next batch
 
-1. Freeze a fresh source inventory for Dodge. Check the action cost, the start of the actor’s next turn, attacker visibility, Dexterity saves including Call Lightning, loss of benefits at zero Speed or Incapacitation, and action variants. Cover declaration, retry, restoration and reload. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
+1. Freeze a fresh source inventory for Dash and Disengage. Separate movement allowance, effective Speed and Opportunity Attack triggers. Keep distance and route judgments with the table under decision 001. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
 2. Keep BL-01, 07–08 and 11–16 open for progression, focus enforcement, weapon transformations, dependent attacks and the broader item rules. Campaign authors currently supply invocation choices, unique equipment IDs, magicWeapon and attunedTo. Separate the mounted Lance exception, Loading and Light follow-ups from the direct attack evidence. Review these against the original source before expanding coverage.
 3. Reconcile the remaining action, combat, condition and rest inventories in both directions. Follow the three-role process, run the linked evidence and both audits. Run campaign verification at the phase boundary. Only open a dev-to-main PR after independent review and phase audit pass.
 

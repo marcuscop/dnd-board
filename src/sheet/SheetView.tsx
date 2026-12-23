@@ -1,3 +1,4 @@
+import { DodgeControl } from "./DodgeControl";
 import { NpcInitiative } from "./NpcInitiative";
 import { Trade } from "./Trade";
 import { Inventory } from "./Inventory";
@@ -245,23 +246,25 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
     rollId: string;
     target: CharacterSheet;
     preserveRoll: boolean;
+    askDistance: boolean;
   } | null>(null);
 
   const applyRollToSheet = useCallback(
-    async (rollId: string, target: CharacterSheet, preserveRoll = false, withinFiveFeet?: boolean) => {
+    async (rollId: string, target: CharacterSheet, preserveRoll = false, withinFiveFeet?: boolean, sees?: boolean) => {
       setDraggingRollId(null);
       preserveDraggingRollRef.current = false;
       setDropTargetSheetId(null);
       const roll = rolls.find((candidate) => candidate.id === rollId);
       if (!isDm || !isTargetableRoll(roll)) return;
-      if (withinFiveFeet === undefined && roll?.containsAttack &&
-          (target.criticalOnCloseHit || roll.resolution !== RollResolutionMode.ATTACK_VS_ARMOR_CLASS)) {
-        setDistanceChoice({ rollId, target, preserveRoll });
+      const askDistance = !!target.criticalOnCloseHit || roll?.resolution !== RollResolutionMode.ATTACK_VS_ARMOR_CLASS;
+      if (withinFiveFeet === undefined && roll?.containsAttack && (target.dodging || askDistance)) {
+        setDistanceChoice({ rollId, target, preserveRoll, askDistance });
         distanceDialog.current?.showModal();
         return;
       }
       try {
         const params = new URLSearchParams({ playerKey, targetSheetId: target.id, preserveRoll: String(preserveRoll) });
+        if (sees !== undefined) params.set("defenderSeesAttacker", String(sees));
         if (withinFiveFeet !== undefined) params.set("withinFiveFeet", String(withinFiveFeet));
         const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/rolls/${encodeURIComponent(rollId)}/resolve?${params}`, {
           method: "POST"
@@ -277,11 +280,11 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
     [isDm, onReloadSheets, playerKey, rolls, roomId]
   );
 
-  function chooseDistance(withinFiveFeet: boolean) {
+  function chooseDistance(withinFiveFeet: boolean, sees?: boolean) {
     distanceDialog.current?.close();
     if (!distanceChoice) return;
     const { rollId, target, preserveRoll } = distanceChoice;
-    void applyRollToSheet(rollId, target, preserveRoll, withinFiveFeet);
+    void applyRollToSheet(rollId, target, preserveRoll, withinFiveFeet, sees);
   }
 
   useEffect(() => {
@@ -308,13 +311,28 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
     <main className="sheet-shell">
       <dialog ref={distanceDialog} className="attack-distance" aria-labelledby="attack-distance-title"
         onClose={() => setDistanceChoice(null)}>
-        <h2 id="attack-distance-title">Is the attacker within 5 feet of {distanceChoice?.target.name}?</h2>
-        <p>The attack still has to hit. Within 5 feet, hits against a Paralyzed or Unconscious target become critical hits.</p>
-        <div className="roll-action-buttons">
-          <button onClick={() => chooseDistance(true)}>Within 5 feet</button>
-          <button onClick={() => chooseDistance(false)}>Farther away</button>
+        {distanceChoice?.target.dodging ? <>
+          <h2 id="attack-distance-title">Can {distanceChoice.target.name} see the attacker?</h2>
+          <p>Judge sight at the time of the attack, including darkness, conditions and special senses.
+            Dodge gives a visible attacker Disadvantage. An unseen attacker gains Advantage.</p>
+          {(distanceChoice.askDistance ? [true, false] : [false]).map(close => (
+            <div key={String(close)} className="roll-action-buttons" role="group"
+              aria-label={distanceChoice.askDistance ? (close ? "Within 5 feet" : "Farther away") : "Sight"}>
+              {distanceChoice.askDistance && <span>{close ? "Within 5 feet" : "Farther away"}</span>}
+              <button onClick={() => chooseDistance(close, true)}>Yes, visible</button>
+              <button onClick={() => chooseDistance(close, false)}>No, unseen</button>
+            </div>
+          ))}
           <button onClick={() => distanceDialog.current?.close()}>Cancel</button>
-        </div>
+        </> : <>
+          <h2 id="attack-distance-title">Is the attacker within 5 feet of {distanceChoice?.target.name}?</h2>
+          <p>The attack still has to hit. Within 5 feet, hits against a Paralyzed or Unconscious target become critical hits.</p>
+          <div className="roll-action-buttons">
+            <button onClick={() => chooseDistance(true)}>Within 5 feet</button>
+            <button onClick={() => chooseDistance(false)}>Farther away</button>
+            <button onClick={() => distanceDialog.current?.close()}>Cancel</button>
+          </div>
+        </>}
       </dialog>
       <header className="sheet-header">
         <div>
@@ -685,6 +703,7 @@ function SheetCard({
         <p className="status">
           HP {formatHp(sheet.hp)} · AC {sheet.armorClass} · {sheet.characterClass.nameLabel} {sheet.characterClass.level}
         </p>
+        {sheet.dodging && <span className="condition-pill">Dodging</span>}
         <QueuedRuling ruling={sheet.circumstance} />
         {interaction}
         {rollDraggable && sheet.kind === TokenKind.CHARACTER && <LevelStepper sheet={sheet} onUpdateSheetLevel={onUpdateSheetLevel} />}
@@ -1397,6 +1416,12 @@ function FullSheet({
             : `Waiting for ${currentParticipantName ?? "current participant"} · Reactions ${reactionBudget?.current ?? 0}/${reactionBudget?.maximum ?? 0}`}
           {encounterParticipant?.usedQuickenedSpell && <span> · Quickened Spell used. Only cantrips for the rest of this turn.</span>}
           {slotCastUsed && <span> · Spell slot used this turn</span>}
+          {encounterParticipant && (canRoll || sheet.dodging) && (
+            <DodgeControl key={sheet.id} {...markContext} sheet={sheet}
+              available={canRoll && encounter.currentParticipantId === sheet.id && ((actionBudget?.current ?? 0) > 0 ||
+                encounterParticipant.allowances.some(grant => grant.resource === "action" && grant.amount > 0 &&
+                  (!grant.allowedCategories.length || grant.allowedCategories.includes("other"))))} />
+          )}
           {encounterParticipant?.allowances.map(grant => {
             const source = sheet.resources.find(resource => resource.resource === grant.sourceResource);
             return (

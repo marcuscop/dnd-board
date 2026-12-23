@@ -17,7 +17,7 @@ def seed_training_party(work: Path, campaign: str, *, mage_armor: bool = False) 
         id="player-1", name="Scout", maxHp=30, abilityScores=AbilityScores(14, 12, 14, 10, 10, 10),
         sheet=PartyMemberSheet(conditions=[ConditionType.MAGE_ARMOR] if mage_armor else None, classes=[CharacterClassLevel(ClassType.FIGHTER, 4)]),
     )])
-    if campaign in ("grapple", "close-hit", "reaction-cost"):
+    if campaign in ("dodge", "grapple", "close-hit", "reaction-cost"):
         conditions = [ConditionType.UNCONSCIOUS] if campaign == "close-hit" else []
         party.members.append(PartyMemberConfig(id="player-2", name="Marina", maxHp=25,
                                               sheet=PartyMemberSheet(conditions=conditions),
@@ -169,6 +169,7 @@ def main() -> None:
         seed_training_party(work, "grapple")
         seed_training_party(work, "reaction-cost")
         seed_training_party(work, "close-hit")
+        seed_training_party(work, "dodge")
         seed_training_party(work, "armor-choice", mage_armor=True)
         seed_multiclass_party(work, "font")
         seed_multiclass_party(work, "ritual")

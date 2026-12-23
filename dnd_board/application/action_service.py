@@ -176,15 +176,20 @@ def response_ability_roll(
         advantage_conditions = (advantage_conditions or []) + condition_ability_check_advantage_conditions(sheet, ability)
         disadvantage_conditions = (disadvantage_conditions or []) + condition_ability_check_disadvantage_conditions(sheet, ability)
     disadvantage_sources = armor_training_disadvantage_sources(sheet, ability)
+    from dnd_board.character_sheet import dodge_save_bonus
+
+    dodge = dodge_save_bonus(sheet, ability) if saving_throw_conditions else None
     kind = D20TestType.SAVING_THROW if saving_throw_conditions else D20TestType.ABILITY_CHECK
     ruling = matching_circumstance(sheet, kind) if allow_circumstance else None
     positive, negative = d20_sources(
-        advantage or bool(advantage_conditions),
+        advantage or bool(advantage_conditions) or bool(dodge),
         disadvantage or bool(disadvantage_conditions or disadvantage_sources), ruling,
     )
     dice, die_roll, die = condition_d20_roll(extra_advantage=positive, extra_disadvantage=negative)
     created_at = time_ns()
     modifier_breakdown = [RollModifierBreakdown(source=label, value=modifier)] if modifier else []
+    if dodge:
+        modifier_breakdown.append(dodge)
     if saving_throw_conditions:
         from dnd_board.character_sheet import active_cover_conditions, cover_saving_throw_bonus_breakdown
         modifier_breakdown.extend(cover_saving_throw_bonus_breakdown(active_cover_conditions(sheet), ability))

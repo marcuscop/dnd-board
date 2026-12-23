@@ -802,6 +802,7 @@ export type CharacterSheet = {
   abilityScores: AbilityScores;
   abilityModifiers: AbilityScores;
   armorClass: number;
+  dodging?: boolean;
   criticalOnCloseHit?: boolean;
   armorOptions?: { key: string; label: string; total: number }[];
   armorPreference?: string;

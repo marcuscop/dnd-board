@@ -112,6 +112,7 @@ def apply_roll_result_flow(
     effect_resolution: ResolvedCharacterEffect | None,
     sheets: list[CharacterSheet],
     persistence: CharacterStatePersistence,
+    *, target_modifiers_applied: bool = False,
 ) -> Generator[object, bool, RollResolution]:
     from dnd_board.application.save_choice import choose_failure
 
@@ -141,7 +142,9 @@ def apply_roll_result_flow(
         roll, target, voluntary_failure=voluntary, hide_source=hide_source,
     )
     consume_circumstance(room, target, damage_save_roll)
-    resolution = resolve_dnd_roll_against_target(resolved_roll, target, source, effect_resolution)
+    resolution = resolve_dnd_roll_against_target(
+        resolved_roll, target, source, effect_resolution, target_modifiers_applied=target_modifiers_applied,
+    )
     damage_triggered_condition_outcomes = yield from _resolve_damage_triggered_condition_saves(
         room, roll, target, resolution,
     )

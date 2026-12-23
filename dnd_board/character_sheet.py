@@ -1735,6 +1735,7 @@ class CharacterSheet:
     equipment: list[EquipmentItem]
     creatureSize: CreatureSize | None = None
     conditionImmunities: list[ConditionType] = field(default_factory=list)
+    dodging: bool = False
     protections: list[str] = field(default_factory=list)
     temporaryOffer: int | None = None
     purse: Purse = field(default_factory=Purse)
@@ -1811,6 +1812,7 @@ class RollPayload:
     effectInputs: EffectResolutionInputs | None = None
     criticalHit: bool | None = None
     criticalMinimum: int = 20
+    defenderSeesAttacker: bool | None = None
     withinFiveFeet: bool = False
     criticalOnHit: bool = False
     d20TestType: D20TestType | None = None
@@ -2761,6 +2763,9 @@ def build_saving_throw_roll_payload(sheet: CharacterSheet, roller: str, ability:
         modifier_breakdown = [RollModifierBreakdown(source=enum_label(ability), value=ability_modifier_value)]
         if save.proficient:
             modifier_breakdown.append(RollModifierBreakdown(source="Proficiency", value=sheet.proficiencyBonus))
+    dodge = dodge_save_bonus(sheet, ability)
+    if dodge:
+        modifier_breakdown.append(dodge)
     modifier_breakdown.extend(cover_saving_throw_bonus_breakdown(active_cover_conditions(sheet), ability))
     modifier_breakdown.extend(active_roll_modifier_breakdown(sheet, RollModifierEffectTarget.SAVING_THROW, ability))
     modifier_breakdown.extend(exhaustion_d20_modifier_breakdown(sheet))
@@ -2779,6 +2784,7 @@ def build_saving_throw_roll_payload(sheet: CharacterSheet, roller: str, ability:
         advantage_conditions=advantage_conditions,
         disadvantage_conditions=disadvantage_conditions,
         ability=ability,
+        extra_advantage=bool(dodge),
         allow_circumstance=not forced_failure_conditions,
         d20_test_type=D20TestType.SAVING_THROW,
     )
@@ -3037,6 +3043,12 @@ def condition_armor_class_bonus(conditions: list[ConditionType]) -> int:
             continue
         total += entry.amount.value if entry.operation == ModifierOperation.ADD else -entry.amount.value
     return total
+
+
+def dodge_save_bonus(sheet: CharacterSheet, ability: AbilityType) -> RollModifierBreakdown | None:
+    if sheet.dodging and ability == AbilityType.DEXTERITY:
+        return RollModifierBreakdown("Dodge", 0, "Advantage on Dexterity saves")
+    return None
 
 
 def active_cover_conditions(sheet: CharacterSheet) -> list[ConditionType]:
@@ -3436,11 +3448,13 @@ def resolve_roll_against_target(
     target: CharacterSheet,
     source: CharacterSheet | None = None,
     effect_resolution: ResolvedCharacterEffect | None = None,
+    *, target_modifiers_applied: bool = False,
 ) -> RollResolution:
     from dnd_board.rules.shared.character_effects import attack_hits
 
     if effect_resolution is None:
-        roll = attack_roll_with_target_condition_modifiers(roll, target, source)
+        if not target_modifiers_applied:
+            roll = attack_roll_with_target_condition_modifiers(roll, target, source)
         if roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS:
             roll = attack_roll_with_critical_damage(roll, hit=attack_hits(roll, target.armorClass))
     target_conditions = list(target.conditions)
@@ -3683,6 +3697,15 @@ def attack_roll_with_target_condition_modifiers(
         ],
     ]
     modifier = sum(part.value for part in modifier_breakdown)
+    # This ruling belongs only to the current attack against this defender.
+    sight = roll.defenderSeesAttacker if target.dodging else None
+    if sight is not None:
+        if sight:
+            # Invisible has a sight exception. Blinded independently grants Advantage.
+            advantage_conditions = [c for c in advantage_conditions if c != ConditionType.INVISIBLE]
+        modifier_breakdown.append(RollModifierBreakdown(
+            "Dodge" if sight else "Unseen attacker", 0, "Disadvantage" if sight else "Advantage",
+        ))
     ongoing_advantage = any(
         modifier.operation == ModifierOperation.ADVANTAGE
         for _label, modifier in applicable_ongoing_entries
@@ -3714,9 +3737,9 @@ def attack_roll_with_target_condition_modifiers(
     retained_advantage = roll.d20Advantage and not (set(roll.advantageConditions or []) - set(advantage_conditions))
     retained_disadvantage = roll.d20Disadvantage and not (set(roll.disadvantageConditions or []) - set(disadvantage_conditions))
     positive, negative = d20_sources(
-        bool(advantage_conditions or retained_advantage) or ongoing_advantage or passive_advantage,
+        sight is False or bool(advantage_conditions or retained_advantage) or ongoing_advantage or passive_advantage,
         bool(disadvantage_conditions or roll.disadvantageSources or retained_disadvantage)
-        or ongoing_disadvantage or passive_disadvantage,
+        or ongoing_disadvantage or passive_disadvantage or sight is True,
         roll.circumstance,
     )
     dice, die_roll, die = resolve_d20_dice(positive, negative, roll.dice)
