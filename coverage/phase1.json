@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "cbbed5c7c8793282cdc33c4e8aca2d9b9b1e74e8aadb9d32ddad5ffbce25738f"
+    "digest": "569440f084ef73f41830534c98eacaac3eeda1751ebb2227bbca730f1fd03ee8"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "51255c943feea1f38282dda263b61a86404c7591def1930e9be0e4908a3db731"
+    "digest": "457e0152b0f32930c861aeeeae35c0f7d2b941f62cae7a4f602cb0bcd6402764"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",

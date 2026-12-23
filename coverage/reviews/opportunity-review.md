@@ -18,3 +18,5 @@ The prior movement check stopped at the trigger. The single payment row omitted 
 oa_checkpoint reproduced a privacy leak when a guard declined Protection and the next guard’s prompt appeared in the response. The server now filters chained responses by prompt owner. test_chained_prompt_privacy checks two guards. The reviewer verified the fix, failed writes including a save followed by Inspiration, dashboard preview isolation and the two WebSocket close paths. All 31 signed Phase 1 cases passed again before renewing the five affected fingerprints.
 
 oa_review cleared the ordinary action after checking the SRD, both inventories, 25 focused cases, the exit recheck and associated evidence. The implementer ran the browser flow. Phase 2 remains open.
+
+After CI exposed three older tests that relied on the leak, oa_review and oa_checkpoint verified that each next responder retrieves their own prompt and the previous responder cannot see it. The original damage, ordering and Pact slot assertions still pass. oa_checkpoint reran all 31 signed cases and cleared SAVE_MIGRATION and SNAPSHOT for renewal.

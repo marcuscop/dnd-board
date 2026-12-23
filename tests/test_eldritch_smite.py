@@ -179,7 +179,9 @@ def test_spell_first_with_last_pact_slot(monkeypatch, counter):
     if counter:
         interrupt, = client.get(BASE + "/sheet?playerKey=player-2").json()["pendingResolutionPrompts"]
         response = answer(client, interrupt, "3-15", "player-2")
-        prompt = response.json()["prompt"]
+        assert response.is_success and "prompt" not in response.json()
+        prompt, = client.get(BASE + "/sheet?playerKey=" + ACTOR).json()["pendingResolutionPrompts"]
+        assert prompt["id"] not in response.text and prompt["ownerPlayerKey"] == ACTOR
         assert all(o["id"] != "spell-first" for o in prompt["choiceOptions"])
         assert left(PACT) == 1
         response = answer(client, prompt, "damage")

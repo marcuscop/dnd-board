@@ -4062,9 +4062,14 @@ def test_multiple_reductions_stack_against_one_stable_runtime_damage_roll(tmp_pa
     prompt = client.post(
         "/api/rooms/runtime-damage-interception-test/rolls/condition-trigger/resolve?playerKey=dm&targetSheetId=player-3"
     ).json()["prompt"]
-    second_prompt = client.post(
+    reply = client.post(
         f"/api/rooms/runtime-damage-interception-test/resolution-prompts/{prompt['id']}/respond?playerKey=player-2&use=true"
-    ).json()["prompt"]
+    )
+    assert reply.is_success and "prompt" not in reply.json()
+    second_prompt, = client.get(
+        "/api/rooms/runtime-damage-interception-test/sheet?playerKey=player-3"
+    ).json()["pendingResolutionPrompts"]
+    assert second_prompt["id"] not in reply.text and second_prompt["ownerPlayerKey"] == "player-3"
     resolution = client.post(
         f"/api/rooms/runtime-damage-interception-test/resolution-prompts/{second_prompt['id']}/respond?playerKey=player-3&use=true"
     ).json()["resolution"]
@@ -4140,12 +4145,16 @@ def test_weapon_damage_stacks_each_eligible_interceptor_before_committing(tmp_pa
     ).json()
 
     assert first_prompt["ownerSheetId"] == "player-2"
-    assert "prompt" in second_response
-    assert second_response["prompt"]["ownerSheetId"] == "player-4"
-    assert second_response["prompt"]["effectExecutionId"] == first_prompt["effectExecutionId"]
+    assert second_response["type"] == "sheet_state" and "prompt" not in second_response
+    second_prompt, = client.get(
+        "/api/rooms/multiple-interceptors-test/sheet?playerKey=player-4"
+    ).json()["pendingResolutionPrompts"]
+    assert second_prompt["id"] not in str(second_response)
+    assert second_prompt["ownerSheetId"] == "player-4"
+    assert second_prompt["effectExecutionId"] == first_prompt["effectExecutionId"]
 
     final = client.post(
-        f"/api/rooms/multiple-interceptors-test/resolution-prompts/{second_response['prompt']['id']}/respond?playerKey=player-4&use=true"
+        f"/api/rooms/multiple-interceptors-test/resolution-prompts/{second_prompt['id']}/respond?playerKey=player-4&use=true"
     ).json()["resolution"]
     ally = client.get(
         "/api/rooms/multiple-interceptors-test/sheet/player-3?playerKey=player-3"
