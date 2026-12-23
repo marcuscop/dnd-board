@@ -3,6 +3,7 @@
 For ongoing gameplay work, start with [docs/HANDOFF.md](docs/HANDOFF.md) for the current batch and next task. Read DESIGN.md for rules contracts and docs/ROADMAP.md for scope. Check docs/decisions before changing behavior. Use the [source hierarchy](coverage/README.md#sources) to verify published rules. Base rule audits on official publications. Keep personal preferences local.
 
 - Inspect the working tree first. Keep existing work and generated party data out of unrelated commits.
+- For every new player-facing action, evaluate quick-bar discoverability, targeting, DM approval and shared resolution. Implement quick-bar support where appropriate. Document any intentional exclusions and why. See [decision 035](docs/decisions/035-action-declarations.md).
 - Follow coverage/README.md for content batches. Freeze source scope before claiming coverage. Enumerate each rule and exception, implement gaps, and test success, denial and relevant persistence paths. Use the three separate roles in coverage/README.md. Give the source auditor a fresh context with only the scope and source references. Require independent review before sign-off.
 - Run npm run audit -- --phase N before closing a gameplay phase. Resolve every incomplete or unverified requirement. Treat campaign scenarios as integration tests only. Keep later phases on hold while dependencies are open.
 - Use Poetry for Python 3.11 and npm for the React client. Run targeted pytest files, npm run check for TypeScript and npm run test:e2e for browser flows. CI runs the backend suite and frontend build.
