@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from time import time_ns
 from typing import Any, TypeVar
 
+from dnd_board.application import defenses
 from dnd_board.application.action_service import (
     ActionOperations,
     _declare_spell,
@@ -245,6 +246,8 @@ async def resolve_pending_roll(
     operations: ResolutionOperations,
     declaration_event_type: ResolutionEventType | None = None,
 ) -> dict[str, Any]:
+    if roll.casterOnly and target.id != roll.sheetId:
+        raise ResolutionServiceError(409, "This effect only protects the caster")
     flow = resolve_roll_or_prompt(
         room,
         roll,
@@ -385,6 +388,8 @@ async def respond_to_prompt(
         if prompt.id != room.pending_cast.prompt_id:
             raise ResolutionServiceError(409, "Finish the spell interruption first")
         return await _respond_to_interrupt(room, prompt, player, target, use, choice, operations)
+    if prompt.interceptorType == ResolutionInterceptorType.HIT_DEFENSE:
+        return await _respond_to_defense(room, prompt, player, target, choice, operations)
     if prompt.interceptorType == ResolutionInterceptorType.HIT_SPELL:
         return await _respond_to_hit_spell(room, prompt, player, target, choice, operations)
     if prompt.choiceOptions is not None:
@@ -764,6 +769,7 @@ def continue_effect_resolution(
         event_key = InteractionEventKey(advanced.eventType, advanced.effectNodeId)
         if pending.interactionEvent != event_key:
             pending.interactionEvent = event_key
+            pending.defenseAnswered = False
             pending.hitSpellAnswered = False
             pending.weaponBenefitAnswered = False
             pending.ignoredInterceptors.clear()
@@ -822,6 +828,9 @@ def continue_effect_resolution(
             room.encounter,
         )
         if (prompt is None and advanced.eventType == ResolutionEventType.ATTACK_ROLLED
+                and advanced.rollOutcome == RollOutcome.HIT and not pending.defenseAnswered):
+            prompt = defenses.offer(current_target, node_roll, pending.roll, room.encounter)
+        if (prompt is None and advanced.eventType == ResolutionEventType.ATTACK_ROLLED
                 and advanced.rollOutcome == RollOutcome.HIT and not (pending.hitSpellAnswered and pending.weaponBenefitAnswered)):
             # Earlier choices on this hit may have spent the last eligible slot.
             payer = _sheet_by_id(operations.all_sheets(room), current_source.id) or current_source
@@ -872,12 +881,24 @@ def resolve_roll_or_prompt(
     response_rolls: list[RollPayload] | None = None,
     outcome_prefixes: list[str] | None = None,
     declaration_event_type: ResolutionEventType | None = None,
+    defense_checked: bool = False,
 ) -> ResolutionFlow:
     ignored = set(ignored_interceptors or [])
     prefixes = list(outcome_prefixes or [])
     pre_response_rolls = list(response_rolls or [])
 
     source = operations.source_sheet(room, roll)
+    if roll.blockedByDefense:
+        if defenses.blocked(target, roll):
+            return RollResolution(
+                id=f"resolution-{time_ns()}", roll=roll, targetSheetId=target.id,
+                targetTokenId=target.tokenId, targetName=target.name, targetArmorClass=target.armorClass,
+                targetHp=target.hp, targetConditions=target.conditions, createdAt=time_ns(),
+                outcome=f"{enum_label(roll.blockedByDefense)} · No damage",
+            )
+        if not defense_checked and not (room.selection and target.id in room.selection.defenseChecked):
+            if prompt := defenses.offer(target, roll, roll, room.encounter):
+                return prompt
     working_roll = attack_roll_with_target_condition_modifiers(roll, target, source)
     if source and working_roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS:
         added_die = len(working_roll.dice) > len(roll.dice)
@@ -929,6 +950,10 @@ def resolve_roll_or_prompt(
 
     for response_roll in pre_response_rolls:
         room.pending_rolls[roll_queue_key(response_roll)] = response_roll
+    if (working_roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS
+            and attack_hits(working_roll, target.armorClass)):
+        if prompt := defenses.offer(target, working_roll, roll, room.encounter):
+            return replace(prompt, responseRolls=pre_response_rolls)
     resolution = yield from apply_roll_result_flow(
         room,
         working_roll,
@@ -1219,6 +1244,93 @@ def default_effect_event_response(event: ResolutionEvent) -> ResolutionEventResp
     }:
         return ResolutionEventResponse()
     return ResolutionEventResponse(pendingEffect=event.pendingEffect)
+
+
+async def offer_volley_defense(room, sheets, operations):
+    """Ask once per assigned creature before resolving the first simultaneous dart."""
+    selection = room.selection
+    for actor, roll in selection.projectiles:
+        if not roll.blockedByDefense or actor in selection.defenseChecked:
+            continue
+        target = sheets.get(actor)
+        if target is None:
+            raise ResolutionServiceError(409, "A selected participant is no longer available")
+        selection.defenseChecked.add(actor)
+        if not defenses.blocked(target, roll) and (prompt := defenses.offer(target, roll, roll, room.encounter)):
+            await _publish_resolution(room, roll, True, prompt, operations)
+            return True
+    return False
+
+
+async def _respond_to_defense(
+    room: Room, prompt: ResolutionInterceptorPrompt, player: Player, target: CharacterSheet,
+    choice: str | None, operations: ResolutionOperations,
+) -> dict[str, Any]:
+    pending = room.pending_effect_executions.get(prompt.effectExecutionId)
+    if prompt.effectExecutionId is not None and (
+        pending is None or pending_execution_conflicts(pending, operations.all_sheets(room))
+    ):
+        room.pending_effect_executions.pop(prompt.effectExecutionId, None)
+        room.pending_resolution_prompts.pop(prompt.id)
+        await operations.broadcast(room, {"type": "resolution_prompt_resolved", "promptId": prompt.id})
+        raise ResolutionServiceError(409, "Participants changed. Roll again.")
+    selected = next(((spell, slot) for option, spell, slot in hit_spell_choices(target, room.encounter, defense=True)
+                     if option.id == choice), None)
+    if choice != "skip" and (selected is None or not any(o.id == choice for o in prompt.choiceOptions)):
+        raise ResolutionServiceError(409, "Choose an available casting payment")
+    room.pending_resolution_prompts.pop(prompt.id)
+    await operations.broadcast(room, {"type": "resolution_prompt_resolved", "promptId": prompt.id})
+
+    async def finish(interrupted: bool):
+        owner = _sheet_by_id(operations.all_sheets(room), target.id)
+        if selected and not interrupted:
+            defenses.set_defense(room, player, owner, selected[0].mechanics.hitDefense)
+            owner = _sheet_by_id(operations.all_sheets(room), target.id)
+            await operations.action_operations.broadcast_room(room)
+            await operations.action_operations.broadcast_sheets(room)
+        roll = prompt.pendingRoll
+        if prompt.effectExecutionId is not None:
+            # Reacquire the execution in case a failed interruption checkpoint restored a copy.
+            pending = room.pending_effect_executions[prompt.effectExecutionId]
+            pending.defenseAnswered = True
+            context = pending.active.context
+            if selected:
+                # Casting can end Invisibility. Carry those removals into the working
+                # state without replacing changes from earlier nodes of this attack.
+                state = context.participants[owner.id]
+                before = pending.participantSnapshots[owner.id]
+                for field in ("conditions", "suppressedConditions", "ongoingEffects"):
+                    removed = [v for v in getattr(before, field) if v not in getattr(owner, field)]
+                    if removed:
+                        setattr(state, field, [v for v in getattr(state, field) if v not in removed])
+                pending.participantSnapshots[owner.id] = character_runtime_snapshot(owner)
+                context.sheets[owner.id] = owner
+            event = pending.active.execution.waitingFor
+            outcome = RollOutcome.HIT if attack_hits(roll, owner.armorClass) else RollOutcome.MISS
+            pending.active.execution.waitingFor = replace(event, rollOutcome=outcome)
+            pending.active.context.attackRollOutcomes[event.effectNodeId] = outcome
+            if selected and not interrupted:
+                pending.outcomePrefixes.append(f"{owner.name} casts {prompt.label} · AC {owner.armorClass}")
+            flow = continue_effect_resolution(room, pending, owner, operations)
+        elif roll.blockedByDefense:
+            if room.selection and owner.id in room.selection.defenseChecked:
+                # The checkpoint loop resumes the bound volley after the final decision.
+                return {"roomId": room.id}
+            flow = resolve_roll_or_prompt(room, roll, owner, operations, defense_checked=True)
+        else:
+            flow = apply_roll_result_flow(
+                room, roll, owner, operations.source_sheet(room, roll), None, operations.all_sheets(room),
+                operations.state_persistence, target_modifiers_applied=True,
+            )
+        return await _publish_prompt_result(room, prompt, flow, operations)
+
+    if not selected:
+        return await finish(False)
+    spell, slot = selected
+    return await _declare_spell(
+        room, target, player, spell, hit_spell_declaration(target, spell, "defense"), slot,
+        operations.action_operations, room.encounter.turnId, after_cast=finish,
+    )
 
 
 async def _respond_to_hit_spell(
@@ -1638,7 +1750,7 @@ async def _publish_prompt_result(
     if isinstance(resolution_or_prompt, ResolutionInterceptorPrompt):
         room.pending_resolution_prompts[resolution_or_prompt.id] = resolution_or_prompt
         prompt_data = resolution_interceptor_prompt_to_dict(resolution_or_prompt)
-        if answered_prompt.interceptorType != ResolutionInterceptorType.HIT_SPELL:
+        if answered_prompt.interceptorType not in (ResolutionInterceptorType.HIT_SPELL, ResolutionInterceptorType.HIT_DEFENSE):
             await operations.broadcast(room, {"type": "resolution_prompt_resolved", "promptId": answered_prompt.id})
         await operations.broadcast(room, {"type": "resolution_prompt_created", "prompt": prompt_data})
         return {"roomId": room.id, "prompt": prompt_data}
@@ -1651,7 +1763,7 @@ async def _publish_prompt_result(
         resolution_or_prompt,
         operations,
     )
-    if answered_prompt.interceptorType != ResolutionInterceptorType.HIT_SPELL:
+    if answered_prompt.interceptorType not in (ResolutionInterceptorType.HIT_SPELL, ResolutionInterceptorType.HIT_DEFENSE):
         await operations.broadcast(room, {"type": "resolution_prompt_resolved", "promptId": answered_prompt.id})
     await operations.broadcast(room, message)
     return response

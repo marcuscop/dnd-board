@@ -4,6 +4,7 @@ import type { ActionPolicy, Proposal } from "../types";
 import { HoldSpell, ReleaseSpell } from "./HeldSpell";
 import { ReadyControl } from "./ReadyControl";
 import { MovementControl } from "./MovementControl";
+import { DefenseControl, DefenseHint } from "./DefenseControl";
 import { DodgeControl } from "./DodgeControl";
 import { NpcInitiative } from "./NpcInitiative";
 import { Trade } from "./Trade";
@@ -234,8 +235,10 @@ export type SheetViewProps = {
 
 export function SheetView({ lastReview, actionPolicy, proposals, connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToResolutionPrompt, onRespondToRestGrantPrompt, playerKey, roomId, resolutionPrompts, restPrompts, pendingSaveChoices, pendingInspiration, inspirationAwards, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
   const offers = sheets.filter(s => s.temporaryOffer != null);
-  const pendingDecision = offers.length > 0 || pendingSaveChoices.length > 0 || pendingInspiration.length > 0 || inspirationAwards.length > 0;
-  const quickBar = (sheet: CharacterSheet) => canRollSheet(sheet, playerKey, isDm) && (
+  // A modal quick action must yield to the defender's private response.
+  const defending = resolutionPrompts.some(prompt => prompt.interceptorType === "hitDefense");
+  const pendingDecision = defending || offers.length > 0 || pendingSaveChoices.length > 0 || pendingInspiration.length > 0 || inspirationAwards.length > 0;
+  const quickBar = (sheet: CharacterSheet) => !defending && canRollSheet(sheet, playerKey, isDm) && (
     <QuickBar key={roomId + sheet.id} roomId={roomId} playerKey={playerKey} sheet={sheet} sheets={sheets}
       turnId={encounter?.turnId} encounter={encounter} policy={actionPolicy}
       disabled={pendingDecision || proposals.some(p => p.actor === sheet.id)} reload={onReloadSheets}
@@ -724,6 +727,7 @@ function SheetCard({
         </p>
         {sheet.disengaged && <span className="condition-pill">Disengaged</span>}
         {sheet.dodging && <span className="condition-pill">Dodging</span>}
+        {sheet.hitDefense && <span className="condition-pill">{cleanName(sheet.hitDefense)}</span>}
         <QueuedRuling ruling={sheet.circumstance} />
         {interaction}
         {rollDraggable && sheet.kind === TokenKind.CHARACTER && <LevelStepper sheet={sheet} onUpdateSheetLevel={onUpdateSheetLevel} />}
@@ -1440,6 +1444,7 @@ function FullSheet({
             : `Waiting for ${currentParticipantName ?? "current participant"} · Reactions ${reactionBudget?.current ?? 0}/${reactionBudget?.maximum ?? 0}`}
           {encounterParticipant?.usedQuickenedSpell && <span> · Quickened Spell used. Only cantrips for the rest of this turn.</span>}
           {slotCastUsed && <span> · Spell slot used this turn</span>}
+          {sheet.hitDefense && <DefenseControl key={`defense-${sheet.id}`} {...markContext} sheet={sheet} canRoll={canRoll} />}
           {encounterParticipant && (canRoll || sheet.dodging) && (
             <DodgeControl key={sheet.id} {...markContext} sheet={sheet} available={canAct} />
           )}
@@ -1988,6 +1993,7 @@ function SheetSpellList({
                 />
               )}
               {spell.description && <p>{spell.description}</p>}
+              {spell.mechanics?.hitDefense && markContext.turnId && <DefenseHint />}
               {(spell.area || spell.protection || isMark || actions.length > 0 || matchingRolls.length > 0 || matchingResolvedRolls.length > 0) && (
                 <div className="inline-roll-area">
                   {(spell.area || spell.protection || isMark || actions.length > 0) && (

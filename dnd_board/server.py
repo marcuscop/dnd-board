@@ -19,7 +19,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import dodge, held, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
+from dnd_board.application import defenses, dodge, held, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application import declarations
 from dnd_board.application.declarations import Kind
@@ -78,6 +78,7 @@ from dnd_board.application.persistence import (
 from dnd_board.application.resolution_service import (
     ResolutionOperations,
     ResolutionServiceError,
+    offer_volley_defense,
     resolve_pending_roll,
     resolve_turn_boundary_event,
     respond_to_prompt,
@@ -256,7 +257,7 @@ async def guard_pending_roll(connection: HTTPConnection):
                              or connection.path_params.get("prompt_id") != reaction.id):
                 raise HTTPException(409, "Finish the Opportunity Attack before moving")
             hit = next((p for p in room.pending_resolution_prompts.values()
-                        if p.interceptorType == ResolutionInterceptorType.HIT_SPELL), None)
+                        if p.interceptorType in (ResolutionInterceptorType.HIT_SPELL, ResolutionInterceptorType.HIT_DEFENSE)), None)
             if hit and (connection.scope["endpoint"] != respond_to_resolution_prompt
                         or connection.path_params.get("prompt_id") != hit.id):
                 raise HTTPException(409, "Finish the on-hit spell decision first")
@@ -329,14 +330,14 @@ def gameplay_checkpoint(endpoint):
                 return {"roomId": room.id, "proposal": proposal.public()}
         prompt = room.pending_resolution_prompts.get(sanitize_identifier(kwargs.get("prompt_id") or ""))
         starts_hit = (execute is respond_to_resolution_prompt and prompt and
-                      (prompt.interceptorType == ResolutionInterceptorType.HIT_SPELL or room.pending_cast))
+                      (prompt.interceptorType in (ResolutionInterceptorType.HIT_SPELL, ResolutionInterceptorType.HIT_DEFENSE) or room.pending_cast))
         casting = execute in (
             change_area, hold_spell, release_spell, cast_protection, end_protection, choose_protection, cast_table_spell, update_mark, roll_sheet_spell_attack, roll_sheet_spell_damage,
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (set_action_policy, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action)
-        protected = bool(dodge.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
+        starts_action = casting or execute in (dismiss_defense, set_action_policy, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action)
+        protected = bool(dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         if execute in (start_room_encounter, edit_room_encounter, advance_room_encounter, end_room_encounter, unarmed_action,
                        rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
             starts_action = protected or bool(movement.actors(room.encounter) or ready.actors(room.encounter))
@@ -347,7 +348,7 @@ def gameplay_checkpoint(endpoint):
                 for r in room.pending_rolls.values():
                     if r.id == sanitize_identifier(kwargs.get("roll_id") or ""):
                         affected.add(r.sheetId)
-                        protected = protected or bool(r.areaStrike)
+                        protected = protected or bool(r.areaStrike or r.casterOnly or r.blockedByDefense)
             starts_action = protected or bool(room.party and any(
                 m.sheet and m.sheet.pactWeaponId and normalize_party_member_id(m.id, f"player-{i}") in affected
                 for i, m in enumerate(room.party.members, 1)
@@ -396,6 +397,7 @@ def gameplay_checkpoint(endpoint):
                     if active and active.held:
                         del room.active_concentrations[key]
             if (held_before - {key for key, active in room.active_concentrations.items() if active.held}
+                    or defenses.actors(before["encounter"]) - defenses.actors(room.encounter)
                     or dodge.actors(before["encounter"]) - dodge.actors(room.encounter)
                     or ready.actors(before["encounter"]) - ready.actors(room.encounter)
                     or movement.actors(before["encounter"]) - movement.actors(room.encounter)):
@@ -1191,6 +1193,20 @@ async def opportunity_attack(room_id: str, sheet_id: str, playerKey: str, turnId
         return await opportunity.react(room, player, actor, mover, turnId, request, resolution_operations())
     except (ActionServiceError, ResolutionServiceError) as error:
         raise HTTPException(error.status_code, error.detail) from error
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/dismiss-defense")
+@gameplay_checkpoint
+async def dismiss_defense(room_id: str, sheet_id: str, playerKey: str, turnId: str):
+    from dnd_board.rules.shared.condition_effects import condition_blocks_all_actions
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room) or not sheet.hitDefense or turnId != declarations.turn(room):
+        raise HTTPException(409, "No current defense to dismiss")
+    if any(condition_blocks_all_actions(c) for c in sheet.conditions if c not in sheet.suppressedConditions):
+        raise HTTPException(409, "Cannot dismiss a spell while Incapacitated")
+    defenses.set_defense(room, player, sheet, None)
+    await after_checkpoint(broadcast_room_state)(room)
+    return {"roomId": room.id}
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/dodge")
@@ -2221,7 +2237,7 @@ async def respond_to_resolution_prompt(room_id: str, prompt_id: str, playerKey: 
         if not is_dm(player) and (private_result(room, result) or other_prompt or "saveChoice" in result or "inspiration" in result):
             return sheet_state_message(room, player)
         return result
-    except ResolutionServiceError as error:
+    except (ActionServiceError, ResolutionServiceError) as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
 
 
@@ -2666,11 +2682,19 @@ async def resolve_selection(room):
     selection = room.selection
     while selection and checkpoint_ready(room):
         if selection.projectiles:
-            target_id, payload = selection.projectiles.pop(0)
             sheets = {s.id: s for s in all_room_sheets(room)}
+            try:
+                if await offer_volley_defense(room, sheets, resolution_operations()):
+                    break
+            except ResolutionServiceError as error:
+                raise HTTPException(error.status_code, error.detail) from error
+            target_id, payload = selection.projectiles.pop(0)
             if target_id not in sheets or selection.actor not in sheets:
                 raise HTTPException(409, "A selected participant is no longer available")
             try:
+                if defenses.blocked(sheets[target_id], payload):
+                    await resolve_pending_roll(room, payload, sheets[target_id], False, resolution_operations())
+                    continue
                 await held.resolve_projectile(room, sheets[selection.actor], sheets[target_id], payload,
                                               action_operations(), resolution_operations())
             except ResolutionServiceError as error:
@@ -2899,6 +2923,8 @@ def token_to_sheet(
     )
     refresh_passive_perception(sheet)
     sheet.armorPreference = token.armorPreference
+    if room and room.encounter:
+        sheet.hitDefense = next((p.hitDefense for p in room.encounter.participantStates if p.participantId == sheet.id), None)
     sheet.armorClass = condition_adjusted_armor_class(sheet)
     sheet.speed = condition_adjusted_speed_for_exhaustion(
         sheet.speed,

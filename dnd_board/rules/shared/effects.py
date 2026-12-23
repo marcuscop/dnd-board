@@ -1562,6 +1562,7 @@ class FeatureMechanics:
     weaponBond: WeaponBondRule | None = None
     turnProtection: TurnProtectionRule | None = None
     readyRangedAttack: bool = False
+    hitDefense: ConditionType | None = None
     readyDartsBlockedBy: ConditionType | None = None
     sustainedArea: SustainedAreaRule | None = None
     evadeHalfDamageSave: AbilityType | None = None

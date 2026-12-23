@@ -127,6 +127,11 @@ def seed_hit_party(work: Path, campaign: str) -> None:
         second = deepcopy(guard)
         second.id, second.name = "player-3", "Grunt 2"
         party.members.append(second)
+    if campaign == "shield":
+        from dnd_board.rules.spells import wizard_spell_entry, SpellId
+        party.members[0].sheet.classes = [CharacterClassLevel(ClassType.FIGHTER, 1)]
+        party.members[1].sheet.classes = [CharacterClassLevel(ClassType.WIZARD, 5)]
+        party.members[1].sheet.spells = [wizard_spell_entry(SpellId.SHIELD)]
     if campaign == "lightning":
         from dnd_board.rules.spells import druid_spell_entry, SpellId
         config = party.members[0].sheet
@@ -174,6 +179,7 @@ def main() -> None:
         seed_hit_party(work, "projectiles")
         seed_hit_party(work, "review")
         seed_hit_party(work, "smite")
+        seed_hit_party(work, "shield")
         seed_hit_party(work, "blade")
         seed_hit_party(work, "eldritch")
         seed_multiclass_party(work, "pact")

@@ -415,6 +415,7 @@ export type EffectNode = {
   };
 };
 export type FeatureMechanics = {
+  hitDefense?: ConditionType;
   activatedEffects: EffectNode[];
   passiveModifiers: unknown[];
   interactions: unknown[];
@@ -814,6 +815,7 @@ export type CharacterSheet = {
   abilityModifiers: AbilityScores;
   armorClass: number;
   dodging?: boolean;
+  hitDefense?: ConditionType;
   criticalOnCloseHit?: boolean;
   armorOptions?: { key: string; label: string; total: number }[];
   armorPreference?: string;

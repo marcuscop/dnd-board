@@ -18,7 +18,7 @@ from dnd_board.application.inspiration import offer_inspiration
 from dnd_board.application.resolution_service import ResolutionOperations, resolve_pending_roll
 from dnd_board.application.room_state import ActiveConcentration, Player, Room
 from dnd_board.character_sheet import (
-    CharacterSheet, ConditionType, HeldSpell, SpellComponent, SpellDurationUnit, SpellEntry,
+    active_cover_conditions, CharacterSheet, ConditionType, HeldSpell, SpellComponent, SpellDurationUnit, SpellEntry,
     SpellRangeType, TimeEconomy, TurnProtection, ability_modifier, build_spell_healing_roll_payload,
     build_spell_damage_roll_payload, enum_key, enum_label, spell_casting_ability,
 )
@@ -197,7 +197,7 @@ def bind_projectiles(sheet, player, spell, plan, request, recipients):
             raise ActionServiceError(409, "Ask the DM to release with distance and sight confirmed")
     rolls = []
     for index, target in enumerate(recipients):
-        if blocker and blocker in target.conditions and blocker not in target.suppressedConditions:
+        if blocker and blocker in active_cover_conditions(target):
             continue
         roll = build_spell_damage_roll_payload(
             sheet, player.player_key, spell, 0, plan.level or None, index if plan.darts else None,

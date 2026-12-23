@@ -191,6 +191,7 @@ class PendingCharacterResolution:
     ignoredInterceptors: list[str]
     participantSnapshots: dict[str, CharacterRuntimeSnapshot]
     interactionEvent: InteractionEventKey | None = None
+    defenseAnswered: bool = False
     hitSpellAnswered: bool = False
     weaponBenefitAnswered: bool = False
     dispatchedEvents: set[InteractionEventKey] = field(default_factory=set)

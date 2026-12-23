@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { DefenseHint } from "./DefenseControl";
 import { HoldSpell, ReleaseSpell } from "./HeldSpell";
 import { postJson } from "../api/client";
 import { TokenKind, type ActionPolicy, type CharacterSheet, type EncounterState, type SpellControlProjection } from "../types";
@@ -404,6 +405,8 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     <small>{entry.detail}</small>
     {spell && <p>{spell.targeting.summary} · {spell.componentsLabel.join(", ")}
       {spell.concentration && " · Concentration"}</p>}
+    {spell?.mechanics?.hitDefense && !isFallback && spell.description && <p>{spell.description}</p>}
+    {spell?.mechanics?.hitDefense && turnId && <DefenseHint />}
     {isFallback ? <>
       <p>{entry.description || spell?.description || "Use the character sheet for this action’s special rules or triggers."}</p>
       <button type="button" onClick={() => { props.close(); props.onOpenSheet?.(); }}>

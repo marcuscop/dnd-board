@@ -2444,11 +2444,11 @@
           "test": "tests/test_projectiles.py::test_checkpoint"
         },
         {
-          "rule": "Offer Shield at targeting or hit time and enforce its full duration",
+          "rule": "Offer Shield on a hit in initiative and recheck the original roll against +5 AC",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "SRD 5.2.1. Decision 036. See projectile-source.md 12. Existing Shield effects protect recipients. New reaction offers remain open.",
-          "test": "tests/test_projectiles.py::test_checkpoint"
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 037. See shield-source.md 2–3, 9. Ties and critical hits still land.",
+          "test": "tests/test_shield.py::test_hit_boundary"
         },
         {
           "rule": "Apply Concentration saves for each damaging dart while Concentration lasts",
@@ -2469,6 +2469,118 @@
           "mode": "unsupported",
           "status": "Missing",
           "notes": "SRD 5.2.1. Decision 036. See projectile-source.md 13–14. Item, spell and creature exceptions remain open."
+        },
+        {
+          "rule": "Exclude misses, saves and damage alone from Shield triggers",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 037. See shield-source.md 2.",
+          "test": "tests/test_shield.py::test_no_trigger"
+        },
+        {
+          "rule": "Check Shield Reaction, conditions and spell slot timing",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 037. See shield-source.md 1, 6. The caster confirms speech and gestures.",
+          "test": "tests/test_shield.py::test_ineligible"
+        },
+        {
+          "rule": "Allow the defender or DM to answer Shield before hit-only benefits",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 037. See shield-source.md 1–3.",
+          "test": "tests/test_shield.py::test_before_smite"
+        },
+        {
+          "rule": "Resolve Shield interruption and preserve the slot on a failed save",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 037. See shield-source.md 7–8. Apply existing Counterspell rulings.",
+          "test": "tests/test_shield.py::test_counterspell"
+        },
+        {
+          "rule": "Collect Shield decisions across a readied volley before any dart damage",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 037. See shield-source.md 4–5. Lock the split and resolve repeated recipients once.",
+          "test": "tests/test_shield.py::test_split_volley"
+        },
+        {
+          "rule": "Protect each declared direct dart and coordinate all direct targets before damage",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD 5.2.1. Decision 037. See shield-source.md 4–5. Direct multipart cards still require table coordination across declarations.",
+          "test": "tests/test_shield.py::test_direct_darts"
+        },
+        {
+          "rule": "Expire both protections at turn start or dismissal during initiative",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 037. See shield-source.md 9. Manual table triggers share this timer.",
+          "test": "tests/test_shield.py::test_manual_checkpoint"
+        },
+        {
+          "rule": "Limit defensive spell offers to the defender and DM",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 037. See shield-source.md 1–2.",
+          "test": "tests/test_shield.py::test_private_skip"
+        },
+        {
+          "rule": "Handle a standalone attack card without requiring damage",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 037. See shield-source.md 2–3.",
+          "test": "tests/test_shield.py::test_standalone_attack"
+        },
+        {
+          "rule": "Offer qualifying free and Pact Magic payments for Shield",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 037. See shield-source.md 6. A previous slot expenditure still permits a free grant.",
+          "test": "tests/test_shield.py::test_grant_and_pact"
+        },
+        {
+          "rule": "Apply Shield once alongside other AC bonuses",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 037. See shield-source.md 9. Preserve separate manual effects on expiry.",
+          "test": "tests/test_shield.py::test_overlapping_defenses"
+        },
+        {
+          "rule": "Keep private attack details and rolled damage out of defense decisions",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 037. See shield-source.md 2–4. Decision 002. Check both live prompts and refresh.",
+          "test": "tests/test_shield.py::test_private_attacker"
+        },
+        {
+          "rule": "Enforce self targeting for a manually applied Shield card",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 037. See shield-source.md 1. The table handles expiry outside initiative.",
+          "test": "tests/test_shield.py::test_external_trigger_self_only"
+        },
+        {
+          "rule": "End Invisibility when casting Shield",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 037. See shield-source.md 1, 7 and SRD p. 143. Apply shared spell declaration cleanup.",
+          "test": "tests/test_shield.py::test_ends_invisibility"
+        },
+        {
+          "rule": "Resolve separate Shield choices before the first readied dart",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 037. See shield-source.md 4–5. A decline does not skip another recipient.",
+          "test": "tests/test_shield.py::test_two_defenders"
+        },
+        {
+          "rule": "Prevent damage from a dragged dart against existing Shield protection",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 037. See shield-source.md 5. Restore the dart if the checkpoint fails.",
+          "test": "tests/test_shield.py::test_blocked_dart_card"
         }
       ]
     },

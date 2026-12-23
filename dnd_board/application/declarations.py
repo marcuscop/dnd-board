@@ -77,6 +77,7 @@ class Selection:
     sees: bool | None
     roll_id: str | None = None
     # A readied volley binds one independent roll to each preselected recipient.
+    defenseChecked: set[str] = field(default_factory=set)
     projectiles: list[tuple[str, RollPayload]] = field(default_factory=list)
 
 

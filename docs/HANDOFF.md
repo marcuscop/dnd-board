@@ -4,9 +4,13 @@ Work on `dev`. Inspect `git status -sb`, `git worktree list` and recent commits 
 
 ## Current work
 
+Phase 2 · [Shield](decisions/037-shield.md). In initiative the defender or DM answers after a hit or when targeted by Magic Missile. A successful cast protects until the start of the caster’s next turn and can be dismissed on the sheet. Quick action supports manual triggers. A private defense decision closes the dialog and discards its draft. See [independent inventory](../coverage/reviews/shield-source.md) at 20401a1 and [review](../coverage/reviews/shield-review.md).
+
+**Provisional assumptions.** The table confirms speech, gestures and outside triggers. Resolve manual duration outside initiative. Readied volleys collect every Shield decision before damage. Direct multipart cards still take targets separately. Predeclare the entire split at the table and decide defenses before applying any damage. Declining on one card can prompt again on another.
+
 Phase 2 · [Readied projectiles](decisions/036-readied-projectiles.md). Ready Fire Bolt or Magic Missile on the sheet or in Quick action. Search Release to select recipients. The quick bar and sheet share the hold and release handlers. See [independent inventory](../coverage/reviews/projectile-source.md) at 5c1d935 and [review](../coverage/reviews/projectile-review.md).
 
-**Provisional assumptions.** Lock recipients at release. Resolve separate simultaneous dart damage instances in entered order. The current turn’s controller chooses the order at the table. Keep exceptional defenses and object attacks open. Active Shield blocks assigned darts. New Shield responses still need a trigger window.
+**Provisional assumptions.** Lock recipients at release. Resolve separate simultaneous dart damage instances in entered order. The current turn’s controller chooses the order at the table. Keep exceptional defenses and object attacks open. See 037 for the Shield response window.
 
 Phase 2 · [Action declarations](decisions/035-action-declarations.md). Press / on the party view or use Quick action on a controlled sheet. The DM changes review under Action settings. Browser examples live in quick-bar.spec.ts and action-review.spec.ts. See [independent review](../coverage/reviews/declaration-review.md).
 
@@ -64,7 +68,7 @@ Independent reviewer **review** checked decisions 002 and 021, the slotless inve
 
 ## Next batch
 
-1. Audit Shield targeting, hit interruption and duration against projectile-source.md 12. Cover new casts, Counterspell and active protection through the start of the next turn. Follow 035 for quick action access, target choice and review. Keep situational attack modifiers, objects, special defenses and other spell forms open. Keep readied Attack and remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
+1. Audit direct Magic Missile allocation against shield-source.md 4–5 and projectile-source.md 10–12. Bind all assignments before rolling, collect each response once and preserve existing paid parts and DM card workflows. Include interruption, invalid assignments and failed checkpoints. Follow 035 for quick action access, target choice and review. Keep situational attack modifiers, objects, special defenses and other spell forms open. Keep readied Attack and remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
 2. Keep BL-01, 07–08 and 11–16 open for progression, focus enforcement, weapon transformations, dependent attacks and the broader item rules. Campaign authors currently supply invocation choices, unique equipment IDs, magicWeapon and attunedTo. Separate the mounted Lance exception, Loading and Light follow-ups from the direct attack evidence. Review these against the original source before expanding coverage.
 3. Reconcile the remaining action, combat, condition and rest inventories in both directions. Follow the three-role process, run the linked evidence and both audits. Run campaign verification at the phase boundary. Only open a dev-to-main PR after independent review and phase audit pass.
 

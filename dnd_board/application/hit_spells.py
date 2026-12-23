@@ -19,9 +19,9 @@ from dnd_board.rules.shared.effects import ApplyEffect, DiceAmount
 from dnd_board.rules.shared.resources import ResourceCost, ResourceId, allows_slot_instead
 
 
-def hit_spell_choices(owner: CharacterSheet, encounter: EncounterState | None):
+def hit_spell_choices(owner: CharacterSheet, encounter: EncounterState | None, *, defense: bool = False):
     for spell in owner.spells:
-        if not spell.mechanics or not spell.mechanics.meleeHitSpell:
+        if not spell.mechanics or not (spell.mechanics.hitDefense if defense else spell.mechanics.meleeHitSpell):
             continue
         if not authorize_activation(encounter, owner.id, spell.castingTime, ActionCategory.MAGIC).allowed:
             continue

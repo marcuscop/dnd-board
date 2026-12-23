@@ -40,6 +40,7 @@ class RollLogEntryType(Enum):
 
 
 class ResolutionInterceptorType(Enum):
+    HIT_DEFENSE = auto()
     HIT_SPELL = auto()
     EFFECT_CHOICE = auto()
     CANCEL_ACTION = auto()
@@ -55,6 +56,7 @@ class ResolutionInterceptorType(Enum):
 
 
 class ResolutionInterceptorTrigger(Enum):
+    TARGETED = auto()
     AFTER_HIT = auto()
     BEFORE_EFFECT_CHOICE = auto()
     BEFORE_SPELL_RESOLVES = auto()
@@ -1785,6 +1787,7 @@ class CharacterSheet:
     creatureSize: CreatureSize | None = None
     conditionImmunities: list[ConditionType] = field(default_factory=list)
     dodging: bool = False
+    hitDefense: ConditionType | None = None
     heldSpell: HeldSpell | None = None
     readied: tuple[ReadiedAction, ...] = ()
     dashes: tuple[MovementRate, ...] = ()
@@ -1850,6 +1853,8 @@ class RollPayload:
     modifierBreakdown: list[RollModifierBreakdown]
     total: int
     createdAt: int
+    blockedByDefense: ConditionType | None = None
+    casterOnly: bool = False
     advantageConditions: list[ConditionType] | None = None
     disadvantageConditions: list[ConditionType] | None = None
     disadvantageSources: list[D20DisadvantageSource] | None = None
@@ -2596,7 +2601,7 @@ def build_spell_damage_roll_payload(
         raise ValueError("Spell has no mechanics")
     from dnd_board.rules.shared.character_effects import build_direct_spell_damage_roll_payload
 
-    return build_direct_spell_damage_roll_payload(
+    roll = build_direct_spell_damage_roll_payload(
         sheet,
         roller,
         spell,
@@ -2606,11 +2611,8 @@ def build_spell_damage_roll_payload(
         damage_save_succeeded,
         choice_index,
     )
-
-
-
-
-
+    roll.blockedByDefense = spell.mechanics.readyDartsBlockedBy
+    return roll
 
 
 def active_spell_damage_roll_modifier_breakdown(sheet: CharacterSheet) -> list[RollModifierBreakdown]:
@@ -2662,7 +2664,9 @@ def build_spell_condition_roll_payload(
         raise ValueError("Spell has no mechanics")
     from dnd_board.rules.shared.character_effects import build_direct_spell_condition_roll_payload
 
-    return build_direct_spell_condition_roll_payload(sheet, roller, spell, effect_index, choice_index)
+    roll = build_direct_spell_condition_roll_payload(sheet, roller, spell, effect_index, choice_index)
+    roll.casterOnly = spell.mechanics.hitDefense is not None
+    return roll
 
 
 
@@ -3116,6 +3120,8 @@ def dodge_save_bonus(sheet: CharacterSheet, ability: AbilityType) -> RollModifie
 
 def active_cover_conditions(sheet: CharacterSheet) -> list[ConditionType]:
     active = [c for c in sheet.conditions if c not in sheet.suppressedConditions]
+    if sheet.hitDefense and sheet.hitDefense not in active and sheet.hitDefense not in sheet.suppressedConditions:
+        active.append(sheet.hitDefense)
     if ConditionType.THREE_QUARTERS_COVER in active:
         active = [c for c in active if c != ConditionType.HALF_COVER]
     return active
@@ -4971,8 +4977,9 @@ def roll_log_entry_to_dict(entry: RollLogEntry) -> dict[str, Any]:
 
 def resolution_interceptor_prompt_to_dict(prompt: ResolutionInterceptorPrompt) -> dict[str, Any]:
     data = serialize_dataclass(prompt)
-    if prompt.interruptSlots:
-        # The responder has seen a casting, not its dice or the caster's resources.
+    if prompt.interruptSlots or prompt.interceptorType == ResolutionInterceptorType.HIT_DEFENSE:
+        # Decisions reveal the trigger only. The attacker and damage may still be private.
+        data.pop("responseRolls", None)
         for key in ("sourceRoll", "pendingRoll"):
             data[key] = {"id": prompt.sourceRoll.id}
     return data

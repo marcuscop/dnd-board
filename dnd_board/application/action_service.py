@@ -1887,6 +1887,8 @@ async def _declare_spell(
             turn_id=turn_id, activation_instances=1 if interrupted else activation_instances,
             activation_key=activation_key, part_id=part_id,
         )
+        if room.encounter and spell.mechanics and spell.mechanics.hitDefense:
+            clear_conditions_after_outgoing_roll(room, sheet, payload, operations)
         if after_cast is not None:
             await operations.broadcast_room(room)
             return await after_cast(interrupted)
@@ -1894,6 +1896,12 @@ async def _declare_spell(
             operations.save(room)
             await operations.broadcast_room(room)
             return {"roomId": room.id, "interrupted": True}
+        if room.encounter and spell.mechanics and spell.mechanics.hitDefense:
+            from dnd_board.application import defenses
+            defenses.set_defense(room, player, sheet, spell.mechanics.hitDefense)
+            await operations.broadcast_room(room)
+            await operations.broadcast_sheets(room)
+            return {"roomId": room.id, "roll": roll_payload_to_dict(payload)}
         return await store_outgoing_roll(room, sheet, payload, operations)
 
     async def declare(payment: tuple[ResourceCost, ...]) -> dict[str, Any]:
