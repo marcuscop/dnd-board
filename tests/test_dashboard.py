@@ -133,3 +133,23 @@ def test_audit_fails_on_skipped_or_unexecuted_evidence(monkeypatch):
     monkeypatch.setattr(audit.pytest, "main", run)
     with pytest.raises(SystemExit, match="node"):
         audit.verify({"node", "missing"})
+
+
+def test_preview_keeps_changed_reviews_open_without_weakening_audit(monkeypatch):
+    from scripts import dashboard
+
+    monkeypatch.setattr(dashboard, "fingerprint", lambda review: "unreviewed edits")
+    with pytest.raises(dashboard.StaleReview):
+        rows()
+    changed = [row for row in rows(preview=True) if row.get("stale")]
+    assert changed and all(not row["audited"] and row["status"] == "In review" for row in changed)
+    assert b'"stale": true' in dashboard.dashboard_page()
+    with pytest.raises(dashboard.StaleReview):
+        rows()
+
+    def malformed(review):
+        raise ValueError("invalid checklist")
+
+    monkeypatch.setattr(dashboard, "validate", malformed)
+    with pytest.raises(ValueError, match="invalid checklist"):
+        dashboard.dashboard_page()

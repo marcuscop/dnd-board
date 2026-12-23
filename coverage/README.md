@@ -2,6 +2,8 @@
 
 Run `npm run dashboard`. The local server builds a read-only snapshot from the Python catalogs, class modules and these JSON files. Restart after changes. Counts describe tracked records across editions. No global completeness percentage is inferred.
 
+The live dashboard marks records with stale review fingerprints as In review. It shows their phase as In progress until the review is renewed. This preview leaves the signed ledger unchanged. The command-line audit still rejects stale evidence.
+
 ## Sources
 
 Pin the book, edition, section and applicable errata for each batch. Start with [SRD 5.2.1](https://www.dndbeyond.com/srd) for shared mechanics. Use the 2024 Player’s Handbook for its full player options and the relevant publication for supplemental rules. Resolve conflicts against the chosen edition and document house rules separately. Only official publications establish rules, eligibility and coverage. Third-party searches can help locate a publication. Keep the affected requirement blocked if the publication is unavailable.

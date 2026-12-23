@@ -42,6 +42,10 @@ def fingerprint(review):
     return sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
+class StaleReview(ValueError):
+    """The signed evidence no longer matches the working tree."""
+
+
 def validate(review):
     requirements = review["requirements"]
     if not requirements or not review["reference"] or type(review["audited"]) is not bool:
@@ -72,7 +76,7 @@ def validate(review):
     if review["audited"]:
         date.fromisoformat(review["date"])
         if not review.get("files") or review.get("digest") != fingerprint(review):
-            raise ValueError(f"Missing or stale review for {review['reference']}")
+            raise StaleReview(f"Missing or stale review for {review['reference']}")
 
 
 def audit_phase(number, ledger, scope):
@@ -100,7 +104,7 @@ def audit_phase(number, ledger, scope):
     return dict(problems=problems, counts=counts, source=scope.get("source", ""))
 
 
-def roadmap(ledger=None):
+def roadmap(ledger=None, *, preview=False):
     if ledger is None:
         ledger = rows()
     scopes = json.loads((DATA / "scope.json").read_text())
@@ -117,6 +121,10 @@ def roadmap(ledger=None):
         audit = audit_phase(int(number), ledger, scopes.get(number, {})) if number != "0" else {}
         if any(phases[n]["status"] != "Complete" for n in parents):
             audit["problems"].append("Earlier dependencies remain open.")
+        if preview and status == "Complete" and any(
+            row.get("stale") and row["phase"].split()[0] == number for row in ledger
+        ):
+            status = "In progress"
         if status == "Complete" and audit.get("problems"):
             raise ValueError(f"Phase {number} cannot close. " + " ".join(audit["problems"]))
         phases.append(dict(audit=audit, number=int(number), name=name, status=status, parents=parents,
@@ -156,7 +164,16 @@ def feat_reviews():
                                         audited=False, requirements=rules)
 
 
-def rows():
+def rows(*, preview=False):
+    def checked(review):
+        try:
+            validate(review)
+        except StaleReview:
+            if not preview:
+                raise
+            return {**review, "audited": False, "stale": True}
+        return review
+
     manifest = json.loads((DATA / "manifest.json").read_text())
     index = json.loads((DATA / "feat-index.json").read_text())
     links = {normalize(name): (name, url) for name, url in index.items()}
@@ -209,13 +226,13 @@ def rows():
                                                     source="SRD 5.2.1", url="https://www.dndbeyond.com/srd")
     campaign = json.loads((DATA / "phase1.json").read_text())
     for name, review in campaign.items():
-        validate(review)
+        review = checked(review)
         result[f"Campaign.{name}"] = dict(group="Campaign", name=name.replace("_", " ").title(),
                                          source="Design decisions", scope="Core",
                                          status="Audited" if review["audited"] else "In review", **review)
     core["batches"]["D20 tests and proficiency"] = json.loads((DATA / "d20.json").read_text())
     for name, review in core["batches"].items():
-        validate(review)
+        review = checked(review)
         result[f"Core rules.{name}"] = dict(group="Core rules", name=name, source="SRD 5.2.1", scope="Core",
                                             status="Audited" if review["audited"] else "In review",
                                             url="https://www.dndbeyond.com/srd", **review)
@@ -248,7 +265,7 @@ def rows():
             review["reference"] += " · Individual benefits and exceptions still need review"
         reviews[key] = review
     for key, review in reviews.items():
-        validate(review)
+        review = checked(review)
         if result[key]["status"] == "Unmatched":
             raise ValueError(key)
         if key.startswith("Equipment."):
@@ -273,8 +290,8 @@ def campaign_report():
 
 def dashboard_page():
     template = (DATA / "index.html").read_text()
-    ledger = rows()
-    data = json.dumps({"rows": ledger, "phases": roadmap(ledger), "campaign": campaign_report()}).replace("<", r"\u003c")
+    ledger = rows(preview=True)
+    data = json.dumps({"rows": ledger, "phases": roadmap(ledger, preview=True), "campaign": campaign_report()}).replace("<", r"\u003c")
     return template.replace("__DATA__", data).encode()
 
 
