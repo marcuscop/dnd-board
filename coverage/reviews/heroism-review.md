@@ -18,3 +18,7 @@ The shared payment requirement in core.json previously named Heroism and Call Li
 **hero_checkpoint** found a private offer exposed in both sheet endpoints. Limit the prompt to the recipient and DM. The public protection description remains visible. Added live checks for both endpoints, resumed rest and award failures, NPC decisions, DM HP edits and exhaustion. See the five affected Phase 1 reviews for decision 002.
 
 Keep the timing assumptions provisional and the unsupported rows open. This review does not sign the entire spell or phase.
+
+### Catalog follow-up · 2026-12-22
+
+The first CI run at dabf62d showed two catalog assertions that assumed every spell used activated effects or interactions. Testing the exact Heroism rule exposed a missing typed JSON registration. Added TurnProtectionRule to the type registry and retained the full catalog round-trip comparison and the existing checks for other spells. **hero_review** reproduced the lost rule and cleared the fix after all 16 tests in tests/test_spells.py passed.

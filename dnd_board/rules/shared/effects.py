@@ -2424,6 +2424,7 @@ def effect_model_types() -> list[type[object]]:
         FeatureMechanics,
         WeaponHitBenefit,
         WeaponBondRule,
+        TurnProtectionRule,
         ResourceExchange,
         ActivationLimit,
         FixedAmount,
