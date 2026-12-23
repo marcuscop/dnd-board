@@ -4,17 +4,11 @@ Run `npm run dashboard`. The local server builds a read-only snapshot from the P
 
 ## Sources
 
-Pin the book, edition, section and applicable errata for each batch. Start with [SRD 5.2.1](https://www.dndbeyond.com/srd) for shared mechanics. Use the 2024 Player’s Handbook for its full player options and the relevant publication for supplemental rules. Resolve conflicts against the chosen edition and document house rules separately. Use [Wikidot](https://dnd2024.wikidot.com/feat:all) for discovery. Its group headings do not establish publication or eligibility.
+Pin the book, edition, section and applicable errata for each batch. Start with [SRD 5.2.1](https://www.dndbeyond.com/srd) for shared mechanics. Use the 2024 Player’s Handbook for its full player options and the relevant publication for supplemental rules. Resolve conflicts against the chosen edition and document house rules separately. Only official publications establish rules, eligibility and coverage. Third-party searches can help locate a publication. Keep the affected requirement blocked if the publication is unavailable.
 
-The 222 links in feat-index.json come from the local 2026-11-15 reference snapshot. Refresh deliberately by comparing added, removed and renamed entries. Review the count in tests/test_dashboard.py. Class scope is the twelve core classes. A class match means a base module exists. Other families currently show only registered definitions. Record an independent expected list before claiming a family is complete.
+The dashboard uses the existing feat index and spell catalog links for navigation only. Do not build additional third-party link indexes. The 222 links in feat-index.json come from the 2026-11-15 snapshot. Review changes to that inventory against tests/test_dashboard.py.
 
-### Finding references
-
-Use [the feat index](feat-index.json) and [spell catalog](../dnd_board/rules/spells.py) for existing links. [Discovery links](discovery.json) retain the remaining leads from revision `a0f5222`. This file is outside dashboard counts. Use it to locate candidates, then verify each rule and its edition against the publication above. Give independent source auditors only the scope and pinned publications.
-
-- The 2024 and legacy groups describe the original link collections. A setting or site label alone cannot establish eligibility. Keep Unearthed Arcana separate. The old fighting style labels PHB, TCE and UA refer to the 2014 Player’s Handbook, Tasha’s Cauldron of Everything and playtest material, respectively.
-- Three historical feat URLs differ in apostrophe spelling. Use the existing feat index for Boon of Fortune’s Favor, Order’s Resilience and Vampire’s Plaything. Count each feat once.
-- Recheck the edition before using older Battle Master and maneuver notes. Verify ability generation, cover, conditions, creature types, tools, equipment resale and magic item crafting against the relevant source during each batch. For feats, check prerequisites, repeatability and granted spells separately. Leave unsupported grants open.
+Class scope is the twelve core classes. A class match means a base module exists. Other families currently show only registered definitions. Record an independent expected list before claiming a family is complete.
 
 ## Completion policy
 
@@ -75,6 +69,6 @@ For each phase, add a representative interaction for each new type of behavior, 
 
 ## Core feat evidence
 
-The expected set for the 2024 Player’s Handbook, chapter 5, is split across general-feats.json and feat-categories.json. The 43 general entries specify score choices and gates in addition to level four. The second file names 10 Origin feats, 10 Fighting Styles and 12 Epic Boons. Compare with the [feat index](https://dnd2024.wikidot.com/feat:all) and individual entries. Check the [2024 Free Rules](https://www.dndbeyond.com/sources/dnd/br-2024/feats) where available. The public rules contain a subset. A publication tag is not evidence of a full rules audit.
+The expected set for the 2024 Player’s Handbook, chapter 5, is split across general-feats.json and feat-categories.json. The 43 general entries specify score choices and gates in addition to level four. The second file names 10 Origin feats, 10 Fighting Styles and 12 Epic Boons. Verify membership, prerequisites, repeatability and granted spells against the handbook. Check the [2024 Free Rules](https://www.dndbeyond.com/sources/dnd/br-2024/feats) where available. The public rules contain a subset. A publication tag is not evidence of a full rules audit.
 
 The dashboard combines these expected selections with individual effect evidence from manifest.json. Record selectionStatuses in generated check order after checking each gate. Missing effect lists leave an explicit Unverified placeholder. The category check only establishes membership for Origin and Fighting Style entries. The Epic Boon check also covers level, eligible abilities and the 30 cap. Keep benefits in review until they have been independently checked. The general feat entries reprinted from earlier books retain their existing IDs. Their updated grants can prompt a saved character to choose a missing increase.
