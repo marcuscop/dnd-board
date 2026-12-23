@@ -1627,6 +1627,16 @@ class CharacterClass:
 
 
 @dataclass
+class TurnProtection:
+    targets: list[str]
+    immunity: ConditionType
+    temporary: int
+    remaining: int
+    level: int
+    startedAt: int
+
+
+@dataclass
 class ActiveConcentrationStatus:
     spellId: SpellId
     spellName: str
@@ -1635,6 +1645,7 @@ class ActiveConcentrationStatus:
     canMoveMark: bool | None = None
     ritualActionsLeft: int | None = None
     ritualTurn: str | None = None
+    protection: TurnProtection | None = None
 
 
 @dataclass
@@ -1713,6 +1724,8 @@ class CharacterSheet:
     equipment: list[EquipmentItem]
     creatureSize: CreatureSize | None = None
     conditionImmunities: list[ConditionType] = field(default_factory=list)
+    protections: list[str] = field(default_factory=list)
+    temporaryOffer: int | None = None
     purse: Purse = field(default_factory=Purse)
     activeConcentration: ActiveConcentrationStatus | None = None
     ongoingEffects: list[ActiveOngoingEffect] = field(default_factory=list)
@@ -3862,7 +3875,7 @@ def creature_type_list_label(creature_types: list[CreatureType]) -> str:
 def condition_immunity_blocks(target: CharacterSheet, condition: ConditionType) -> bool:
     from dnd_board.rules.shared.condition_effects import prevented_conditions
 
-    return condition in prevented_conditions(target.conditions, target.suppressedConditions)
+    return condition in target.conditionImmunities or condition in prevented_conditions(target.conditions, target.suppressedConditions)
 
 
 def spell_damage_trait(source: CharacterSheet | None, damage_type: DamageType | None) -> SpellDamageTrait | None:
@@ -4426,6 +4439,8 @@ def hydrated_spell_entries(spells: list[SpellEntry]) -> list[SpellEntry]:
                 # Older catalog entries stored empty costs for repeated actions.
                 spell_resource_costs(hydrated_current)
                 if spell.resourceCosts is None or (
+                    not spell.resourceCosts and hydrated_current.mechanics and hydrated_current.mechanics.turnProtection
+                ) or (
                     not spell.resourceCosts and spell.source in SPELL_SOURCE_ABILITIES and direct_repeated_spell(hydrated_current)
                 )
                 else spell.resourceCosts

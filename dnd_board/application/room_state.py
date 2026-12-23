@@ -18,7 +18,7 @@ from dnd_board.character_sheet import (
     AbilityType,
     PartyManifest,
     CharacterSheet,
-    PrintedInitiative,
+    PrintedInitiative, TurnProtection,
     D20Circumstance,
     ConditionDuration,
     ConditionType,
@@ -133,6 +133,7 @@ class ActiveConcentration:
     canMoveMark: bool = False
     ritualActionsLeft: int | None = None
     ritualTurn: str | None = None
+    protection: TurnProtection | None = None
 
 
 @dataclass
@@ -244,6 +245,8 @@ class Room(CampaignRuntime):
     pending_rest: PendingRest | None = None
     inspiration_awards: dict[str, InspirationAward] = field(default_factory=dict)
     pending_save: PendingSave | None = None
+    protection_choice: tuple[str, int] | None = None
+    protection_turn: str | None = None
     pending_cast: PendingCast | None = None
     retry_decision: Callable[..., Awaitable[dict[str, Any]]] | None = None
     casting_notifications: list[Callable[[], Awaitable[None]]] | None = None

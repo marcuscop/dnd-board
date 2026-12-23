@@ -243,7 +243,7 @@ def active_concentration_status(
         return None
     return ActiveConcentrationStatus(active.spellId, active.spellName, active.markedTargetId,
                                      active.markHours, active.canMoveMark if active.markedTargetId else None,
-                                     active.ritualActionsLeft, active.ritualTurn)
+                                     active.ritualActionsLeft, active.ritualTurn, active.protection)
 
 
 def protected_mark(sheet: CharacterSheet, active: ActiveConcentration) -> bool:
@@ -320,7 +320,8 @@ def remove_active_condition_sources(
             for source in concentration.conditionSources
             if source.targetSheetId != target_sheet_id or source.condition != condition
         ]
-        if not concentration.conditionSources and not concentration.markedTargetId and not concentration.ritualActionsLeft:
+        if not (concentration.conditionSources or concentration.markedTargetId
+                or concentration.ritualActionsLeft or concentration.protection):
             room.active_concentrations.pop(caster_sheet_id, None)
 
 
@@ -367,6 +368,8 @@ def _apply_effect_sheet_updates(
                 room.suppressed_conditions[update.tokenId] = explicit
                 persistent_effect_changed = True
             derived = suppressed_conditions(update.conditions, explicit)
+            if sheet:
+                derived.update(sheet.conditionImmunities)
             visible = list(dict.fromkeys([*explicit, *(c for c in update.conditions if c in derived)]))
             if visible != prior_visible or update.suppressedConditions is not None:
                 update.suppressedConditions = visible
@@ -530,7 +533,7 @@ def reset_character_for_rest(
 ) -> list[ResourceUpdate]:
     recovered = reset_sheet_resources(room, sheet, rest_type)
     active = room.active_concentrations.get(sheet.id)
-    if rest_type == RestType.LONG_REST or (active and (active.markHours == 1 or active.ritualActionsLeft)):
+    if rest_type == RestType.LONG_REST or (active and (active.markHours == 1 or active.ritualActionsLeft or active.protection)):
         clear_active_concentration(room, sheet.id, persistence)
     elif active and active.markHours:
         active.markHours -= 1
@@ -705,6 +708,8 @@ def update_exhaustion_state(
     if next_level >= 6 and ConditionType.DEAD not in next_conditions:
         next_conditions = normalize_conditions([*next_conditions, ConditionType.DEAD])
     room.condition_overrides[sheet_id] = next_conditions
+    if next_level >= 6 and (active := room.active_concentrations.get(sheet_id)) and active.protection:
+        clear_active_concentration(room, sheet_id, persistence)
     if next_level:
         room.condition_durations.setdefault(sheet_id, {})[ConditionType.EXHAUSTION] = ConditionDuration.MANUAL
     else:

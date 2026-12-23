@@ -18,7 +18,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import inventory_service, unarmed, weapon_bonds
+from dnd_board.application import inventory_service, protections, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application.campaign_state import CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -234,6 +234,8 @@ async def guard_pending_roll(connection: HTTPConnection):
     room_id = sanitize_room_id(room_id)
     async with write_locks.setdefault(room_id, asyncio.Lock()):
         room = rooms.get(room_id)
+        if room and room.protection_choice and connection.scope["endpoint"] != choose_protection:
+            raise HTTPException(409, "Finish the temporary HP choice first")
         if room and room.pending_inspiration and connection.scope["endpoint"] != respond_to_inspiration:
             raise HTTPException(409, "Finish the Heroic Inspiration decision first")
         if room and room.inspiration_awards and connection.scope["endpoint"] != respond_to_award:
@@ -307,17 +309,21 @@ def gameplay_checkpoint(endpoint):
         starts_hit = (execute is respond_to_resolution_prompt and prompt and
                       (prompt.interceptorType == ResolutionInterceptorType.HIT_SPELL or room.pending_cast))
         casting = execute in (
-            cast_table_spell, update_mark, roll_sheet_spell_attack, roll_sheet_spell_damage,
+            cast_protection, end_protection, choose_protection, cast_table_spell, update_mark, roll_sheet_spell_attack, roll_sheet_spell_damage,
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
         starts_action = casting or execute is change_weapon_bond
+        protected = any(a.protection for a in room.active_concentrations.values())
+        if execute in (start_room_encounter, edit_room_encounter, advance_room_encounter,
+                       rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
+            starts_action = protected
         if execute in (roll_sheet_death_saving_throw, update_sheet_condition, update_sheet_exhaustion,
                        resolve_roll, roll_sheet_attack, roll_sheet_damage):
             affected = {sanitize_identifier(kwargs.get("targetSheetId") or ""), sanitize_identifier(kwargs.get("sheet_id") or "")}
             if execute is resolve_roll:
                 affected.update(r.sheetId for r in room.pending_rolls.values() if r.id == sanitize_identifier(kwargs.get("roll_id") or ""))
-            starts_action = bool(room.party and any(
+            starts_action = protected or bool(room.party and any(
                 m.sheet and m.sheet.pactWeaponId and normalize_party_member_id(m.id, f"player-{i}") in affected
                 for i, m in enumerate(room.party.members, 1)
             ))
@@ -461,9 +467,10 @@ def encounter_operations() -> EncounterOperations:
     from dnd_board.application.resource_service import recover_sheet_resources
 
     return EncounterOperations(
-        broadcast_sheets=broadcast_sheet_state,
+        refresh=lambda room, sheet: token_to_sheet(room.tokens[sheet.tokenId], room.id, room.hit_points.get(sheet.tokenId)),
+        broadcast_sheets=after_checkpoint(broadcast_sheet_state),
         save=save_room_to_disk,
-        broadcast_room=broadcast_room_state,
+        broadcast_room=after_checkpoint(broadcast_room_state),
         resolve_turn_boundary=lambda room, sheet, event_type: resolve_turn_boundary_event(
             room,
             sheet,
@@ -627,6 +634,7 @@ async def roll_encounter_initiative(
 
 
 @app.post("/api/rooms/{room_id}/encounter")
+@gameplay_checkpoint
 async def start_room_encounter(
     room_id: str,
     playerKey: str,
@@ -652,6 +660,7 @@ async def start_room_encounter(
 
 
 @app.put("/api/rooms/{room_id}/encounter")
+@gameplay_checkpoint
 async def edit_room_encounter(
     room_id: str,
     playerKey: str,
@@ -675,6 +684,7 @@ async def edit_room_encounter(
 
 
 @app.post("/api/rooms/{room_id}/encounter/advance")
+@gameplay_checkpoint
 async def advance_room_encounter(room_id: str, playerKey: str, turnId: str) -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
     player = Player("http-encounter-advance", "Encounter", normalize_player_key(playerKey, room.id), None, room.id)
@@ -834,6 +844,53 @@ async def roll_sheet_attack(room_id: str, sheet_id: str, playerKey: str, attackI
 @gameplay_checkpoint
 async def roll_sheet_damage(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None) -> dict[str, Any]:
     return await create_damage_roll(room_id, sheet_id, playerKey, attackId, weaponOption, turnId)
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/protection/cast")
+@gameplay_checkpoint
+async def cast_protection(room_id: str, sheet_id: str, playerKey: str, castKey: str,
+                          targets: list[str] = Body(), confirmed: bool = False, invalidCount: int = 0,
+                          turnId: str | None = None, spellSlotLevel: int | None = None):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    recipients = []
+    for target in targets:
+        recipient = get_visible_sheet(room, player, target)
+        if not recipient:
+            raise HTTPException(404, "Choose a visible creature")
+        recipients.append(recipient)
+    return await action_service_response(protections.cast(
+        room, player, sheet, recipients, invalidCount, confirmed, castKey, spellSlotLevel, turnId, action_operations(),
+    ))
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/protection/end")
+@gameplay_checkpoint
+async def end_protection(room_id: str, sheet_id: str, playerKey: str, startedAt: int):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    active = room.active_concentrations.get(sheet.id)
+    if not checkpoint_ready(room) or not active or not active.protection or active.protection.startedAt != startedAt:
+        raise HTTPException(409, "Check the current concentration and pending decisions")
+    del room.active_concentrations[sheet.id]
+    record_event(room, player, sheet.id, "spell", f"{sheet.name} · Ended {active.spellName}")
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"roomId": room.id}
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/protection/choose")
+@gameplay_checkpoint
+async def choose_protection(room_id: str, sheet_id: str, playerKey: str, turnId: str, replace: bool):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    choice = room.protection_choice
+    if not room.encounter or room.encounter.turnId != turnId or not choice or choice[0] != sheet.id:
+        raise HTTPException(409, "No matching temporary HP choice")
+    if replace:
+        room.temporary_hit_points[sheet.tokenId] = choice[1]
+    room.protection_choice = None
+    await resume_turn_transition(room, all_room_sheets(room), encounter_operations())
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"roomId": room.id}
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/weapon-bond/{action}")
@@ -1266,6 +1323,7 @@ class RestHitDieRequest(BaseModel):
 
 
 @app.post("/api/rooms/{room_id}/sheet/rest")
+@gameplay_checkpoint
 async def rest_room_sheets(
     room_id: str,
     playerKey: str,
@@ -1318,6 +1376,7 @@ class RestGrantResponse(BaseModel):
 
 
 @app.post("/api/rooms/{room_id}/sheet/rest/prompts/{prompt_id}/respond")
+@gameplay_checkpoint
 async def respond_to_rest_grant_prompt(
     room_id: str,
     prompt_id: str,
@@ -1414,9 +1473,12 @@ async def complete_room_rest(
     if room.pending_rest is pending_rest:
         room.pending_rest = None
     room.active_casts.clear()
+    for caster, active in list(room.active_concentrations.items()):
+        if active.protection:
+            del room.active_concentrations[caster]
     record_event(room, player, "", "rest", enum_label(rest_type))
     save_room_to_disk(room)
-    await broadcast_sheet_state(room)
+    await after_checkpoint(broadcast_sheet_state)(room)
     return sheet_state_message(room, player)
 
 
@@ -1715,7 +1777,7 @@ async def correct_hp(room_id: str, sheet_id: str, playerKey: str, current: int =
         room.hit_points[sheet.tokenId] = current
         # A mark has no condition sources. Stage its removal with the reversible HP edit.
         previous_mark = room.active_concentrations.get(sheet.id)
-        if current == 0 and previous_mark and (previous_mark.markedTargetId or previous_mark.ritualActionsLeft):
+        if current == 0 and previous_mark and (previous_mark.markedTargetId or previous_mark.ritualActionsLeft or previous_mark.protection):
             room.active_concentrations.pop(sheet.id)
         unlocked = [a for a in room.active_concentrations.values()
                     if current == 0 and a.markedTargetId == sheet.id and not a.canMoveMark]
@@ -1903,6 +1965,7 @@ class InspirationAwardResponse(BaseModel):
 
 
 @app.post("/api/rooms/{room_id}/inspiration-awards/{decision_id}")
+@gameplay_checkpoint
 async def respond_to_award(
     room_id: str, decision_id: str, playerKey: str, response: InspirationAwardResponse,
 ) -> dict[str, Any]:
@@ -2109,7 +2172,9 @@ async def handle_message(player: Player, message: dict[str, Any]) -> None:
         await load_asset_token(room, player, str(message.get("assetKind", "")), str(message.get("assetId", "")))
         return
 
-    if (room.pending_save or room.pending_inspiration or room.inspiration_awards or room.pending_rest) and message_type in {"delete_token", "clear_scene"}:
+    if message_type in {"delete_token", "clear_scene"} and (
+        room.pending_save or room.pending_inspiration or room.inspiration_awards or room.pending_rest or room.protection_choice
+    ):
         return
 
     if message_type == "delete_token":
@@ -2394,11 +2459,17 @@ def sheet_state_message(room: Room, player: Player) -> dict[str, Any]:
 
 def visible_sheets(room: Room, player: Player) -> list[CharacterSheet]:
     party_members = party_member_map(room.id)
-    return [
+    sheets = [
         token_to_sheet(token, room.id, room.hit_points.get(token.id), party_members=party_members)
         for token in room.tokens.values()
         if can_view_sheet(player, token)
     ]
+    if room.protection_choice:
+        target, amount = room.protection_choice
+        for sheet in sheets:
+            if sheet.id == target and can_control_sheet_roll(player, sheet):
+                sheet.temporaryOffer = amount
+    return sheets
 
 
 def visible_pending_rolls(room: Room, player: Player, visible_token_ids: set[str] | None = None) -> list[RollPayload]:
@@ -2479,7 +2550,9 @@ def token_to_sheet(
         from dnd_board.rules.shared.condition_effects import suppressed_conditions
 
         explicit = room.suppressed_conditions.get(token.id, [])
+        protections.project(room, sheet)
         derived_suppressions = suppressed_conditions(sheet.conditions, explicit)
+        derived_suppressions.update(sheet.conditionImmunities)
         sheet.suppressedConditions = list(dict.fromkeys([
             *explicit,
             *(condition for condition in sheet.conditions if condition in derived_suppressions),

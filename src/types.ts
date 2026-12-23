@@ -902,6 +902,7 @@ export type CharacterSheet = {
   spells: {
     id: string;
     castKey: string;
+    protection?: { extraTargets: number; immunity: string };
     quickened?: { key: string; resource: ResourceId; amount: number };
     name: string;
     nameLabel: string;
@@ -959,6 +960,8 @@ export type CharacterSheet = {
   proficiencies: string[];
   conditions: ConditionType[];
   exhaustionLevel: number;
+  protections?: string[];
+  temporaryOffer?: number;
   activeConcentration?: ActiveConcentrationStatus;
   ongoingEffects: ActiveOngoingEffect[];
   suppressedConditions: ConditionType[];
@@ -1014,6 +1017,7 @@ export type ActiveOngoingEffect = {
 };
 
 export type ActiveConcentrationStatus = {
+  protection?: { targets: string[]; remaining: number; level: number; startedAt: number };
   ritualActionsLeft?: number;
   ritualTurn?: string;
   markedTargetId?: string;

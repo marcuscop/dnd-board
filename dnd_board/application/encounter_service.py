@@ -47,6 +47,7 @@ class EncounterOperations:
     broadcast_room: Callable[[Room], Awaitable[None]]
     resolve_turn_boundary: Callable[[Room, CharacterSheet, ResolutionEventType], Awaitable[dict[str, Any]]]
     recover_resources: Callable[[Room, CharacterSheet, ResourceRecoveryTrigger], list[ResourceUpdate]]
+    refresh: Callable[[Room, CharacterSheet], CharacterSheet] | None = None
 
 
 class EncounterServiceError(Exception):
@@ -488,9 +489,17 @@ async def resume_turn_transition(
         encounter = room.encounter
 
     if encounter is not None and encounter.transitionPhase == EncounterTransitionPhase.START_TRIGGERS:
+        from dnd_board.application.protections import start_turn
+
+        participant = sheets_by_id.get(encounter.currentParticipantId)
+        if participant and start_turn(room, participant, encounter.turnId):
+            await operations.broadcast_sheets(room)
+        if room.protection_choice:
+            return encounter
+        if participant and operations.refresh:
+            participant = operations.refresh(room, participant)
         room.encounter = replace(encounter, transitionPhase=EncounterTransitionPhase.COMPLETE)
         operations.save(room)
-        participant = sheets_by_id.get(encounter.currentParticipantId)
         if participant is not None:
             operations.recover_resources(room, participant, ResourceRecoveryTrigger.TURN_STARTED)
             result = await operations.resolve_turn_boundary(room, participant, ResolutionEventType.TURN_STARTED)

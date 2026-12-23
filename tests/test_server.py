@@ -5508,26 +5508,23 @@ def test_heroism_applies_temp_hp_and_blocks_frightened_condition(tmp_path, monke
     client = TestClient(server.app)
 
     temp_response = client.post("/api/rooms/heroism-fear-test/sheet/player-1/spells/heroism/rolls/temporary-hit-points?playerKey=player-1")
-    temp_roll = temp_response.json()["roll"]
-    temp_resolution = client.post(f"/api/rooms/heroism-fear-test/rolls/{temp_roll['id']}/resolve?playerKey=dm&targetSheetId=player-2")
-    heroism_response = client.post("/api/rooms/heroism-fear-test/sheet/player-1/spells/heroism/rolls/effect?playerKey=player-1")
-    heroism_roll = heroism_response.json()["roll"]
-    heroism_resolution = client.post(f"/api/rooms/heroism-fear-test/rolls/{heroism_roll['id']}/resolve?playerKey=dm&targetSheetId=player-2")
+    assert temp_response.status_code == 409
+    heroism_response = client.post(
+        "/api/rooms/heroism-fear-test/sheet/player-1/protection/cast?playerKey=player-1&castKey=heroism&spellSlotLevel=1&confirmed=true",
+        json=["player-2"],
+    )
+    assert heroism_response.is_success, heroism_response.text
     fear_response = client.post("/api/rooms/heroism-fear-test/sheet/player-3/spells/fear/rolls/effect?playerKey=player-3")
     fear_roll = fear_response.json()["roll"]
     fear_resolution = client.post(f"/api/rooms/heroism-fear-test/rolls/{fear_roll['id']}/resolve?playerKey=dm&targetSheetId=player-2")
     target = client.get("/api/rooms/heroism-fear-test/sheet/player-2?playerKey=player-2").json()["sheet"]
 
-    assert temp_response.status_code == 200
-    assert temp_roll["resolution"] == "applyTemporaryHitPoints"
-    assert temp_roll["total"] == 3
-    assert temp_resolution.json()["resolution"]["targetHp"] == {"current": 40, "max": 40, "temporary": 3}
-    assert heroism_response.status_code == 200
-    assert heroism_resolution.status_code == 200
+    assert target["hp"]["temporary"] == 0
+    assert target["protections"] == ["Heroism · Immune to Frightened · 3 temporary HP at turn start"]
     assert fear_response.status_code == 200
     assert fear_resolution.status_code == 200
     assert "resists Frightened" in fear_resolution.json()["resolution"]["outcome"]
-    assert target["conditions"] == ["heroism"]
+    assert target["conditions"] == []
 
 
 def test_lesser_restoration_has_separate_condition_removal_rolls(tmp_path, monkeypatch) -> None:

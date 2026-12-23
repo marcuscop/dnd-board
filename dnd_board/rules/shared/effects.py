@@ -1532,6 +1532,14 @@ class WeaponHitBenefit:
 
 
 @dataclass(frozen=True)
+class TurnProtectionRule:
+    """One concentration grant to willing creatures, with recurring temporary HP."""
+    immunity: ConditionType
+    casterTurns: int
+    extraTargetsPerLevel: int
+
+
+@dataclass(frozen=True)
 class FeatureMechanics:
     activatedEffects: list[EffectNode] = field(default_factory=list)
     passiveModifiers: list[Modifier] = field(default_factory=list)
@@ -1543,6 +1551,7 @@ class FeatureMechanics:
     meleeHitSpell: bool = False
     proficientWeaponId: str | None = None
     weaponBond: WeaponBondRule | None = None
+    turnProtection: TurnProtectionRule | None = None
     weaponHitBenefit: WeaponHitBenefit | None = None
     spellbookRituals: bool = False
     weaponAndUnarmedCriticalMinimum: int | None = None

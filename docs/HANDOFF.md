@@ -4,7 +4,11 @@ Work on `dev`. Inspect `git status -sb`, `git worktree list` and recent commits 
 
 ## Current work
 
-Phase 2, **Actions and timing**. [Ordinary slot capacity](decisions/026-slot-capacity.md) now uses a single progression for multiple Spellcasting classes. See the [source inventory](../coverage/reviews/slot-capacity-source.md) frozen at dec233d and [review](../coverage/reviews/slot-capacity-review.md). Tests live in tests/test_slot_capacity.py and tests/e2e/slot-capacity.spec.ts. Keep authored ordinary pools and saved balances intact.
+Phase 2, **Actions and timing**. [Heroism](decisions/027-shared-protection.md) now shares one declaration, payment, interruption window and concentration across recipients. Temporary HP begins on each recipient’s turn. The owner or DM chooses between different positive balances. The [source inventory](../coverage/reviews/heroism-source.md) was frozen at e7f4129. See the [review](../coverage/reviews/heroism-review.md) for fixes and limits.
+
+**Provisional assumptions.** Use the casting modifier at declaration, floor at zero, and prefer the strongest grant then the newest. Expire before the caster’s tenth subsequent turn. Track elapsed time at the table outside initiative and when the caster leaves the order. Resolve an optional Inspiration award before the grant and other triggers afterward until participant-controlled ordering is available. Keep existing manual Heroism markers on old saves. They lack the information needed to reconstruct a shared casting.
+
+[Ordinary slot capacity](decisions/026-slot-capacity.md) now uses a single progression for multiple Spellcasting classes. See the [source inventory](../coverage/reviews/slot-capacity-source.md) frozen at dec233d and [review](../coverage/reviews/slot-capacity-review.md). Tests live in tests/test_slot_capacity.py and tests/e2e/slot-capacity.spec.ts. Keep authored ordinary pools and saved balances intact.
 
 **Provisional assumption.** Round odd Ranger and Paladin contributions up separately. Revisit when a ruling resolves the two-odd-level case. Individual Eldritch Knight and Arcane Trickster progression is preserved. Comparing those tables with the 2024 Player’s Handbook remains blocked by source access.
 
@@ -18,7 +22,7 @@ The earlier [Font](decisions/022-resource-exchanges.md) and [ritual](decisions/0
 
 ## Verification · 2026-12-22
 
-Independent review cleared the scoped capacity changes after fixing a tracker ID collision. All 43 capacity tests, 47 browser flows, TypeScript, production build, 16 dashboard cases and 31 signed audit cases passed. Phase 2 still reports 0 of 58 tracked records audited. Verify the exact dev tip and CI on resume.
+Independent reviewer **hero_review** cleared the shared Heroism paths after the condition cleanup, NPC choice and stale roll fixes. **hero_checkpoint** cleared all five affected decision 002 records after limiting private prompts to the recipient and DM. All 32 Heroism tests and the separate Fear regression passed. TypeScript, the production build, 48 browser flows, 16 dashboard cases and 31 signed audit cases passed. Phase 2 remains open at 0 of 58 tracked records audited. Check the remote tip and CI on resume.
 
 ## Casting checkpoint review · 2026-12-22
 
@@ -26,7 +30,7 @@ Independent reviewer **review** checked decisions 002 and 021, the slotless inve
 
 ## Next batch
 
-1. Audit the shared casting of spells with separate controls. Start with Heroism and compare temporary HP, fear immunity, start-of-turn effects, extra targets, concentration and expiry against the source. Confirm which actions belong to one payment, including on reload, interruption and failed checkpoints. Preserve decisions 009, 017–018 and 025. Keep sustained actions such as Call Lightning, class preparation validation and optional recovery visible in the ledger. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
+1. Freeze a fresh source inventory for sustained actions, starting with Call Lightning. Compare initial casting and subsequent actions, targets and area, weather and terrain rulings, slot scaling, interruption, reload and expiry. Preserve decisions 009, 017–018, 025 and 027. Keep Heroism’s simultaneous ordering, Ready, Dispel Magic and Metamagic exceptions open alongside class preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
 2. Keep BL-01, 07–08 and 11–16 open for progression, focus enforcement, weapon transformations, dependent attacks and the broader item rules. Campaign authors currently supply invocation choices, unique equipment IDs, magicWeapon and attunedTo. Separate the mounted Lance exception, Loading and Light follow-ups from the direct attack evidence. Review these against the original source before expanding coverage.
 3. Reconcile the remaining action, combat, condition and rest inventories in both directions. Follow the three-role process, run the linked evidence and both audits. Run campaign verification at the phase boundary. Only open a dev-to-main PR after independent review and phase audit pass.
 

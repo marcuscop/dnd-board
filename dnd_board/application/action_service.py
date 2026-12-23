@@ -1646,12 +1646,14 @@ def pact_variant(spell: SpellEntry) -> SpellEntry:
     ))
 
 
-def find_spell(sheet: CharacterSheet, spell_id: str) -> SpellEntry:
+def find_spell(sheet: CharacterSheet, spell_id: str, *, protection: bool = False) -> SpellEntry:
     requested = spell_id.strip().lower()
     method = requested.removeprefix(PACT_PREFIX)
     key = method.removeprefix(QUICKENED_KEY_PREFIX)
     candidates = [entry for entry in sheet.spells if spell_cast_key(sheet, entry).lower() == key]
     if len(candidates) == 1:
+        if bool(candidates[0].mechanics and candidates[0].mechanics.turnProtection) != protection:
+            raise ActionServiceError(409, "Use the casting control for this preparation")
         if candidates[0].id == SpellId.HUNTER_S_MARK:
             raise ActionServiceError(409, "Choose a creature with the mark control")
         if candidates[0].mechanics and candidates[0].mechanics.meleeHitSpell:
@@ -1827,12 +1829,19 @@ async def _declare_spell(
             await log_blocked_roll(room, sheet, player, payload.sourceLabel, payload.label, str(error), operations)
             raise ActionServiceError(409, str(error)) from error
 
-    if spell.concentration and not continuation and sheet.id in room.active_concentrations:
-        # End the old concentration only once the new declaration is legal.
-        from dnd_board.application.character_state_service import clear_active_concentration
+    if spell.concentration and not continuation:
+        from dnd_board.application.character_state_service import clear_active_concentration, concentration_spell_for_roll
 
-        clear_active_concentration(room, sheet.id, operations.state_persistence)
-        await operations.broadcast_sheets(room)
+        # A retained or unassigned card cannot re-establish the prior concentration later.
+        stale = [key for key, roll in room.pending_rolls.items()
+                 if roll.tokenId == sheet.tokenId and concentration_spell_for_roll(sheet, roll)]
+        for key in stale:
+            del room.pending_rolls[key]
+        replacing = sheet.id in room.active_concentrations
+        if replacing:
+            clear_active_concentration(room, sheet.id, operations.state_persistence)
+        if stale or replacing:
+            await operations.broadcast_sheets(room)
 
     async def resume(interrupted: bool) -> dict[str, Any]:
         if not interrupted and not continuation and spell.components:

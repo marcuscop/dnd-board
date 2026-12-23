@@ -49,3 +49,4 @@ UIStringFormatter.clean_name(AbilityType.STRENGTH.name)
 - A weapon bond follows one item instance across changes of grip. Touch leaves possession and attunement unchanged. Ending a bond removes only a weapon created by that bond. See decision 024.
 - Remaining parts of a spell inherit the original preparation and payment pool, including when two pools have slots of the same level. See decisions 009 and 025.
 - Derive a single ordinary slot pool per rank from classes granting Spellcasting. Keep preparation limits class-specific and Pact capacity separate. See decision 026.
+- Share one declaration, interruption window, payment and Concentration across the recipients and recurring benefits of a protection spell. Ending it stops future grants and preserves existing temporary HP. See decision 027.

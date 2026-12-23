@@ -109,6 +109,12 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
+    if campaign == "heroism":
+        from dnd_board.rules.spells import bard_spell_entry, SpellId
+        for member in party.members:
+            member.sheet.classes = [CharacterClassLevel(ClassType.BARD, 5)]
+            member.sheet.spells = [bard_spell_entry(SpellId.HEROISM)]
+        party.members[1].abilityScores = AbilityScores(10, 10, 10, 10, 10, 14)
     if campaign == "pact-mark":
         party.members[0].sheet.classes = [CharacterClassLevel(ClassType.RANGER, 5), CharacterClassLevel(ClassType.WARLOCK, 5)]
     if campaign == "blade":
@@ -147,6 +153,7 @@ def main() -> None:
         seed_multiclass_party(work, "pact")
         seed_multiclass_party(work, "pact-parts", repeated=True)
         seed_multiclass_party(work, "combined-slots")
+        seed_hit_party(work, "heroism")
         seed_hit_party(work, "mark")
         seed_hit_party(work, "pact-mark")
         seed_training_party(work, "feat-training")

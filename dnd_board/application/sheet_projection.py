@@ -151,6 +151,8 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
         {
             **serialized,
             "castKey": spell_cast_key(sheet, spell),
+            **({"protection": {"extraTargets": rule.extraTargetsPerLevel, "immunity": enum_label(rule.immunity)}}
+               if spell.mechanics and (rule := spell.mechanics.turnProtection) else {}),
             **({"quickened": {"key": QUICKENED_KEY_PREFIX + spell_cast_key(sheet, spell),
                               "resource": enum_key(cost.resource), "amount": cost.amount}}
                if (cost := quickening_cost(sheet, spell)) else {}),

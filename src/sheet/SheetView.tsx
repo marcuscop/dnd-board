@@ -34,6 +34,7 @@ import { EncounterControls } from "./EncounterControls";
 import { ResolutionPromptPanel } from "./ResolutionPromptPanel";
 import { AwardInspiration, InspirationAwardPanel, InspirationPanel } from "./InspirationPanel";
 import { CircumstanceControl, QueuedRuling } from "./Circumstance";
+import { ProtectionCast, ProtectionStatus, TemporaryChoice } from "./Protection";
 import { WeaponBond } from "./WeaponBond";
 import { ResourceExchange } from "./ResourceExchange";
 import { TableCasting } from "./TableCasting";
@@ -221,7 +222,8 @@ export type SheetViewProps = {
 };
 
 export function SheetView({ connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToResolutionPrompt, onRespondToRestGrantPrompt, playerKey, roomId, resolutionPrompts, restPrompts, pendingSaveChoices, pendingInspiration, inspirationAwards, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
-  const pendingDecision = pendingSaveChoices.length > 0 || pendingInspiration.length > 0 || inspirationAwards.length > 0;
+  const offers = sheets.filter(s => s.temporaryOffer != null);
+  const pendingDecision = offers.length > 0 || pendingSaveChoices.length > 0 || pendingInspiration.length > 0 || inspirationAwards.length > 0;
   const expandedSheet = expandedSheetId ? sheets.find((sheet) => sheet.id === expandedSheetId) : null;
   const partySheets = useMemo(() => sheets.filter((sheet) => sheet.kind === TokenKind.CHARACTER), [sheets]);
   const otherSheets = useMemo(() => sheets.filter((sheet) => sheet.kind !== TokenKind.CHARACTER), [sheets]);
@@ -347,6 +349,9 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
 
       {(pendingDecision || resolutionPrompts.length > 0 || restPrompts.length > 0) && (
         <div className="sheet-prompts">
+          {offers.filter(s => canRollSheet(s, playerKey, isDm)).map(sheet =>
+            <TemporaryChoice key={sheet.id} sheet={sheet} sheets={sheets} roomId={roomId} playerKey={playerKey}
+              turnId={encounter?.turnId} reload={onReloadSheets} disabled={!encounter?.turnId} />)}
           {pendingSaveChoices.map((choice) => (
             <SaveChoicePanel key={choice.id} choice={choice} roomId={roomId} playerKey={playerKey} reload={onReloadSheets} />
           ))}
@@ -1647,6 +1652,7 @@ function FullSheet({
         onUpdateResource={onUpdateResource}
       />
 
+      <ProtectionStatus key={"protection-" + sheet.id} {...markContext} sheet={sheet} />
       <WeaponBond key={"bond-" + sheet.id} {...markContext} sheet={sheet} isDm={isDm}
         hasBonus={!encounter || (encounter.currentParticipantId === sheet.id && (bonusActionBudget?.current ?? 0) > 0)} />
       <ResourceExchange key={"exchange-" + sheet.id} {...markContext} sheet={sheet}
@@ -1918,9 +1924,9 @@ function SheetSpellList({
                 />
               )}
               {spell.description && <p>{spell.description}</p>}
-              {(isMark || actions.length > 0 || matchingRolls.length > 0 || matchingResolvedRolls.length > 0) && (
+              {(spell.protection || isMark || actions.length > 0 || matchingRolls.length > 0 || matchingResolvedRolls.length > 0) && (
                 <div className="inline-roll-area">
-                  {(isMark || actions.length > 0) && (
+                  {(spell.protection || isMark || actions.length > 0) && (
                     <div className="roll-action-buttons">
                       {option && !paidParts.length && (
                         <label>
@@ -1946,6 +1952,9 @@ function SheetSpellList({
                           ))}
                         </select>
                       )}
+                      {spell.protection && <ProtectionCast key={sheet.id + ":" + selectedSlotLevel}
+                        {...markContext} sheet={sheet} castKey={castKey} slot={selectedSlotLevel} canCast={spellCanRoll}
+                        name={spell.nameLabel} limit={1 + ((selectedSlotLevel ?? spell.level) - spell.level) * spell.protection.extraTargets} />}
                       {isMark && <MarkControl {...markContext} sheet={sheet} castKey={prefix + spell.castKey}
                         slot={selectedSlotLevel} canCast={spellCanRoll} />}
                       {actions.map((action, actionIndex) => {

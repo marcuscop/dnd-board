@@ -1012,7 +1012,115 @@
           "rule": "Share payments across separate controls, nested repetitions and later actions of a sustained spell",
           "mode": "automated",
           "status": "Partial",
-          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025. Only direct indexed repetitions covered. Check Heroism and Call Lightning separately."
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025. Direct indexed repetitions and Heroism covered separately. Call Lightning and other sustained actions remain open."
+        },
+        {
+          "rule": "Require access to Heroism and armor training before declaration",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 104–105, 140. Decision 027. Check the available preparation. Validating the origin of campaign-authored preparations remains separate.",
+          "test": "tests/test_heroism.py::test_access"
+        },
+        {
+          "rule": "Declare Heroism once for distinct willing recipients up to the chosen slot rank",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 140. Decision 027. See heroism-source.md items 1–4.",
+          "test": "tests/test_heroism.py::test_declaration"
+        },
+        {
+          "rule": "Confirm Heroism components, touch and clear paths and charge for actual invalid targets",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 140. Decision 027. See heroism-source.md items 2–4.",
+          "test": "tests/test_heroism.py::test_invalid_and_suppression"
+        },
+        {
+          "rule": "Suppress existing fear and resist new Frightened effects for the duration of Heroism",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 140. Decision 027. See heroism-source.md items 5. Also see test_server.py's Heroism versus Fear regression.",
+          "test": "tests/test_heroism.py::test_invalid_and_suppression"
+        },
+        {
+          "rule": "Grant Heroism temporary HP at the recipient’s turn start without a second payment",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 140. Decision 027. See heroism-source.md items 6–7.",
+          "test": "tests/test_heroism.py::test_declaration"
+        },
+        {
+          "rule": "Let the recipient keep or replace temporary HP and preserve the balance when Heroism ends",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 140. Decision 027. See heroism-source.md items 7.",
+          "test": "tests/test_heroism.py::test_choice"
+        },
+        {
+          "rule": "Apply the strongest overlapping Heroism and restore surviving protection",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 140. Decision 027. See heroism-source.md items 8.",
+          "test": "tests/test_heroism.py::test_overlap"
+        },
+        {
+          "rule": "End Heroism on elapsed duration, voluntary termination, death, incapacitation or rest",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD 5.2.1 p. 140. Decision 027. See heroism-source.md items 9. Elapsed time outside initiative and absent casters require table tracking.",
+          "test": "tests/test_heroism.py::test_checkpoint"
+        },
+        {
+          "rule": "Resolve Heroism concentration saves for damage absorbed by temporary HP",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 140. Decision 027. See heroism-source.md items 10.",
+          "test": "tests/test_heroism.py::test_damage"
+        },
+        {
+          "rule": "Replace prior concentration and interrupt the entire Heroism declaration before grants",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 140. Decision 027. See heroism-source.md items 9, 11.",
+          "test": "tests/test_heroism.py::test_interrupt"
+        },
+        {
+          "rule": "Spend one Pact slot and Quickened cost across Heroism recipients",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 140. Decision 027. See heroism-source.md items 4, 14.",
+          "test": "tests/test_heroism.py::test_pact_quickened"
+        },
+        {
+          "rule": "Resume a Heroism turn or rest after another award or a deferred decision",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 140. Decision 027. See heroism-source.md items 6–7, 9. See also test_restart and test_rest_checkpoint.",
+          "test": "tests/test_heroism.py::test_award_checkpoint"
+        },
+        {
+          "rule": "Let the participant order simultaneous start effects including Heroism",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 p. 140. Decision 027. See heroism-source.md items 6. Current fixed order is provisional."
+        },
+        {
+          "rule": "Hold and release Heroism through Ready with one casting payment",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 p. 140. Decision 027. See heroism-source.md items 12."
+        },
+        {
+          "rule": "Dispel Heroism at the actual casting level and adjudicate propagation",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 p. 140. Decision 027. See heroism-source.md items 13."
+        },
+        {
+          "rule": "Apply Distant, Subtle, Extended and Twinned exceptions to Heroism",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 p. 140. Decision 027. See heroism-source.md items 14."
         },
         {
           "rule": "Separate slotless Contact Patron and Mystic Arcanum uses from the Pact pool",
