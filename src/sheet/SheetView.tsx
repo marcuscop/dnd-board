@@ -1426,7 +1426,7 @@ function FullSheet({
             <DodgeControl key={sheet.id} {...markContext} sheet={sheet} available={canAct} />
           )}
           {encounterParticipant && (canRoll || sheet.disengaged || sheet.dashes.length > 0) && (
-            <MovementControl key={sheet.id + encounter.turnId} {...markContext} sheet={sheet} isDm={isDm}
+            <MovementControl key={sheet.id + encounter.turnId} {...markContext} sheet={sheet} isDm={isDm} participants={encounter.participantStates}
               actionAvailable={canAct} bonusAvailable={canRoll && encounter.currentParticipantId === sheet.id &&
                 encounter.status === "active" && (bonusActionBudget?.current ?? 0) > 0} />
           )}

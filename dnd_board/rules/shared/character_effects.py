@@ -1062,6 +1062,8 @@ class CharacterEffectExecutionContext:
             attack, ability=self.roll.attackAbility,
             attackRange=self.roll.attackRange or attack.attackRange,
             attackType=self.roll.attackType or attack.attackType,
+            attackKind=self.roll.attackKind or attack.attackKind,
+            activation=character_sheet.TimeEconomy.REACTION if self.roll.attackKind == character_sheet.AttackKind.OPPORTUNITY else attack.activation,
         )
 
     def source_time_economy(self):

@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 from dnd_board.application.action_service import (
     ActionOperations, ActionServiceError, assert_activation_allowed, consume_action_resources,
-    consume_circumstance, log_dice,
+    clear_conditions_after_event, consume_circumstance, log_dice,
 )
 from dnd_board.application.character_state_service import updated_conditions
 from dnd_board.application.history import public_subject, record_event
@@ -62,7 +62,8 @@ def end_invalid_holds(room: Room, release: Grapple | None = None) -> None:
 
 
 async def perform(room: Room, player: Player, sheet: CharacterSheet, target: CharacterSheet,
-                  action: Action, turn_id: str | None, operations: ActionOperations):
+                  action: Action, turn_id: str | None, operations: ActionOperations, *,
+                  opportunity: bool = False):
     if not all(public_subject(room, s.id) for s in (sheet, target)):
         raise ActionServiceError(409, "Both creatures need public sheets")
     escape = action in (Action.ATHLETICS, Action.ACROBATICS)
@@ -91,20 +92,26 @@ async def perform(room: Room, player: Player, sheet: CharacterSheet, target: Cha
 
     label = {Action.GRAPPLE: "Grapple", Action.PRONE: "Shove prone", Action.PUSH: "Push 5 ft"}.get(action, "Escape")
     category = ActionCategory.OTHER if escape else ActionCategory.ATTACK
-    key = None if escape else ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
-    await assert_activation_allowed(room, sheet, player, TimeEconomy.ACTION, label, label,
+    if opportunity:
+        label = f"Opportunity Attack · {label}"
+    activation = TimeEconomy.REACTION if opportunity else TimeEconomy.ACTION
+    key = None if escape or opportunity else ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
+    await assert_activation_allowed(room, sheet, player, activation, label, label,
                                     operations, category, turn_id, activation_key=key)
     dc = hold.dc if escape else 8 + ability_modifier(sheet.abilityScores.strength) + sheet.proficiencyBonus
 
     async def resolve(roll: RollPayload):
         roll.testDifficultyClass = dc
         spent = await consume_action_resources(
-            room, sheet, player, (), roll, operations, activation=TimeEconomy.ACTION,
+            room, sheet, player, (), roll, operations, activation=activation,
             category=category, turn_id=turn_id, activation_key=key,
-            activation_instances=1 if escape else character_allocation_value(
+            activation_instances=1 if escape or opportunity else character_allocation_value(
                 sheet, CalculationType.ATTACKS_PER_ACTION, participant_sheets=operations.all_sheets(room),
             ),
         )
+        if opportunity:
+            clear_conditions_after_event(room, sheet, operations.state_persistence, is_attack=True)
+            await operations.broadcast_room(room)
         if spent and not escape:
             # The defender rolls, but the attack belongs to the initiator.
             roll.resourcesSpent = [replace(update, ownerSheetId=sheet.id) for update in spent]

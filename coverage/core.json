@@ -2767,8 +2767,118 @@
         {
           "rule": "Spend a Reaction for one melee weapon attack or Unarmed Strike immediately before departure",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Opportunity Attacks · pp. 15, 185–186, 190"
+          "status": "Complete",
+          "notes": "SRD 5.2.1. See opportunity-source.md 1–6. Public participants, ordinary attacks. Decision 032.",
+          "test": "tests/test_opportunity.py::test_strike"
+        },
+        {
+          "rule": "Recheck DM departure, attacker, Disengage, turn and Reaction restrictions at payment",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. See opportunity-source.md 1–3, 10, 12. Decision 032.",
+          "test": "tests/test_opportunity.py::test_denials"
+        },
+        {
+          "rule": "Apply Reach to the selected weapon alone",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. See opportunity-source.md 2, 4. Decision 032.",
+          "test": "tests/test_opportunity.py::test_reach"
+        },
+        {
+          "rule": "Keep pending attacks and Extra Attack separate from the Reaction",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. See opportunity-source.md 3–4. Decision 032.",
+          "test": "tests/test_opportunity.py::test_existing_card"
+        },
+        {
+          "rule": "Offer melee Finesse without allowing a thrown attack or free equip",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. See opportunity-source.md 4–5. Decision 032.",
+          "test": "tests/test_opportunity.py::test_finesse"
+        },
+        {
+          "rule": "Check sight of the attacker independently from sight of the departing creature",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. See opportunity-source.md 2, 5. Decision 032.",
+          "test": "tests/test_opportunity.py::test_dodge_and_sight"
+        },
+        {
+          "rule": "Offer Grapple or Shove as the single attack with a target-chosen save",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. See opportunity-source.md 6–9. DM moves pushed creatures. Decision 032.",
+          "test": "tests/test_opportunity.py::test_control"
+        },
+        {
+          "rule": "Require a free grappling hand and check relative size for control attacks",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. See opportunity-source.md 6–8. Decision 032.",
+          "test": "tests/test_opportunity.py::test_size_and_hands"
+        },
+        {
+          "rule": "Reject attacks against a known concentration charmer",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. See opportunity-source.md 12. Other sources need table adjudication. Decision 032.",
+          "test": "tests/test_opportunity.py::test_known_charmer"
+        },
+        {
+          "rule": "Charge a separate Protection Reaction and resume the attack",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. See opportunity-source.md 3, 5. Decision 032.",
+          "test": "tests/test_opportunity.py::test_protection_checkpoint"
+        },
+        {
+          "rule": "Restrict a subsequent Reaction prompt to its own responder and the DM",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. See opportunity-source.md 3. Decision 002. Decision 032.",
+          "test": "tests/test_opportunity.py::test_chained_prompt_privacy"
+        },
+        {
+          "rule": "Keep Reaction, result and history together across failed writes and retries",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. See opportunity-source.md 3, 5–9. Decision 032.",
+          "test": "tests/test_opportunity.py::test_checkpoint"
+        },
+        {
+          "rule": "Apply modifiers specific to Opportunity Attack rolls",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. See opportunity-source.md 5, 13. Generic modifier evidence only. Decision 032.",
+          "test": "tests/test_opportunity.py::test_opportunity_modifier"
+        },
+        {
+          "rule": "Recheck overlapping reaches and interrupted exits under simultaneous effect ordering",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD 5.2.1. See opportunity-source.md 15. DM reassesses each exit. Decision 032.",
+          "test": "tests/test_opportunity.py::test_recheck_exit"
+        },
+        {
+          "rule": "Enforce protected moves, ability-specific prohibitions and familiar restrictions",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1. See opportunity-source.md 10–12. Decision 032."
+        },
+        {
+          "rule": "Implement exceptional Reaction allowances, specific equipment and class modifiers",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1. See opportunity-source.md 13–14. Decision 032."
+        },
+        {
+          "rule": "Resolve Martial Arts attack substitutions and alternate escape DCs",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1. See opportunity-source.md 13, 16. Decision 032."
         },
         {
           "rule": "Require the departing creature to use its own movement, action, Bonus Action or Reaction",

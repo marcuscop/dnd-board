@@ -92,11 +92,16 @@ class SpellControlProjection:
 
 
 def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
+    from dnd_board.application.opportunity import eligible, melee_options
+
     projected = serialize_dataclass(sheet)
     projected["criticalOnCloseHit"] = critical_on_close_hit(sheet.conditions, sheet.suppressedConditions)
     projected["attacks"] = [
         {
             **serialized,
+            "opportunityEligible": eligible(sheet, attack),
+            "opportunityOptions": [{"id": enum_key(option.id), "label": option.label}
+                                   for option in melee_options(sheet, attack)] if eligible(sheet, attack) else [],
             "available": weapon_attack_is_wielded(sheet, attack),
             "unavailableReason": (
                 None

@@ -1309,6 +1309,7 @@ class AttackAction:
     resourceCosts: tuple[ResourceCost, ...] = ()
     weaponAttackOptions: list[WeaponAttackOption] | None = None
     activationInstances: int = 1
+    placeholder: bool = False
 
     @api_field
     def damageDie(self) -> str:
@@ -1838,6 +1839,7 @@ class RollPayload:
     attackAbility: AbilityType | None = None
     attackRange: AttackRangeType | None = None
     attackType: AttackActionType | None = None
+    attackKind: AttackKind | None = None
     pendingEffect: EffectNode | None = None
     effectInputs: EffectResolutionInputs | None = None
     criticalHit: bool | None = None
@@ -3711,7 +3713,8 @@ def attack_roll_with_target_condition_modifiers(
     ]
     if ConditionType.SEE_INVISIBILITY in target.conditions:
         advantage_conditions = [condition for condition in advantage_conditions if condition != ConditionType.INVISIBLE]
-    if roll.sourceConditions and ConditionType.SEE_INVISIBILITY in roll.sourceConditions:
+    if (roll.attackKind == AttackKind.OPPORTUNITY
+            or roll.sourceConditions and ConditionType.SEE_INVISIBILITY in roll.sourceConditions):
         disadvantage_conditions = [condition for condition in disadvantage_conditions if condition != ConditionType.INVISIBLE]
     modifier_breakdown = [
         *roll.modifierBreakdown,
@@ -4268,6 +4271,7 @@ def default_attacks(kind: TokenKind) -> list[AttackAction]:
     return [
         AttackAction(
             id="main-hand",
+            placeholder=True,
             name="Main Hand" if kind == TokenKind.CHARACTER else "Strike",
             ability=AbilityType.STRENGTH,
             damageDiceCount=1,

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { apiUrl, postJson } from "../api/client";
-import type { CharacterSheet, MovementAction, MovementRate } from "../types";
+import { OpportunityAttack } from "./OpportunityAttack";
+import type { CharacterSheet, EncounterState, MovementAction, MovementRate } from "../types";
 import type { MarkContext } from "./MarkControl";
 
 type Props = MarkContext & {
@@ -8,24 +9,30 @@ type Props = MarkContext & {
   actionAvailable: boolean;
   bonusAvailable: boolean;
   isDm: boolean;
+  participants: EncounterState["participantStates"];
 };
 
-function DepartureCheck({ path, turnId, playerKey }: { path: string; turnId?: string; playerKey: string }) {
+function DepartureCheck({ path, turnId, playerKey, sheet, sheets, participants, reload }:
+  Pick<Props, "turnId" | "playerKey" | "sheet" | "sheets" | "participants" | "reload"> & { path: string }) {
+  const [trigger, setTrigger] = useState<Record<string, string> | null>(null);
+  function reset() { setTrigger(null); setResult(""); }
   const [result, setResult] = useState("");
   const [busy, setBusy] = useState(false);
   return (
     <details>
       <summary>Check Opportunity Attack</summary>
       <p>Check each attacker immediately before the move. Use their melee reach and senses.</p>
-      <form onChange={() => setResult("")} onSubmit={async event => {
+      <form onChange={reset} onSubmit={async event => {
         event.preventDefault();
         const facts = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
         setBusy(true);
         try {
           const response = await fetch(apiUrl(path + "/departure", { turnId, playerKey, ...facts }));
           if (!response.ok) throw new Error();
-          setResult((await response.json()).provokes
-            ? "Provokes. An eligible attacker can spend a Reaction now for one melee weapon attack or Unarmed Strike. Resolve at the table before moving."
+          const { provokes } = await response.json();
+          setTrigger(provokes ? facts : null);
+          setResult(provokes
+            ? "Provokes. Resolve one eligible Reaction before moving. Recheck the exit after each attack."
             : "No ordinary Opportunity Attack for this movement.");
         } catch {
           setResult("Could not check this movement. Refresh the turn and retry.");
@@ -51,11 +58,13 @@ function DepartureCheck({ path, turnId, playerKey }: { path: string; turnId?: st
         </fieldset>
         {result && <p role="status">{result}</p>}
       </form>
+      {trigger && <OpportunityAttack path={path} turnId={turnId} playerKey={playerKey} facts={trigger} mover={sheet}
+        actors={sheets} participants={participants} reload={reload} finish={reset} />}
     </details>
   );
 }
 
-export function MovementControl({ roomId, playerKey, turnId, sheet, disabled, reload, actionAvailable, bonusAvailable, isDm }: Props) {
+export function MovementControl({ roomId, playerKey, turnId, sheet, sheets, participants, disabled, reload, actionAvailable, bonusAvailable, isDm }: Props) {
   const path = `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}`;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -95,7 +104,8 @@ export function MovementControl({ roomId, playerKey, turnId, sheet, disabled, re
       <small>Dash adds {chosen.feet} ft of movement this turn. Disengage prevents movement from provoking Opportunity Attacks until turn end.
         Track distance and terrain at the table. Subtract distance already moved when switching speeds. Zero Speed still prevents movement.</small>
       {error && <p role="alert">Could not take that action. Check the turn, conditions and available actions.</p>}
-      {isDm && <DepartureCheck key={String(sheet.disengaged)} path={path} playerKey={playerKey} turnId={turnId} />}
+      {isDm && <DepartureCheck key={String(sheet.disengaged)} path={path} playerKey={playerKey} turnId={turnId}
+        sheet={sheet} sheets={sheets} participants={participants} reload={reload} />}
     </section>
   );
 }

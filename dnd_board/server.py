@@ -11,6 +11,7 @@ from time import time_ns
 from typing import Any
 
 from starlette.requests import HTTPConnection
+from starlette.websockets import WebSocketState
 from fastapi import Depends, Body, FastAPI, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
@@ -18,7 +19,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import dodge, inventory_service, movement, protections, sustained_areas, unarmed, weapon_bonds
+from dnd_board.application import dodge, inventory_service, movement, opportunity, protections, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application.campaign_state import CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -247,6 +248,11 @@ async def guard_pending_roll(connection: HTTPConnection):
         if room and room.pending_save and connection.scope["endpoint"] != respond_to_save:
             raise HTTPException(409, "Finish the saving throw decision first")
         if room:
+            reaction = next((p for p in room.pending_resolution_prompts.values()
+                             if p.sourceRoll.attackKind == opportunity.AttackKind.OPPORTUNITY), None)
+            if reaction and (connection.scope["endpoint"] != respond_to_resolution_prompt
+                             or connection.path_params.get("prompt_id") != reaction.id):
+                raise HTTPException(409, "Finish the Opportunity Attack before moving")
             hit = next((p for p in room.pending_resolution_prompts.values()
                         if p.interceptorType == ResolutionInterceptorType.HIT_SPELL), None)
             if hit and (connection.scope["endpoint"] != respond_to_resolution_prompt
@@ -313,7 +319,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (change_weapon_bond, take_dodge, take_movement_action)
+        starts_action = casting or execute in (change_weapon_bond, take_dodge, take_movement_action, opportunity_attack)
         protected = bool(dodge.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         if execute in (start_room_encounter, edit_room_encounter, advance_room_encounter, end_room_encounter, unarmed_action,
                        rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
@@ -347,7 +353,7 @@ def gameplay_checkpoint(endpoint):
             except HTTPException as error:
                 from dnd_board.character_sheet import RollLogEntryType
                 # Pre-declaration denials produce a blocked roll, which belongs in history.
-                blocked = ((casting or execute in (roll_sheet_attack, roll_sheet_damage, change_weapon_bond, take_dodge, take_movement_action))
+                blocked = ((casting or execute in (roll_sheet_attack, roll_sheet_damage, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack))
                            and room.roll_history
                            and room.roll_history[-1].entryType == RollLogEntryType.ROLL_BLOCKED
                            and room.roll_history[-1] not in before["roll_history"])
@@ -1102,6 +1108,23 @@ async def check_departure(room_id: str, sheet_id: str, playerKey: str, turnId: s
     if not room.encounter or room.encounter.turnId != turnId or room.encounter.status != EncounterStatus.ACTIVE:
         raise HTTPException(409, "Check the current turn")
     return {"provokes": movement.departure_provokes(sheet, departure, visible, leaves)}
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/opportunity")
+@gameplay_checkpoint
+async def opportunity_attack(room_id: str, sheet_id: str, playerKey: str, turnId: str, request: opportunity.Request):
+    if playerKey != "dm":
+        raise HTTPException(403, "Only the DM can confirm departure")
+    room, player, mover = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    actor = get_visible_sheet(room, player, request.attacker)
+    if actor is None:
+        raise HTTPException(404, "Attacker not found")
+    try:
+        return await opportunity.react(room, player, actor, mover, turnId, request, resolution_operations())
+    except (ActionServiceError, ResolutionServiceError) as error:
+        raise HTTPException(error.status_code, error.detail) from error
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/dodge")
@@ -2125,7 +2148,8 @@ async def respond_to_resolution_prompt(room_id: str, prompt_id: str, playerKey: 
                 visible_sheets(room, Player("encounter-dm", "DM", "dm", None, room.id)),
                 encounter_operations(),
             )
-        if not is_dm(player) and (private_result(room, result) or "saveChoice" in result or "inspiration" in result):
+        other_prompt = "prompt" in result and result["prompt"]["ownerPlayerKey"] != player.player_key
+        if not is_dm(player) and (private_result(room, result) or other_prompt or "saveChoice" in result or "inspiration" in result):
             return sheet_state_message(room, player)
         return result
     except ResolutionServiceError as error:
@@ -2170,10 +2194,10 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
     await websocket.accept()
     player = Player(id=f"connection-{next_connection_id}", name="Player", player_key="", websocket=websocket)
     next_connection_id += 1
-    await send(player, {"type": "hello", "playerId": player.id})
-
     try:
-        while True:
+        await send(player, {"type": "hello", "playerId": player.id})
+        # A rejected join or a disconnected broadcast can close the socket inside handle_message.
+        while websocket.application_state == WebSocketState.CONNECTED:
             raw = await websocket.receive_text()
             try:
                 message = json.loads(raw)
@@ -2182,6 +2206,8 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
 
             await handle_message(player, message)
     except WebSocketDisconnect:
+        pass
+    finally:
         await leave_room(player)
 
 
