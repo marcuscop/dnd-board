@@ -1,3 +1,4 @@
+import { HoldSpell, ReleaseSpell } from "./HeldSpell";
 import { ReadyControl } from "./ReadyControl";
 import { MovementControl } from "./MovementControl";
 import { DodgeControl } from "./DodgeControl";
@@ -1691,6 +1692,8 @@ function FullSheet({
         onUpdateResource={onUpdateResource}
       />
 
+      {sheet.heldSpell && canRoll && <ReleaseSpell key={sheet.heldSpell.id + encounter?.turnId}
+        {...markContext} sheet={sheet} canReact={encounter?.status === "active" && (reactionBudget?.current ?? 0) > 0} />}
       <ProtectionStatus key={"protection-" + sheet.id} {...markContext} sheet={sheet} />
       <WeaponBond key={"bond-" + sheet.id} {...markContext} sheet={sheet} isDm={isDm}
         hasBonus={!encounter || (encounter.currentParticipantId === sheet.id && (bonusActionBudget?.current ?? 0) > 0)} />
@@ -1991,6 +1994,10 @@ function SheetSpellList({
                           ))}
                         </select>
                       )}
+                      {markContext.turnId && spell.canHold && !selected && <HoldSpell
+                        key={sheet.id + spell.castKey + prefix + selectedSlotLevel + markContext.turnId}
+                        {...markContext} sheet={sheet} name={spell.nameLabel} castKey={prefix + spell.castKey}
+                        slot={selectedSlotLevel} protection={!!spell.protection} canCast={spellCanRoll} />}
                       {spell.area && <SustainedArea key={sheet.id + ":" + sheet.activeConcentration?.area?.startedAt}
                         {...markContext} sheet={sheet} spell={spell} castKey={castKey} slot={selectedSlotLevel}
                         pending={pendingRolls.some(roll => roll.areaStrike)} canCast={spellCanRoll} />}

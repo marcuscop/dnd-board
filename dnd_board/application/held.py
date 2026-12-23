@@ -1,0 +1,156 @@
+"""Cast on Ready. Hold the paid spell, then spend only a Reaction to release it."""
+from dataclasses import replace
+from time import time_ns
+from uuid import uuid4
+
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
+
+from dnd_board.application.action_service import (
+    ActionOperations, ActionServiceError, _declare_spell, assert_activation_allowed,
+    assert_spell_cast_allowed, find_spell, replace_concentration, validate_spell_slot_level,
+)
+from dnd_board.application.encounter_service import commit_action_authorization
+from dnd_board.application.history import public_subject, record_event
+from dnd_board.application.hit_spells import hit_spell_declaration
+from dnd_board.application.inspiration import offer_inspiration
+from dnd_board.application.resolution_service import ResolutionOperations, resolve_pending_roll
+from dnd_board.application.room_state import ActiveConcentration, Player, Room
+from dnd_board.character_sheet import (
+    CharacterSheet, ConditionType, HeldSpell, SpellComponent, SpellDurationUnit, SpellEntry,
+    SpellRangeType, TimeEconomy, TurnProtection, ability_modifier, build_spell_healing_roll_payload,
+    enum_key, enum_label, spell_casting_ability,
+)
+from dnd_board.rules.encounter import ActionCategory, EncounterStatus
+from dnd_board.rules.shared.effects import ApplyEffect, HealingEffect
+from dnd_board.rules.shared.resources import allows_slot_instead
+
+
+class Declare(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    castKey: str
+    slot: int | None = None
+    protection: StrictBool
+    trigger: str = Field(min_length=1, max_length=160)
+    confirmed: StrictBool
+
+
+class Release(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    abandon: StrictBool = False
+    confirmed: StrictBool = False
+    targets: list[str] = Field(default_factory=list)
+    invalid: int = Field(default=0, ge=0)
+
+
+def can_hold(spell: SpellEntry) -> bool:
+    if (spell.castingTime != TimeEconomy.ACTION or spell.castingDuration or not spell.mechanics
+            or spell.targeting.rangeType != SpellRangeType.TOUCH
+            or set(spell.components) != {SpellComponent.VERBAL, SpellComponent.SOMATIC}):
+        return False
+    if spell.mechanics.turnProtection:
+        return True
+    effects = spell.mechanics.activatedEffects
+    return bool(spell.duration.unit == SpellDurationUnit.INSTANTANEOUS and effects and len(effects) == 1
+                and isinstance(effects[0], ApplyEffect) and isinstance(effects[0].effect, HealingEffect))
+
+
+async def declare(room: Room, player: Player, sheet: CharacterSheet, request: Declare, turn: str,
+                  actions: ActionOperations):
+    if not room.encounter or room.encounter.currentParticipantId != sheet.id or not request.confirmed:
+        raise ActionServiceError(409, "Confirm a perceivable trigger and components on your turn")
+    spell = find_spell(sheet, request.castKey, protection=request.protection)
+    if not can_hold(spell):
+        raise ActionServiceError(409, "Choose a supported one-action spell")
+    slot = request.slot
+    if slot is None and not spell.resourceId and spell.level:
+        raise ActionServiceError(409, "Choose a spell slot")
+    if slot is not None and spell.resourceId and not allows_slot_instead(spell.resourceId):
+        raise ActionServiceError(409, "This source cannot use a spell slot")
+    validate_spell_slot_level(sheet, spell, slot)
+    level = slot or spell.level
+    label = enum_label(spell.name)
+    try:
+        ability = spell_casting_ability(sheet, spell)
+    except ValueError as error:
+        raise ActionServiceError(409, str(error)) from error
+    plan = HeldSpell(uuid4().hex, request.trigger, replace(spell.status), ability, level, 1)
+    if rule := spell.mechanics.turnProtection:
+        plan.limit += (level - spell.level) * rule.extraTargetsPerLevel
+        amount = max(0, ability_modifier(getattr(sheet.abilityScores, enum_key(ability))))
+        plan.protection = TurnProtection([], rule.immunity, amount, rule.casterTurns, level, 0)
+    await assert_activation_allowed(room, sheet, player, TimeEconomy.ACTION, label, "Ready", actions,
+                                    ActionCategory.MAGIC, turn)
+    await assert_spell_cast_allowed(room, sheet, player, spell, actions, slot)
+
+    async def finish(interrupted: bool):
+        if not interrupted:
+            if not spell.concentration:
+                await replace_concentration(room, sheet, actions)
+            room.active_concentrations[sheet.id] = ActiveConcentration(sheet.id, spell.id, label, [], held=plan)
+        result = "Interrupted" if interrupted else "Holding until next turn"
+        record_event(room, player, sheet.id, "ready", f"{sheet.name} · {label} L{level} · {result}")
+        await actions.broadcast_sheets(room)
+        return {"outcome": result}
+
+    return await _declare_spell(room, sheet, player, spell, hit_spell_declaration(sheet, spell, "casting"),
+                                slot, actions, turn, after_cast=finish)
+
+
+async def release(room: Room, player: Player, sheet: CharacterSheet, request: Release, turn: str,
+                  sheets: list[CharacterSheet], actions: ActionOperations, resolution: ResolutionOperations):
+    active = room.active_concentrations.get(sheet.id)
+    if (not active or not (plan := active.held) or plan.id != request.id or not room.encounter
+            or room.encounter.turnId != turn or room.encounter.status != EncounterStatus.ACTIVE):
+        raise ActionServiceError(409, "Check the turn and held spell")
+    label = active.spellName
+
+    async def publish(result):
+        record_event(room, player, sheet.id, "ready", f"{sheet.name} · {label} · {result}")
+        await actions.broadcast_room(room)
+        await actions.broadcast_sheets(room)
+        return {"outcome": result}
+
+    if request.abandon:
+        del room.active_concentrations[sheet.id]
+        return await publish("Ended Concentration")
+    targets = request.targets
+    if (not request.confirmed or not 1 <= len(targets) + request.invalid <= plan.limit
+            or len(set(targets)) != len(targets)):
+        raise ActionServiceError(409, "Confirm the finished trigger and eligible targets")
+    available = {s.id: s for s in sheets if public_subject(room, s.id)}
+    if any(key not in available for key in targets):
+        raise ActionServiceError(404, "Choose visible creatures")
+    recipients = [available[key] for key in targets if ConditionType.DEAD not in available[key].conditions]
+    auth = await assert_activation_allowed(room, sheet, player, TimeEconomy.REACTION, label, "Release",
+                                           actions, turn_id=turn)
+    payload = None
+    if recipients and not plan.protection:
+        matches = [s for s in sheet.spells if s.id == active.spellId and s.status == plan.preparation]
+        if len(matches) != 1 or not can_hold(matches[0]):
+            raise ActionServiceError(409, "Check the original spell preparation")
+        try:
+            if spell_casting_ability(sheet, matches[0]) != plan.ability:
+                raise ActionServiceError(409, "Restore the original casting ability")
+            payload = build_spell_healing_roll_payload(sheet, player.player_key, matches[0], 0, plan.level)
+        except ValueError as error:
+            raise ActionServiceError(409, str(error)) from error
+        payload.source = replace(payload.source, actionId="release-" + uuid4().hex)
+    commit_action_authorization(room, sheet.id, auth)
+    del room.active_concentrations[sheet.id]
+    if recipients and plan.protection:
+        grant = replace(plan.protection, targets=[s.id for s in recipients], startedAt=time_ns() // 1000)
+        room.active_concentrations[sheet.id] = replace(active, held=None, protection=grant)
+    result = ", ".join(s.name for s in recipients)
+    if failed := request.invalid + len(targets) - len(recipients):
+        result += f" · No effect on {failed} invalid target(s)"
+    if not payload:
+        return await publish("Released · " + result)
+
+    async def resolve(roll):
+        response = await resolve_pending_roll(room, roll, recipients[0], False, resolution)
+        await actions.broadcast_room(room)
+        await actions.broadcast_sheets(room)
+        return response
+
+    return await offer_inspiration(room, sheet, payload, resolve) or await resolve(payload)

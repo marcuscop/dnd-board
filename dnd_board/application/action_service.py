@@ -1819,6 +1819,22 @@ async def offer_spell_interrupt(
     return True
 
 
+async def replace_concentration(room: Room, sheet: CharacterSheet, operations: ActionOperations):
+    from dnd_board.application.character_state_service import clear_active_concentration, concentration_spell_for_roll
+
+    # A retained or unassigned card cannot re-establish the prior concentration later.
+    # An already released strike can finish damaging its remaining recipients.
+    stale = [key for key, roll in room.pending_rolls.items()
+             if roll.tokenId == sheet.tokenId and not roll.areaStrike and concentration_spell_for_roll(sheet, roll)]
+    for key in stale:
+        del room.pending_rolls[key]
+    replacing = sheet.id in room.active_concentrations
+    if replacing:
+        clear_active_concentration(room, sheet.id, operations.state_persistence)
+    if stale or replacing:
+        await operations.broadcast_sheets(room)
+
+
 async def _declare_spell(
     room: Room,
     sheet: CharacterSheet,
@@ -1851,19 +1867,7 @@ async def _declare_spell(
             raise ActionServiceError(409, str(error)) from error
 
     if spell.concentration and not continuation:
-        from dnd_board.application.character_state_service import clear_active_concentration, concentration_spell_for_roll
-
-        # A retained or unassigned card cannot re-establish the prior concentration later.
-        # An already released strike can finish damaging its remaining recipients.
-        stale = [key for key, roll in room.pending_rolls.items()
-                 if roll.tokenId == sheet.tokenId and not roll.areaStrike and concentration_spell_for_roll(sheet, roll)]
-        for key in stale:
-            del room.pending_rolls[key]
-        replacing = sheet.id in room.active_concentrations
-        if replacing:
-            clear_active_concentration(room, sheet.id, operations.state_persistence)
-        if stale or replacing:
-            await operations.broadcast_sheets(room)
+        await replace_concentration(room, sheet, operations)
 
     async def resume(interrupted: bool) -> dict[str, Any]:
         if not interrupted and not continuation and spell.components:

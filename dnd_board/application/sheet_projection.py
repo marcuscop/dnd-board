@@ -93,6 +93,7 @@ class SpellControlProjection:
 
 def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
     from dnd_board.application.opportunity import eligible, melee_options
+    from dnd_board.application.held import can_hold
 
     projected = serialize_dataclass(sheet)
     projected["criticalOnCloseHit"] = critical_on_close_hit(sheet.conditions, sheet.suppressedConditions)
@@ -156,6 +157,7 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
         {
             **serialized,
             "castKey": spell_cast_key(sheet, spell),
+            "canHold": can_hold(spell),
             **({"area": serialize_dataclass(spell.mechanics.sustainedArea)}
                if spell.mechanics and spell.mechanics.sustainedArea else {}),
             **({"protection": {"extraTargets": rule.extraTargetsPerLevel, "immunity": enum_label(rule.immunity)}}

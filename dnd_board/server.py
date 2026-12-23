@@ -19,7 +19,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import dodge, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
+from dnd_board.application import dodge, held, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application.campaign_state import CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -315,7 +315,7 @@ def gameplay_checkpoint(endpoint):
         starts_hit = (execute is respond_to_resolution_prompt and prompt and
                       (prompt.interceptorType == ResolutionInterceptorType.HIT_SPELL or room.pending_cast))
         casting = execute in (
-            change_area, cast_protection, end_protection, choose_protection, cast_table_spell, update_mark, roll_sheet_spell_attack, roll_sheet_spell_damage,
+            change_area, hold_spell, release_spell, cast_protection, end_protection, choose_protection, cast_table_spell, update_mark, roll_sheet_spell_attack, roll_sheet_spell_damage,
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
@@ -363,7 +363,15 @@ def gameplay_checkpoint(endpoint):
                 if not blocked and not canceled:
                     raise
                 denial = error
-            if (dodge.actors(before["encounter"]) - dodge.actors(room.encounter)
+            held_before = {key for key, active in before["active_concentrations"].items() if active.held}
+            if held_before:
+                participants = {p.participantId for p in room.encounter.participants} if room.encounter else set()
+                for key in held_before - participants:
+                    active = room.active_concentrations.get(key)
+                    if active and active.held:
+                        del room.active_concentrations[key]
+            if (held_before - {key for key, active in room.active_concentrations.items() if active.held}
+                    or dodge.actors(before["encounter"]) - dodge.actors(room.encounter)
                     or ready.actors(before["encounter"]) - ready.actors(room.encounter)
                     or movement.actors(before["encounter"]) - movement.actors(room.encounter)):
                 await after_checkpoint(broadcast_sheet_state)(room)
@@ -871,6 +879,26 @@ async def change_area(room_id: str, sheet_id: str, playerKey: str, action: susta
         raise HTTPException(409, "Finish the pending decision first")
     return await action_service_response(sustained_areas.change(
         room, player, sheet, action, castKey, spellSlotLevel, storm, confirmed, startedAt, strikes, turnId, action_operations(),
+    ))
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/hold")
+@gameplay_checkpoint
+async def hold_spell(room_id: str, sheet_id: str, playerKey: str, turnId: str, request: held.Declare):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(held.declare(room, player, sheet, request, turnId, action_operations()))
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/release")
+@gameplay_checkpoint
+async def release_spell(room_id: str, sheet_id: str, playerKey: str, turnId: str, request: held.Release):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(held.release(
+        room, player, sheet, request, turnId, visible_sheets(room, player), action_operations(), resolution_operations(),
     ))
 
 
@@ -2569,6 +2597,8 @@ def visible_sheets(room: Room, player: Player) -> list[CharacterSheet]:
     for sheet in sheets:
         if not can_control_sheet_roll(player, sheet):
             sheet.readied = ()
+        elif active := room.active_concentrations.get(sheet.id):
+            sheet.heldSpell = active.held
     if room.protection_choice:
         target, amount = room.protection_choice
         for sheet in sheets:

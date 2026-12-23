@@ -29,7 +29,7 @@ export function ReadyControl({ roomId, playerKey, turnId, sheet, disabled, canAc
       <details>
         <summary>Ready an action or movement</summary>
         <p>Spend one action now. React immediately after the trigger finishes, before your next turn starts.
-          Resolve attacks and spells separately at the table.</p>
+          Ready supported spells in the Spells section. Resolve other responses at the table.</p>
         <form onSubmit={event => {
           event.preventDefault();
           const form = event.currentTarget;

@@ -18,7 +18,7 @@ from dnd_board.character_sheet import (
     AbilityType,
     PartyManifest,
     CharacterSheet,
-    PrintedInitiative, TurnProtection, SustainedArea,
+    PrintedInitiative, HeldSpell, TurnProtection, SustainedArea,
     D20Circumstance,
     ConditionDuration,
     ConditionType,
@@ -135,10 +135,11 @@ class ActiveConcentration:
     ritualTurn: str | None = None
     protection: TurnProtection | None = None
     area: SustainedArea | None = None
+    held: HeldSpell | None = None
 
     @property
-    def timed(self) -> TurnProtection | SustainedArea | None:
-        return self.protection or self.area
+    def timed(self) -> TurnProtection | SustainedArea | HeldSpell | None:
+        return self.protection or self.area or self.held
 
 
 @dataclass

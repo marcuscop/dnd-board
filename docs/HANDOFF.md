@@ -4,9 +4,13 @@ Work on `dev`. Inspect `git status -sb`, `git worktree list` and recent commits 
 
 ## Current work
 
-Phase 2, **Actions and timing**. [Ready](decisions/033-ready.md) supports Move, Dodge, Dash and Disengage. See [the independent inventory](../coverage/reviews/ready-source.md) frozen at 59fda56 and [review](../coverage/reviews/ready-review.md).
+Phase 2, **Actions and timing**. [Holding spells](decisions/034-held-spells.md) covers Heroism and Cure Wounds through declaration, Counterspell, Concentration, expiration and release. See [the inventory](../coverage/reviews/held-source.md) at b83b0dd and ef2b93b and [review](../coverage/reviews/held-review.md).
 
-**Provisional assumption.** Ignore one occurrence without canceling the declaration. Require a new matching occurrence before the next turn. The table judges perception, timing and simultaneous order. The owner and DM see trigger text. Attacks, spells and other actions remain open.
+**Provisional assumptions.** Require a Magic-eligible action at declaration. Choose targets and begin duration at release. An instantaneous spell replaces prior Concentration only when the hold succeeds. Keep the original healing preparation available. Confirm geometry, components, perception and willingness at the table.
+
+[Ready](decisions/033-ready.md) supports Move, Dodge, Dash and Disengage. See [the independent inventory](../coverage/reviews/ready-source.md) frozen at 59fda56 and [review](../coverage/reviews/ready-review.md).
+
+**Provisional assumption.** Ignore one occurrence without canceling the declaration. Require a new matching occurrence before the next turn. The table judges perception, timing and simultaneous order. The owner and DM see trigger text. Attacks, additional spells and other actions remain open.
 
 [Ordinary Opportunity Attacks](decisions/032-opportunity.md) now resolve directly against the mover through the DM departure check. See [the source inventory](../coverage/reviews/opportunity-source.md) frozen at 8eee2dd and [review](../coverage/reviews/opportunity-review.md).
 
@@ -52,7 +56,7 @@ Independent reviewer **review** checked decisions 002 and 021, the slotless inve
 
 ## Next batch
 
-1. Continue Ready with spell declarations, concentration, interruption and release. Start from ready-source.md 7–9 and freeze an independent inventory of spell-specific cases. Keep readied Attack and remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
+1. Continue Ready with ranged attack and multipart spell releases. Start with Fire Bolt and Magic Missile under held-source.md 14. Freeze independent targeting, attack, instance and interruption requirements before edits. Keep readied Attack and remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
 2. Keep BL-01, 07–08 and 11–16 open for progression, focus enforcement, weapon transformations, dependent attacks and the broader item rules. Campaign authors currently supply invocation choices, unique equipment IDs, magicWeapon and attunedTo. Separate the mounted Lance exception, Loading and Light follow-ups from the direct attack evidence. Review these against the original source before expanding coverage.
 3. Reconcile the remaining action, combat, condition and rest inventories in both directions. Follow the three-role process, run the linked evidence and both audits. Run campaign verification at the phase boundary. Only open a dev-to-main PR after independent review and phase audit pass.
 

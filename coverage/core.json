@@ -572,9 +572,10 @@
         },
         {
           "rule": "Adjudicate Ready with immediate spellcasting when using Action Surge",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Action Surge interactions · pp. 48, 186–187"
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 48, 105–106, 120–121, 140, 179, 186–187. Decision 034. See held-source.md 5. Provisionally require Magic eligibility. An ordinary action can fund casting alongside a Surge action.",
+          "test": "tests/test_held.py::test_surge"
         },
         {
           "rule": "Keep Haste action restrictions separate from Action Surge",
@@ -635,7 +636,7 @@
           "rule": "Choose either an action or movement up to Speed as the response",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "SRD pp. 186–187. Decision 033. See ready-source.md 1, 5–9. Move, Dash, Dodge and Disengage supported. Attack, spells and other actions open.",
+          "notes": "SRD pp. 186–187. Decision 033. See ready-source.md 1, 5–9. Move, Dash, Dodge, Disengage and selected spells supported. Attack, remaining spells and other actions open.",
           "test": "tests/test_ready.py::test_movement"
         },
         {
@@ -654,21 +655,24 @@
         },
         {
           "rule": "Restrict readied spells to those with a casting time of one action",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD pp. 105–106, 120, 186–187. See ready-source.md 7–9. Declaration, Counterspell, hold and release need a shared casting path."
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 48, 105–106, 120–121, 140, 179, 186–187. Decision 034. See held-source.md 1–3. One-action gate for supported spells. Quickened and longer castings excluded.",
+          "test": "tests/test_held.py::test_restrictions"
         },
         {
           "rule": "Pay casting costs when readying a spell and maintain Concentration until release",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD pp. 105–106, 120, 186–187. See ready-source.md 7–9. Declaration, Counterspell, hold and release need a shared casting path."
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 48, 105–106, 120–121, 140, 179, 186–187. Decision 034. See held-source.md 3–7, 11–15. Heroism and Cure Wounds use the declaration cost and hold. Attack, multipart, materials and other spell forms remain open.",
+          "test": "tests/test_held.py::test_interrupt"
         },
         {
           "rule": "Lose the readied spell when Concentration breaks or the response expires",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD pp. 105–106, 120, 186–187. See ready-source.md 7–9. Declaration, Counterspell, hold and release need a shared casting path."
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 48, 105–106, 120–121, 140, 179, 186–187. Decision 034. See held-source.md 6, 8–10. See test_damage for failed and successful saves, test_competing_reaction for voluntary loss.",
+          "test": "tests/test_held.py::test_checkpoint"
         },
         {
           "rule": "Grant one weapon attack or Unarmed Strike for the Attack action unless modified",
@@ -1380,9 +1384,10 @@
         },
         {
           "rule": "Hold and release Heroism through Ready with one casting payment",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD 5.2.1 p. 140. Decision 027. See heroism-source.md items 12."
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 48, 105–106, 120–121, 140, 179, 186–187. Decision 034. See held-source.md 11–13 and heroism-source.md 12. Table confirms trigger, touch, clear path and willingness. See test_decline and tests/e2e/held.spec.ts.",
+          "test": "tests/test_held.py::test_protection"
         },
         {
           "rule": "Dispel Heroism at the actual casting level and adjudicate propagation",

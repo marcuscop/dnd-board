@@ -1682,6 +1682,18 @@ class TurnProtection:
 
 
 @dataclass
+class HeldSpell:
+    id: str
+    trigger: str
+    preparation: SpellStatus
+    ability: AbilityType
+    level: int
+    limit: int
+    protection: TurnProtection | None = None
+    remaining: int = 1
+
+
+@dataclass
 class ActiveConcentrationStatus:
     spellId: SpellId
     spellName: str
@@ -1771,6 +1783,7 @@ class CharacterSheet:
     creatureSize: CreatureSize | None = None
     conditionImmunities: list[ConditionType] = field(default_factory=list)
     dodging: bool = False
+    heldSpell: HeldSpell | None = None
     readied: tuple[ReadiedAction, ...] = ()
     dashes: tuple[MovementRate, ...] = ()
     disengaged: bool = False
