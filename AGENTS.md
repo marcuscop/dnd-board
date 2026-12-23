@@ -1,6 +1,6 @@
 # Working on DnD Board
 
-For ongoing gameplay work, start with [docs/HANDOFF.md](docs/HANDOFF.md) for the current batch and next task. Read DESIGN.md for rules contracts and docs/ROADMAP.md for scope. Check docs/decisions before changing behavior. Keep personal preferences local.
+For ongoing gameplay work, start with [docs/HANDOFF.md](docs/HANDOFF.md) for the current batch and next task. Read DESIGN.md for rules contracts and docs/ROADMAP.md for scope. Check docs/decisions before changing behavior. Use the [source hierarchy](coverage/README.md#sources) to verify published rules. Treat discovery links and historical notes as leads only. Keep personal preferences local.
 
 - Inspect the working tree first. Keep existing work and generated party data out of unrelated commits.
 - Follow coverage/README.md for content batches. Freeze source scope before claiming coverage. Enumerate each rule and exception, implement gaps, and test success, denial and relevant persistence paths. Use the three separate roles in coverage/README.md. Give the source auditor a fresh context with only the scope and source references. Require independent review before sign-off.

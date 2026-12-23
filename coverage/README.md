@@ -8,6 +8,14 @@ Pin the book, edition, section and applicable errata for each batch. Start with 
 
 The 222 links in feat-index.json come from the local 2026-11-15 reference snapshot. Refresh deliberately by comparing added, removed and renamed entries. Review the count in tests/test_dashboard.py. Class scope is the twelve core classes. A class match means a base module exists. Other families currently show only registered definitions. Record an independent expected list before claiming a family is complete.
 
+### Finding references
+
+Use [the feat index](feat-index.json) and [spell catalog](../dnd_board/rules/spells.py) for existing links. [Discovery links](discovery.json) retain the remaining leads from revision `a0f5222`. This file is outside dashboard counts. Use it to locate candidates, then verify each rule and its edition against the publication above. Give independent source auditors only the scope and pinned publications.
+
+- The 2024 and legacy groups describe the original link collections. A setting or site label alone cannot establish eligibility. Keep Unearthed Arcana separate. The old fighting style labels PHB, TCE and UA refer to the 2014 Player’s Handbook, Tasha’s Cauldron of Everything and playtest material, respectively.
+- Three historical feat URLs differ in apostrophe spelling. Use the existing feat index for Boon of Fortune’s Favor, Order’s Resilience and Vampire’s Plaything. Count each feat once.
+- Recheck the edition before using older Battle Master and maneuver notes. Verify ability generation, cover, conditions, creature types, tools, equipment resale and magic item crafting against the relevant source during each batch. For feats, check prerequisites, repeatability and granted spells separately. Leave unsupported grants open.
+
 ## Completion policy
 
 Use scope.json to record the source sections and independent expected record IDs for each gameplay phase. Include design contracts where the game defines behavior. Name the reviewer and date after matching the source to the checklist in both directions. Remove pending only when the scope review is finished. Discovery-only index links, supplemental books and legacy entries remain visible outside core scope. Resolve any core alias or missing definition before signing. Unclassified local definitions remain in scope.
