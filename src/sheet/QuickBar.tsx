@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { HoldSpell, ReleaseSpell } from "./HeldSpell";
 import { postJson } from "../api/client";
 import { TokenKind, type ActionPolicy, type CharacterSheet, type EncounterState, type SpellControlProjection } from "../types";
 import { cleanName, formatSigned, shortAbilityName } from "./sheetUtils";
@@ -27,6 +28,8 @@ type Action = {
   terms?: string;
   reason?: string;
   spell?: Spell;
+  ready?: Spell;
+  release?: boolean;
   attack?: CharacterSheet["attacks"][number];
   path?: string;
   params?: Query;
@@ -37,8 +40,10 @@ type Action = {
 const encode = encodeURIComponent;
 const slotKey = (p: Pick<Payment, "slotLevel" | "pactSlot">) => (p.pactSlot ? "pact-" : "") + p.slotLevel;
 
-function actions(sheet: CharacterSheet): Action[] {
+function actions(sheet: CharacterSheet, turnId?: string): Action[] {
   const list: Action[] = [];
+  if (sheet.heldSpell) list.push({ id: "release", release: true,
+    name: "Release " + sheet.activeConcentration?.spellName, detail: "Reaction · Choose targets now" });
   for (const attack of sheet.attacks) {
     list.push({ id: "attack/" + attack.id, name: attack.name, attack,
       detail: [attack.activationLabel, attack.attackRangeLabel, attack.damageDie, attack.damageTypeLabel].filter(Boolean).join(" · "),
@@ -48,6 +53,10 @@ function actions(sheet: CharacterSheet): Action[] {
   for (const spell of sheet.spells) {
     const source = sheet.resources.find(r => r.resource === spell.resourceId);
     const hasSlots = spell.controls.castOptions.length > 0;
+    if (turnId && spell.canHold) list.push({
+      id: "ready/" + spell.castKey, name: "Ready " + spell.nameLabel, ready: spell,
+      detail: spell.sourceLabel + " · Cast now, choose targets on release", terms: "hold spell"
+    });
     const live = spell.controls.actions.length || spell.controls.castOptions.some(o => o.actions.length);
     list.push({ id: "spell/" + spell.castKey, name: spell.nameLabel, spell,
       detail: [spell.level ? "Level " + spell.level : "Cantrip", spell.sourceLabel, spell.castingTimeLabel].filter(Boolean).join(" · "),
@@ -202,7 +211,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
   const [cursor, setCursor] = useState(0);
   const [active, choose] = useState(request.attackId ? "attack/" + request.attackId
     : request.castKey ? "spell/" + request.castKey : "");
-  const catalog = useMemo(() => actions(sheet), [sheet]);
+  const catalog = useMemo(() => actions(sheet, props.turnId), [sheet, props.turnId]);
   const [text, ...mentions] = query.split("@");
   const term = compact(text);
   const results = catalog.map(entry => ({ entry, rank: score(entry, term) }))
@@ -222,7 +231,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
   }, [listId, focused]);
 
   function remember() {
-    if (selected) writeList(key + "recent", [...recent.filter(id => id !== selected.id).slice(-5), selected.id]);
+    if (selected && !selected.release) writeList(key + "recent", [...recent.filter(id => id !== selected.id).slice(-5), selected.id]);
     close();
   }
   return <dialog className="quick-dialog" ref={dialog} aria-label={"Quick action for " + sheet.name}
@@ -232,7 +241,11 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       <strong>{sheet.name}</strong>
       <button type="button" aria-label="Close quick actions" onClick={close}>✕</button>
     </header>
-    {active ? selected ? <Composer {...props} entry={selected} mentions={mentions} done={remember} />
+    {selected?.ready ? <QuickHold key={selected.id + props.turnId} {...props} spell={selected.ready} done={remember} />
+      : selected?.release ? <ReleaseSpell key={sheet.heldSpell?.id + ":" + props.turnId} {...props} done={remember}
+          canReact={props.encounter?.status === "active" && !!props.encounter.participantStates
+            .find(p => p.participantId === sheet.id)?.resources.some(r => r.resource === "reaction" && r.current > 0)} />
+      : active ? selected ? <Composer {...props} entry={selected} mentions={mentions} done={remember} />
       : <p>This action is no longer on the sheet.</p>
       : <>
         <input data-initial role="combobox" autoComplete="off" aria-label="Find an action"
@@ -507,4 +520,33 @@ function Targets({ multi, creatures, ids, pick, mentions }: {
       Clear selection · {ids.map(id => creatures.find(s => s.id === id)?.name ?? "Unavailable").join(", ")}
     </button>}
   </div>;
+}
+
+function QuickHold(props: Props & { spell: Spell; done: () => void }) {
+  const { spell, sheet, encounter } = props;
+  const { castOptions, allowsFreeCast, requiresSpellSlot } = spell.controls;
+  const [cost, setCost] = useState(allowsFreeCast || !castOptions.length ? "" : slotKey(castOptions[0]));
+  const payment = castOptions.find(p => slotKey(p) === cost);
+  const participant = encounter?.participantStates.find(p => p.participantId === sheet.id);
+  const free = !spell.resourceId || sheet.resources.some(r => r.resource === spell.resourceId && r.currentUses > 0);
+  const available = !!participant && encounter?.currentParticipantId === sheet.id && encounter.status === "active"
+    && (participant.resources.some(r => r.resource === "action" && r.current > 0)
+      || participant.allowances.some(a => a.resource === "action" && a.amount > 0 &&
+        (!a.allowedCategories.length || a.allowedCategories.includes("magic"))))
+    && !(spell.level && participant.usedQuickenedSpell)
+    && (cost ? !!payment && !participant.interactionUsages.some(u => u.resource === "spellSlot" && u.turnId === props.turnId) : !requiresSpellSlot && free);
+  return <>
+    <h3>Ready {spell.nameLabel}</h3>
+    {castOptions.length > 0 && <label>Casting cost
+      <select value={cost} onChange={e => setCost(e.target.value)}>
+        {allowsFreeCast && <option value="">Free cast</option>}
+        {castOptions.map(p => <option key={slotKey(p)} value={slotKey(p)}>
+          {p.pactSlot ? "Pact Magic · " : ""}L{p.slotLevel}
+        </option>)}
+      </select>
+    </label>}
+    {!available && <p>Check your turn, action and casting resources.</p>}
+    <HoldSpell key={cost} {...props} name={spell.nameLabel} canCast={available} slot={payment?.slotLevel}
+      protection={!!spell.protection} castKey={(payment?.pactSlot ? "pact-" : "") + spell.castKey} />
+  </>;
 }

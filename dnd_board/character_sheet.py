@@ -1691,6 +1691,8 @@ class HeldSpell:
     limit: int
     protection: TurnProtection | None = None
     remaining: int = 1
+    rangeFeet: int = 0
+    darts: bool = False
 
 
 @dataclass

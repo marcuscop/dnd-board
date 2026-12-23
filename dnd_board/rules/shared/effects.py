@@ -1561,6 +1561,8 @@ class FeatureMechanics:
     proficientWeaponId: str | None = None
     weaponBond: WeaponBondRule | None = None
     turnProtection: TurnProtectionRule | None = None
+    readyRangedAttack: bool = False
+    readyDartsBlockedBy: ConditionType | None = None
     sustainedArea: SustainedAreaRule | None = None
     evadeHalfDamageSave: AbilityType | None = None
     weaponHitBenefit: WeaponHitBenefit | None = None

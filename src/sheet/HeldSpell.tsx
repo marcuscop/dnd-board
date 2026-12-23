@@ -3,9 +3,9 @@ import { postJson } from "../api/client";
 import { TokenKind, type CharacterSheet } from "../types";
 import type { MarkContext } from "./MarkControl";
 
-type Context = MarkContext & { sheet: CharacterSheet };
+type Context = MarkContext & { sheet: CharacterSheet; done?: () => void };
 
-function useCasting({ roomId, playerKey, sheet, turnId, reload }: Context) {
+function useCasting({ roomId, playerKey, sheet, turnId, reload, done }: Context) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function submit(action: "hold" | "release", body: object) {
@@ -14,6 +14,7 @@ function useCasting({ roomId, playerKey, sheet, turnId, reload }: Context) {
     try {
       await postJson(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/${action}`,
         { playerKey, turnId }, body);
+      done?.();
       return true;
     } catch {
       setError("Check the turn, actions, casting cost, targets and current Concentration.");
@@ -31,7 +32,7 @@ export function HoldSpell(props: Context & {
 }) {
   const { name, castKey, slot, protection } = props;
   const { busy, submit, error } = useCasting(props);
-  return <details>
+  return <details open={props.done ? true : undefined}>
     <summary>Ready {name}</summary>
     <p>Spend your action and the selected casting cost now. Holding replaces Concentration.
       Choose targets on release. Losing Concentration or reaching your next turn loses the spell and its cost.</p>
@@ -63,8 +64,9 @@ export function ReleaseSpell(props: Context & { canReact: boolean }) {
   if (!held) return null;
   const { id, trigger, limit, level, protection } = held;
   const name = sheet.activeConcentration?.spellName;
+  if (held.rangeFeet) return <ProjectileRelease key={id} {...props} held={held} />;
   return <fieldset disabled={busy || props.disabled}>
-    <legend>Holding {name} · Level {level}</legend>
+    <legend>Holding {name} · {level ? "Level " + level : "Cantrip"}</legend>
     <p>React immediately after “{trigger}” finishes, before your next turn. Choose up to {limit} targets.</p>
     <form onSubmit={event => {
       event.preventDefault();
@@ -91,6 +93,60 @@ export function ReleaseSpell(props: Context & { canReact: boolean }) {
       {ignored && <p role="status">Still holding for a new occurrence.</p>}
     </form>
     <button onClick={() => submit("release", { id, abandon: true })}>Stop holding without a refund</button>
+    {error}
+  </fieldset>;
+}
+
+function ProjectileRelease(props: Context & { held: NonNullable<CharacterSheet["heldSpell"]>; canReact: boolean }) {
+  const { held, sheets, sheet, canReact } = props;
+  const { submit, error, busy } = useCasting(props);
+  const [choices, setChoices] = useState<string[]>(() => Array(held.limit).fill(""));
+  const [confirmed, confirm] = useState(false);
+  const [ignored, ignore] = useState(false);
+  const creatures = sheets.filter(s => s.kind === TokenKind.CHARACTER || s.tradeOpen != null);
+  const target = !held.darts && creatures.find(s => s.id === choices[0]);
+  const needsDM = target && (target.dodging || target.criticalOnCloseHit) && props.playerKey !== "dm";
+  const assign = (ids: string[]) => { setChoices(ids); confirm(false); ignore(false); };
+  return <fieldset disabled={busy || props.disabled}>
+    <legend>Holding {sheet.activeConcentration?.spellName} · {held.level ? "Level " + held.level : "Cantrip"}</legend>
+    <p>React immediately after “{held.trigger}” finishes, before your next turn.</p>
+    <p>{held.darts ? "Assign every dart before rolling. Darts strike simultaneously. Check Shield and special defenses at the table."
+      : "Check cover, visibility and nearby enemies with the DM. Resolve object attacks and ignition at the table."}</p>
+    <form onSubmit={event => {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      const ruling = (name: string) => data.has(name) ? data.get(name) === "yes" : undefined;
+      void submit("release", { id: held.id, confirmed, invalid: choices.filter(c => c === "@invalid").length,
+        targets: choices.filter(c => c !== "@invalid"), withinFiveFeet: ruling("close"), defenderSeesAttacker: ruling("sight") });
+    }}>
+      <fieldset disabled={!canReact}>
+        {choices.map((id, i) => <label key={i}>{held.darts ? "Dart " + (i + 1) : "Attack target"}
+          <select required value={id} onChange={e => assign(choices.map((v, j) => i === j ? e.target.value : v))}>
+            <option disabled value="">Choose a creature</option>
+            <option value="@invalid">Invalid target · no effect (DM ruling)</option>
+            {creatures.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </label>)}
+        {held.darts && <button type="button" disabled={!choices[0]}
+          onClick={() => assign(choices.map(() => choices[0]))}>All darts to first target</button>}
+        {needsDM ? <p>Ask the DM to release this attack and rule on distance or sight.</p> : <>
+          {target && target.criticalOnCloseHit && <label>Within 5 feet?
+            <select key={target.id + "-close"} name="close" required defaultValue="" onChange={() => confirm(false)}>
+              <option value="" disabled>Choose</option><option value="yes">Yes</option><option value="no">No</option>
+            </select></label>}
+          {target && target.dodging && <label>Can the defender see the attacker?
+            <select key={target.id + "-sight"} name="sight" required defaultValue="" onChange={() => confirm(false)}>
+              <option value="" disabled>Choose</option><option value="yes">Yes</option><option value="no">No</option>
+            </select></label>}
+          <label><input type="checkbox" required checked={confirmed} onChange={e => confirm(e.target.checked)} />
+            The trigger just finished. Each eligible target is {held.darts && "visible and "}within {held.rangeFeet} feet with a clear path.</label>
+          <button disabled={!confirmed || !choices.every(Boolean)}>Release {sheet.activeConcentration?.spellName} · Reaction</button>
+        </>}
+        <button type="reset" onClick={() => { assign(choices.map(() => "")); ignore(true); }}>Ignore this trigger</button>
+        {ignored && <p role="status">Still holding for a new occurrence.</p>}
+      </fieldset>
+    </form>
+    <button onClick={() => submit("release", { id: held.id, abandon: true })}>Stop holding without a refund</button>
     {error}
   </fieldset>;
 }

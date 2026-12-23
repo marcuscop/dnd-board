@@ -6,9 +6,11 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from dnd_board.application.action_service import (
-    ActionOperations, ActionServiceError, _declare_spell, assert_activation_allowed,
+    ActionOperations, ActionServiceError, _declare_spell, _spell_effect_instance_count, assert_activation_allowed,
+    clear_conditions_after_event, consume_circumstance,
     assert_spell_cast_allowed, find_spell, replace_concentration, validate_spell_slot_level,
 )
+from dnd_board.application.declarations import Selection
 from dnd_board.application.encounter_service import commit_action_authorization
 from dnd_board.application.history import public_subject, record_event
 from dnd_board.application.hit_spells import hit_spell_declaration
@@ -18,9 +20,10 @@ from dnd_board.application.room_state import ActiveConcentration, Player, Room
 from dnd_board.character_sheet import (
     CharacterSheet, ConditionType, HeldSpell, SpellComponent, SpellDurationUnit, SpellEntry,
     SpellRangeType, TimeEconomy, TurnProtection, ability_modifier, build_spell_healing_roll_payload,
-    enum_key, enum_label, spell_casting_ability,
+    build_spell_damage_roll_payload, enum_key, enum_label, spell_casting_ability,
 )
 from dnd_board.rules.encounter import ActionCategory, EncounterStatus
+from dnd_board.rules.shared.condition_effects import critical_on_close_hit
 from dnd_board.rules.shared.effects import ApplyEffect, HealingEffect
 from dnd_board.rules.shared.resources import allows_slot_instead
 
@@ -41,12 +44,17 @@ class Release(BaseModel):
     confirmed: StrictBool = False
     targets: list[str] = Field(default_factory=list)
     invalid: int = Field(default=0, ge=0)
+    withinFiveFeet: StrictBool | None = None
+    defenderSeesAttacker: StrictBool | None = None
 
 
 def can_hold(spell: SpellEntry) -> bool:
     if (spell.castingTime != TimeEconomy.ACTION or spell.castingDuration or not spell.mechanics
-            or spell.targeting.rangeType != SpellRangeType.TOUCH
             or set(spell.components) != {SpellComponent.VERBAL, SpellComponent.SOMATIC}):
+        return False
+    if spell.mechanics.readyRangedAttack or spell.mechanics.readyDartsBlockedBy:
+        return spell.targeting.rangeType == SpellRangeType.DISTANCE
+    if spell.targeting.rangeType != SpellRangeType.TOUCH:
         return False
     if spell.mechanics.turnProtection:
         return True
@@ -63,6 +71,8 @@ async def declare(room: Room, player: Player, sheet: CharacterSheet, request: De
     if not can_hold(spell):
         raise ActionServiceError(409, "Choose a supported one-action spell")
     slot = request.slot
+    if slot is not None and not spell.level:
+        raise ActionServiceError(409, "Cantrips do not use a slot")
     if slot is None and not spell.resourceId and spell.level:
         raise ActionServiceError(409, "Choose a spell slot")
     if slot is not None and spell.resourceId and not allows_slot_instead(spell.resourceId):
@@ -75,6 +85,10 @@ async def declare(room: Room, player: Player, sheet: CharacterSheet, request: De
     except ValueError as error:
         raise ActionServiceError(409, str(error)) from error
     plan = HeldSpell(uuid4().hex, request.trigger, replace(spell.status), ability, level, 1)
+    if spell.mechanics.readyRangedAttack or spell.mechanics.readyDartsBlockedBy:
+        plan.rangeFeet = spell.targeting.distanceFeet
+        plan.darts = spell.mechanics.readyDartsBlockedBy is not None
+        plan.limit = _spell_effect_instance_count(sheet, spell, 0, slot, None)
     if rule := spell.mechanics.turnProtection:
         plan.limit += (level - spell.level) * rule.extraTargetsPerLevel
         amount = max(0, ability_modifier(getattr(sheet.abilityScores, enum_key(ability))))
@@ -84,6 +98,7 @@ async def declare(room: Room, player: Player, sheet: CharacterSheet, request: De
     await assert_spell_cast_allowed(room, sheet, player, spell, actions, slot)
 
     async def finish(interrupted: bool):
+        clear_conditions_after_event(room, sheet, actions.state_persistence, activating=True, is_spell=True)
         if not interrupted:
             if not spell.concentration:
                 await replace_concentration(room, sheet, actions)
@@ -116,7 +131,8 @@ async def release(room: Room, player: Player, sheet: CharacterSheet, request: Re
         return await publish("Ended Concentration")
     targets = request.targets
     if (not request.confirmed or not 1 <= len(targets) + request.invalid <= plan.limit
-            or len(set(targets)) != len(targets)):
+            or (plan.darts and len(targets) + request.invalid != plan.limit)
+            or (not plan.darts and len(set(targets)) != len(targets))):
         raise ActionServiceError(409, "Confirm the finished trigger and eligible targets")
     available = {s.id: s for s in sheets if public_subject(room, s.id)}
     if any(key not in available for key in targets):
@@ -125,6 +141,7 @@ async def release(room: Room, player: Player, sheet: CharacterSheet, request: Re
     auth = await assert_activation_allowed(room, sheet, player, TimeEconomy.REACTION, label, "Release",
                                            actions, turn_id=turn)
     payload = None
+    projectiles = []
     if recipients and not plan.protection:
         matches = [s for s in sheet.spells if s.id == active.spellId and s.status == plan.preparation]
         if len(matches) != 1 or not can_hold(matches[0]):
@@ -132,10 +149,15 @@ async def release(room: Room, player: Player, sheet: CharacterSheet, request: Re
         try:
             if spell_casting_ability(sheet, matches[0]) != plan.ability:
                 raise ActionServiceError(409, "Restore the original casting ability")
-            payload = build_spell_healing_roll_payload(sheet, player.player_key, matches[0], 0, plan.level)
+            spell = matches[0]
+            if plan.rangeFeet:
+                projectiles = bind_projectiles(sheet, player, spell, plan, request, recipients)
+            else:
+                payload = build_spell_healing_roll_payload(sheet, player.player_key, spell, 0, plan.level)
         except ValueError as error:
             raise ActionServiceError(409, str(error)) from error
-        payload.source = replace(payload.source, actionId="release-" + uuid4().hex)
+        if payload:
+            payload.source = replace(payload.source, actionId="release-" + uuid4().hex)
     commit_action_authorization(room, sheet.id, auth)
     del room.active_concentrations[sheet.id]
     if recipients and plan.protection:
@@ -144,6 +166,10 @@ async def release(room: Room, player: Player, sheet: CharacterSheet, request: Re
     result = ", ".join(s.name for s in recipients)
     if failed := request.invalid + len(targets) - len(recipients):
         result += f" · No effect on {failed} invalid target(s)"
+    if plan.darts and len(projectiles) < len(recipients):
+        result += f" · Shield blocked {len(recipients) - len(projectiles)} dart(s)"
+    if projectiles:
+        room.selection = Selection(sheet.id, [], False, None, projectiles=projectiles)
     if not payload:
         return await publish("Released · " + result)
 
@@ -154,3 +180,43 @@ async def release(room: Room, player: Player, sheet: CharacterSheet, request: Re
         return response
 
     return await offer_inspiration(room, sheet, payload, resolve) or await resolve(payload)
+
+
+def bind_projectiles(sheet, player, spell, plan, request, recipients):
+    """Freeze assignments before any damage or decision, including repeated recipients."""
+    blocker = spell.mechanics.readyDartsBlockedBy
+    if (plan.darts != bool(blocker) or not (blocker or spell.mechanics.readyRangedAttack)
+            or plan.limit != _spell_effect_instance_count(sheet, spell, 0, plan.level or None, None)):
+        raise ActionServiceError(409, "Restore the original spell effect")
+    close, sees = request.withinFiveFeet, request.defenderSeesAttacker
+    if not plan.darts:
+        target = recipients[0]
+        needs_close = critical_on_close_hit(target.conditions, target.suppressedConditions)
+        if ((needs_close or target.dodging) and player.player_key != "dm"
+                or needs_close and close is None or target.dodging and sees is None):
+            raise ActionServiceError(409, "Ask the DM to release with distance and sight confirmed")
+    rolls = []
+    for index, target in enumerate(recipients):
+        if blocker and blocker in target.conditions and blocker not in target.suppressedConditions:
+            continue
+        roll = build_spell_damage_roll_payload(
+            sheet, player.player_key, spell, 0, plan.level or None, index if plan.darts else None,
+        )
+        roll.source = replace(roll.source, actionId="release-" + uuid4().hex)
+        if not plan.darts:
+            roll.withinFiveFeet = bool(close) if needs_close else False
+            roll.defenderSeesAttacker = sees if target.dodging else None
+        rolls.append((target.id, roll))
+    return rolls
+
+
+async def resolve_projectile(room, caster, target, payload, actions, resolution):
+    """Resume through the selected-target loop after each optional decision."""
+    consume_circumstance(room, caster, payload)
+
+    async def resolve(roll):
+        clear_conditions_after_event(room, caster, actions.state_persistence,
+                                     is_attack=roll.containsAttack, deals_damage=not roll.containsAttack)
+        return await resolve_pending_roll(room, roll, target, False, resolution)
+
+    return await offer_inspiration(room, caster, payload, resolve) or await resolve(payload)

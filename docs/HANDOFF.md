@@ -4,6 +4,10 @@ Work on `dev`. Inspect `git status -sb`, `git worktree list` and recent commits 
 
 ## Current work
 
+Phase 2 · [Readied projectiles](decisions/036-readied-projectiles.md). Ready Fire Bolt or Magic Missile on the sheet or in Quick action. Search Release to select recipients. The quick bar and sheet share the hold and release handlers. See [independent inventory](../coverage/reviews/projectile-source.md) at 5c1d935 and [review](../coverage/reviews/projectile-review.md).
+
+**Provisional assumptions.** Lock recipients at release. Resolve separate simultaneous dart damage instances in entered order. The current turn’s controller chooses the order at the table. Keep exceptional defenses and object attacks open. Active Shield blocks assigned darts. New Shield responses still need a trigger window.
+
 Phase 2 · [Action declarations](decisions/035-action-declarations.md). Press / on the party view or use Quick action on a controlled sheet. The DM changes review under Action settings. Browser examples live in quick-bar.spec.ts and action-review.spec.ts. See [independent review](../coverage/reviews/declaration-review.md).
 
 **Provisional assumptions.** Campaigns default to automatic play. One outstanding proposal per actor expires on turn change or restore. Approval can retarget ordinary attacks and spell rolls. Specialized controls retain their own choices. Review new operations against server.ACTION_KINDS as work continues, including the next Ready batch below.
@@ -60,7 +64,7 @@ Independent reviewer **review** checked decisions 002 and 021, the slotless inve
 
 ## Next batch
 
-1. Continue Ready with ranged attack and multipart spell releases. Start with Fire Bolt and Magic Missile under held-source.md 14. Freeze independent targeting, attack, instance and interruption requirements before edits. Keep readied Attack and remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
+1. Audit Shield targeting, hit interruption and duration against projectile-source.md 12. Cover new casts, Counterspell and active protection through the start of the next turn. Follow 035 for quick action access, target choice and review. Keep situational attack modifiers, objects, special defenses and other spell forms open. Keep readied Attack and remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
 2. Keep BL-01, 07–08 and 11–16 open for progression, focus enforcement, weapon transformations, dependent attacks and the broader item rules. Campaign authors currently supply invocation choices, unique equipment IDs, magicWeapon and attunedTo. Separate the mounted Lance exception, Loading and Light follow-ups from the direct attack evidence. Review these against the original source before expanding coverage.
 3. Reconcile the remaining action, combat, condition and rest inventories in both directions. Follow the three-role process, run the linked evidence and both audits. Run campaign verification at the phase boundary. Only open a dev-to-main PR after independent review and phase audit pass.
 

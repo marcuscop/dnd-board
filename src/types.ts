@@ -767,7 +767,7 @@ export type MovementRate = { mode: "speed" | "burrow" | "climb" | "fly" | "swim"
 export type CharacterSheet = {
   specialSpeeds: MovementRate[];
   dashes: MovementRate[];
-  heldSpell?: { id: string; trigger: string; level: number; limit: number; protection?: object | null } | null;
+  heldSpell?: { rangeFeet: number; darts: boolean; id: string; trigger: string; level: number; limit: number; protection?: object | null } | null;
   readied: { id: string; trigger: string; response: "move" | "dash" | "dodge" | "disengage" }[];
   disengaged: boolean;
   bonusMovementActions: MovementAction[];

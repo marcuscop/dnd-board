@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, StrictBool
 
 from dnd_board.application.action_service import ActionServiceError, find_attack, find_spell
 from dnd_board.application.campaign_state import ActionPolicy
-from dnd_board.character_sheet import CharacterSheet, SpellAreaShape, SpellRangeType, enum_label
+from dnd_board.character_sheet import CharacterSheet, RollPayload, SpellAreaShape, SpellRangeType, enum_label
 from dnd_board.rules.shared.character_effects import first_attack_roll_effect
 from dnd_board.rules.shared.condition_effects import critical_on_close_hit
 
@@ -76,6 +76,8 @@ class Selection:
     close: bool
     sees: bool | None
     roll_id: str | None = None
+    # A readied volley binds one independent roll to each preselected recipient.
+    projectiles: list[tuple[str, RollPayload]] = field(default_factory=list)
 
 
 def turn(room):

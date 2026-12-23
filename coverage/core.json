@@ -664,7 +664,7 @@
           "rule": "Pay casting costs when readying a spell and maintain Concentration until release",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "SRD pp. 48, 105–106, 120–121, 140, 179, 186–187. Decision 034. See held-source.md 3–7, 11–15. Heroism and Cure Wounds use the declaration cost and hold. Attack, multipart, materials and other spell forms remain open.",
+          "notes": "SRD pp. 48, 105–106, 120–121, 140, 179, 186–187. Decision 034. See held-source.md 3–7, 11–15. Heroism, Cure Wounds, Fire Bolt and Magic Missile use the declaration cost and hold. Materials and other spell forms remain open.",
           "test": "tests/test_held.py::test_interrupt"
         },
         {
@@ -2396,9 +2396,79 @@
         },
         {
           "rule": "Audit targeting and review for remaining specialized actions and multipart releases",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD 5.2.1. Decision 036. See projectile-source.md 1, 5–7, 10. Ordinary readied Fire Bolt and Magic Missile supported. Other families open.",
+          "test": "tests/test_projectiles.py::test_review"
+        },
+        {
+          "rule": "Cast once when readying projectiles and allow Counterspell before holding",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 036. See projectile-source.md 1–5. See test_checkpoint for expiry and retry.",
+          "test": "tests/test_projectiles.py::test_interrupt"
+        },
+        {
+          "rule": "Resolve a readied Fire Bolt against a selected creature, including misses and critical damage",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 036. See projectile-source.md 6–9. See test_scaling and test_sight.",
+          "test": "tests/test_projectiles.py::test_bolt"
+        },
+        {
+          "rule": "Apply object ignition and situational modifiers to ranged spell attacks",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD 5.2.1. Decision 036. See projectile-source.md 8–9. Table handles objects, cover and unseen attackers.",
+          "test": "tests/test_projectiles.py::test_sight"
+        },
+        {
+          "rule": "Assign all readied Magic Missile darts before resolving individual hits",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 036. See projectile-source.md 6–7, 10–11. See tests/e2e/projectiles.spec.ts.",
+          "test": "tests/test_projectiles.py::test_darts"
+        },
+        {
+          "rule": "Apply resistance per dart and permit ineffective assignments",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 036. See projectile-source.md 10–13.",
+          "test": "tests/test_projectiles.py::test_resistance"
+        },
+        {
+          "rule": "Resume a fixed volley after Inspiration and recover from write failure",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 036. See projectile-source.md 4–5, 11–12. Includes active Shield and an unaffected recipient.",
+          "test": "tests/test_projectiles.py::test_checkpoint"
+        },
+        {
+          "rule": "Offer Shield at targeting or hit time and enforce its full duration",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD 5.2.1. Decision 036. See projectile-source.md 12. Existing Shield effects protect recipients. New reaction offers remain open.",
+          "test": "tests/test_projectiles.py::test_checkpoint"
+        },
+        {
+          "rule": "Apply Concentration saves for each damaging dart while Concentration lasts",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 146, 179. Decision 036. Provisional individual damage instances. See projectile-source.md 11.",
+          "test": "tests/test_projectiles.py::test_concentration"
+        },
+        {
+          "rule": "Count individual dart hits after reaching zero HP",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 17–18, 146. Decision 036. See projectile-source.md 11.",
+          "test": "tests/test_projectiles.py::test_zero_hp"
+        },
+        {
+          "rule": "Reconcile Brooch of Shielding, Globe of Invulnerability and reflection",
           "mode": "unsupported",
-          "status": "Unverified",
-          "notes": "Decision 035. Keep special sheet controls until each family has individual evidence."
+          "status": "Missing",
+          "notes": "SRD 5.2.1. Decision 036. See projectile-source.md 13–14. Item, spell and creature exceptions remain open."
         }
       ]
     },

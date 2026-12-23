@@ -2665,6 +2665,17 @@ async def resolve_selection(room):
     """Resume the same shared roll after each save, reroll, or interruption."""
     selection = room.selection
     while selection and checkpoint_ready(room):
+        if selection.projectiles:
+            target_id, payload = selection.projectiles.pop(0)
+            sheets = {s.id: s for s in all_room_sheets(room)}
+            if target_id not in sheets or selection.actor not in sheets:
+                raise HTTPException(409, "A selected participant is no longer available")
+            try:
+                await held.resolve_projectile(room, sheets[selection.actor], sheets[target_id], payload,
+                                              action_operations(), resolution_operations())
+            except ResolutionServiceError as error:
+                raise HTTPException(error.status_code, error.detail) from error
+            continue
         roll = next((r for r in room.pending_rolls.values() if r.id == selection.roll_id), None)
         if not roll or not selection.remaining:
             room.selection = None
