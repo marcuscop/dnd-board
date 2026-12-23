@@ -274,6 +274,7 @@ See [DESIGN.md](DESIGN.md) for the character sheet and rules-model design philos
 
 ## Development tools
 
+- `npm run test:local` runs the [CI checks](.github/workflows/ci.yml) locally in two parallel jobs. The backend runs the signed audit, The Hollow Keep and all pytest tests. The frontend builds the app and runs the Chromium suite. Both jobs must pass. Use the installed Poetry and npm dependencies and install Chromium once with `npx playwright install chromium`. GitHub also checks a clean Linux environment at phase boundaries.
 - `npm run dashboard` serves the [rules ledger](http://127.0.0.1:4178/) locally. Restart it after catalog changes. Expand Durable for the first checklist.
 - `npm run dev:sandbox` resets **only the disposable test-campaign-sandbox** and launches the app on ports 8000 and 5173. Matt Lemire's launcher and seed scripts come from GitHub PR #7. Keep real characters outside that directory.
 - `npm run test:e2e` starts a separate backend with temporary campaign copies. Install Chromium once with `npx playwright install chromium`.

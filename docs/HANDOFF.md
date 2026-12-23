@@ -2,6 +2,10 @@
 
 Work on `dev`. Inspect `git status -sb`, `git worktree list` and recent commits first. If another worktree already has `dev`, use that checkout and preserve unrelated edits. Refresh this handoff when the next task changes. The [rules ledger](../coverage/README.md) owns the detailed status.
 
+## Delivery cadence
+
+Keep reviewed batches on local `dev` and run `npm run test:local` for each batch. Local commits ahead of `origin/dev` are expected. Preserve them across sessions. Push at the phase boundary after the audit and diff review, or earlier on explicit request. Follow AGENTS.md for remote verification, CI and the pull request.
+
 ## Current work
 
 Phase 2 · [Shield](decisions/037-shield.md). In initiative the defender or DM answers after a hit or when targeted by Magic Missile. A successful cast protects until the start of the caster’s next turn and can be dismissed on the sheet. Quick action supports manual triggers. A private defense decision closes the dialog and discards its draft. See [independent inventory](../coverage/reviews/shield-source.md) at 20401a1 and [review](../coverage/reviews/shield-review.md).
