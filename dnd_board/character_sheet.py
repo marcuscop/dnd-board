@@ -1057,6 +1057,25 @@ class DiceType(Enum):
     D20 = 20
 
 
+class MovementAction(Enum):
+    DASH = "dash"
+    DISENGAGE = "disengage"
+
+
+class SpeedMode(Enum):
+    SPEED = "speed"
+    BURROW = "burrow"
+    CLIMB = "climb"
+    FLY = "fly"
+    SWIM = "swim"
+
+
+@dataclass(frozen=True)
+class MovementRate:
+    mode: SpeedMode
+    feet: int
+
+
 class TimeEconomy(Enum):
     ACTION = auto()
     BONUS_ACTION = auto()
@@ -1574,6 +1593,7 @@ class PartyMemberSheet:
     conditionImmunities: list[ConditionType] | None = None
     armorClass: int | None = None
     speed: int | None = None
+    specialSpeeds: list[MovementRate] = field(default_factory=list)
     proficiencyBonus: int | None = None
     baseSkills: dict[str, ProficiencyLevel] | None = None
     progressionGrants: list[ProgressionGrantRecord] | None = None
@@ -1736,6 +1756,9 @@ class CharacterSheet:
     creatureSize: CreatureSize | None = None
     conditionImmunities: list[ConditionType] = field(default_factory=list)
     dodging: bool = False
+    dashes: tuple[MovementRate, ...] = ()
+    disengaged: bool = False
+    specialSpeeds: list[MovementRate] = field(default_factory=list)
     protections: list[str] = field(default_factory=list)
     temporaryOffer: int | None = None
     purse: Purse = field(default_factory=Purse)
@@ -1760,6 +1783,13 @@ class CharacterSheet:
         # Both builder and progression store proficiency labels on the sheet.
         labels = {label.strip().casefold().replace("’", "'") for label in self.proficiencies}
         return {tool for tool in SELECTABLE_TOOL_TYPES if tool.value.casefold() in labels}
+
+    @api_field
+    def bonusMovementActions(self) -> list[MovementAction]:
+        return list(dict.fromkeys(
+            action for feature in self.features if feature.mechanics
+            for action in feature.mechanics.bonusMovementActions
+        ))
 
     @api_field
     def checkTools(self) -> list[dict[str, Any]]:
@@ -2140,6 +2170,7 @@ def build_character_sheet(
             else dexterity_modifier + default_feat_initiative_bonus(configured_feats, proficiency_bonus)
         ),
         speed=speed,
+        specialSpeeds=list(sheet_config.specialSpeeds) if sheet_config else [],
         savingThrows=build_saving_throws(ability_modifiers, save_proficiencies, proficiency_bonus),
         skills=build_skills(ability_modifiers, skill_proficiencies, proficiency_bonus),
         passiveChecks=build_passive_checks(ability_modifiers, skill_proficiencies, proficiency_bonus),
@@ -4733,6 +4764,9 @@ def typed_json_registry() -> dict[str, type[Any]]:
         type_.__name__: type_
         for type_ in [
             AbilityScores,
+            MovementRate,
+            MovementAction,
+            SpeedMode,
             ActivationTiming,
             AbilityRollType,
             D20TestType,

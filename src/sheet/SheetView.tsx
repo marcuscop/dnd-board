@@ -1,3 +1,4 @@
+import { MovementControl } from "./MovementControl";
 import { DodgeControl } from "./DodgeControl";
 import { NpcInitiative } from "./NpcInitiative";
 import { Trade } from "./Trade";
@@ -703,6 +704,7 @@ function SheetCard({
         <p className="status">
           HP {formatHp(sheet.hp)} · AC {sheet.armorClass} · {sheet.characterClass.nameLabel} {sheet.characterClass.level}
         </p>
+        {sheet.disengaged && <span className="condition-pill">Disengaged</span>}
         {sheet.dodging && <span className="condition-pill">Dodging</span>}
         <QueuedRuling ruling={sheet.circumstance} />
         {interaction}
@@ -1374,6 +1376,10 @@ function FullSheet({
     usage.resource === "spellSlot" && usage.turnId === encounter?.turnId
   );
   const actionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "action");
+  const canAct = canRoll && encounter?.currentParticipantId === sheet.id && encounter.status === "active" &&
+    ((actionBudget?.current ?? 0) > 0 || !!encounterParticipant?.allowances.some(grant =>
+      grant.resource === "action" && grant.amount > 0 &&
+      (!grant.allowedCategories.length || grant.allowedCategories.includes("other"))));
   const extraItemAction = encounterParticipant?.allowances.some(grant =>
     grant.resource === "action" && (!grant.allowedCategories.length || grant.allowedCategories.includes("item"))
   );
@@ -1417,10 +1423,12 @@ function FullSheet({
           {encounterParticipant?.usedQuickenedSpell && <span> · Quickened Spell used. Only cantrips for the rest of this turn.</span>}
           {slotCastUsed && <span> · Spell slot used this turn</span>}
           {encounterParticipant && (canRoll || sheet.dodging) && (
-            <DodgeControl key={sheet.id} {...markContext} sheet={sheet}
-              available={canRoll && encounter.currentParticipantId === sheet.id && ((actionBudget?.current ?? 0) > 0 ||
-                encounterParticipant.allowances.some(grant => grant.resource === "action" && grant.amount > 0 &&
-                  (!grant.allowedCategories.length || grant.allowedCategories.includes("other"))))} />
+            <DodgeControl key={sheet.id} {...markContext} sheet={sheet} available={canAct} />
+          )}
+          {encounterParticipant && (canRoll || sheet.disengaged || sheet.dashes.length > 0) && (
+            <MovementControl key={sheet.id + encounter.turnId} {...markContext} sheet={sheet} isDm={isDm}
+              actionAvailable={canAct} bonusAvailable={canRoll && encounter.currentParticipantId === sheet.id &&
+                encounter.status === "active" && (bonusActionBudget?.current ?? 0) > 0} />
           )}
           {encounterParticipant?.allowances.map(grant => {
             const source = sheet.resources.find(resource => resource.resource === grant.sourceResource);

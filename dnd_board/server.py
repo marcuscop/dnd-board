@@ -18,7 +18,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import dodge, inventory_service, protections, sustained_areas, unarmed, weapon_bonds
+from dnd_board.application import dodge, inventory_service, movement, protections, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application.campaign_state import CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -313,11 +313,11 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (change_weapon_bond, take_dodge)
+        starts_action = casting or execute in (change_weapon_bond, take_dodge, take_movement_action)
         protected = bool(dodge.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         if execute in (start_room_encounter, edit_room_encounter, advance_room_encounter, end_room_encounter, unarmed_action,
                        rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
-            starts_action = protected
+            starts_action = protected or bool(movement.actors(room.encounter))
         if execute in (roll_sheet_death_saving_throw, update_sheet_condition, update_sheet_exhaustion,
                        resolve_roll, roll_sheet_attack, roll_sheet_damage):
             affected = {sanitize_identifier(kwargs.get("targetSheetId") or ""), sanitize_identifier(kwargs.get("sheet_id") or "")}
@@ -347,7 +347,7 @@ def gameplay_checkpoint(endpoint):
             except HTTPException as error:
                 from dnd_board.character_sheet import RollLogEntryType
                 # Pre-declaration denials produce a blocked roll, which belongs in history.
-                blocked = ((casting or execute in (roll_sheet_attack, roll_sheet_damage, change_weapon_bond, take_dodge))
+                blocked = ((casting or execute in (roll_sheet_attack, roll_sheet_damage, change_weapon_bond, take_dodge, take_movement_action))
                            and room.roll_history
                            and room.roll_history[-1].entryType == RollLogEntryType.ROLL_BLOCKED
                            and room.roll_history[-1] not in before["roll_history"])
@@ -357,7 +357,8 @@ def gameplay_checkpoint(endpoint):
                 if not blocked and not canceled:
                     raise
                 denial = error
-            if dodge.actors(before["encounter"]) - dodge.actors(room.encounter):
+            if (dodge.actors(before["encounter"]) - dodge.actors(room.encounter)
+                    or movement.actors(before["encounter"]) - movement.actors(room.encounter)):
                 await after_checkpoint(broadcast_sheet_state)(room)
             messages = room.casting_notifications
             if checkpoint_ready(room):
@@ -1077,6 +1078,30 @@ async def set_save_preference(room_id: str, sheet_id: str, playerKey: str, enabl
     save_room_to_disk(room)
     await broadcast_sheet_state(room)
     return sheet_state_message(room, player)
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/movement")
+@gameplay_checkpoint
+async def take_movement_action(room_id: str, sheet_id: str, playerKey: str, turnId: str,
+                               action: movement.MovementAction, bonus: bool = False,
+                               mode: movement.SpeedMode | None = None):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(movement.take(
+        room, player, sheet, turnId, action, bonus, mode, action_operations(),
+    ))
+
+
+@app.get("/api/rooms/{room_id}/sheet/{sheet_id}/departure")
+async def check_departure(room_id: str, sheet_id: str, playerKey: str, turnId: str,
+                          departure: movement.Departure, visible: bool, leaves: bool):
+    if playerKey != "dm":
+        raise HTTPException(403, "Only the DM can judge departure")
+    room, _, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not room.encounter or room.encounter.turnId != turnId or room.encounter.status != EncounterStatus.ACTIVE:
+        raise HTTPException(409, "Check the current turn")
+    return {"provokes": movement.departure_provokes(sheet, departure, visible, leaves)}
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/dodge")
@@ -2640,6 +2665,7 @@ def token_to_sheet(
         sheet.ongoingEffects,
         sheet.suppressedConditions,
     )
+    movement.project(sheet, room.encounter if room else None)
     from dnd_board.rules.shared.weapon_effects import projected_weapon_attack
 
     if room:

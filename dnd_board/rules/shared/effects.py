@@ -19,6 +19,7 @@ from dnd_board.character_sheet import (
     CreatureSize,
     DamageType,
     DiceType,
+    MovementAction,
     RestType,
     RollModifierType,
     RollResolutionMode,
@@ -1568,6 +1569,7 @@ class FeatureMechanics:
     activationLimit: ActivationLimit | None = None
     actionCategory: ActionCategory = ActionCategory.FEATURE
     exchanges: tuple[ResourceExchange, ...] = ()
+    bonusMovementActions: tuple[MovementAction, ...] = ()
 
 
 class GrantedActionId(Enum):

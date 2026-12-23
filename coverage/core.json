@@ -692,21 +692,100 @@
         },
         {
           "rule": "Grant extra movement equal to the chosen modified Speed for each Dash this turn",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack, Dash, Disengage and Dodge · pp. 177, 180–181"
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 1–5, 31. Record each modified speed at payment.",
+          "test": "tests/test_movement_actions.py::test_speed_changes"
         },
         {
           "rule": "Allow choosing a different available movement speed for each Dash",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack, Dash, Disengage and Dodge · pp. 177, 180–181"
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 3, 5–6, 10. Authored speeds and Action Surge.",
+          "test": "tests/test_movement_actions.py::test_surge"
         },
         {
           "rule": "Prevent Opportunity Attacks from movement for the remainder of a Disengage turn",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack, Dash, Disengage and Dodge · pp. 177, 180–181"
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 9, 21–26. Ordinary departure check. Resolve specific interrupts at the table.",
+          "test": "tests/test_movement_actions.py::test_ordinary"
+        },
+        {
+          "rule": "Pay for Dash or Disengage on the current turn and clear each at turn end",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 1–3, 9.",
+          "test": "tests/test_movement_actions.py::test_checkpoint"
+        },
+        {
+          "rule": "Distinguish Incapacitation from Speed 0 on movement actions",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 2–5.",
+          "test": "tests/test_movement_actions.py::test_restrictions"
+        },
+        {
+          "rule": "Allow Rogue Cunning Action to pay for Dash or Disengage with one Bonus Action",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 11. Hide remains separate.",
+          "test": "tests/test_movement_actions.py::test_cunning_action"
+        },
+        {
+          "rule": "Limit each Bonus Action grant to its listed movement choices",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 11, 20. Generic grant only.",
+          "test": "tests/test_movement_actions.py::test_feature_specific_permission"
+        },
+        {
+          "rule": "Enforce Slow and Haste action limits and spell endings",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 2, 15. Speed multipliers covered separately."
+        },
+        {
+          "rule": "Resolve Adrenaline Rush uses, recovery and Temporary Hit Points",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 11."
+        },
+        {
+          "rule": "Pay for Patient Defense and Step of the Wind combinations, Heightened Focus and Fleet Step",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 12–13, 34."
+        },
+        {
+          "rule": "Grant movement actions from Expeditious Retreat and Conjure Woodland Beings",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 14."
+        },
+        {
+          "rule": "Apply readied movement actions on the response turn",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 16, 32."
+        },
+        {
+          "rule": "Resolve compulsory Dash and action restrictions from Wind Walk, Fear, Eyebite and Mace of Terror",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 18–19, 34."
+        },
+        {
+          "rule": "Apply listed monster movement permissions and recharge limits",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 20."
+        },
+        {
+          "rule": "Handle extra Opportunity Attack Reactions, protected moves and creature-specific exceptions",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 25, 27–30, 33."
         },
         {
           "rule": "Impose Disadvantage on incoming attacks only when the dodging defender sees the attacker",
@@ -2349,9 +2428,10 @@
         },
         {
           "rule": "Propagate Speed adjustments to other speeds unless specifically excluded",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "mode": "automated",
+          "status": "Partial",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 5. Modeled condition, exhaustion and ongoing adjustments. Other speed sources pending.",
+          "test": "tests/test_movement_actions.py::test_speed_changes"
         },
         {
           "rule": "Charge one extra foot per foot of Difficult Terrain regardless of overlapping causes",
@@ -2680,8 +2760,9 @@
         {
           "rule": "Require sight of a creature about to leave reach",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Opportunity Attacks · pp. 15, 185–186, 190"
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 21–22. DM checks reach and sight for each departure.",
+          "test": "tests/test_movement_actions.py::test_departure"
         },
         {
           "rule": "Spend a Reaction for one melee weapon attack or Unarmed Strike immediately before departure",
@@ -2692,14 +2773,16 @@
         {
           "rule": "Require the departing creature to use its own movement, action, Bonus Action or Reaction",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Opportunity Attacks · pp. 15, 185–186, 190"
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 21, 26. DM identifies the cost even when movement is compelled.",
+          "test": "tests/test_movement_actions.py::test_departure"
         },
         {
           "rule": "Exclude teleportation, involuntary displacement without those costs and protected Disengage movement",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Opportunity Attacks · pp. 15, 185–186, 190"
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 9, 26. Checks ordinary movement only.",
+          "test": "tests/test_movement_actions.py::test_departure"
         },
         {
           "rule": "If a teleport destination is occupied or blocked by a solid obstacle, use the nearest vacant space of the traveler’s choice",
@@ -2987,8 +3070,10 @@
         },
         {
           "rule": "Apply Speed modifiers to special speeds",
-          "mode": "unsupported",
-          "status": "Unverified"
+          "mode": "automated",
+          "status": "Partial",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 5. See movement row for remaining sources.",
+          "test": "tests/test_movement_actions.py::test_single_participant"
         },
         {
           "rule": "End Dodge benefits on Incapacitation or zero Speed",

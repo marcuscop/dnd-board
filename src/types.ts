@@ -759,7 +759,14 @@ export type Circumstance = {
   mode: "advantage" | "disadvantage";
 };
 
+export type MovementAction = "dash" | "disengage";
+export type MovementRate = { mode: "speed" | "burrow" | "climb" | "fly" | "swim"; feet: number };
+
 export type CharacterSheet = {
+  specialSpeeds: MovementRate[];
+  dashes: MovementRate[];
+  disengaged: boolean;
+  bonusMovementActions: MovementAction[];
   weaponBond?: {
     name: string; description: string; current?: string; weapon?: string;
     distance: number; minutes: number; forms: { key: string; name: string }[];

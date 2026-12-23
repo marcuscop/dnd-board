@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Iterable
 
-from dnd_board.character_sheet import ActivationTiming, TimeEconomy
+from dnd_board.character_sheet import ActivationTiming, MovementRate, TimeEconomy
 from dnd_board.rules.shared.resources import (
     RESOURCE_DEFINITIONS,
     ResourceId,
@@ -151,6 +151,8 @@ class EncounterParticipantState:
     levelledCastTurn: str | None = None
     quickenedTurn: str | None = None
     dodging: bool = False
+    dashes: tuple[MovementRate, ...] = ()
+    disengaged: bool = False
 
 
 @dataclass(frozen=True)
@@ -425,6 +427,8 @@ def participant_state_after_turn_end(
 ) -> EncounterParticipantState:
     return replace(
         participant,
+        dashes=(),
+        disengaged=False,
         resources=tuple(
             replace(entry, current=0)
             if entry.resource in {ResourceId.ACTION, ResourceId.BONUS_ACTION}
