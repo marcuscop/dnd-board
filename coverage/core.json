@@ -2321,6 +2321,84 @@
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_circumstance.py::test_fixed_score_preview_requires_dm_acceptance_and_saves_edits"
+        },
+        {
+          "rule": "Review a player declaration privately, change visible recipients and charge only once on approval",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_declarations.py::test_approval"
+        },
+        {
+          "rule": "Apply targeted or full review to new proposals and allow decline or owner withdrawal without payment",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_declarations.py::test_policy_scope_and_cancellation"
+        },
+        {
+          "rule": "Share one Fireball damage roll and one slot across selected creatures and retain HP on reload",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_declarations.py::test_shared_damage"
+        },
+        {
+          "rule": "Pause selected area resolution for each requested save in order",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_declarations.py::test_save_prompts"
+        },
+        {
+          "rule": "Reject a fixed manual save result when applying a roll to selected creatures",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_declarations.py::test_manual_save_cannot_override_selected_targets"
+        },
+        {
+          "rule": "Reject extra weapon recipients and let the DM supply a target on approval",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_declarations.py::test_attack_single_target"
+        },
+        {
+          "rule": "Require a close hit ruling before a selected attack on a Paralyzed target",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_declarations.py::test_distance_ruling_even_when_automatic"
+        },
+        {
+          "rule": "Apply Cure Wounds to one selected creature after table adjudication of touch",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_declarations.py::test_healing"
+        },
+        {
+          "rule": "Discard unresolved proposals on turn change without consuming a slot",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_declarations.py::test_expire_proposal_on_turn_change"
+        },
+        {
+          "rule": "Restore live review policy on failed save and persist a same-room retry without session proposals",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_declarations.py::test_failed_policy"
+        },
+        {
+          "rule": "Roll back failed approval and resumed save writes and retry without duplicate payment",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_declarations.py::test_failed_checkpoint"
+        },
+        {
+          "rule": "Open the Counterspell window only after approval and honor both interruption outcomes",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_spell_interrupt.py::test_review_before_counterspell"
+        },
+        {
+          "rule": "Audit targeting and review for remaining specialized actions and multipart releases",
+          "mode": "unsupported",
+          "status": "Unverified",
+          "notes": "Decision 035. Keep special sheet controls until each family has individual evidence."
         }
       ]
     },

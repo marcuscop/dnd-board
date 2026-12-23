@@ -113,6 +113,18 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
+    if campaign in ("declare", "review"):
+        from copy import deepcopy
+        from dnd_board.rules.spells import wizard_spell_entry, SpellId
+        caster, guard = party.members
+        caster.name = "Merlin"
+        caster.abilityScores = AbilityScores(14, 10, 10, 18, 10, 10)
+        caster.sheet.classes = [CharacterClassLevel(ClassType.WIZARD, 5)]
+        caster.sheet.spells = [wizard_spell_entry(SpellId.FIREBALL), wizard_spell_entry(SpellId.FIRE_BOLT)]
+        guard.name = "Grunt 1"
+        second = deepcopy(guard)
+        second.id, second.name = "player-3", "Grunt 2"
+        party.members.append(second)
     if campaign == "lightning":
         from dnd_board.rules.spells import druid_spell_entry, SpellId
         config = party.members[0].sheet
@@ -156,6 +168,8 @@ def main() -> None:
             source = Path("campaigns") / name
             shutil.copytree(source, work / source, ignore=shutil.ignore_patterns("saves"))
         (work / "shared").symlink_to(root / "shared", target_is_directory=True)
+        seed_hit_party(work, "declare")
+        seed_hit_party(work, "review")
         seed_hit_party(work, "smite")
         seed_hit_party(work, "blade")
         seed_hit_party(work, "eldritch")

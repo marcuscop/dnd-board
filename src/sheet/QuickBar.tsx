@@ -1,0 +1,510 @@
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { postJson } from "../api/client";
+import { TokenKind, type ActionPolicy, type CharacterSheet, type EncounterState, type SpellControlProjection } from "../types";
+import { cleanName, formatSigned, shortAbilityName } from "./sheetUtils";
+import "./QuickBar.css";
+
+type Props = {
+  roomId: string;
+  playerKey: string;
+  sheet: CharacterSheet;
+  sheets: CharacterSheet[];
+  turnId?: string;
+  encounter?: EncounterState | null;
+  disabled: boolean;
+  reload: () => Promise<void>;
+  policy: ActionPolicy;
+  onOpenSheet?: () => void;
+};
+
+type Spell = CharacterSheet["spells"][number];
+type Payment = SpellControlProjection["castOptions"][number];
+type Query = Record<string, string | number | undefined>;
+type Action = {
+  id: string;
+  name: string;
+  detail: string;
+  terms?: string;
+  reason?: string;
+  spell?: Spell;
+  attack?: CharacterSheet["attacks"][number];
+  path?: string;
+  params?: Query;
+  check?: boolean;
+  description?: string;
+};
+
+const encode = encodeURIComponent;
+const slotKey = (p: Pick<Payment, "slotLevel" | "pactSlot">) => (p.pactSlot ? "pact-" : "") + p.slotLevel;
+
+function actions(sheet: CharacterSheet): Action[] {
+  const list: Action[] = [];
+  for (const attack of sheet.attacks) {
+    list.push({ id: "attack/" + attack.id, name: attack.name, attack,
+      detail: [attack.activationLabel, attack.attackRangeLabel, attack.damageDie, attack.damageTypeLabel].filter(Boolean).join(" · "),
+      terms: "attack " + attack.name + " hit weapon damage " + attack.abilityLabel,
+      reason: attack.available ? undefined : attack.unavailableReason ?? "Unavailable" });
+  }
+  for (const spell of sheet.spells) {
+    const source = sheet.resources.find(r => r.resource === spell.resourceId);
+    const hasSlots = spell.controls.castOptions.length > 0;
+    const live = spell.controls.actions.length || spell.controls.castOptions.some(o => o.actions.length);
+    list.push({ id: "spell/" + spell.castKey, name: spell.nameLabel, spell,
+      detail: [spell.level ? "Level " + spell.level : "Cantrip", spell.sourceLabel, spell.castingTimeLabel].filter(Boolean).join(" · "),
+      terms: "spell cast " + spell.nameLabel + " " + spell.schoolLabel,
+      reason: !live ? "Use sheet" : spell.controls.requiresSpellSlot && !hasSlots ? "No slots"
+        : source && !source.currentUses && !(hasSlots && spell.controls.allowsFreeCast) ? "No uses left" : undefined });
+  }
+  for (const a of sheet.abilities) {
+    const pool = sheet.resources.find(r => r.resource === a.resourceId);
+    const buttons = (a.rollActions ?? []).map(r => ({ key: r.id, label: r.nameLabel }));
+    for (const c of a.controls) {
+      if (c.kind === "boundWeaponAttack" && c.attackId) buttons.push({ key: c.attackId, label: c.label });
+    }
+    if (!buttons.length) {
+      list.push({ id: "ability/" + a.id, name: a.name, reason: "Use sheet", description: a.description,
+        detail: [a.source, a.activationLabel].filter(Boolean).join(" · "), terms: "feature ability" });
+    }
+    for (const b of buttons) {
+      list.push({ id: "ability/" + a.id + "/" + b.key, name: a.name,
+        detail: [b.label, a.activationLabel, pool && pool.currentUses + "/" + pool.maxUses + " left"].filter(Boolean).join(" · "),
+        terms: "feature ability " + a.source,
+        reason: pool && !pool.currentUses ? "No uses left" : undefined,
+        path: "abilities/" + encode(a.id) + "/rolls/" + encode(b.key) });
+    }
+  }
+  for (const feature of sheet.features) {
+    if (sheet.abilities.some(a => a.id === feature.id)) continue;
+    list.push({ id: "feature/" + feature.id, name: feature.name, description: feature.description, reason: "Use sheet",
+      detail: [feature.source, feature.activationLabel].filter(Boolean).join(" · "), terms: "feature" });
+  }
+  for (const resource of sheet.resources) {
+    if (!["featureUse", "inspiration", "itemCharge"].includes(resource.kind)
+      || sheet.abilities.some(a => a.resourceId === resource.resource)
+      || sheet.features.some(f => f.name === resource.name)) continue;
+    list.push({ id: "resource/" + resource.id, name: resource.name, description: resource.description,
+      detail: resource.currentUses + "/" + resource.maxUses + " left · " + resource.activationLabel,
+      reason: "Use sheet", terms: "resource" });
+  }
+  for (const skill of sheet.skills) {
+    list.push({ id: "skill/" + skill.name, name: cleanName(skill.name), check: true,
+      detail: shortAbilityName(skill.ability) + " · Skill check " + formatSigned(skill.modifier),
+      terms: skill.ability, path: "rolls/ability-check", params: { skill: skill.name, ability: skill.ability } });
+  }
+  for (const save of sheet.savingThrows) {
+    const name = cleanName(save.ability);
+    list.push({ id: "check/" + save.ability, name: name + " check", check: true,
+      detail: "Ability " + formatSigned(sheet.abilityModifiers[save.ability]), terms: shortAbilityName(save.ability) + " check",
+      path: "rolls/ability-check", params: { ability: save.ability } });
+    list.push({ id: "save/" + save.ability, name: name + " save", check: true,
+      detail: "Saving throw " + formatSigned(save.modifier), terms: shortAbilityName(save.ability) + " save",
+      path: "rolls/saving-throw", params: { ability: save.ability } });
+  }
+  for (const tool of sheet.checkTools) {
+    list.push({ id: "tool/" + tool.id, name: tool.name, check: true, terms: "tool check",
+      detail: cleanName(tool.ability) + " · " + (tool.trained ? "Trained" : "Untrained"),
+      path: "rolls/ability-check", params: { ability: tool.ability, tool: tool.id } });
+  }
+  return list;
+}
+
+function compact(text: string) {
+  return text.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+function score(entry: Action, term: string) {
+  if (!term) return 0;
+  const name = compact(entry.name);
+  if (name === term) return 0;
+  if (name.startsWith(term)) return 1;
+  if (name.includes(term)) return 2;
+  const aliases = [entry.terms || "", entry.detail, entry.name.split(/\s+/).map(w => w[0]).join("")];
+  if (aliases.some(alias => compact(alias).includes(term))) return 3;
+  // Match abbreviations in order, e.g. "fbl" for Fireball.
+  let next = 0;
+  for (const char of name) if (char === term[next]) next++;
+  return next === term.length ? 4 : Infinity;
+}
+
+function readList(key: string): string[] {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return Array.isArray(value) ? value.filter(id => typeof id === "string") : [];
+  } catch { return []; }
+}
+
+function writeList(key: string, value: string[]) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Private browsing */ }
+}
+
+type OpenRequest = {
+  sheetId: string;
+  attackId?: string;
+  weaponOption?: string;
+  castKey?: string;
+  cost?: string;
+  quicken?: boolean;
+};
+
+export function openQuickAction(detail: OpenRequest) {
+  window.dispatchEvent(new CustomEvent("quick-action", { detail }));
+}
+
+export function QuickBar(props: Props) {
+  const { sheet, disabled } = props;
+  const launcher = useRef<HTMLButtonElement>(null);
+  const [request, open] = useState<OpenRequest>();
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const detail = (event as CustomEvent<OpenRequest>).detail;
+      if (detail?.sheetId === sheet.id) open(detail);
+    };
+    const shortcut = (event: KeyboardEvent) => {
+      if (disabled || event.defaultPrevented || event.key !== "/" || event.altKey || event.metaKey || event.ctrlKey ||
+          document.querySelector("dialog[open]") ||
+          (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]"))) return;
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>(".quick-launch:not(:disabled)")];
+      const currentCard = event.target instanceof Element && event.target.closest(".sheet-card");
+      const preferred = currentCard && currentCard.querySelector(".quick-launch:not(:disabled)");
+      if ((preferred || buttons[0]) === launcher.current) {
+        event.preventDefault();
+        open({ sheetId: sheet.id });
+      }
+    };
+    window.addEventListener("quick-action", onOpen);
+    window.addEventListener("keydown", shortcut);
+    return () => {
+      window.removeEventListener("quick-action", onOpen);
+      window.removeEventListener("keydown", shortcut);
+    };
+  }, [sheet.id, disabled]);
+
+  return <>
+    <button type="button" className="quick-launch" ref={launcher} disabled={disabled}
+      aria-label={"Quick action for " + sheet.name} aria-haspopup="dialog" onClick={() => open({ sheetId: sheet.id })}>
+      <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true">
+        <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+      </svg>
+      Quick action <kbd>/</kbd>
+    </button>
+    {request && <Palette {...props} request={request} close={() => open(undefined)} />}
+  </>;
+}
+
+function Palette(props: Props & { request: OpenRequest; close: () => void }) {
+  const { roomId, sheet, playerKey, request, close } = props;
+  const key = JSON.stringify(["quick-actions", roomId, playerKey, sheet.id]);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const listId = useId();
+  const [pinned, setPinned] = useState(() => readList(key + "pins"));
+  const [recent] = useState(() => readList(key + "recent"));
+  const [query, setQuery] = useState("");
+  const [cursor, setCursor] = useState(0);
+  const [active, choose] = useState(request.attackId ? "attack/" + request.attackId
+    : request.castKey ? "spell/" + request.castKey : "");
+  const catalog = useMemo(() => actions(sheet), [sheet]);
+  const [text, ...mentions] = query.split("@");
+  const term = compact(text);
+  const results = catalog.map(entry => ({ entry, rank: score(entry, term) }))
+    .filter(r => Number.isFinite(r.rank))
+    .sort((a, b) => a.rank - b.rank || Number(pinned.includes(b.entry.id)) - Number(pinned.includes(a.entry.id))
+      || recent.indexOf(b.entry.id) - recent.indexOf(a.entry.id)
+      || Number(!!a.entry.reason) - Number(!!b.entry.reason));
+  const focused = Math.min(cursor, results.length - 1);
+  const selected = catalog.find(x => x.id === active);
+
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  useEffect(() => {
+    dialog.current?.querySelector<HTMLElement>("[data-initial]")?.focus();
+  }, [active]);
+  useEffect(() => {
+    document.getElementById(listId + "-" + focused)?.scrollIntoView({ block: "nearest" });
+  }, [listId, focused]);
+
+  function remember() {
+    if (selected) writeList(key + "recent", [...recent.filter(id => id !== selected.id).slice(-5), selected.id]);
+    close();
+  }
+  return <dialog className="quick-dialog" ref={dialog} aria-label={"Quick action for " + sheet.name}
+    onCancel={close} onClick={event => event.stopPropagation()}>
+    <header>
+      {active && <button type="button" onClick={() => choose("")}>← Back</button>}
+      <strong>{sheet.name}</strong>
+      <button type="button" aria-label="Close quick actions" onClick={close}>✕</button>
+    </header>
+    {active ? selected ? <Composer {...props} entry={selected} mentions={mentions} done={remember} />
+      : <p>This action is no longer on the sheet.</p>
+      : <>
+        <input data-initial role="combobox" autoComplete="off" aria-label="Find an action"
+          aria-expanded aria-controls={listId} aria-activedescendant={focused >= 0 ? listId + "-" + focused : undefined}
+          value={query} placeholder="Attack, spell, skill or save…"
+          onChange={e => { setQuery(e.target.value); setCursor(0); }}
+          onKeyDown={e => {
+            if (e.nativeEvent.isComposing || !results.length) return;
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              setCursor((focused + (e.key === "ArrowUp" ? -1 : 1) + results.length) % results.length);
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              choose(results[focused].entry.id);
+            }
+          }} />
+        <small>↑ ↓ Browse · Enter to choose · Add @name to suggest targets</small>
+        <div role="listbox" id={listId} aria-label="Matching actions" className="quick-list">
+          {!results.length && <p>No actions found. Try part of a name.</p>}
+          {results.map(({ entry }, i) => {
+            const favorite = pinned.includes(entry.id);
+            return <div key={entry.id} className="quick-row">
+              <button type="button" role="option" aria-selected={focused === i} id={listId + "-" + i}
+                onClick={() => choose(entry.id)}>
+                <span>{entry.name}{!favorite && recent.includes(entry.id) && <small> · Recent</small>}</span>
+                <small>{entry.detail}{entry.reason && " · " + entry.reason}</small>
+              </button>
+              <button type="button" aria-label={"Favorite " + entry.name} aria-pressed={favorite}
+                onClick={() => {
+                  const next = favorite ? pinned.filter(id => id !== entry.id) : [...pinned, entry.id];
+                  setPinned(next);
+                  writeList(key + "pins", next);
+                }}>{favorite ? "★" : "☆"}</button>
+            </div>;
+          })}
+        </div>
+      </>}
+  </dialog>;
+}
+
+function composerRequest(entry: Action, payment: Payment | undefined, effect: number, choice: number | undefined,
+                         part: number, quicken: boolean, weapon: string | undefined, dc: string) {
+  const { attack, spell } = entry;
+  if (attack) return { path: "rolls/attack", params: { attackId: attack.id, weaponOption: weapon } };
+  if (!spell) return { path: entry.path, params: { ...entry.params, difficultyClass: dc ? Number(dc) : undefined } };
+
+  const action = (payment?.actions ?? spell.controls.actions)[effect];
+  if (!action) return { path: undefined, params: {} };
+  const casts = (payment?.pactSlot ? "pact-" : "") + (quicken && spell.quickened ? spell.quickened.key : spell.castKey);
+  const endpoint = {
+    temporaryHitPoints: "temporary-hit-points", boundWeaponAttack: "weapon-attack", boundWeaponEffect: "effect",
+    attack: "attack", damage: "damage", healing: "healing", effect: "effect",
+  }[action.kind];
+  return {
+    path: "spells/" + encode(casts) + "/rolls/" + endpoint,
+    params: {
+      spellSlotLevel: action.kind === "boundWeaponAttack" ? undefined : payment?.slotLevel,
+      effectIndex: action.effectIndex, choiceIndex: choice, equipmentInstanceId: action.attackId,
+      instanceIndex: action.instanceCount > 1 ? part : undefined
+    }
+  };
+}
+
+function Composer(props: Props & { request: OpenRequest; entry: Action; mentions: string[]; done: () => void; close: () => void }) {
+  const { sheet, sheets, entry, playerKey, turnId, encounter, disabled, mentions } = props;
+  const { spell, attack } = entry;
+  const preset = props.request;
+  const participant = encounter?.participantStates.find(p => p.participantId === sheet.id);
+  const usedSlot = participant?.interactionUsages.some(u => u.resource === "spellSlot" && u.turnId === turnId);
+  const spellResource = spell && sheet.resources.find(r => r.resource === spell.resourceId);
+  const payments = spell?.controls.castOptions ?? [];
+  const parts = sheet.spellParts.filter(p => p.castKey === spell?.castKey);
+  const free = spell?.controls.allowsFreeCast;
+  const paidCosts = new Set(parts.map(slotKey));
+  const [cost, selectCost] = useState(() => {
+    if (spell && preset.castKey === spell.castKey && preset.cost !== undefined) return preset.cost;
+    if (parts.length) return slotKey(parts[0]);
+    if (free && spellResource?.currentUses) return "0";
+    return payments.length ? slotKey(payments[0]) : "";
+  });
+  const payment = payments.find(p => slotKey(p) === cost);
+  const buttons = payment?.actions ?? spell?.controls.actions ?? [];
+  const [effect, selectEffect] = useState(0);
+  const [choice, selectChoice] = useState<number>();
+  const button = buttons[effect];
+  const choiceIndex = choice ?? button?.choices[0]?.index;
+  const paid = parts.find(p => slotKey(p) === cost && p.effectIndex === (button?.effectIndex ?? 0)
+    && p.choiceIndex === (choiceIndex ?? 0));
+  const [instance, selectInstance] = useState<number>();
+  const part = instance ?? paid?.remaining[0] ?? 0;
+  const [quicken, setQuicken] = useState(!!spell && preset.castKey === spell.castKey && !!preset.quicken);
+  const canQuicken = spell?.quickened && !parts.length && (!encounter || (encounter.currentParticipantId === sheet.id
+    && !participant?.castLevelledSpell && participant?.resources.some(r => r.resource === "bonusAction" && r.current > 0)))
+    && sheet.resources.some(r => r.resource === spell.quickened?.resource && r.currentUses >= spell.quickened.amount);
+  const [weapon, selectWeapon] = useState(
+    attack?.weaponAttackOptions?.find(o => preset.attackId === attack.id && o.id === preset.weaponOption)?.id
+      ?? attack?.weaponAttackOptions?.[0]?.id
+  );
+  const [dc, setDc] = useState("");
+  const [intent, setIntent] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const spellAttack = buttons.some(b => b.kind === "attack" || b.kind === "boundWeaponAttack");
+  const multi = !!spell && !spellAttack && spell.targeting.area.shape !== "none";
+  const hasTargets = !!attack || (!!spell && (spellAttack || multi || spell.targeting.rangeType !== "self"));
+  const creatures = sheets.filter(s => s.kind === TokenKind.CHARACTER || s.tradeOpen != null);
+  const [targets, pick] = useState(() => {
+    const matches = mentions.flatMap(mention => {
+      const hits = creatures.filter(s => compact(s.name) === compact(mention));
+      return hits.length === 1 ? [hits[0].id] : [];
+    });
+    return hasTargets && (multi || matches.length <= 1) ? [...new Set(matches)] : [];
+  });
+
+  const { path, params } = composerRequest(entry, payment, effect, choiceIndex, part, quicken, weapon, dc);
+  const review = playerKey !== "dm" && (props.policy === "approval" || (props.policy === "adjudication" && hasTargets));
+  const invalid = entry.reason ||
+    (disabled && "Finish the pending decision before declaring another action") ||
+    (spell && !payment && (spell.controls.requiresSpellSlot || (free && (cost !== "0" || !spellResource?.currentUses))) && "Choose an available payment") ||
+    (parts.length && !paidCosts.has(cost) && "Finish the paid cast first") ||
+    (payment && usedSlot && !paid && "Spell slot already spent this turn") ||
+    (spell && spell.level > 0 && participant?.usedQuickenedSpell && !paid && "Quickened Spell already used this turn") ||
+    (quicken && !canQuicken && "Quickened Spell unavailable") ||
+    (paid && !paid.remaining.includes(part) && "Already used this part") ||
+    (targets.some(id => !creatures.some(s => s.id === id)) && "A target left. Review your selection.") ||
+    (targets.length > 0 && !multi && (!hasTargets || targets.length > 1) && "Review your target selection");
+  const isFallback = entry.reason === "Use sheet";
+
+  async function submit() {
+    if (!path || disabled || invalid || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await postJson(`/api/rooms/${encode(props.roomId)}/sheet/${encode(sheet.id)}/${path}`, {
+        playerKey, turnId, ...params,
+        targets: targets.length ? JSON.stringify(targets) : undefined, intent: intent.trim() || undefined
+      });
+    } catch (reason) {
+      let message = "Could not declare that action. Check your turn and available resources.";
+      if (reason instanceof Error) {
+        try {
+          const { detail } = JSON.parse(reason.message);
+          if (typeof detail === "string") message = detail;
+        } catch { /* Network failure */ }
+      }
+      setError(message);
+      setBusy(false);
+      return;
+    }
+    props.done();
+    await props.reload();
+  }
+
+  return <form onSubmit={event => { event.preventDefault(); void submit(); }}>
+    <h3>{entry.name}</h3>
+    <small>{entry.detail}</small>
+    {spell && <p>{spell.targeting.summary} · {spell.componentsLabel.join(", ")}
+      {spell.concentration && " · Concentration"}</p>}
+    {isFallback ? <>
+      <p>{entry.description || spell?.description || "Use the character sheet for this action’s special rules or triggers."}</p>
+      <button type="button" onClick={() => { props.close(); props.onOpenSheet?.(); }}>
+        {props.onOpenSheet ? "Open sheet" : "Return to sheet"}
+      </button>
+    </> : <>
+      <fieldset disabled={busy || disabled}>
+        {entry.check && <label>Difficulty class (optional)
+          <input type="number" inputMode="numeric" placeholder="No DC" value={dc} min={0}
+            data-initial onChange={e => setDc(e.target.value)} />
+        </label>}
+        {attack?.weaponAttackOptions && attack.weaponAttackOptions.length > 1 && <label>Attack option
+          <select value={weapon} onChange={e => selectWeapon(e.target.value)}>
+            {attack.weaponAttackOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+          </select>
+        </label>}
+        {(payments.length > 0 || free) && <label>Casting cost
+          <select value={cost} disabled={paidCosts.size === 1} onChange={e => {
+            selectCost(e.target.value);
+            selectEffect(0);
+            selectChoice(undefined);
+            selectInstance(undefined);
+          }}>
+            {cost !== "0" && !payment && <option value={cost} disabled>Selected slot unavailable</option>}
+            {free && <option value="0" disabled={!!parts.length ? !paidCosts.has("0") : !spellResource?.currentUses}>Free cast · {spellResource?.currentUses ?? 0} left</option>}
+            {payments.map(p => {
+              const pool = sheet.resources.find(r => r.spellSlotLevel === p.slotLevel && (r.resource === "pactMagicSlots") === p.pactSlot);
+              const continuing = parts.some(part => slotKey(part) === slotKey(p));
+              return <option value={slotKey(p)} key={slotKey(p)} disabled={parts.length ? !continuing : usedSlot}>
+                {p.pactSlot ? "Pact Magic" : "Slot"} · Level {p.slotLevel} · {continuing ? "Paid" : (pool?.currentUses ?? 0) + " left"}
+              </option>;
+            })}
+          </select>
+        </label>}
+        {spell?.quickened && !parts.length && <label><input type="checkbox" disabled={!canQuicken && !quicken}
+          checked={quicken} onChange={e => setQuicken(e.target.checked)} />
+          Quickened Spell · {spell.quickened.amount} Sorcery Points</label>}
+        {buttons.length > 1 && <label>Effect
+          <select value={effect} onChange={e => { selectEffect(Number(e.target.value)); selectChoice(undefined); selectInstance(undefined); }}>
+            {buttons.map((action, index) => <option key={index} value={index}>{action.label}</option>)}
+          </select>
+        </label>}
+        {!!button?.choices.length && <label>Choice
+          <select value={choiceIndex} onChange={e => { selectChoice(Number(e.target.value)); selectInstance(undefined); }}>
+            {button.choices.map(c => <option key={c.index} value={c.index}>{c.label}</option>)}
+          </select>
+        </label>}
+        {button && button.instanceCount > 1 && <label>{button.label}
+          <select value={part} onChange={e => selectInstance(Number(e.target.value))}>
+            {Array.from({ length: button.instanceCount }, (_, i) =>
+              <option key={i} value={i} disabled={!!paid && !paid.remaining.includes(i)}>{i + 1}</option>)}
+          </select>
+        </label>}
+        {hasTargets && <small>Check range, clear path, required sight and cover at the table.
+          {multi && " Describe the origin and include everyone affected, even allies."}</small>}
+        {hasTargets && <Targets multi={multi} creatures={creatures} ids={targets} pick={pick} mentions={mentions} />}
+        {review && <label>Intent (optional)
+          <input data-initial={!hasTargets && !entry.check ? "" : undefined} value={intent} onChange={e => setIntent(e.target.value)} maxLength={160}
+            placeholder="Describe what you want to do…" />
+        </label>}
+      </fieldset>
+      {hasTargets && !targets.length && <small>Leave targets empty for the DM to assign the roll.</small>}
+      {review && <small>The DM will review your declaration before it resolves.</small>}
+      {(invalid || error) && <small role="alert">{invalid || error}</small>}
+      <button type="submit" disabled={busy || disabled || !!invalid || !path} className="quick-submit">
+        {busy ? "Sending…" : review ? "Send to DM" : "Declare action"}
+      </button>
+    </>}
+  </form>;
+}
+
+function Targets({ multi, creatures, ids, pick, mentions }: {
+  multi: boolean;
+  creatures: CharacterSheet[];
+  ids: string[];
+  pick: (ids: string[]) => void;
+  mentions: string[];
+}) {
+  const [query, search] = useState(() => mentions.find(name => name && !ids.some(id =>
+    compact(creatures.find(s => s.id === id)?.name || "") === compact(name)))?.trim() ?? "");
+  const matches = creatures.filter(s => compact(s.name).includes(compact(query)));
+  const [cursor, setCursor] = useState<number>();
+  const focused = Math.min(cursor ?? 0, matches.length - 1);
+  const group = useId();
+  function toggle(id: string) {
+    pick(ids.includes(id) ? ids.filter(target => target !== id) : [...(multi ? ids : []), id]);
+    search("");
+    setCursor(undefined);
+  }
+
+  return <div className="quick-targets">
+    <strong>{multi ? "Affected creatures" : "Target"}</strong>
+    <input data-initial autoComplete="off" value={query} aria-label="Find a target" placeholder="@ Name or click below"
+      onChange={e => { search(e.target.value); setCursor(undefined); }}
+      onKeyDown={e => {
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === "Enter" && (query || cursor !== undefined || !ids.length)) {
+          e.preventDefault();
+          if ((query || cursor !== undefined) && matches[focused]) toggle(matches[focused].id);
+        }
+        if ((e.key === "ArrowUp" || e.key === "ArrowDown") && matches.length) {
+          e.preventDefault();
+          const next = (focused + (e.key === "ArrowUp" ? -1 : 1) + matches.length) % matches.length;
+          setCursor(next);
+          document.getElementById(group + "-" + next)?.scrollIntoView({ block: "nearest" });
+        }
+      }} />
+    <div>
+      {matches.map((s, i) => <button key={s.id} type="button" id={group + "-" + i} className={i === focused && (query || cursor !== undefined) ? "quick-focus" : ""}
+        aria-pressed={ids.includes(s.id)} onClick={() => toggle(s.id)}>{s.name}</button>)}
+      {!matches.length && <small>No matching creatures</small>}
+    </div>
+    {!!ids.length && <button className="quick-clear" type="button" onClick={() => pick([])}>
+      Clear selection · {ids.map(id => creatures.find(s => s.id === id)?.name ?? "Unavailable").join(", ")}
+    </button>}
+  </div>;
+}

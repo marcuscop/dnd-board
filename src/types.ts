@@ -1238,8 +1238,20 @@ export type ServerMessage =
   | { type: "resolution_prompt_resolved"; promptId: string }
   | { type: "rest_prompts_updated"; prompts: RestGrantPrompt[] }
   | { type: "proactive_resource_prepared"; sheetId: string; resource: ResourceId | null }
-  | { type: "sheet_state"; sheets: CharacterSheet[]; pendingRolls: RollPayload[]; pendingResolutionPrompts: ResolutionInterceptorPrompt[]; pendingRestPrompts: RestGrantPrompt[]; pendingSaveChoices: SaveChoice[]; pendingInspiration: InspirationChoice[]; inspirationAwards: InspirationAward[]; preparedProactiveResources: Record<string, ResourceId>; rollHistory: RollLogEntry[] }
+  | { type: "sheet_state"; lastReview?: string | null; actionPolicy: ActionPolicy; proposals: Proposal[]; sheets: CharacterSheet[]; pendingRolls: RollPayload[]; pendingResolutionPrompts: ResolutionInterceptorPrompt[]; pendingRestPrompts: RestGrantPrompt[]; pendingSaveChoices: SaveChoice[]; pendingInspiration: InspirationChoice[]; inspirationAwards: InspirationAward[]; preparedProactiveResources: Record<string, ResourceId>; rollHistory: RollLogEntry[] }
   | { type: "roll_blocked"; logEntry: RollLogEntry }
   | { type: "roll_logged"; logEntry: RollLogEntry }
   | { type: "token_lock_denied"; tokenId: string; lockedBy?: string }
   | { type: "player_count"; count: number };
+
+export type ActionPolicy = "automatic" | "approval" | "adjudication";
+export type Proposal = {
+  id: string;
+  actor: string;
+  label: string;
+  mode: "none" | "self" | "single" | "area";
+  targets: string[];
+  intent: string;
+  eligible: string[];
+  attack: boolean;
+};

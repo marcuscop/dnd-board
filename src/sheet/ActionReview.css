@@ -1,0 +1,19 @@
+.action-review {
+  grid-column: 1 / -1;
+  color-scheme: dark;
+  background: #241507de;
+  border: 1px solid #986e37;
+  color: #f7dfaa;
+  font: 16px/1.4 Georgia, serif;
+  padding: .65rem 1rem;
+  border-radius: .55rem;
+  overflow-wrap: anywhere;
+}
+.action-review summary { cursor: pointer; font-weight: 600; }
+.action-review article, .action-review label { display: block; margin-top: .65rem; }
+.action-review fieldset { border: 1px solid #99764f; min-width: 0; }
+.action-review button { margin: .2rem; }
+.action-review button[aria-pressed=true] { background: #f4cd85; color: #2c1a09; }
+.action-review button[aria-pressed=true]::before { content: "✓ "; }
+.action-review select { max-width: 100%; }
+.action-review [role=alert] { color: #ffbca1; }

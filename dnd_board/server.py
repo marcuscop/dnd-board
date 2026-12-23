@@ -21,7 +21,9 @@ from pydantic import BaseModel, StrictBool, StrictInt
 
 from dnd_board.application import dodge, held, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
-from dnd_board.application.campaign_state import CampaignEvent, CampaignRuntime
+from dnd_board.application import declarations
+from dnd_board.application.declarations import Kind
+from dnd_board.application.campaign_state import ActionPolicy, CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
 from dnd_board.application.room_state import (
     ActiveMaxHitPointIncrease,
@@ -262,12 +264,19 @@ async def guard_pending_roll(connection: HTTPConnection):
             respond_to_save, respond_to_inspiration, respond_to_resolution_prompt,
         ):
             raise HTTPException(409, "Finish the spell interruption first")
+        if room and room.selection and connection.scope["endpoint"] not in (
+            respond_to_save, respond_to_inspiration, respond_to_resolution_prompt, respond_to_award, choose_protection,
+        ):
+            raise HTTPException(409, "Finish the selected targets first")
         save = room.pending_save if room else None
         previous = room.pending_inspiration if room else None
         awards = tuple(room.inspiration_awards) if room else ()
         rulings = dict(room.circumstances) if room else {}
         yield
         room = rooms.get(room_id)
+        if room and any(p.turn != declarations.turn(room) for p in room.proposals.values()):
+            room.proposals = {k: p for k, p in room.proposals.items() if p.turn == declarations.turn(room)}
+            await broadcast_sheet_state(room)
         if room and (previous is not room.pending_inspiration or save is not room.pending_save
                      or awards != tuple(room.inspiration_awards) or rulings != room.circumstances):
             await broadcast_sheet_state(room)
@@ -311,6 +320,13 @@ def gameplay_checkpoint(endpoint):
         room = get_or_create_room(sanitize_room_id(room_id))
         if room.retry_decision:
             return await room.retry_decision(endpoint, (args, kwargs))
+        approved = kwargs.pop("_approved", None)
+        kind = action_kind(execute, kwargs)
+        selection = None
+        if kind:
+            proposal, selection = await prepare_action(room, execute, kind, kwargs, approved)
+            if proposal:
+                return {"roomId": room.id, "proposal": proposal.public()}
         prompt = room.pending_resolution_prompts.get(sanitize_identifier(kwargs.get("prompt_id") or ""))
         starts_hit = (execute is respond_to_resolution_prompt and prompt and
                       (prompt.interceptorType == ResolutionInterceptorType.HIT_SPELL or room.pending_cast))
@@ -319,7 +335,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action)
+        starts_action = casting or execute in (set_action_policy, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action)
         protected = bool(dodge.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         if execute in (start_room_encounter, edit_room_encounter, advance_room_encounter, end_room_encounter, unarmed_action,
                        rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
@@ -336,7 +352,7 @@ def gameplay_checkpoint(endpoint):
                 m.sheet and m.sheet.pactWeaponId and normalize_party_member_id(m.id, f"player-{i}") in affected
                 for i, m in enumerate(room.party.members, 1)
             ))
-        if room.casting_notifications is None and not starts_action and not starts_hit:
+        if not (approved or selection or room.selection or room.casting_notifications is not None or starts_action or starts_hit):
             return await endpoint(room_id, *args, **kwargs)
         # Preserve sockets and board state. A resumed callback still references this room
         # and the shared set of responders reserved by the entire interruption chain.
@@ -349,7 +365,16 @@ def gameplay_checkpoint(endpoint):
         retry = None
         try:
             try:
+                if approved:
+                    original = room.proposals.pop(approved[0].id)
+                    room.last_review[original.owner] = f"Approved · {original.label}"
+                if selection:
+                    room.selection = selection
                 result = await endpoint(room_id, *args, **kwargs)
+                if room.selection:
+                    await resolve_selection(room)
+                elif approved:
+                    await after_checkpoint(broadcast_sheet_state)(room)
             except HTTPException as error:
                 from dnd_board.character_sheet import RollLogEntryType
                 # Pre-declaration denials produce a blocked roll, which belongs in history.
@@ -360,7 +385,7 @@ def gameplay_checkpoint(endpoint):
                 # A stale hit is intentionally canceled so it cannot lock the room.
                 canceled = (starts_hit and prompt.id not in room.pending_resolution_prompts
                             and prompt.effectExecutionId not in room.pending_effect_executions)
-                if not blocked and not canceled:
+                if approved or selection or (not blocked and not canceled):
                     raise
                 denial = error
             held_before = {key for key, active in before["active_concentrations"].items() if active.held}
@@ -858,13 +883,13 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/attack")
 @gameplay_checkpoint
-async def roll_sheet_attack(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None) -> dict[str, Any]:
+async def roll_sheet_attack(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "") -> dict[str, Any]:
     return await create_attack_roll(room_id, sheet_id, playerKey, attackId, weaponOption, turnId)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/damage")
 @gameplay_checkpoint
-async def roll_sheet_damage(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None) -> dict[str, Any]:
+async def roll_sheet_damage(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "") -> dict[str, Any]:
     return await create_damage_roll(room_id, sheet_id, playerKey, attackId, weaponOption, turnId)
 
 
@@ -967,6 +992,7 @@ async def change_weapon_bond(room_id: str, sheet_id: str, action: weapon_bonds.B
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/exchange/{key}")
+@gameplay_checkpoint
 async def exchange_resource(room_id: str, sheet_id: str, key: str, playerKey: str,
                             turnId: str | None = None) -> dict[str, Any]:
     from dnd_board.application.exchanges import exchange
@@ -1003,45 +1029,46 @@ async def update_mark(
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/attack")
 @gameplay_checkpoint
-async def roll_sheet_spell_attack(room_id: str, sheet_id: str, spell_id: str, playerKey: str, spellSlotLevel: int | None = None, turnId: str | None = None) -> dict[str, Any]:
+async def roll_sheet_spell_attack(room_id: str, sheet_id: str, spell_id: str, playerKey: str, spellSlotLevel: int | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "") -> dict[str, Any]:
     return await create_spell_attack_roll(room_id, sheet_id, playerKey, spell_id, spellSlotLevel, turnId)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/weapon-attack")
 @gameplay_checkpoint
-async def roll_sheet_bound_weapon_attack(room_id: str, sheet_id: str, spell_id: str, playerKey: str, equipmentInstanceId: str, effectIndex: int = 0, choiceIndex: int | None = None, turnId: str | None = None) -> dict[str, Any]:
+async def roll_sheet_bound_weapon_attack(room_id: str, sheet_id: str, spell_id: str, playerKey: str, equipmentInstanceId: str, effectIndex: int = 0, choiceIndex: int | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "") -> dict[str, Any]:
     return await create_bound_weapon_spell_roll(room_id, sheet_id, playerKey, spell_id, effectIndex, equipmentInstanceId, choiceIndex, turnId)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/damage")
 @gameplay_checkpoint
-async def roll_sheet_spell_damage(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, instanceIndex: int | None = None, damageSaveSucceeded: bool | None = None, choiceIndex: int | None = None, turnId: str | None = None) -> dict[str, Any]:
+async def roll_sheet_spell_damage(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, instanceIndex: int | None = None, damageSaveSucceeded: bool | None = None, choiceIndex: int | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "") -> dict[str, Any]:
     return await create_spell_damage_roll(room_id, sheet_id, playerKey, spell_id, effectIndex, spellSlotLevel, instanceIndex, damageSaveSucceeded, choiceIndex, turnId)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/healing")
 @gameplay_checkpoint
-async def roll_sheet_spell_healing(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, turnId: str | None = None) -> dict[str, Any]:
+async def roll_sheet_spell_healing(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "") -> dict[str, Any]:
     return await create_spell_healing_roll(room_id, sheet_id, playerKey, spell_id, effectIndex, spellSlotLevel, turnId)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/temporary-hit-points")
 @gameplay_checkpoint
-async def roll_sheet_spell_temporary_hit_points(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, turnId: str | None = None) -> dict[str, Any]:
+async def roll_sheet_spell_temporary_hit_points(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "") -> dict[str, Any]:
     return await create_spell_temporary_hit_points_roll(room_id, sheet_id, playerKey, spell_id, effectIndex, spellSlotLevel, turnId)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/effect")
 @gameplay_checkpoint
-async def roll_sheet_spell_effect(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, choiceIndex: int | None = None, equipmentInstanceId: str | None = None, turnId: str | None = None) -> dict[str, Any]:
+async def roll_sheet_spell_effect(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, choiceIndex: int | None = None, equipmentInstanceId: str | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "") -> dict[str, Any]:
     return await create_spell_condition_roll(room_id, sheet_id, playerKey, spell_id, effectIndex, spellSlotLevel, choiceIndex, equipmentInstanceId, turnId)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/ability-check")
+@gameplay_checkpoint
 async def roll_sheet_ability_check(
     room_id: str, sheet_id: str, playerKey: str, ability: str,
     difficultyClass: int | None = None, skill: list[str] | None = Query(None),
-    tool: list[str] | None = Query(None), task: list[int] | None = Query(None), turnId: str | None = None,
+    tool: list[str] | None = Query(None), task: list[int] | None = Query(None), turnId: str | None = None, intent: str = ""
 ) -> dict[str, Any]:
     if skill and len(skill) > 1:
         raise HTTPException(400, "Choose only one skill")
@@ -1223,10 +1250,11 @@ async def respond_to_save(room_id: str, decision_id: str, playerKey: str, fail: 
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/saving-throw")
+@gameplay_checkpoint
 async def roll_sheet_saving_throw(
     room_id: str, sheet_id: str, playerKey: str, ability: str,
     difficultyClass: int | None = None, skill: str | None = None, tool: str | None = None,
-    task: int | None = None,
+    task: int | None = None, intent: str = ""
 ) -> dict[str, Any]:
     if tool is not None or task is not None:
         raise HTTPException(400, "Tools apply only to ability checks")
@@ -1248,12 +1276,14 @@ async def roll_sheet_death_saving_throw(room_id: str, sheet_id: str, playerKey: 
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/resources/{resource_id}/rolls/{action_id}")
-async def roll_sheet_resource_action(room_id: str, sheet_id: str, resource_id: str, action_id: str, playerKey: str, turnId: str | None = None) -> dict[str, Any]:
+@gameplay_checkpoint
+async def roll_sheet_resource_action(room_id: str, sheet_id: str, resource_id: str, action_id: str, playerKey: str, turnId: str | None = None, intent: str = "") -> dict[str, Any]:
     return await create_resource_roll(room_id, sheet_id, playerKey, resource_id, action_id, turnId)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/abilities/{ability_id}/rolls/{action_id}")
-async def roll_sheet_ability_action(room_id: str, sheet_id: str, ability_id: str, action_id: str, playerKey: str, turnId: str | None = None) -> dict[str, Any]:
+@gameplay_checkpoint
+async def roll_sheet_ability_action(room_id: str, sheet_id: str, ability_id: str, action_id: str, playerKey: str, turnId: str | None = None, intent: str = "") -> dict[str, Any]:
     return await create_ability_roll(room_id, sheet_id, playerKey, ability_id, action_id, turnId)
 
 
@@ -2561,10 +2591,141 @@ def room_state_message(room: Room) -> dict[str, Any]:
     }
 
 
+
+# Registered endpoints remain the single implementation of their gameplay rules.
+# FastAPI has parsed their arguments before the checkpoint sees a proposal.
+ACTION_KINDS = {
+    roll_sheet_attack: Kind.ATTACK, roll_sheet_damage: Kind.DAMAGE,
+    roll_sheet_spell_attack: Kind.SPELL_ATTACK, roll_sheet_bound_weapon_attack: Kind.SPELL_ATTACK,
+    roll_sheet_spell_damage: Kind.SPELL, roll_sheet_spell_healing: Kind.SPELL,
+    roll_sheet_spell_temporary_hit_points: Kind.SPELL, roll_sheet_spell_effect: Kind.SPELL,
+    roll_sheet_ability_check: Kind.CHECK, roll_sheet_saving_throw: Kind.SAVE,
+    roll_sheet_resource_action: Kind.FEATURE, roll_sheet_ability_action: Kind.FEATURE,
+    cast_table_spell: Kind.TABLE, change_area: Kind.AREA, cast_protection: Kind.PROTECTION,
+    update_mark: Kind.MARK, hold_spell: Kind.READY, ready_action: Kind.READY,
+    take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
+    exchange_resource: Kind.EXCHANGE, unarmed_action: Kind.UNARMED,
+}
+
+
+def action_kind(handler, args):
+    # Ending an effect or answering a reaction never opens another approval window.
+    if (isinstance(args.get("request"), ready.Respond)
+            or (handler is unarmed_action and args["request"].action == unarmed.Action.RELEASE) or args.get("action") in ("end", "separated")
+            or (handler is cast_table_spell and args.get("key") == "stop")):
+        return None
+    return ACTION_KINDS.get(handler)
+
+
+async def prepare_action(room, handler, kind, args, approved):
+    raw = args.get("targets") if "intent" in args else None
+    if not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
+        return None, None
+    _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
+    label, mode, attack = declarations.describe(kind, actor, args)
+    intent = args.get("intent", "").strip()
+    if len(intent) > 160:
+        raise HTTPException(400, "Keep the intent under 161 characters")
+    ruling = approved[1] if approved else declarations.Ruling()
+    ids = ruling.targets if ruling.targets is not None else declarations.parse_targets(raw)
+    if ids and args.get("damageSaveSucceeded") is not None:
+        raise HTTPException(400, "Selected creatures resolve their own saves")
+    if approved and not ids and approved[0].targets:
+        raise HTTPException(400, "Choose recipients or decline the action")
+    visible = {s.id: s for s in visible_sheets(room, player)}
+    declarations.validate_targets(mode, ids, actor.id, visible)
+    requires = declarations.needs_ruling(attack, visible.get(ids[0]) if ids else None, ruling)
+    current = declarations.turn(room)
+    if approved:
+        original = approved[0]
+        if (current != original.turn or label != original.label or mode != original.mode
+                or original.owner != player.player_key):
+            raise HTTPException(409, "The proposal changed. Decline and declare again.")
+        if requires:
+            raise HTTPException(409, "Confirm distance or sight for this target")
+    elif requires or (not is_dm(player) and declarations.needs_review(room.action_policy, kind, mode)):
+        if args.get("turnId") is not None and args["turnId"] != current:
+            raise HTTPException(409, "The turn changed")
+        if any(p.actor == actor.id for p in room.proposals.values()):
+            raise HTTPException(409, "Withdraw your pending action before proposing another")
+        proposal = declarations.Proposal(actor.id, player.player_key, current, handler, dict(args),
+                                         label, mode, ids, intent, attack, list(visible))
+        room.last_review.pop(proposal.owner, None)
+        room.proposals[proposal.id] = proposal
+        await broadcast_sheet_state(room)
+        return proposal, None
+    if ids and not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the current decision first")
+    selection = declarations.Selection(actor.id, list(ids), bool(ruling.withinFiveFeet),
+                                         ruling.defenderSeesAttacker) if ids else None
+    return None, selection
+
+
+async def resolve_selection(room):
+    """Resume the same shared roll after each save, reroll, or interruption."""
+    selection = room.selection
+    while selection and checkpoint_ready(room):
+        roll = next((r for r in room.pending_rolls.values() if r.id == selection.roll_id), None)
+        if not roll or not selection.remaining:
+            room.selection = None
+            break
+        target_id = selection.remaining.pop(0)
+        target = next((s for s in all_room_sheets(room) if s.id == target_id), None)
+        if not target:
+            raise HTTPException(409, "A selected target is no longer available")
+        if roll.containsAttack:
+            roll = replace(roll, withinFiveFeet=selection.close,
+                           defenderSeesAttacker=selection.sees if target.dodging else None)
+        try:
+            await resolve_pending_roll(room, roll, target, bool(selection.remaining), resolution_operations())
+        except ResolutionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
+    await after_checkpoint(broadcast_sheet_state)(room)
+
+
+@app.post("/api/rooms/{room_id}/action-policy")
+@gameplay_checkpoint
+async def set_action_policy(room_id: str, playerKey: str, policy: ActionPolicy):
+    if playerKey != "dm":
+        raise HTTPException(403, "Only the DM can change action review")
+    room = get_or_create_room(sanitize_room_id(room_id))
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish pending decisions first")
+    room.action_policy = policy
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"actionPolicy": policy}
+
+
+@app.post("/api/rooms/{room_id}/proposals/{proposal_id}/{decision}")
+async def decide_action(room_id: str, proposal_id: str, decision: str, playerKey: str,
+                        ruling: declarations.Ruling | None = None):
+    room = get_or_create_room(sanitize_room_id(room_id))
+    proposal = room.proposals.get(proposal_id)
+    if not proposal:
+        raise HTTPException(404, "This proposal is no longer pending")
+    dm = playerKey == "dm"
+    if not dm and (decision != "withdraw" or proposal.owner != playerKey):
+        raise HTTPException(403, "Only the DM may decide this action")
+    if decision in ("decline", "withdraw"):
+        del room.proposals[proposal_id]
+        if decision == "decline":
+            room.last_review[proposal.owner] = f"Declined · {proposal.label}"
+        await broadcast_sheet_state(room)
+        return {"outcome": decision}
+    if decision != "approve":
+        raise HTTPException(400, "Unknown decision")
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish pending decisions first")
+    return await proposal.handler(room.id, **proposal.arguments, _approved=(proposal, ruling or declarations.Ruling()))
+
+
 def sheet_state_message(room: Room, player: Player) -> dict[str, Any]:
     sheets = visible_sheets(room, player)
     return {
         "type": "sheet_state",
+        "actionPolicy": room.action_policy.value,
+        "lastReview": room.last_review.get(player.player_key),
+        "proposals": [p.public() for p in room.proposals.values() if is_dm(player) or p.owner == player.player_key],
         "roomId": room.id,
         "playerKey": player.player_key,
         "sheets": [project_sheet(sheet) for sheet in sheets],

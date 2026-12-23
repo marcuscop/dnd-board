@@ -1244,6 +1244,8 @@ async def store_roll(
             "logEntry": roll_log_entry_to_dict(log_entry),
         }
 
+    if room.selection and room.selection.actor == payload.sheetId and room.selection.roll_id is None:
+        room.selection.roll_id = payload.id
     room.pending_rolls[_roll_queue_key(payload)] = payload
     roll = roll_payload_to_dict(payload)
     log_entry = append_roll_log_entry(room, _created_log_entry(payload), operations.history_limit)

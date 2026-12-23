@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Awaitable, Callable, Any
 
 if TYPE_CHECKING:
+    from .declarations import Proposal, Selection
     from .save_choice import PendingSave
     from .action_service import PendingCast
     from .inspiration import InspirationAward, PendingInspiration
@@ -255,6 +256,9 @@ class Room(CampaignRuntime):
     protection_turn: str | None = None
     area_hits: dict[str, tuple[str, set[str]]] = field(default_factory=dict)
     pending_cast: PendingCast | None = None
+    last_review: dict[str, str] = field(default_factory=dict)
+    proposals: dict[str, Proposal] = field(default_factory=dict)
+    selection: Selection | None = None
     retry_decision: Callable[..., Awaitable[dict[str, Any]]] | None = None
     casting_notifications: list[Callable[[], Awaitable[None]]] | None = None
     pending_inspiration: PendingInspiration | None = None

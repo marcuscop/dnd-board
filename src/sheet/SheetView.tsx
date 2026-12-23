@@ -1,3 +1,6 @@
+import { openQuickAction, QuickBar } from "./QuickBar";
+import { ActionReview } from "./ActionReview";
+import type { ActionPolicy, Proposal } from "../types";
 import { HoldSpell, ReleaseSpell } from "./HeldSpell";
 import { ReadyControl } from "./ReadyControl";
 import { MovementControl } from "./MovementControl";
@@ -177,6 +180,9 @@ const DAMAGE_TYPE_OPTIONS: DamageType[] = [
 ];
 
 export type SheetViewProps = {
+  lastReview: string | null;
+  actionPolicy: ActionPolicy;
+  proposals: Proposal[];
   connection: ConnectionState;
   encounter: EncounterState | null;
   expandedSheetId: string | null;
@@ -226,9 +232,15 @@ export type SheetViewProps = {
   tokens: Token[];
 };
 
-export function SheetView({ connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToResolutionPrompt, onRespondToRestGrantPrompt, playerKey, roomId, resolutionPrompts, restPrompts, pendingSaveChoices, pendingInspiration, inspirationAwards, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
+export function SheetView({ lastReview, actionPolicy, proposals, connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToResolutionPrompt, onRespondToRestGrantPrompt, playerKey, roomId, resolutionPrompts, restPrompts, pendingSaveChoices, pendingInspiration, inspirationAwards, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
   const offers = sheets.filter(s => s.temporaryOffer != null);
   const pendingDecision = offers.length > 0 || pendingSaveChoices.length > 0 || pendingInspiration.length > 0 || inspirationAwards.length > 0;
+  const quickBar = (sheet: CharacterSheet) => canRollSheet(sheet, playerKey, isDm) && (
+    <QuickBar key={roomId + sheet.id} roomId={roomId} playerKey={playerKey} sheet={sheet} sheets={sheets}
+      turnId={encounter?.turnId} encounter={encounter} policy={actionPolicy}
+      disabled={pendingDecision || proposals.some(p => p.actor === sheet.id)} reload={onReloadSheets}
+      onOpenSheet={() => onExpand(sheet.id)} />
+  );
   const expandedSheet = expandedSheetId ? sheets.find((sheet) => sheet.id === expandedSheetId) : null;
   const partySheets = useMemo(() => sheets.filter((sheet) => sheet.kind === TokenKind.CHARACTER), [sheets]);
   const otherSheets = useMemo(() => sheets.filter((sheet) => sheet.kind !== TokenKind.CHARACTER), [sheets]);
@@ -369,8 +381,11 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
         )}
       </header>
 
-      {(pendingDecision || resolutionPrompts.length > 0 || restPrompts.length > 0) && (
+      {(isDm || lastReview || expandedSheet || proposals.length || actionPolicy !== "automatic" || pendingDecision || resolutionPrompts.length > 0 || restPrompts.length > 0) && (
         <div className="sheet-prompts">
+          <ActionReview lastReview={lastReview} roomId={roomId} playerKey={playerKey} isDm={isDm} sheets={sheets}
+            policy={actionPolicy} proposals={proposals} reload={onReloadSheets} />
+          {expandedSheet && quickBar(expandedSheet)}
           {offers.filter(s => canRollSheet(s, playerKey, isDm)).map(sheet =>
             <TemporaryChoice key={sheet.id} sheet={sheet} sheets={sheets} roomId={roomId} playerKey={playerKey}
               turnId={encounter?.turnId} reload={onReloadSheets} disabled={!encounter?.turnId} />)}
@@ -478,6 +493,7 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
         <div className="sheet-sections" aria-busy={sheetStatus === "loading"}>
           {showCharacterBuilder && <CharacterBuilderPanel isDm={isDm} onCreateCharacter={onCreateCharacter} playerKey={playerKey} roomId={roomId} sheets={partySheets} />}
           <SheetSection
+            interaction={quickBar}
             title="Party"
             sheets={partySheets}
             canDrop={canDropRoll}
@@ -508,7 +524,7 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
           {otherSheets.length > 0 && (
             <SheetSection
               title="NPCs"
-              interaction={interaction}
+              interaction={sheet => <>{quickBar(sheet)}{interaction(sheet)}</>}
               sheets={otherSheets}
               canDrop={canDropRoll}
               dropTargetSheetId={dropTargetSheetId}
@@ -1730,6 +1746,9 @@ function FullSheet({
           return <div className="attack-actions" key={attack.id}>
             <span>
               {attack.name} · {(attack.weaponAttackOptions?.length ?? 0) < 2 && `${attack.abilityLabel} · `}{attack.damageDie} {attack.damageTypeLabel}
+              {canRoll && <button type="button" onClick={() => openQuickAction({
+                sheetId: sheet.id, attackId: attack.id, weaponOption
+              })}>Quick action…</button>}
               {attack.activeSpellConditions?.map((spellId) => (
                 <small className="attack-condition-pill" key={spellId}>{cleanName(spellId)}</small>
               ))}
@@ -1951,6 +1970,9 @@ function SheetSpellList({
             <article className="spell-row" key={spell.castKey}>
               <div>
                 <strong>{spell.nameLabel}</strong>
+                {canRoll && actions.length > 0 && <button type="button" onClick={() => openQuickAction({
+                  sheetId: sheet.id, castKey: spell.castKey, cost: payment, quicken: selected
+                })}>Quick action…</button>}
                 <span>{tags.join(" · ")}</span>
                 <small>
                   {spell.castingTimeLabel} · {spell.targeting.summary} · {spell.duration.summary} · {spell.componentsLabel.join(", ")}

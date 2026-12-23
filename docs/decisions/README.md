@@ -35,3 +35,6 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [030 · Dodge in initiative](030-dodge.md) — Phase 2, duration and recovery provisional
 - [031 · Dash grants and Disengage timing](031-movement.md) — Phase 2, Speed changes provisional
 - [032 · Opportunity Attacks before departure](032-opportunity.md) — Phase 2, rechecking interrupted exits provisional
+- [033 · Ready](033-ready.md) — Phase 2, trigger handling provisional
+- [034 · Ready a spell](034-held-spells.md) — Phase 2, timing provisional
+- [035 · Player declarations and DM review](035-action-declarations.md) — Phase 2, defaults and queue lifetime provisional

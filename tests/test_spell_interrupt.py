@@ -289,3 +289,19 @@ def test_recall_match_allows_defending_the_original_paid_spell(monkeypatch):
     assert slots(room, CASTER, 3) == slots(room, WARD, 3) == 3
     assert left(room, CASTER, ResourceId.REACTION) == left(room, CASTER, ResourceId.ACTION) == 0
     assert len([e for e in room.events if "Boon of Spell Recall" in e.summary]) == 2
+
+
+@pytest.mark.parametrize("interrupt", [False, True])
+def test_review_before_counterspell(monkeypatch, interrupt):
+    client, room = party(monkeypatch)
+    assert client.post(BASE + "/action-policy?playerKey=dm&policy=approval").is_success
+    proposal = cast(client, room, targets='["player-2","player-1"]').json()["proposal"]
+    assert not room.pending_cast and not room.pending_resolution_prompts
+    assert client.post(f"{BASE}/proposals/{proposal['id']}/approve?playerKey=dm").is_success
+    url = prompt_url(client)
+    response = client.post(url, params={"playerKey": WARD, "use": interrupt, "choice": "4-15"})
+    assert response.is_success, response.text
+    assert not room.selection and all("Fireball" not in r.label for r in room.pending_rolls.values())
+    assert slots(room, CASTER, 3) == (2 if interrupt else 1)
+    assert [s["hp"]["current"] for s in client.get(BASE + "/sheet?playerKey=dm").json()["sheets"][:2]] == (
+        [40, 40] if interrupt else [32, 32])

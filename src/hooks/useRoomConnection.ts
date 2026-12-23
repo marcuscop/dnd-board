@@ -1,3 +1,4 @@
+import type { ActionPolicy, Proposal } from "../types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 
@@ -53,6 +54,9 @@ export function useRoomConnection({
   const [board, setBoard] = useState<Board>(DEFAULT_BOARD);
   const [boards, setBoards] = useState<Board[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
+  const [lastReview, setLastReview] = useState<string | null>(null);
+  const [actionPolicy, setActionPolicy] = useState<ActionPolicy>("automatic");
+  const [proposals, setProposals] = useState<Proposal[]>([]);
   const [sheets, setSheets] = useState<CharacterSheet[]>([]);
   const [expandedSheetId, setExpandedSheetId] = useState<string | null>(null);
   const [rolls, setRolls] = useState<RollPayload[]>([]);
@@ -161,6 +165,9 @@ export function useRoomConnection({
           });
           return;
         case "sheet_state":
+          setLastReview(message.lastReview ?? null);
+          setActionPolicy(message.actionPolicy ?? "automatic");
+          setProposals(message.proposals ?? []);
           setSheets(message.sheets);
           setRolls(message.pendingRolls);
           setResolutionPrompts(message.pendingResolutionPrompts);
@@ -196,6 +203,9 @@ export function useRoomConnection({
       const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/sheet?playerKey=${encodeURIComponent(playerKey)}`);
       if (!response.ok) throw new Error(await response.text());
       const body = (await response.json()) as SheetStateResponse;
+      setLastReview(body.lastReview ?? null);
+      setActionPolicy(body.actionPolicy ?? "automatic");
+      setProposals(body.proposals ?? []);
       setSheets(body.sheets);
       setRolls(body.pendingRolls);
       setResolutionPrompts(body.pendingResolutionPrompts);
@@ -282,12 +292,15 @@ export function useRoomConnection({
     setSheetStatus,
     setTokens,
     sheetStatus,
-    sheets,
+    lastReview, actionPolicy, proposals, sheets,
     tokens
   };
 }
 
 export type SheetStateResponse = {
+  lastReview?: string | null;
+  actionPolicy: ActionPolicy;
+  proposals: Proposal[];
   sheets: CharacterSheet[];
   pendingRolls: RollPayload[];
   pendingResolutionPrompts: ResolutionInterceptorPrompt[];

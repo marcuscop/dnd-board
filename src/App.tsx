@@ -59,6 +59,7 @@ export function App() {
   if (view === "sheet") {
     return (
       <SheetView
+        lastReview={room.lastReview} actionPolicy={room.actionPolicy} proposals={room.proposals}
         connection={room.connection}
         encounter={room.encounter}
         expandedSheetId={room.expandedSheetId}

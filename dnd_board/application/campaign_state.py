@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, fields, is_dataclass
-from enum import Enum
+from enum import Enum, StrEnum
 from functools import cache
 from types import UnionType
 from typing import get_args, get_origin, get_type_hints
@@ -31,8 +31,15 @@ class CampaignEvent:
     dmOnly: bool
 
 
+class ActionPolicy(StrEnum):
+    AUTOMATIC = "automatic"
+    ADJUDICATION = "adjudication"
+    APPROVAL = "approval"
+
+
 @dataclass(kw_only=True)
 class CampaignRuntime:
+    action_policy: ActionPolicy = ActionPolicy.AUTOMATIC
     merchant_open: bool = False
     long_rest_capacity: dict[str, dict[ResourceId, int]] = field(default_factory=dict)
     hit_points: dict[str, int] = field(default_factory=dict)

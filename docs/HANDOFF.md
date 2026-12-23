@@ -4,6 +4,10 @@ Work on `dev`. Inspect `git status -sb`, `git worktree list` and recent commits 
 
 ## Current work
 
+Phase 2 · [Action declarations](decisions/035-action-declarations.md). Press / on the party view or use Quick action on a controlled sheet. The DM changes review under Action settings. Browser examples live in quick-bar.spec.ts and action-review.spec.ts. See [independent review](../coverage/reviews/declaration-review.md).
+
+**Provisional assumptions.** Campaigns default to automatic play. One outstanding proposal per actor expires on turn change or restore. Approval can retarget ordinary attacks and spell rolls. Specialized controls retain their own choices. Review new operations against server.ACTION_KINDS as work continues, including the next Ready batch below.
+
 Phase 2, **Actions and timing**. [Holding spells](decisions/034-held-spells.md) covers Heroism and Cure Wounds through declaration, Counterspell, Concentration, expiration and release. See [the inventory](../coverage/reviews/held-source.md) at b83b0dd and ef2b93b and [review](../coverage/reviews/held-review.md).
 
 **Provisional assumptions.** Require a Magic-eligible action at declaration. Choose targets and begin duration at release. An instantaneous spell replaces prior Concentration only when the hold succeeds. Keep the original healing preparation available. Confirm geometry, components, perception and willingness at the table.

@@ -23,6 +23,10 @@ Each phase includes tests, visible player feedback and DM controls where relevan
 
 Class order follows coverage/manifest.json. Work through 2024 core content before additional books. Expand the inventory for each family before measuring completion.
 
+### Phase 2 action workflow
+
+[Declaration and DM review](decisions/035-action-declarations.md) and the quick bar ship together. Test both direct and reviewed play for each new action family. Retain sheet controls for discovery, special choices and manual adjudication. Migrate specialized target controls as their rules are audited.
+
 ## Review order
 
 Phase 1 passed review against the single-process campaign contract in decisions 002 and 004. Phases 2–4 are reopened. Hold Phase 5 and the Phase 4 merge until their dependencies pass review. Exit examples are regression scenarios. Completion requires a reviewed source inventory, audited requirements, passing evidence and completed dependencies. Phase 0 tracks tooling only.
