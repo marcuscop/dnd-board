@@ -4,7 +4,11 @@ Work on `dev`. Inspect `git status -sb`, `git worktree list` and recent commits 
 
 ## Current work
 
-Phase 2, **Actions and timing**. [Heroism](decisions/027-shared-protection.md) now shares one declaration, payment, interruption window and concentration across recipients. Temporary HP begins on each recipient’s turn. The owner or DM chooses between different positive balances. The [source inventory](../coverage/reviews/heroism-source.md) was frozen at e7f4129. See the [review](../coverage/reviews/heroism-review.md) for fixes and limits.
+Phase 2, **Actions and timing**. [Call Lightning](decisions/028-sustained-areas.md) now retains one casting and one storm ruling across later Magic actions. A strike shares a damage card across distinct targets. Releasing concentration stops new strikes. Recheck [the source inventory](../coverage/reviews/lightning-source.md) frozen at 6cde39a against [the review](../coverage/reviews/lightning-review.md).
+
+**Provisional assumptions.** Expire before the caster’s 100th subsequent turn, and track elapsed time manually outside initiative or without a caster in the order. The DM judges the footprint of an existing storm, obstruction and cover relative to the strike point. Unresolved damage cards remain session-only under decision 002.
+
+[Heroism](decisions/027-shared-protection.md) now shares one declaration, payment, interruption window and concentration across recipients. Temporary HP begins on each recipient’s turn. The owner or DM chooses between different positive balances. The [source inventory](../coverage/reviews/heroism-source.md) was frozen at e7f4129. See the [review](../coverage/reviews/heroism-review.md) for fixes and limits.
 
 **Provisional assumptions.** Use the casting modifier at declaration, floor at zero, and prefer the strongest grant then the newest. Expire before the caster’s tenth subsequent turn. Track elapsed time at the table outside initiative and when the caster leaves the order. Resolve an optional Inspiration award before the grant and other triggers afterward until participant-controlled ordering is available. Keep existing manual Heroism markers on old saves. They lack the information needed to reconstruct a shared casting.
 
@@ -22,6 +26,8 @@ The earlier [Font](decisions/022-resource-exchanges.md) and [ritual](decisions/0
 
 ## Verification · 2026-12-22
 
+Independent checkpoint reviewer **area_checkpoint** cleared the five affected decision 002 records. The Call Lightning review tracked released strikes through concentration replacement, delayed damage and early endings of Invisibility, including single and multiple recipients. Browser coverage now includes 49 flows. The Phase 2 audit still blocks sign-off at 0 of 58. Check the remote tip and CI on resume.
+
 Independent reviewer **hero_review** cleared the shared Heroism paths after the condition cleanup, NPC choice and stale roll fixes. **hero_checkpoint** cleared all five affected decision 002 records after limiting private prompts to the recipient and DM. All 32 Heroism tests and the separate Fear regression passed. TypeScript, the production build, 48 browser flows, 16 dashboard cases and 31 signed audit cases passed. Phase 2 remains open at 0 of 58 tracked records audited. Check the remote tip and CI on resume.
 
 ## Casting checkpoint review · 2026-12-22
@@ -30,7 +36,7 @@ Independent reviewer **review** checked decisions 002 and 021, the slotless inve
 
 ## Next batch
 
-1. Freeze a fresh source inventory for sustained actions, starting with Call Lightning. Compare initial casting and subsequent actions, targets and area, weather and terrain rulings, slot scaling, interruption, reload and expiry. Preserve decisions 009, 017–018, 025 and 027. Keep Heroism’s simultaneous ordering, Ready, Dispel Magic and Metamagic exceptions open alongside class preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
+1. Freeze a fresh source inventory for Dodge. Check the action cost, the start of the actor’s next turn, attacker visibility, Dexterity saves including Call Lightning, loss of benefits at zero Speed or Incapacitation, and action variants. Cover declaration, retry, restoration and reload. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
 2. Keep BL-01, 07–08 and 11–16 open for progression, focus enforcement, weapon transformations, dependent attacks and the broader item rules. Campaign authors currently supply invocation choices, unique equipment IDs, magicWeapon and attunedTo. Separate the mounted Lance exception, Loading and Light follow-ups from the direct attack evidence. Review these against the original source before expanding coverage.
 3. Reconcile the remaining action, combat, condition and rest inventories in both directions. Follow the three-role process, run the linked evidence and both audits. Run campaign verification at the phase boundary. Only open a dev-to-main PR after independent review and phase audit pass.
 

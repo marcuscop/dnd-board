@@ -333,6 +333,7 @@ class CharacterEffectExecutionContext:
         self.criticalAttackNodes: set[EffectNodeId] = set()
         self.criticalDamagePreparedNodes: set[EffectNodeId] = set()
         self.pendingDamages: dict[EffectNodeId, PendingDamage] = {}
+        self.evaded: dict[EffectNodeId, RollOutcome] = {}
         self.runtimeDamageDice: dict[EffectNodeId, list[tuple[int, int]]] = {}
         self.amountInputs = {entry.effectNodeId: entry.amount for entry in roll.effectInputs.amounts} if roll.effectInputs else {}
         self.selectionInputs = {
@@ -588,8 +589,12 @@ class CharacterEffectExecutionContext:
             )
             trait = character_sheet.spell_damage_trait(self.source, effect.damageType) if self.source_spell() is not None else None
             ignores_resistance = trait.ignoresResistance if trait is not None else False
-            adjusted_damage = damage_after_defenses(raw_damage, effect.damageType, current_target, reduction, ignores_resistance=ignores_resistance)
-            adjusted_damage = max(0, adjusted_damage * effect.multiplierNumerator // effect.multiplierDenominator)
+            # SRD p. 17 applies damage multipliers before Resistance and Vulnerability.
+            amount = raw_damage * effect.multiplierNumerator // effect.multiplierDenominator
+            if node_id in self.evaded:
+                amount = 0 if self.evaded[node_id] == RollOutcome.SUCCESS else raw_damage // 2
+            adjusted_damage = damage_after_defenses(max(0, amount), effect.damageType, current_target, reduction,
+                                                   ignores_resistance=ignores_resistance)
             pending = self.pendingDamages.get(node_id)
             attack = pending.owningAttackNodeId if pending else None
             critical = attack in self.criticalAttackNodes
@@ -801,6 +806,22 @@ class CharacterEffectExecutionContext:
 
     def record_roll_outcome(self, node_id: EffectNodeId, effect: EffectNode, outcome: RollOutcome) -> None:
         self.lastRollOutcome = outcome
+        if isinstance(effect, SavingThrowEffect) and direct_save_outcome(effect) == SpellSaveOutcome.HALF_DAMAGE:
+            from dnd_board.rules.shared.condition_effects import condition_blocks_all_actions
+
+            target = self.current_target()
+            benefit = next((f for f in target.features if f.mechanics and
+                            f.mechanics.evadeHalfDamageSave == effect.savingThrow.ability), None)
+            if benefit and not any(condition_blocks_all_actions(c) for c in target.conditions
+                                   if c not in target.suppressedConditions):
+                # Only the paired damage branches change. Keep other failed-save consequences.
+                failures = damage_effect_nodes(effect.onFailure, node_id.child(0))
+                successes = damage_effect_nodes(effect.onSuccess, node_id.child(1))
+                for (failed, full), (passed, half) in zip(failures, successes):
+                    if (damage_roll_spec_matches(full, half) and full.multiplierNumerator == full.multiplierDenominator
+                            and half.multiplierNumerator * 2 == half.multiplierDenominator):
+                        self.evaded[passed if outcome == RollOutcome.SUCCESS else failed] = outcome
+                        self.outcomes.append(f"{benefit.name} · " + ("no damage" if outcome == RollOutcome.SUCCESS else "half damage"))
         if isinstance(effect, AttackRollEffect):
             attack_roll = self.attackRollPayloads.get(node_id, self.roll)
             self.outcomes.append(
@@ -2163,6 +2184,7 @@ def build_direct_spell_damage_roll_payload(
     instance_index: int | None,
     damage_save_succeeded: bool | None,
     choice_index: int | None = None,
+    *, bonus_dice: int = 0,
 ) -> RollPayload:
     if spell.mechanics is None:
         raise ValueError("Spell has no direct mechanics")
@@ -2191,8 +2213,11 @@ def build_direct_spell_damage_roll_payload(
     components: list[RollDamageComponent] = []
     amount_inputs: list[EffectAmountInput] = []
     for node_ids, damage in damage_groups:
+        amount = damage.amount
+        if bonus_dice and isinstance(amount, DiceAmount):
+            amount = replace(amount, diceCount=amount.diceCount + bonus_dice)
         dice, dice_type, modifier_breakdown, rolled_total = roll_effect_amount(
-            damage.amount,
+            amount,
             damage.scaling,
             sheet,
             spell,

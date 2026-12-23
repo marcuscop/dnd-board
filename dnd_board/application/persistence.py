@@ -18,7 +18,7 @@ from dnd_board.application.room_state import (
     Token,
 )
 from dnd_board.character_sheet import (
-    ConditionType, TurnProtection,
+    ConditionType, TurnProtection, SustainedArea,
     PartyManifest,
     RestType,
     ResourceId,
@@ -242,6 +242,8 @@ def _active_concentrations(raw: Any) -> dict[str, ActiveConcentration]:
             hours = value.get("markHours")
             active.markHours = hours if type(hours) is int and 1 <= hours <= 24 else 1
             active.canMoveMark = value.get("canMoveMark") is True
+        if value.get("area") is not None:
+            active.area = decode(value["area"], SustainedArea)
         if value.get("protection") is not None:
             active.protection = decode(value["protection"], TurnProtection)
         remaining = value.get("ritualActionsLeft")
@@ -401,6 +403,7 @@ def active_concentrations_to_dict(
             "casterSheetId": concentration.casterSheetId,
             "spellId": enum_key(concentration.spellId),
             "spellName": concentration.spellName,
+            **({"area": encode(concentration.area)} if concentration.area else {}),
             **({"protection": encode(concentration.protection)} if concentration.protection else {}),
             **({"ritualActionsLeft": concentration.ritualActionsLeft, "ritualTurn": concentration.ritualTurn}
                if concentration.ritualActionsLeft else {}),

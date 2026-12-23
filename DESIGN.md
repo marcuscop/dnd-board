@@ -50,3 +50,5 @@ UIStringFormatter.clean_name(AbilityType.STRENGTH.name)
 - Remaining parts of a spell inherit the original preparation and payment pool, including when two pools have slots of the same level. See decisions 009 and 025.
 - Derive a single ordinary slot pool per rank from classes granting Spellcasting. Keep preparation limits class-specific and Pact capacity separate. See decision 026.
 - Share one declaration, interruption window, payment and Concentration across the recipients and recurring benefits of a protection spell. Ending it stops future grants and preserves existing temporary HP. See decision 027.
+- Keep ongoing Magic actions separate from casting. Carry the casting level and environmental rulings through Concentration. Share each strike's damage roll across targets and apply saves and defenses individually. See decision 028.
+- Apply the strongest applicable cover bonus once. Apply save multipliers before Resistance and Vulnerability. Keep non-damage consequences when a feature changes only damage.

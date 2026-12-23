@@ -124,7 +124,7 @@ def checkpoint(monkeypatch, room, attempt):
                          r.events, r.party, r.ongoing_effects, r.condition_overrides, r.temporary_hit_points, r.hit_points))
 
     def state():
-        return (durable(room), room.protection_choice, room.protection_turn,
+        return (durable(room), room.protection_choice, room.protection_turn, deepcopy(room.area_hits),
                 deepcopy(room.pending_rest), deepcopy(room.inspiration_awards), deepcopy(room.pending_rolls), deepcopy(room.roll_history),
                 deepcopy(room.pending_resolution_prompts), deepcopy(room.pending_inspiration),
                 deepcopy(room.pending_cast), room.pending_save, server.save_path(room.id).read_bytes())

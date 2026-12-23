@@ -30,3 +30,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [025 · Payment for direct spells](025-direct-cast-payment.md) — Phase 2
 - [026 · Ordinary spell slot capacity](026-slot-capacity.md) — Phase 2, dual half-caster rounding provisional
 - [027 · One casting for shared protection](027-shared-protection.md) — Phase 2, timing and potency provisional
+- [028 · Sustained areas](028-sustained-areas.md) — Phase 2, timing and storm boundaries provisional

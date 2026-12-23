@@ -89,9 +89,9 @@ def start_turn(room: Room, sheet: CharacterSheet, turn: str) -> bool:
     room.protection_turn = turn
     active = room.active_concentrations.get(sheet.id)
     changed = False
-    if active and active.protection:
-        active.protection.remaining -= 1
-        if not active.protection.remaining:
+    if active and (effect := active.timed):
+        effect.remaining -= 1
+        if effect.remaining <= 0:
             del room.active_concentrations[sheet.id]
         changed = True
     amount = max((g.temporary for g in applicable(room, sheet.id).values()), default=0)

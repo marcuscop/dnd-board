@@ -109,6 +109,11 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
+    if campaign == "lightning":
+        from dnd_board.rules.spells import druid_spell_entry, SpellId
+        config = party.members[0].sheet
+        config.classes = [CharacterClassLevel(ClassType.DRUID, 7)]
+        config.spells = [druid_spell_entry(SpellId.CALL_LIGHTNING)]
     if campaign == "heroism":
         from dnd_board.rules.spells import bard_spell_entry, SpellId
         for member in party.members:
@@ -154,6 +159,7 @@ def main() -> None:
         seed_multiclass_party(work, "pact-parts", repeated=True)
         seed_multiclass_party(work, "combined-slots")
         seed_hit_party(work, "heroism")
+        seed_hit_party(work, "lightning")
         seed_hit_party(work, "mark")
         seed_hit_party(work, "pact-mark")
         seed_training_party(work, "feat-training")

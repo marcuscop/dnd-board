@@ -4,7 +4,7 @@ from collections.abc import Callable, Generator
 from dataclasses import dataclass, replace
 
 from dnd_board.application.action_service import (
-    consume_circumstance,
+    consume_circumstance, clear_conditions_after_event,
     damage_save_can_succeed,
     resolve_damage_save_for_roll,
     resolve_damage_save_prompt_against_target,
@@ -23,7 +23,7 @@ from dnd_board.application.room_state import (
     Room,
 )
 from dnd_board.character_sheet import (
-    ActiveConcentrationStatus,
+    ActiveConcentrationStatus, CharacterStateUpdate,
     ActiveConcentrationUpdate,
     AbilityType, ClassType, SpellId,
     CharacterSheet,
@@ -221,6 +221,23 @@ def apply_roll_result_flow(
         source,
         persistence,
     )
+    if roll.areaStrike and source and (damage_taken > 0 or resolution.damageTaken > 0):
+        prior = set(room.active_concentrations)
+        owner = persistence.rebuild_sheet(room, source.tokenId)
+        if owner and clear_conditions_after_event(room, owner, persistence, deals_damage=True):
+            concentration_update_sheet_ids.update(prior.difference(room.active_concentrations))
+            current = persistence.rebuild_sheet(room, source.tokenId)
+            if source.id == target.id:
+                resolution.targetConditions = current.conditions
+            updates = list(resolution.sheetUpdates or [])
+            update = next((u for u in updates if u.sheetId == source.id), None)
+            if not update:
+                update = CharacterStateUpdate(source.id, source.tokenId)
+                updates.append(update)
+            update.conditions = current.conditions
+            update.suppressedConditions = current.suppressedConditions
+            update.ongoingEffects = current.ongoingEffects
+            resolution.sheetUpdates = updates
     if concentration_spell_for_roll(source, roll) is not None and source is not None:
         concentration_update_sheet_ids.add(source.id)
     if concentration_update_sheet_ids:
@@ -243,7 +260,7 @@ def active_concentration_status(
         return None
     return ActiveConcentrationStatus(active.spellId, active.spellName, active.markedTargetId,
                                      active.markHours, active.canMoveMark if active.markedTargetId else None,
-                                     active.ritualActionsLeft, active.ritualTurn, active.protection)
+                                     active.ritualActionsLeft, active.ritualTurn, active.protection, active.area)
 
 
 def protected_mark(sheet: CharacterSheet, active: ActiveConcentration) -> bool:
@@ -315,13 +332,15 @@ def remove_active_condition_sources(
     condition: ConditionType,
 ) -> None:
     for caster_sheet_id, concentration in list(room.active_concentrations.items()):
+        if not concentration.conditionSources:
+            continue
         concentration.conditionSources = [
             source
             for source in concentration.conditionSources
             if source.targetSheetId != target_sheet_id or source.condition != condition
         ]
         if not (concentration.conditionSources or concentration.markedTargetId
-                or concentration.ritualActionsLeft or concentration.protection):
+                or concentration.ritualActionsLeft or concentration.timed):
             room.active_concentrations.pop(caster_sheet_id, None)
 
 
@@ -533,7 +552,7 @@ def reset_character_for_rest(
 ) -> list[ResourceUpdate]:
     recovered = reset_sheet_resources(room, sheet, rest_type)
     active = room.active_concentrations.get(sheet.id)
-    if rest_type == RestType.LONG_REST or (active and (active.markHours == 1 or active.ritualActionsLeft or active.protection)):
+    if rest_type == RestType.LONG_REST or (active and (active.markHours == 1 or active.ritualActionsLeft or active.timed)):
         clear_active_concentration(room, sheet.id, persistence)
     elif active and active.markHours:
         active.markHours -= 1
@@ -708,7 +727,7 @@ def update_exhaustion_state(
     if next_level >= 6 and ConditionType.DEAD not in next_conditions:
         next_conditions = normalize_conditions([*next_conditions, ConditionType.DEAD])
     room.condition_overrides[sheet_id] = next_conditions
-    if next_level >= 6 and (active := room.active_concentrations.get(sheet_id)) and active.protection:
+    if next_level >= 6 and (active := room.active_concentrations.get(sheet_id)) and active.timed:
         clear_active_concentration(room, sheet_id, persistence)
     if next_level:
         room.condition_durations.setdefault(sheet_id, {})[ConditionType.EXHAUSTION] = ConditionDuration.MANUAL
@@ -1054,6 +1073,9 @@ def _record_active_concentration_conditions(
     roll: RollPayload,
     persistence: CharacterStatePersistence,
 ) -> None:
+    # Sustained areas start at declaration. A delayed strike never restarts one.
+    if roll.areaStrike:
+        return
     spell = concentration_spell_for_roll(source, roll)
     if spell is None or source is None:
         return

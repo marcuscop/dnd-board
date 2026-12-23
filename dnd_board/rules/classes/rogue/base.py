@@ -399,7 +399,11 @@ def feature_for_type(feature_type: RogueFeatureType, progression: RogueProgressi
         source=enum_label(ClassType.ROGUE),
         activation=feature_activation(feature_type),
         description=descriptions[feature_type],
-        mechanics=uncanny_dodge_mechanics() if feature_type == RogueFeatureType.UNCANNY_DODGE else None,
+        mechanics=(
+            uncanny_dodge_mechanics() if feature_type == RogueFeatureType.UNCANNY_DODGE
+            else FeatureMechanics(evadeHalfDamageSave=AbilityType.DEXTERITY) if feature_type == RogueFeatureType.EVASION
+            else None
+        ),
     )
 
 

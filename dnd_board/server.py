@@ -18,7 +18,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import inventory_service, protections, unarmed, weapon_bonds
+from dnd_board.application import inventory_service, protections, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application.campaign_state import CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -309,12 +309,12 @@ def gameplay_checkpoint(endpoint):
         starts_hit = (execute is respond_to_resolution_prompt and prompt and
                       (prompt.interceptorType == ResolutionInterceptorType.HIT_SPELL or room.pending_cast))
         casting = execute in (
-            cast_protection, end_protection, choose_protection, cast_table_spell, update_mark, roll_sheet_spell_attack, roll_sheet_spell_damage,
+            change_area, cast_protection, end_protection, choose_protection, cast_table_spell, update_mark, roll_sheet_spell_attack, roll_sheet_spell_damage,
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
         starts_action = casting or execute is change_weapon_bond
-        protected = any(a.protection for a in room.active_concentrations.values())
+        protected = any(a.timed for a in room.active_concentrations.values())
         if execute in (start_room_encounter, edit_room_encounter, advance_room_encounter,
                        rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
             starts_action = protected
@@ -322,7 +322,10 @@ def gameplay_checkpoint(endpoint):
                        resolve_roll, roll_sheet_attack, roll_sheet_damage):
             affected = {sanitize_identifier(kwargs.get("targetSheetId") or ""), sanitize_identifier(kwargs.get("sheet_id") or "")}
             if execute is resolve_roll:
-                affected.update(r.sheetId for r in room.pending_rolls.values() if r.id == sanitize_identifier(kwargs.get("roll_id") or ""))
+                for r in room.pending_rolls.values():
+                    if r.id == sanitize_identifier(kwargs.get("roll_id") or ""):
+                        affected.add(r.sheetId)
+                        protected = protected or bool(r.areaStrike)
             starts_action = protected or bool(room.party and any(
                 m.sheet and m.sheet.pactWeaponId and normalize_party_member_id(m.id, f"player-{i}") in affected
                 for i, m in enumerate(room.party.members, 1)
@@ -844,6 +847,20 @@ async def roll_sheet_attack(room_id: str, sheet_id: str, playerKey: str, attackI
 @gameplay_checkpoint
 async def roll_sheet_damage(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None) -> dict[str, Any]:
     return await create_damage_roll(room_id, sheet_id, playerKey, attackId, weaponOption, turnId)
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/area/{action}")
+@gameplay_checkpoint
+async def change_area(room_id: str, sheet_id: str, playerKey: str, action: sustained_areas.AreaAction,
+                      castKey: str | None = None, spellSlotLevel: int | None = None, storm: bool | None = None,
+                      confirmed: bool = False, startedAt: int | None = None, strikes: int | None = None,
+                      turnId: str | None = None):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(sustained_areas.change(
+        room, player, sheet, action, castKey, spellSlotLevel, storm, confirmed, startedAt, strikes, turnId, action_operations(),
+    ))
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/protection/cast")
@@ -1474,7 +1491,7 @@ async def complete_room_rest(
         room.pending_rest = None
     room.active_casts.clear()
     for caster, active in list(room.active_concentrations.items()):
-        if active.protection:
+        if active.timed:
             del room.active_concentrations[caster]
     record_event(room, player, "", "rest", enum_label(rest_type))
     save_room_to_disk(room)
@@ -1777,7 +1794,7 @@ async def correct_hp(room_id: str, sheet_id: str, playerKey: str, current: int =
         room.hit_points[sheet.tokenId] = current
         # A mark has no condition sources. Stage its removal with the reversible HP edit.
         previous_mark = room.active_concentrations.get(sheet.id)
-        if current == 0 and previous_mark and (previous_mark.markedTargetId or previous_mark.ritualActionsLeft or previous_mark.protection):
+        if current == 0 and previous_mark and (previous_mark.markedTargetId or previous_mark.ritualActionsLeft or previous_mark.timed):
             room.active_concentrations.pop(sheet.id)
         unlocked = [a for a in room.active_concentrations.values()
                     if current == 0 and a.markedTargetId == sheet.id and not a.canMoveMark]
@@ -1926,6 +1943,12 @@ async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId
     target = get_visible_sheet(room, player, sanitize_identifier(targetSheetId))
     if target is None:
         raise HTTPException(status_code=404, detail="Target sheet not found")
+
+    if roll.areaStrike:
+        event, targets = room.area_hits.get(roll.sheetId, (None, set()))
+        if event != roll.id or target.id in targets or not checkpoint_ready(room):
+            raise HTTPException(409, "Choose a new creature for the current strike after pending decisions")
+        targets.add(target.id)
 
     if roll.containsAttack:
         # A preserved card can be applied to another target at a different distance.

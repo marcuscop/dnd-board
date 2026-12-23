@@ -18,7 +18,7 @@ from dnd_board.character_sheet import (
     AbilityType,
     PartyManifest,
     CharacterSheet,
-    PrintedInitiative, TurnProtection,
+    PrintedInitiative, TurnProtection, SustainedArea,
     D20Circumstance,
     ConditionDuration,
     ConditionType,
@@ -134,6 +134,11 @@ class ActiveConcentration:
     ritualActionsLeft: int | None = None
     ritualTurn: str | None = None
     protection: TurnProtection | None = None
+    area: SustainedArea | None = None
+
+    @property
+    def timed(self) -> TurnProtection | SustainedArea | None:
+        return self.protection or self.area
 
 
 @dataclass
@@ -247,6 +252,7 @@ class Room(CampaignRuntime):
     pending_save: PendingSave | None = None
     protection_choice: tuple[str, int] | None = None
     protection_turn: str | None = None
+    area_hits: dict[str, tuple[str, set[str]]] = field(default_factory=dict)
     pending_cast: PendingCast | None = None
     retry_decision: Callable[..., Awaitable[dict[str, Any]]] | None = None
     casting_notifications: list[Callable[[], Awaitable[None]]] | None = None

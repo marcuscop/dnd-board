@@ -1012,7 +1012,116 @@
           "rule": "Share payments across separate controls, nested repetitions and later actions of a sustained spell",
           "mode": "automated",
           "status": "Partial",
-          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025. Direct indexed repetitions and Heroism covered separately. Call Lightning and other sustained actions remain open."
+          "notes": "SRD 5.2.1 pp. 25–26, 71–72, 104–105. Decision 025. Direct indexed repetitions and Heroism covered separately. See decision 028 for Call Lightning. Other sustained actions and nested repetitions remain open."
+        },
+        {
+          "rule": "Validate the Call Lightning preparation, casting level, Magic action and table confirmations",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 114. Decision 028. See lightning-source.md items 1–4.",
+          "test": "tests/test_lightning.py::test_denials"
+        },
+        {
+          "rule": "Place the stationary cylinder or existing storm and adjudicate visible strike points and recipients",
+          "mode": "manual",
+          "status": "Manual",
+          "notes": "SRD 5.2.1 p. 114. Decision 028. See lightning-source.md items 2–5, 12–14. Decision 001 leaves geometry and weather to the DM. See tests/e2e/lightning.spec.ts.",
+          "test": "tests/test_lightning.py::test_denials"
+        },
+        {
+          "rule": "Retain Call Lightning slot scaling and the casting-time storm bonus across turns and reload",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 114. Decision 028. See lightning-source.md items 4, 6, 8.",
+          "test": "tests/test_lightning.py::test_sustained"
+        },
+        {
+          "rule": "Share one bolt roll across distinct targets with independent Dexterity saves",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 114. Decision 028. See lightning-source.md items 5–6. Includes self damage ending Concentration.",
+          "test": "tests/test_lightning.py::test_shared_roll"
+        },
+        {
+          "rule": "Honor voluntary failure and recover a deferred bolt save after a failed checkpoint",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 114. Decision 028. See lightning-source.md items 5.",
+          "test": "tests/test_lightning.py::test_voluntary_save"
+        },
+        {
+          "rule": "Respect each target’s Lightning immunity, Resistance and Vulnerability",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 114. Decision 028. See lightning-source.md items 6.",
+          "test": "tests/test_lightning.py::test_defenses"
+        },
+        {
+          "rule": "Use strongest cover and round successful saves down before Vulnerability",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 114. Decision 028. See lightning-source.md items 6–7.",
+          "test": "tests/test_lightning.py::test_cover_and_order"
+        },
+        {
+          "rule": "Apply Rogue Evasion to paired Dexterity damage branches unless Incapacitated",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 114. Decision 028. See lightning-source.md items 7.",
+          "test": "tests/test_lightning.py::test_evasion"
+        },
+        {
+          "rule": "Adjudicate Dodge Advantage on bolt saves, including loss of benefits",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 p. 114. Decision 028. See lightning-source.md items 7. Review with the Dodge action."
+        },
+        {
+          "rule": "Use a fresh Magic action for a new bolt without a second declaration or turn-based recharge",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 114. Decision 028. See lightning-source.md items 8–9. See also test_action_surge for the Magic action restriction.",
+          "test": "tests/test_lightning.py::test_stale_repeat"
+        },
+        {
+          "rule": "Apply Pact and Quickened costs only at declaration and allow a same-turn Magic action",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 114. Decision 028. See lightning-source.md items 8–9.",
+          "test": "tests/test_lightning.py::test_quickened_pact"
+        },
+        {
+          "rule": "Interrupt the initial casting without reopening Counterspell on later bolts",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 114. Decision 028. See lightning-source.md items 9.",
+          "test": "tests/test_lightning.py::test_counterspell"
+        },
+        {
+          "rule": "Keep ongoing Magic actions available through Druid Wild Shape",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 p. 114. Decision 028. See lightning-source.md items 9. Needs form and spell access review."
+        },
+        {
+          "rule": "Conclude sustained areas on expiry, rest, voluntary release or loss of Concentration",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 114. Decision 028. See lightning-source.md items 10. Outside initiative the DM tracks elapsed time.",
+          "test": "tests/test_lightning.py::test_checkpoint"
+        },
+        {
+          "rule": "Resume initial and subsequent bolt damage rolls after Heroic Inspiration",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1 p. 114. Decision 028. See lightning-source.md items 6, 8.",
+          "test": "tests/test_lightning.py::test_inspiration"
+        },
+        {
+          "rule": "Dispel a sustained area at the actual spell level without counting storm dice",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1 p. 114. Decision 028. See lightning-source.md items 11."
         },
         {
           "rule": "Require access to Heroism and armor training before declaration",

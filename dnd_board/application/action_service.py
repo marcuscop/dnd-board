@@ -185,6 +185,9 @@ def response_ability_roll(
     dice, die_roll, die = condition_d20_roll(extra_advantage=positive, extra_disadvantage=negative)
     created_at = time_ns()
     modifier_breakdown = [RollModifierBreakdown(source=label, value=modifier)] if modifier else []
+    if saving_throw_conditions:
+        from dnd_board.character_sheet import active_cover_conditions, cover_saving_throw_bonus_breakdown
+        modifier_breakdown.extend(cover_saving_throw_bonus_breakdown(active_cover_conditions(sheet), ability))
     modifier_breakdown.extend(active_roll_modifier_breakdown(sheet, modifier_target, ability))
     total_modifier = sum(part.value for part in modifier_breakdown)
     return RollPayload(
@@ -1546,12 +1549,20 @@ def clear_conditions_after_outgoing_roll(
     roll: RollPayload,
     operations: ActionOperations,
 ) -> bool:
-    is_spell = roll.source.section == SheetSectionType.SPELLS
+    is_spell = roll.source.section == SheetSectionType.SPELLS and (not roll.areaStrike or roll.areaStrike == 1)
     is_attack = (
         roll.source.actionId == enum_key(RollResolutionMode.ATTACK_VS_ARMOR_CLASS)
         or roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS
     )
-    deals_damage = roll.resolution == RollResolutionMode.APPLY_DAMAGE
+    deals_damage = roll.resolution == RollResolutionMode.APPLY_DAMAGE and not roll.areaStrike
+    return clear_conditions_after_event(room, sheet, operations.state_persistence, activating=True,
+                                        is_spell=is_spell, is_attack=is_attack, deals_damage=deals_damage)
+
+
+def clear_conditions_after_event(
+    room: Room, sheet: CharacterSheet, persistence: CharacterStatePersistence, *,
+    activating: bool = False, is_spell: bool = False, is_attack: bool = False, deals_damage: bool = False,
+) -> bool:
     ended = set(
         conditions_ending_on_event(
             sheet.conditions,
@@ -1589,16 +1600,19 @@ def clear_conditions_after_outgoing_roll(
             EndingConditionType.OWNER_DEALS_DAMAGE,
             target_sheet_id=sheet.id,
         )
-    remaining_effects = ongoing_effects_after_ending(
-        remaining_effects,
-        EndingConditionType.OWNER_ACTIVATES_ACTION,
-        target_sheet_id=sheet.id,
-    )
+    if activating:
+        remaining_effects = ongoing_effects_after_ending(
+            remaining_effects,
+            EndingConditionType.OWNER_ACTIVATES_ACTION,
+            target_sheet_id=sheet.id,
+        )
     if not ended and remaining_effects == active_effects:
         return False
     next_conditions = [condition for condition in sheet.conditions if condition not in ended]
     room.condition_overrides[sheet.tokenId] = next_conditions
+    from dnd_board.application.character_state_service import remove_active_condition_sources
     for condition in ended:
+        remove_active_condition_sources(room, sheet.id, condition)
         room.condition_durations.setdefault(sheet.tokenId, {}).pop(condition, None)
         room.condition_removals.setdefault(sheet.tokenId, {}).pop(condition, None)
     room.suppressed_conditions[sheet.tokenId] = [
@@ -1606,10 +1620,10 @@ def clear_conditions_after_outgoing_roll(
         for condition in room.suppressed_conditions.get(sheet.tokenId, [])
         if condition not in ended
     ]
-    operations.state_persistence.persist_conditions(room.id, sheet.id, next_conditions)
+    persistence.persist_conditions(room.id, sheet.id, next_conditions)
     if remaining_effects != active_effects:
         room.ongoing_effects[sheet.id] = remaining_effects
-        operations.save(room)
+        persistence.save_room(room)
     return True
 
 
@@ -1646,13 +1660,15 @@ def pact_variant(spell: SpellEntry) -> SpellEntry:
     ))
 
 
-def find_spell(sheet: CharacterSheet, spell_id: str, *, protection: bool = False) -> SpellEntry:
+def find_spell(sheet: CharacterSheet, spell_id: str, *, protection: bool = False, area: bool = False) -> SpellEntry:
     requested = spell_id.strip().lower()
     method = requested.removeprefix(PACT_PREFIX)
     key = method.removeprefix(QUICKENED_KEY_PREFIX)
     candidates = [entry for entry in sheet.spells if spell_cast_key(sheet, entry).lower() == key]
     if len(candidates) == 1:
-        if bool(candidates[0].mechanics and candidates[0].mechanics.turnProtection) != protection:
+        mechanics = candidates[0].mechanics
+        if (bool(mechanics and mechanics.turnProtection) != protection
+                or bool(mechanics and mechanics.sustainedArea) != area):
             raise ActionServiceError(409, "Use the casting control for this preparation")
         if candidates[0].id == SpellId.HUNTER_S_MARK:
             raise ActionServiceError(409, "Choose a creature with the mark control")
@@ -1833,8 +1849,9 @@ async def _declare_spell(
         from dnd_board.application.character_state_service import clear_active_concentration, concentration_spell_for_roll
 
         # A retained or unassigned card cannot re-establish the prior concentration later.
+        # An already released strike can finish damaging its remaining recipients.
         stale = [key for key, roll in room.pending_rolls.items()
-                 if roll.tokenId == sheet.tokenId and concentration_spell_for_roll(sheet, roll)]
+                 if roll.tokenId == sheet.tokenId and not roll.areaStrike and concentration_spell_for_roll(sheet, roll)]
         for key in stale:
             del room.pending_rolls[key]
         replacing = sheet.id in room.active_concentrations

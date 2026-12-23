@@ -1627,6 +1627,16 @@ class CharacterClass:
 
 
 @dataclass
+class SustainedArea:
+    castKey: str
+    level: int
+    storm: bool
+    remaining: int
+    startedAt: int
+    strikes: int = 1
+
+
+@dataclass
 class TurnProtection:
     targets: list[str]
     immunity: ConditionType
@@ -1646,6 +1656,7 @@ class ActiveConcentrationStatus:
     ritualActionsLeft: int | None = None
     ritualTurn: str | None = None
     protection: TurnProtection | None = None
+    area: SustainedArea | None = None
 
 
 @dataclass
@@ -1815,6 +1826,7 @@ class RollPayload:
     toolAdvantage: bool | None = None
     automaticSaveFailure: bool | None = None
     voluntarySaveFailure: bool | None = None
+    areaStrike: int | None = None
 
     @api_field
     def containsAttack(self) -> bool:
@@ -2749,7 +2761,7 @@ def build_saving_throw_roll_payload(sheet: CharacterSheet, roller: str, ability:
         modifier_breakdown = [RollModifierBreakdown(source=enum_label(ability), value=ability_modifier_value)]
         if save.proficient:
             modifier_breakdown.append(RollModifierBreakdown(source="Proficiency", value=sheet.proficiencyBonus))
-    modifier_breakdown.extend(cover_saving_throw_bonus_breakdown(sheet.conditions, ability))
+    modifier_breakdown.extend(cover_saving_throw_bonus_breakdown(active_cover_conditions(sheet), ability))
     modifier_breakdown.extend(active_roll_modifier_breakdown(sheet, RollModifierEffectTarget.SAVING_THROW, ability))
     modifier_breakdown.extend(exhaustion_d20_modifier_breakdown(sheet))
     advantage_conditions = condition_saving_throw_advantage_conditions(sheet, ability)
@@ -3027,6 +3039,13 @@ def condition_armor_class_bonus(conditions: list[ConditionType]) -> int:
     return total
 
 
+def active_cover_conditions(sheet: CharacterSheet) -> list[ConditionType]:
+    active = [c for c in sheet.conditions if c not in sheet.suppressedConditions]
+    if ConditionType.THREE_QUARTERS_COVER in active:
+        active = [c for c in active if c != ConditionType.HALF_COVER]
+    return active
+
+
 def cover_saving_throw_bonus_breakdown(conditions: list[ConditionType], ability: AbilityType) -> list[RollModifierBreakdown]:
     if ability != AbilityType.DEXTERITY:
         return []
@@ -3049,7 +3068,7 @@ def condition_adjusted_armor_class(sheet: CharacterSheet) -> int:
 
     entries = [
         (enum_key(condition), enum_label(condition), modifier)
-        for condition, modifier in condition_modifiers(sheet.conditions, CalculationType.ARMOR_CLASS, explicit_suppressions=sheet.suppressedConditions)
+        for condition, modifier in condition_modifiers(active_cover_conditions(sheet), CalculationType.ARMOR_CLASS, explicit_suppressions=sheet.suppressedConditions)
     ] + [
         (f"effect-{active.id.resolutionSeed}-{active.id.effectNodeId.path}", active.sourceLabel, modifier)
         for active, modifier in active_ongoing_modifiers(sheet, CalculationType.ARMOR_CLASS)
@@ -4439,7 +4458,8 @@ def hydrated_spell_entries(spells: list[SpellEntry]) -> list[SpellEntry]:
                 # Older catalog entries stored empty costs for repeated actions.
                 spell_resource_costs(hydrated_current)
                 if spell.resourceCosts is None or (
-                    not spell.resourceCosts and hydrated_current.mechanics and hydrated_current.mechanics.turnProtection
+                    not spell.resourceCosts and hydrated_current.mechanics
+                    and (hydrated_current.mechanics.turnProtection or hydrated_current.mechanics.sustainedArea)
                 ) or (
                     not spell.resourceCosts and spell.source in SPELL_SOURCE_ABILITIES and direct_repeated_spell(hydrated_current)
                 )

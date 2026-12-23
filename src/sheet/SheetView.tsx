@@ -34,6 +34,7 @@ import { EncounterControls } from "./EncounterControls";
 import { ResolutionPromptPanel } from "./ResolutionPromptPanel";
 import { AwardInspiration, InspirationAwardPanel, InspirationPanel } from "./InspirationPanel";
 import { CircumstanceControl, QueuedRuling } from "./Circumstance";
+import { SustainedArea } from "./SustainedArea";
 import { ProtectionCast, ProtectionStatus, TemporaryChoice } from "./Protection";
 import { WeaponBond } from "./WeaponBond";
 import { ResourceExchange } from "./ResourceExchange";
@@ -1924,9 +1925,9 @@ function SheetSpellList({
                 />
               )}
               {spell.description && <p>{spell.description}</p>}
-              {(spell.protection || isMark || actions.length > 0 || matchingRolls.length > 0 || matchingResolvedRolls.length > 0) && (
+              {(spell.area || spell.protection || isMark || actions.length > 0 || matchingRolls.length > 0 || matchingResolvedRolls.length > 0) && (
                 <div className="inline-roll-area">
-                  {(spell.protection || isMark || actions.length > 0) && (
+                  {(spell.area || spell.protection || isMark || actions.length > 0) && (
                     <div className="roll-action-buttons">
                       {option && !paidParts.length && (
                         <label>
@@ -1952,6 +1953,9 @@ function SheetSpellList({
                           ))}
                         </select>
                       )}
+                      {spell.area && <SustainedArea key={sheet.id + ":" + sheet.activeConcentration?.area?.startedAt}
+                        {...markContext} sheet={sheet} spell={spell} castKey={castKey} slot={selectedSlotLevel}
+                        pending={pendingRolls.some(roll => roll.areaStrike)} canCast={spellCanRoll} />}
                       {spell.protection && <ProtectionCast key={sheet.id + ":" + selectedSlotLevel}
                         {...markContext} sheet={sheet} castKey={castKey} slot={selectedSlotLevel} canCast={spellCanRoll}
                         name={spell.nameLabel} limit={1 + ((selectedSlotLevel ?? spell.level) - spell.level) * spell.protection.extraTargets} />}

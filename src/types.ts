@@ -902,6 +902,7 @@ export type CharacterSheet = {
   spells: {
     id: string;
     castKey: string;
+    area?: { placement: string; strike: string; stormDice: number };
     protection?: { extraTargets: number; immunity: string };
     quickened?: { key: string; resource: ResourceId; amount: number };
     name: string;
@@ -1017,6 +1018,7 @@ export type ActiveOngoingEffect = {
 };
 
 export type ActiveConcentrationStatus = {
+  area?: { castKey: string; level: number; storm: boolean; remaining: number; startedAt: number; strikes: number };
   protection?: { targets: string[]; remaining: number; level: number; startedAt: number };
   ritualActionsLeft?: number;
   ritualTurn?: string;
@@ -1029,6 +1031,7 @@ export type ActiveConcentrationStatus = {
 };
 
 export type RollPayload = {
+  areaStrike?: number;
   circumstance?: Circumstance;
   checkSkill?: string;
   checkTool?: string;

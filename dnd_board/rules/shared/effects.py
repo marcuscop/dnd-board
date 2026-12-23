@@ -1532,6 +1532,14 @@ class WeaponHitBenefit:
 
 
 @dataclass(frozen=True)
+class SustainedAreaRule:
+    casterTurns: int
+    stormDice: int
+    placement: str
+    strike: str
+
+
+@dataclass(frozen=True)
 class TurnProtectionRule:
     """One concentration grant to willing creatures, with recurring temporary HP."""
     immunity: ConditionType
@@ -1552,6 +1560,8 @@ class FeatureMechanics:
     proficientWeaponId: str | None = None
     weaponBond: WeaponBondRule | None = None
     turnProtection: TurnProtectionRule | None = None
+    sustainedArea: SustainedAreaRule | None = None
+    evadeHalfDamageSave: AbilityType | None = None
     weaponHitBenefit: WeaponHitBenefit | None = None
     spellbookRituals: bool = False
     weaponAndUnarmedCriticalMinimum: int | None = None
@@ -2425,6 +2435,7 @@ def effect_model_types() -> list[type[object]]:
         WeaponHitBenefit,
         WeaponBondRule,
         TurnProtectionRule,
+        SustainedAreaRule,
         ResourceExchange,
         ActivationLimit,
         FixedAmount,
