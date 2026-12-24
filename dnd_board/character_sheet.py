@@ -1892,6 +1892,7 @@ class RollPayload:
     proactiveResource: ResourceId | None = None
     testDifficultyClass: int | None = None
     dieReplacements: list[DieReplacement] | None = None
+    firstAidTarget: str | None = None
     checkSkill: SkillType | None = None
     checkTool: ToolType | None = None
     attackHelp: bool = False

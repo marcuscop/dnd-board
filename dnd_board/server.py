@@ -56,6 +56,7 @@ from dnd_board.application.action_service import (
     ActionOperations,
     ActionServiceError,
     SpellRollType,
+    can_stabilize, create_first_aid_action, stabilize_sheet,
     create_ability_score_action,
     create_death_saving_throw_action,
     create_ad_hoc_dice_action,
@@ -203,7 +204,7 @@ from dnd_board.rules.shared.resources import (
 )
 from dnd_board.rules.rest import HitDieSpend, can_benefit_from_rest, roll_hit_dice_for_rest, validate_hit_die_spends
 from dnd_board.rules.encounter import ActivationKind, EncounterParticipant, EncounterStatus
-from dnd_board.rules.dying import DeathSaves, stabilize
+from dnd_board.rules.dying import DeathSaves
 
 BOARD_WIDTH = 1200
 BOARD_HEIGHT = 720
@@ -253,6 +254,10 @@ async def guard_pending_roll(connection: HTTPConnection):
         if room and room.pending_save and connection.scope["endpoint"] != respond_to_save:
             raise HTTPException(409, "Finish the saving throw decision first")
         if room:
+            aid = next((p for p in room.pending_resolution_prompts.values() if p.sourceRoll.firstAidTarget), None)
+            if aid and (connection.scope["endpoint"] != respond_to_resolution_prompt
+                        or connection.path_params.get("prompt_id") != aid.id):
+                raise HTTPException(409, "Finish the first aid check first")
             reaction = next((p for p in room.pending_resolution_prompts.values()
                              if p.sourceRoll.attackKind in (AttackKind.OPPORTUNITY, AttackKind.READIED)), None)
             if reaction and (connection.scope["endpoint"] != respond_to_resolution_prompt
@@ -338,7 +343,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (dismiss_defense, set_action_policy, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action)
+        starts_action = casting or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
@@ -434,7 +439,7 @@ def gameplay_checkpoint(endpoint):
             if pending:
                 pending.unavailable.clear()
                 pending.unavailable.update(reserved)
-            if isinstance(error, OSError):
+            if isinstance(error, OSError) or (execute is stabilize_character and isinstance(error, ValueError)):
                 if retry:
                     room.retry_decision = retry
                     raise HTTPException(503, "Could not save. Retry the same decision") from error
@@ -1245,6 +1250,31 @@ async def dismiss_defense(room_id: str, sheet_id: str, playerKey: str, turnId: s
     return {"roomId": room.id}
 
 
+def first_aid_target(room, player, actor, target_id, confirmed):
+    # Older snapshots can have zero HP without a matching condition overlay.
+    if actor.hp.current <= 0 or ConditionType.DEAD in actor.conditions:
+        raise HTTPException(409, "A character at zero HP or dead cannot give first aid")
+    target = get_visible_sheet(room, player, target_id)
+    if not confirmed:
+        raise HTTPException(400, "Confirm you can reach the patient to give first aid")
+    if not target or target.id == actor.id or not can_stabilize(target) or actor.kind != TokenKind.CHARACTER:
+        raise HTTPException(409, "Choose another living character at 0 HP")
+    if target.deathSaves and target.deathSaves.stable:
+        raise HTTPException(409, "This character is already Stable")
+    return target
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/first-aid")
+@gameplay_checkpoint
+async def give_first_aid(room_id: str, sheet_id: str, playerKey: str, targetSheetId: str,
+                         confirmed: bool, turnId: str | None = None):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room) or turnId != declarations.turn(room):
+        raise HTTPException(409, "Finish pending decisions and check the current turn")
+    target = first_aid_target(room, player, sheet, targetSheetId, confirmed)
+    return await action_service_response(create_first_aid_action(room, player, sheet, target, turnId, action_operations()))
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/help")
 @gameplay_checkpoint
 async def take_help(room_id: str, sheet_id: str, playerKey: str, turnId: str, request: assistance.Request | assistance.Distract):
@@ -1950,6 +1980,7 @@ async def campaign_events(room_id: str, playerKey: str) -> list[CampaignEvent]:
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/stabilize")
+@gameplay_checkpoint
 async def stabilize_character(room_id: str, sheet_id: str, playerKey: str) -> dict[str, bool]:
     if playerKey != "dm":
         raise HTTPException(403, "Only the DM can confirm stabilization")
@@ -1958,26 +1989,14 @@ async def stabilize_character(room_id: str, sheet_id: str, playerKey: str) -> di
     sheet = get_visible_sheet(room, player, sheet_id)
     if sheet is None:
         raise HTTPException(404, "Sheet not found")
-    if not checkpoint_ready(room) or sheet.hp.current or ConditionType.DEAD in sheet.conditions or sheet.kind != TokenKind.CHARACTER:
+    if not checkpoint_ready(room) or not can_stabilize(sheet):
         raise HTTPException(409, "Stabilization is unavailable")
     state = room.death_saves.get(sheet_id)
     if state and state.stable:
         return {"stable": True}
-    progress = state or DeathSaves(addedUnconscious=ConditionType.UNCONSCIOUS not in sheet.conditions)
-    room.death_saves[sheet_id] = stabilize(progress)
-    room.condition_overrides[sheet_id] = list(dict.fromkeys([*sheet.conditions, ConditionType.UNCONSCIOUS]))
+    stabilize_sheet(room, sheet)
     record_event(room, player, sheet_id, "stabilized", f"{sheet.name} stabilized by DM")
-    try:
-        save_room_to_disk(room)
-    except (OSError, ValueError) as exc:
-        room.events.pop()
-        room.condition_overrides[sheet_id] = sheet.conditions
-        if state:
-            room.death_saves[sheet_id] = state
-        else:
-            room.death_saves.pop(sheet_id)
-        raise HTTPException(503, "Could not save stabilization") from exc
-    await broadcast_sheet_state(room)
+    await after_checkpoint(broadcast_sheet_state)(room)
     return {"stable": True}
 
 
@@ -2685,7 +2704,7 @@ ACTION_KINDS = {
     roll_sheet_resource_action: Kind.FEATURE, roll_sheet_ability_action: Kind.FEATURE,
     cast_table_spell: Kind.TABLE, change_area: Kind.AREA, cast_protection: Kind.PROTECTION,
     cast_volley: Kind.VOLLEY, update_mark: Kind.MARK, hold_spell: Kind.READY, ready_action: Kind.READY,
-    take_help: Kind.HELP, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
+    give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
     exchange_resource: Kind.EXCHANGE, unarmed_action: Kind.UNARMED,
 }
 
@@ -2704,7 +2723,11 @@ async def prepare_action(room, handler, kind, args, approved):
     if not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
         return None, None
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
-    if kind == Kind.HELP:
+    if kind == Kind.FIRST_AID:
+        patient = first_aid_target(room, player, actor, args["targetSheetId"], args["confirmed"])
+        label = f"First aid · {patient.name} · DC 10 Wisdom (Medicine)"
+        mode, attack, intent = declarations.TargetMode.NONE, False, ""
+    elif kind == Kind.HELP:
         try:
             request = args["request"]
             if isinstance(request, assistance.Distract):

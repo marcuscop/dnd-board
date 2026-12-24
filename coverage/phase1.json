@@ -58,15 +58,15 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "attack_help_checkpoint (independent attack assistance review)",
-    "date": "2026-12-23",
+    "reviewer": "aid_checkpoint (independent first aid checkpoint review)",
+    "date": "2026-12-24",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "408a2c55be4381e2f0c4f70b9f7ddd9d20e60611c3c2098116f9638920fedb53"
+    "digest": "b21c580ba0456369e139c94d61efbe7889504b5f1a57a0b7fdf2a9b3ec0c1afa"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,15 +163,15 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "attack_help_checkpoint (independent attack assistance review)",
-    "date": "2026-12-23",
+    "reviewer": "aid_checkpoint (independent first aid checkpoint review)",
+    "date": "2026-12-24",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "56499cc245bf9f78b5504c32a56f82e38629ff2d8bb9768320838afd6eb7a970"
+    "digest": "4d85759fbb5aad0df5edd85da1495c931948b0e3f39afd7489ba569c4d6c272f"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,15 +214,15 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "attack_help_checkpoint (independent attack assistance review)",
-    "date": "2026-12-23",
+    "reviewer": "aid_checkpoint (independent first aid checkpoint review)",
+    "date": "2026-12-24",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "d700957b92a8b985eaa1d1258444dd87df7b7cac1c5ab78a201fd71ef6d92d7f"
+    "digest": "4b7e72216b571dceb59071e7647736c690bc463602a980d6ee2a9755fed862a7"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,8 +301,8 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "attack_help_checkpoint (independent attack assistance review)",
-    "date": "2026-12-23",
+    "reviewer": "aid_checkpoint (independent first aid checkpoint review)",
+    "date": "2026-12-24",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "d29d2e118be8ea5afb1156f9aa6825eb2208b13ea91fd07a81ced1465e75fc7d"
+    "digest": "72390f10794a0561bf697ec585a0471e48fd413be7a5f400dc396db00477e57f"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,14 +354,14 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "attack_help_checkpoint (independent attack assistance review)",
-    "date": "2026-12-23",
+    "reviewer": "aid_checkpoint (independent first aid checkpoint review)",
+    "date": "2026-12-24",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "52bcafc17a4f3157b4660e24683026f5dc6bdcba11fb7f9d7872db9c790c1f75"
+    "digest": "8411d6630300436a1cc01dec6258c2b832fa655a921e1917f5dc784b9a05792f"
   }
 }

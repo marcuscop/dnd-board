@@ -3690,21 +3690,21 @@
         },
         {
           "rule": "When a melee attack would reduce a creature to 0 HP, allow knocking it out at 1 HP",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "First aid inventory §§6, 11 · pp. 17, 184. Track the knockout source and rest separately from stabilization at 0 HP."
         },
         {
           "rule": "Apply Unconscious and begin a Short Rest on knockout",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "First aid inventory §§6, 11 · pp. 17, 184. Track the knockout source and rest separately from stabilization at 0 HP."
         },
         {
           "rule": "End knockout on completed rest, healing or successful DC 10 Medicine first aid as an action",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "First aid inventory §§6, 11 · pp. 17, 184. Track the knockout source and rest separately from stabilization at 0 HP."
         },
         {
           "rule": "Allow Temporary HP at full health and choose between existing and new pools without stacking",
@@ -3919,9 +3919,81 @@
           "test": "tests/test_dying.py::test_one_death_save_per_turn"
         },
         {
+          "rule": "Confirm access to a living character at 0 HP and exclude dead or Stable patients and creatures at 1 HP",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 10, 17–18 · decision 042. No fixed distance or ally requirement. NPC exceptions remain open.",
+          "test": "tests/test_first_aid.py::test_eligibility"
+        },
+        {
+          "rule": "Prevent a character at zero HP from giving first aid even if an older save lacks the Unconscious condition",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "First aid inventory §§1, 3, 8. Special exceptions remain separate.",
+          "test": "tests/test_first_aid.py::test_legacy_medic"
+        },
+        {
+          "rule": "Spend the Help action even on failure without adding a death save failure",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 10, 17–18 · decision 042. The table controls time outside encounters.",
+          "test": "tests/test_first_aid.py::test_cost_on_failure"
+        },
+        {
+          "rule": "Review the selected patient and recheck eligibility before rolling",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 10, 17–18 · decision 042. Targeted and full review follow decision 035.",
+          "test": "tests/test_first_aid.py::test_review"
+        },
+        {
+          "rule": "Stabilize on DC 10 Wisdom (Medicine) without requiring training or equipment",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 10, 17–18 · decision 042. Reset both death save counters. Keep the patient Unconscious at 0 HP.",
+          "test": "tests/test_first_aid.py::test_medicine"
+        },
+        {
+          "rule": "Consume check assistance on a qualifying first aid roll",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 10, 17–18 · decision 042. Track the helper and medic separately.",
+          "test": "tests/test_first_aid.py::test_help"
+        },
+        {
+          "rule": "Use the final check after Inspiration or Lucky and preserve the decision on failed writes",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 10, 17–18 · decision 042. Resolve once without a draggable card.",
+          "test": "tests/test_first_aid.py::test_checkpoint"
+        },
+        {
+          "rule": "Preserve independent unconsciousness through stabilization and healing",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 10, 17–18 · decision 042. Recovery only removes unconsciousness caused by dying.",
+          "test": "tests/test_first_aid.py::test_independent_unconsciousness"
+        },
+        {
           "rule": "Confirm first aid after the table resolves the Medicine check",
           "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 10, 17–18 · decision 042. Retain the DM correction under History & HP.",
           "test": "tests/test_dying.py::test_dm_stabilization_requires_zero_and_survives_restart"
+        },
+        {
+          "rule": "Restore legacy zero HP state on a failed DM or player stabilization write",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 10, 17–18 · decision 042. Retry in the same room before reloading.",
+          "test": "tests/test_first_aid.py::test_legacy_zero_hp"
+        },
+        {
+          "rule": "Spend a Healer’s Kit use and an action to stabilize without a Medicine check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 10, 17–18 · decision 042. See p. 97. Use inventory for the separate Utilize action.",
+          "test": "tests/test_inventory.py::test_kit_stabilizes_and_spends_action"
         },
         {
           "rule": "Clear dying progress after spell healing",

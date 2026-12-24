@@ -1,3 +1,4 @@
+import { FirstAid } from "./FirstAid";
 import { HelpControl } from "./HelpControl";
 import { DartVolley, ManualDartHint } from "./DartVolley";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -131,6 +132,10 @@ function actions(sheet: CharacterSheet, turnId?: string): Action[] {
       detail: cleanName(tool.ability) + " · " + (tool.trained ? "Trained" : "Untrained"),
       path: "rolls/ability-check", params: { ability: tool.ability, tool: tool.id } });
   }
+  if (sheet.kind === TokenKind.CHARACTER) list.push({
+    id: "first-aid", name: "First aid", terms: "help medicine stabilize stabilise dying",
+    detail: "Action · DC 10 Wisdom (Medicine) for a character at 0 HP"
+  });
   return list;
 }
 
@@ -258,7 +263,9 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       <strong>{sheet.name}</strong>
       <button type="button" aria-label="Close quick actions" onClick={close}>✕</button>
     </header>
-    {(selected?.id === "help-check" || selected?.id === "help-attack") && props.encounter
+    {selected?.id === "first-aid"
+      ? <FirstAid key={selected.id + props.turnId} {...props} review={playerKey !== "dm" && props.policy !== "automatic"} done={remember} />
+      : (selected?.id === "help-check" || selected?.id === "help-attack") && props.encounter
       ? <HelpControl attack={selected.id === "help-attack"} key={selected.id + props.turnId} {...props} encounter={props.encounter}
           review={playerKey !== "dm" && props.policy !== "automatic"} done={remember} />
       : selected?.readyAttack && props.encounter

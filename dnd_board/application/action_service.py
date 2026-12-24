@@ -10,7 +10,7 @@ from typing import Any, TYPE_CHECKING
 from dnd_board.application.save_choice import SaveRequest, offer_save, voluntary_save
 from dnd_board.application.history import log_outcome
 from dnd_board.application.inspiration import offer_inspiration, offer_outgoing_inspiration, single_die
-from dnd_board.rules.dying import death_save, DeathSaves
+from dnd_board.rules.dying import death_save, DeathSaves, stabilize
 from dnd_board.rules.shared.condition_effects import normalize_conditions
 from dnd_board.application.resource_service import (
     SpellSlotLimitError, check_cast_payment, payable_resource_costs, spend_sheet_resources,
@@ -23,6 +23,7 @@ from dnd_board.rules.shared.tool_types import SELECTABLE_TOOL_TYPES, ToolType
 from dnd_board.character_sheet import (
     ActivationTiming,
     AbilityRollType,
+    TokenKind,
     D20TestType, condition_d20_roll, d20_sources, matching_circumstance,
     AbilityType,
     CharacterSheet,
@@ -921,6 +922,30 @@ async def create_ability_score_action(
     return await finish_test(room, sheet, payload, operations)
 
 
+def can_stabilize(sheet: CharacterSheet) -> bool:
+    return (sheet.kind == TokenKind.CHARACTER and sheet.hp.current == 0 and sheet.hp.max > 0
+            and ConditionType.DEAD not in sheet.conditions)
+
+
+def stabilize_sheet(room: Room, sheet: CharacterSheet) -> None:
+    progress = room.death_saves.get(sheet.id) or DeathSaves(addedUnconscious=ConditionType.UNCONSCIOUS not in sheet.conditions)
+    room.death_saves[sheet.id] = stabilize(progress)
+    room.condition_overrides[sheet.id] = list(dict.fromkeys([*sheet.conditions, ConditionType.UNCONSCIOUS]))
+
+
+async def create_first_aid_action(room: Room, player: Player, sheet: CharacterSheet, target: CharacterSheet,
+                                  turn_id: str | None, operations: ActionOperations):
+    authorization = await assert_activation_allowed(
+        room, sheet, player, TimeEconomy.ACTION, "Help", "First aid", operations, ActionCategory.OTHER, turn_id,
+    )
+    commit_action_authorization(room, sheet.id, authorization)
+    roll = assisted_check(room, sheet, player.player_key, AbilityType.WISDOM, SkillType.MEDICINE)
+    roll.firstAidTarget = target.id
+    roll.testDifficultyClass = 10
+    roll.label = f"First aid for {target.name} · {roll.label}"
+    return await finish_test(room, sheet, roll, operations)
+
+
 async def create_death_saving_throw_action(
     room: Room,
     player: Player,
@@ -1219,6 +1244,16 @@ async def store_roll(
     payload: RollPayload,
     operations: ActionOperations,
 ) -> dict[str, Any]:
+    # First aid uses the final kept check, including Inspiration and D20 prompts.
+    # It has a fixed recipient and never creates a reusable roll card.
+    if payload.firstAidTarget:
+        target = next(s for s in operations.all_sheets(room) if s.id == payload.firstAidTarget)
+        if payload.testSucceeded:
+            stabilize_sheet(room, target)
+            payload.label += " · Stable at 0 HP"
+        await operations.broadcast_room(room)
+        await operations.broadcast_sheets(room)
+        return await log_dice(room, payload, operations)
     if payload.source.section == SheetSectionType.ABILITY_SCORES and payload.source.actionId == enum_key(AbilityRollType.DEATH_SAVE):
         commit_death_save(room, payload, operations)
     if _roll_resolves_immediately(payload):

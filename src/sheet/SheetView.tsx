@@ -1,3 +1,4 @@
+import { FirstAid } from "./FirstAid";
 import { HelpControl } from "./HelpControl";
 import { DartVolley, ManualDartHint } from "./DartVolley";
 import { openQuickAction, QuickBar } from "./QuickBar";
@@ -1437,6 +1438,8 @@ function FullSheet({
         </div>
       </div>
       {circumstance}
+      {canRoll && <FirstAid key={`aid-${sheet.id}-${encounter?.turnId}`} {...markContext} sheet={sheet}
+        encounter={encounter} review={markContext.targetedReview} />}
       {canRoll && sheet.pendingChoices.length > 0 && (
         <ProgressionChoicePanel sheet={sheet} onUpdateProgressionChoice={onUpdateProgressionChoice} />
       )}
