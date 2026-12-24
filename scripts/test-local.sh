@@ -6,7 +6,7 @@ backend() {
   local status=0
   npm run audit && npm run test:campaign || status=1
   # CI runs pytest even when the audit or campaign fails.
-  poetry run pytest -vv --durations=25 || status=1
+  poetry run pytest -n "${DND_TEST_WORKERS:-6}" --dist=worksteal -vv --durations=25 || status=1
   return "$status"
 }
 
