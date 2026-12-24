@@ -19,7 +19,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import defenses, dodge, held, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
+from dnd_board.application import assistance, defenses, dodge, held, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application import declarations, volley
 from dnd_board.application.declarations import Kind
@@ -338,8 +338,11 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (dismiss_defense, set_action_policy, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action)
-        protected = bool(dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
+        starts_action = casting or execute in (dismiss_defense, set_action_policy, take_help, dismiss_help, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action)
+        helping = assistance.active(room.encounter)
+        if helping and execute is roll_sheet_ability_check:
+            starts_action = True
+        protected = bool(helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         # An own-turn readied Attack can leave ordinary strikes after its declaration is gone.
         if room.encounter:
             protected = protected or any(
@@ -408,8 +411,11 @@ def gameplay_checkpoint(endpoint):
                     active = room.active_concentrations.get(key)
                     if active and active.held:
                         del room.active_concentrations[key]
+            if helping != assistance.active(room.encounter):
+                await after_checkpoint(broadcast_room_state)(room)
             if (held_before - {key for key, active in room.active_concentrations.items() if active.held}
                     or defenses.actors(before["encounter"]) - defenses.actors(room.encounter)
+                    or helping != assistance.active(room.encounter)
                     or dodge.actors(before["encounter"]) - dodge.actors(room.encounter)
                     or ready.actors(before["encounter"]) - ready.actors(room.encounter)
                     or movement.actors(before["encounter"]) - movement.actors(room.encounter)):
@@ -1237,6 +1243,24 @@ async def dismiss_defense(room_id: str, sheet_id: str, playerKey: str, turnId: s
     defenses.set_defense(room, player, sheet, None)
     await after_checkpoint(broadcast_room_state)(room)
     return {"roomId": room.id}
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/help")
+@gameplay_checkpoint
+async def take_help(room_id: str, sheet_id: str, playerKey: str, turnId: str, request: assistance.Request):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(assistance.take(room, player, sheet, turnId, request, action_operations()))
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/help/{grant_id}/dismiss")
+@gameplay_checkpoint
+async def dismiss_help(room_id: str, sheet_id: str, playerKey: str, turnId: str, grant_id: str):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(assistance.dismiss(room, player, sheet, turnId, grant_id))
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/dodge")
@@ -2649,7 +2673,7 @@ ACTION_KINDS = {
     roll_sheet_resource_action: Kind.FEATURE, roll_sheet_ability_action: Kind.FEATURE,
     cast_table_spell: Kind.TABLE, change_area: Kind.AREA, cast_protection: Kind.PROTECTION,
     cast_volley: Kind.VOLLEY, update_mark: Kind.MARK, hold_spell: Kind.READY, ready_action: Kind.READY,
-    take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
+    take_help: Kind.HELP, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
     exchange_resource: Kind.EXCHANGE, unarmed_action: Kind.UNARMED,
 }
 
@@ -2668,7 +2692,14 @@ async def prepare_action(room, handler, kind, args, approved):
     if not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
         return None, None
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
-    if kind == Kind.VOLLEY:
+    if kind == Kind.HELP:
+        try:
+            ally, _, _, proficiency = assistance.validate(room, actor, args["request"], visible_sheets(room, player))
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
+        label = f"Help · {ally.name} · {proficiency} · Confirm ally and proximity at check time"
+        mode, attack, intent = declarations.TargetMode.NONE, False, ""
+    elif kind == Kind.VOLLEY:
         request = args["request"]
         try:
             plan = volley.allocate(room, actor, request, visible_sheets(room, player))

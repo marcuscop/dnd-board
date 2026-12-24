@@ -1,3 +1,4 @@
+import { CheckHelp } from "./CheckHelp";
 import { DartVolley, ManualDartHint } from "./DartVolley";
 import { openQuickAction, QuickBar } from "./QuickBar";
 import { ActionReview } from "./ActionReview";
@@ -181,7 +182,7 @@ const DAMAGE_TYPE_OPTIONS: DamageType[] = [
   "thunder"
 ];
 
-type SheetContext = MarkContext & { readyReview: boolean; volleyReview: boolean; pendingProposal: boolean };
+type SheetContext = MarkContext & { readyReview: boolean; targetedReview: boolean; pendingProposal: boolean };
 
 export type SheetViewProps = {
   lastReview: string | null;
@@ -431,7 +432,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
               roomId={roomId} disabled={pendingDecision} reload={onReloadSheets} />
           ) : <QueuedRuling ruling={expandedSheet.circumstance} />}
           markContext={{ roomId, playerKey, sheets, readyReview: !isDm && actionPolicy === "approval",
-            volleyReview: !isDm && actionPolicy !== "automatic",
+            targetedReview: !isDm && actionPolicy !== "automatic",
             pendingProposal: proposals.some(p => p.actor === expandedSheet.id), turnId: encounter?.turnId, reload: onReloadSheets,
             disabled: pendingDecision || !canRollSheet(expandedSheet, playerKey, isDm) }}
           unarmedActions={canRollSheet(expandedSheet, playerKey, isDm) && (
@@ -1451,6 +1452,10 @@ function FullSheet({
             <DodgeControl key={sheet.id} {...markContext} sheet={sheet} available={canAct} />
           )}
           {encounterParticipant && canRoll && (
+            <CheckHelp key={`help-${sheet.id}-${encounter.turnId}`} {...markContext} sheet={sheet} encounter={encounter}
+              review={markContext.targetedReview} />
+          )}
+          {encounterParticipant && canRoll && (
             <ReadyControl key={`ready-${sheet.id}-${encounter.turnId}`} {...markContext} sheet={sheet} encounter={encounter}
               review={markContext.readyReview} pendingProposal={markContext.pendingProposal} />
           )}
@@ -2041,7 +2046,7 @@ function SheetSpellList({
                       {canRoll && dart && !paidParts.length && <DartVolley
                         key={[sheet.id, castingKey, selectedSlotLevel, markContext.turnId, dart.instanceCount].join("/")}
                         {...markContext} sheet={sheet} spell={spell} castKey={castingKey} slot={selectedSlotLevel}
-                        review={markContext.volleyReview} count={dart.instanceCount} done={() => setQuickened(undefined)}
+                        review={markContext.targetedReview} count={dart.instanceCount} done={() => setQuickened(undefined)}
                         disabled={markContext.disabled || markContext.pendingProposal || !spellCanRoll} />}
                       {dart && <ManualDartHint />}
                       {actions.map((action, actionIndex) => {

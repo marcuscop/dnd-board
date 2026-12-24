@@ -12,6 +12,7 @@ from dnd_board.application.action_service import (
     _declare_spell,
     append_roll_log_entry,
     ability_check_modifier,
+    consume_check_help,
     consume_circumstance,
     damage_save_can_succeed,
     log_blocked_roll,
@@ -923,7 +924,7 @@ def resolve_roll_or_prompt(
                     modifierBreakdown=[*roll.modifierBreakdown, *chosen.modifierBreakdown],
                 )
     working_roll, contest_outcome, contest_rolls = yield from resolve_contested_check_for_roll(
-        working_roll, target, source,
+        room, working_roll, target, source,
     )
     for contest_roll in contest_rolls:
         participant = source if source and source.id == contest_roll.sheetId else target
@@ -974,6 +975,7 @@ def resolve_roll_or_prompt(
 
 
 def resolve_contested_check_for_roll(
+    room: Room,
     roll: RollPayload,
     target: CharacterSheet,
     source: CharacterSheet | None,
@@ -992,22 +994,26 @@ def resolve_contested_check_for_roll(
         for check in effect.contest.targetChecks
     ]
     target_label, target_modifier, target_check = max(target_options, key=lambda option: option[1])
+    source_help = consume_check_help(room, source, effect.contest.sourceCheck.skill)
     source_response = response_ability_roll(
         sheet=source,
+        advantage=source_help,
         ability=effect.contest.sourceCheck.ability,
         action_id="contest",
-        label=source_label,
+        label=source_label + (" · Help" if source_help else ""),
         source_label=roll.label,
         modifier=source_modifier + max(0, roll.total),
         saving_throw_conditions=False,
         modifier_target=RollModifierEffectTarget.ABILITY_CHECK,
     )
     source_response = yield source, source_response
+    target_help = consume_check_help(room, target, target_check.skill)
     target_response = response_ability_roll(
         sheet=target,
+        advantage=target_help,
         ability=target_check.ability,
         action_id="contest",
-        label=target_label,
+        label=target_label + (" · Help" if target_help else ""),
         source_label=roll.label,
         modifier=target_modifier,
         saving_throw_conditions=False,

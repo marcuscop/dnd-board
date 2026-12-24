@@ -1,3 +1,4 @@
+import { CheckHelp } from "./CheckHelp";
 import { DartVolley, ManualDartHint } from "./DartVolley";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ReadyControl } from "./ReadyControl";
@@ -47,6 +48,8 @@ const slotKey = (p: Pick<Payment, "slotLevel" | "pactSlot">) => (p.pactSlot ? "p
 function actions(sheet: CharacterSheet, turnId?: string): Action[] {
   const list: Action[] = [];
   if (turnId) {
+    list.push({ id: "help-check", name: "Help with a check", terms: "assist skill tool ally advantage",
+      detail: "Action · Choose an ally and a proficiency" });
     list.push({ id: "ready-attack", name: "Ready Attack", readyAttack: "declare",
       detail: "Action · Choose a trigger now, weapon and target later" });
     if (sheet.readied.some(plan => plan.response === "attack")) {
@@ -253,7 +256,10 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       <strong>{sheet.name}</strong>
       <button type="button" aria-label="Close quick actions" onClick={close}>✕</button>
     </header>
-    {selected?.readyAttack && props.encounter
+    {selected?.id === "help-check" && props.encounter
+      ? <CheckHelp key={selected.id + props.turnId} {...props} encounter={props.encounter}
+          review={playerKey !== "dm" && props.policy !== "automatic"} done={remember} />
+      : selected?.readyAttack && props.encounter
       ? <ReadyControl key={selected.id + props.turnId} {...props} encounter={props.encounter} quick={selected.readyAttack}
           review={playerKey !== "dm" && props.policy === "approval"} done={remember} />
       : selected?.ready ? <QuickHold key={selected.id + props.turnId} {...props} spell={selected.ready} done={remember} />

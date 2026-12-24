@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 from dnd_board.application.action_service import (
     ActionOperations, ActionServiceError, assert_activation_allowed, consume_action_resources,
-    clear_conditions_after_event, consume_circumstance, log_dice,
+    assisted_check, clear_conditions_after_event, consume_circumstance, log_dice,
 )
 from dnd_board.application.character_state_service import updated_conditions
 from dnd_board.application.history import public_subject, record_event
@@ -15,7 +15,7 @@ from dnd_board.application.room_state import Player, Room
 from dnd_board.application.save_choice import SaveRequest, offer_save, voluntary_save
 from dnd_board.character_sheet import (
     AbilityType, AttackKind, CharacterSheet, ConditionType, EquipmentSlot, Grapple, RollPayload, SkillType,
-    TimeEconomy, ability_modifier, build_ability_check_roll_payload, build_saving_throw_roll_payload,
+    TimeEconomy, ability_modifier, build_saving_throw_roll_payload,
     condition_immunity_blocks, condition_saving_throw_forced_failure_conditions,
 )
 from dnd_board.rules.encounter import ActionCategory, ActivationKey, ActivationKind
@@ -149,7 +149,7 @@ async def perform(room: Room, player: Player, sheet: CharacterSheet, target: Cha
     if escape:
         ability, skill = ((AbilityType.STRENGTH, SkillType.ATHLETICS) if action == Action.ATHLETICS
                           else (AbilityType.DEXTERITY, SkillType.ACROBATICS))
-        return await resolve(build_ability_check_roll_payload(sheet, sheet.owner, ability, skill))
+        return await resolve(assisted_check(room, sheet, sheet.owner, ability, skill))
 
     async def defend(fail: bool, ability: AbilityType):
         return await resolve(voluntary_save(target, ability, dc, label) if fail else

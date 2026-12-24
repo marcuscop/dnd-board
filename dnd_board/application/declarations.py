@@ -30,6 +30,7 @@ class Kind(StrEnum):
     MARK = "Mark"
     READY = "Ready"
     MOVEMENT = "Movement"
+    HELP = "Help"
     DODGE = "Dodge"
     BOND = "Weapon bond"
     EXCHANGE = "Exchange"
@@ -168,6 +169,6 @@ def needs_review(policy, kind, mode):
     return policy == ActionPolicy.APPROVAL or (
         policy == ActionPolicy.ADJUDICATION and (
             mode in (TargetMode.SINGLE, TargetMode.AREA)
-            or kind in (Kind.VOLLEY, Kind.PROTECTION, Kind.MARK, Kind.AREA, Kind.UNARMED)
+            or kind in (Kind.VOLLEY, Kind.PROTECTION, Kind.MARK, Kind.AREA, Kind.HELP, Kind.UNARMED)
         )
     )

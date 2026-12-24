@@ -119,21 +119,72 @@
         },
         {
           "rule": "Help a nearby ally with a proficient skill or tool, subject to GM judgment",
-          "mode": "unsupported",
-          "status": "Unverified",
-          "notes": "Independent D20 inventory §§13–15 · Review during action and timing audit."
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "Help §§1–4, 7–8 · pp. 182–183 · decision 040. Public participants in initiative. Confirm proximity and allow the DM to remove assistance before rolling. Exploration and private targets remain open.",
+          "test": "tests/test_check_help.py::test_denials"
         },
         {
-          "rule": "Apply Help to the next matching check and expire it at the start of the helper’s next turn",
-          "mode": "unsupported",
-          "status": "Unverified",
-          "notes": "Independent D20 inventory §§13–15 · Review during action and timing audit."
+          "rule": "Review Help with its selected ally and proficiency before spending the action",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Help §§1–4, 7–8 · pp. 182–183 · decision 040. Decision 035. Both targeted and full review apply.",
+          "test": "tests/test_check_help.py::test_review"
+        },
+        {
+          "rule": "Grant Advantage on the next matching rolled check even with a different ability or an untrained recipient",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Help §§1–4, 7–8 · pp. 182–183 · decision 040. Within initiative. Ignore other checks and saves.",
+          "test": "tests/test_check_help.py::test_next_matching_check"
+        },
+        {
+          "rule": "Consume all matching skill and tool assistance together even when Disadvantage cancels Advantage",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Help §§1–4, 7–8 · pp. 182–183 · decision 040. Apply normal D20 stacking.",
+          "test": "tests/test_check_help.py::test_combined"
+        },
+        {
+          "rule": "Apply matching Help to a listed Utilize task",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Help §§1–4, 7–8 · pp. 182–183 · decision 040. Resolve eligibility for the task separately.",
+          "test": "tests/test_check_help.py::test_utilize"
+        },
+        {
+          "rule": "Apply matching Help to an escape check",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Help §§1–4, 7–8 · pp. 182–183 · decision 040. Athletics or Acrobatics against the grapple DC.",
+          "test": "tests/test_check_help.py::test_escape"
+        },
+        {
+          "rule": "Apply Help to matching checks on either side of a contest",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Help §§1–4, 7–8 · pp. 182–183 · decision 040. Reuse the contest’s chosen skill and resolve each check independently.",
+          "test": "tests/test_check_help.py::test_contest"
+        },
+        {
+          "rule": "Keep check assistance through a round boundary until the helper’s turn starts",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Help §§1–4, 7–8 · pp. 182–183 · decision 040. Require initiative to automate expiry.",
+          "test": "tests/test_check_help.py::test_cross_round"
+        },
+        {
+          "rule": "Expire unused check Help at the start of the helper’s next turn and preserve it across failed writes",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Help §§1–4, 7–8 · pp. 182–183 · decision 040. Verify removal, retry, Inspiration and reload.",
+          "test": "tests/test_check_help.py::test_checkpoint"
         },
         {
           "rule": "Allow Help by distracting an enemy within 5 feet for the next allied attack before the helper’s next turn",
           "mode": "unsupported",
-          "status": "Unverified",
-          "notes": "Independent D20 inventory §§13–15 · Review during action and timing audit."
+          "status": "Missing",
+          "notes": "Help §§1–4, 7–8 · pp. 182–183 · decision 040. Help §§5–6 remain open. Do not preselect an ally."
         },
         {
           "rule": "Support optional fixed initiative using 10 plus Dexterity modifier with applicable adjustments",

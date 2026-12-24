@@ -910,7 +910,7 @@ async def create_ability_score_action(
         if sheet.askBeforeSave and not condition_saving_throw_forced_failure_conditions(sheet, ability):
             return offer_save(room, SaveRequest(sheet, ability, difficulty_class, "Saving throw"), decide)
         return await decide(False)
-    payload = build_ability_check_roll_payload(sheet, player.player_key, ability, skill, tool)
+    payload = assisted_check(room, sheet, player.player_key, ability, skill, tool)
     if task is not None:
         payload.label = f"{task.description} · {payload.label}"
         await consume_action_resources(
@@ -942,6 +942,33 @@ async def create_death_saving_throw_action(
     payload = build_death_saving_throw_roll_payload(sheet, player.player_key)
     payload.testDifficultyClass = 10
     return await finish_test(room, sheet, payload, operations)
+
+
+def consume_check_help(room: Room, sheet: CharacterSheet, skill: SkillType | None, tool: ToolType | None = None) -> bool:
+    # A combined skill and tool check consumes every matching grant even when
+    # Disadvantage cancels the extra die. Inspiration reuses this same roll.
+    assisted = False
+    if room.encounter and (skill or tool):
+        def matches(h):
+            return h.target == sheet.id and (
+                (skill and h.skill == skill) or (tool and h.tool == tool)
+            )
+
+        states = []
+        for state in room.encounter.participantStates:
+            remaining = tuple(h for h in state.checkHelp if not matches(h))
+            if remaining != state.checkHelp:
+                assisted = True
+                state = replace(state, checkHelp=remaining)
+            states.append(state)
+        if assisted:
+            room.encounter = replace(room.encounter, participantStates=tuple(states))
+    return assisted
+
+
+def assisted_check(room, sheet, roller, ability, skill=None, tool=None):
+    assisted = consume_check_help(room, sheet, skill, tool)
+    return build_ability_check_roll_payload(sheet, roller, ability, skill, tool, assisted=assisted)
 
 
 async def finish_test(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations):

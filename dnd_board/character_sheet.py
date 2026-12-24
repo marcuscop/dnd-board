@@ -2779,7 +2779,7 @@ def spell_casting_ability(sheet: CharacterSheet, spell: SpellEntry) -> AbilityTy
 
 def build_ability_check_roll_payload(
     sheet: CharacterSheet, roller: str, ability: AbilityType, skill: SkillType | None = None,
-    tool: ToolType | None = None,
+    tool: ToolType | None = None, *, assisted: bool = False,
 ) -> RollPayload:
     ability_score = getattr(sheet.abilityScores, enum_key(ability))
     modifier_breakdown = [RollModifierBreakdown(source=enum_label(ability), value=ability_modifier(ability_score))]
@@ -2814,8 +2814,10 @@ def build_ability_check_roll_payload(
         disadvantage_conditions=disadvantage_conditions,
         ability=ability,
         d20_test_type=D20TestType.ABILITY_CHECK,
-        extra_advantage=combined,
+        extra_advantage=combined or assisted,
     )
+    if assisted:
+        roll.label += " · Help"
     roll.checkSkill = skill
     roll.checkTool = tool
     roll.toolAdvantage = combined if tool else None
