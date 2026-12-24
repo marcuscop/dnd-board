@@ -15,7 +15,7 @@ from dnd_board.application.volley import bind_darts
 from dnd_board.application.encounter_service import commit_action_authorization
 from dnd_board.application.history import public_subject, record_event
 from dnd_board.application.hit_spells import hit_spell_declaration
-from dnd_board.application.inspiration import offer_inspiration
+from dnd_board.application.inspiration import offer_inspiration, offer_outgoing_inspiration
 from dnd_board.application.resolution_service import ResolutionOperations, resolve_pending_roll
 from dnd_board.application.room_state import ActiveConcentration, Player, Room
 from dnd_board.character_sheet import (
@@ -213,4 +213,4 @@ async def resolve_projectile(room, caster, target, payload, actions, resolution)
                                      is_attack=roll.containsAttack, deals_damage=not roll.containsAttack)
         return await resolve_pending_roll(room, roll, target, False, resolution)
 
-    return await offer_inspiration(room, caster, payload, resolve) or await resolve(payload)
+    return await offer_outgoing_inspiration(room, caster, payload, resolve)

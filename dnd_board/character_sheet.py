@@ -1894,6 +1894,8 @@ class RollPayload:
     dieReplacements: list[DieReplacement] | None = None
     checkSkill: SkillType | None = None
     checkTool: ToolType | None = None
+    attackHelp: bool = False
+    inspirationAtTarget: bool = False
     toolAdvantage: bool | None = None
     automaticSaveFailure: bool | None = None
     voluntarySaveFailure: bool | None = None
@@ -3772,6 +3774,8 @@ def attack_roll_with_target_condition_modifiers(
     ]
     modifier = sum(part.value for part in modifier_breakdown)
     # This ruling belongs only to the current attack against this defender.
+    if roll.attackHelp and not any(m.source == "Help" for m in modifier_breakdown):
+        modifier_breakdown.append(RollModifierBreakdown("Help", 0, "Advantage"))
     sight = roll.defenderSeesAttacker if target.dodging else None
     if sight is not None:
         if sight:
@@ -3811,7 +3815,7 @@ def attack_roll_with_target_condition_modifiers(
     retained_advantage = roll.d20Advantage and not (set(roll.advantageConditions or []) - set(advantage_conditions))
     retained_disadvantage = roll.d20Disadvantage and not (set(roll.disadvantageConditions or []) - set(disadvantage_conditions))
     positive, negative = d20_sources(
-        sight is False or bool(advantage_conditions or retained_advantage) or ongoing_advantage or passive_advantage,
+        roll.attackHelp or sight is False or bool(advantage_conditions or retained_advantage) or ongoing_advantage or passive_advantage,
         bool(disadvantage_conditions or roll.disadvantageSources or retained_disadvantage)
         or ongoing_disadvantage or passive_disadvantage or sight is True,
         roll.circumstance,

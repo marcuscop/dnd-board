@@ -9,7 +9,7 @@ from typing import Any, TYPE_CHECKING
 
 from dnd_board.application.save_choice import SaveRequest, offer_save, voluntary_save
 from dnd_board.application.history import log_outcome
-from dnd_board.application.inspiration import offer_inspiration, single_die
+from dnd_board.application.inspiration import offer_inspiration, offer_outgoing_inspiration, single_die
 from dnd_board.rules.dying import death_save, DeathSaves
 from dnd_board.rules.shared.condition_effects import normalize_conditions
 from dnd_board.application.resource_service import (
@@ -1157,7 +1157,7 @@ async def store_outgoing_roll(
     async def resume(chosen: RollPayload):
         return await finalize_outgoing_roll(room, sheet, chosen, operations)
 
-    return await offer_inspiration(room, sheet, payload, resume) or await resume(payload)
+    return await offer_outgoing_inspiration(room, sheet, payload, resume)
 
 
 async def finalize_outgoing_roll(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations):

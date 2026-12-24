@@ -8,6 +8,10 @@ Run `npm run test:local` after each batch. Once local checks and independent rev
 
 ## Current work
 
+Phase 2 · [Help with an attack](decisions/041-attack-help.md). Choose the enemy and confirm the helper’s allies on the quick bar or expanded sheet. The DM can update allies before resolution. See [inventory](../coverage/reviews/help-source.md) at ddf4e83 and [review](../coverage/reviews/attack-help-review.md).
+
+**Provisional assumptions.** The table identifies all allies among public participants in initiative. Apply distractions to the first qualifying attack resolved during the window. Exclude cards created before the distraction. Resolve cards in order. Private creatures, exploration and Ready Help remain open.
+
 Phase 2 · [Help with a check](decisions/040-check-help.md). Choose an ally and one trained skill or tool from Quick action or the expanded sheet. The DM can rule assistance impossible before the check. See the [independent inventory](../coverage/reviews/help-source.md) at ddf4e83 and [review](../coverage/reviews/check-help-review.md).
 
 **Provisional assumptions.** Track assistance between public participants in initiative. Confirm ally status and proximity at the table. Use the existing circumstance control for exploration without turns. Leave private participants, Ready Help, special action and equipment exceptions open.
@@ -84,7 +88,7 @@ Independent reviewer **review** checked decisions 002 and 021, the slotless inve
 
 ## Next batch
 
-1. Continue Help with attack distraction against help-source.md §§5–8. Choose the enemy within 5 feet at declaration. Check the first qualifying allied attack across direct, dragged, readied and off-turn rolls, expiry and failed checkpoints. Reconcile first aid (§§9–10) separately against the existing dying and knockout rows. Follow 035 for quick action access, target choice and review. Keep situational attack modifiers, objects, special defenses and other spell forms open. Keep remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
+1. Reconcile first aid against help-source.md §§9–10 and the existing dying and knockout rows. Verify the Medicine check, eligibility, Help interactions, action timing, DM controls, and failed writes. Distinguish the Healer’s Kit and recovery clock. Follow 035 for quick action access, target choice and review. Keep situational attack modifiers, objects, special defenses and other spell forms open. Keep remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
 2. Keep BL-01, 07–08 and 11–16 open for progression, focus enforcement, weapon transformations, dependent attacks and the broader item rules. Campaign authors currently supply invocation choices, unique equipment IDs, magicWeapon and attunedTo. Separate the mounted Lance exception, Loading and Light follow-ups from the direct attack evidence. Review these against the original source before expanding coverage.
 3. Reconcile the remaining action, combat, condition and rest inventories in both directions. Follow the three-role process, run the linked evidence and both audits. Run campaign verification at the phase boundary. Only open a dev-to-main PR after independent review and phase audit pass.
 

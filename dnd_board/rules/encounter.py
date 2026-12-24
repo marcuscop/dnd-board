@@ -143,6 +143,14 @@ class EncounterParticipant:
 
 
 @dataclass(frozen=True)
+class AttackHelp:
+    id: str
+    target: str
+    allies: tuple[str, ...]
+    startedAt: int
+
+
+@dataclass(frozen=True)
 class CheckHelp:
     id: str
     target: str
@@ -164,6 +172,7 @@ class EncounterParticipantState:
     hitDefense: ConditionType | None = None
     dashes: tuple[MovementRate, ...] = ()
     disengaged: bool = False
+    attackHelp: tuple[AttackHelp, ...] = ()
     checkHelp: tuple[CheckHelp, ...] = ()
     readied: tuple[ReadiedAction, ...] = ()
 
@@ -470,6 +479,7 @@ def participant_state_after_turn_start(
         participant,
         dodging=False,
         hitDefense=None,
+        attackHelp=(),
         checkHelp=(),
         readied=(),
         resources=tuple(recover_resources(

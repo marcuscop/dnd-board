@@ -13,6 +13,7 @@ test("choose an ally and tool inline, review Help, and rule on proximity before 
   await player.getByRole("button", { name }).click();
   const dialog = player.getByRole("dialog", { name });
   await dialog.getByLabel("Find an action").fill("Help with a check");
+  await expect(dialog.getByRole("option", { name: /Help with a check/ })).toHaveAttribute("aria-selected", "true");
   await dialog.getByLabel("Find an action").press("Enter");
   await expect(dialog.getByRole("heading", { name: "Help with a check" })).toBeVisible();
   await dialog.getByRole("combobox", { name: "Ally", exact: true }).selectOption("player-2");

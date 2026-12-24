@@ -76,6 +76,7 @@ def encounter_to_dict(encounter: EncounterState | None) -> dict[str, Any] | None
         "participantStates": [
             {
                 "participantId": participant.participantId,
+                "attackHelp": [dict(id=h.id, target=h.target, allies=list(h.allies)) for h in participant.attackHelp],
                 "checkHelp": [dict(id=h.id, target=h.target, label=h.label) for h in participant.checkHelp],
                 "resources": [
                     {
@@ -373,7 +374,12 @@ def _apply_order(
                     sheets_by_id[entry.participantId], sheets_by_id.values()
                 ),
             )
-            states.append(replace(previous, checkHelp=tuple(h for h in previous.checkHelp if h.target in ids)))
+            states.append(replace(
+                previous,
+                checkHelp=tuple(h for h in previous.checkHelp if h.target in ids),
+                attackHelp=tuple(replace(h, allies=tuple(a for a in h.allies if a in ids))
+                                 for h in previous.attackHelp if h.target in ids),
+            ))
         elif entry.participantId == ids[current_index]:
             states.append(participant_state_at_encounter_start(entry, current=True))
         else:

@@ -9,7 +9,7 @@ from dnd_board.application.action_service import (
     consume_action_resources, consume_circumstance,
 )
 from dnd_board.application.history import public_subject
-from dnd_board.application.inspiration import offer_inspiration
+from dnd_board.application.inspiration import offer_outgoing_inspiration
 from dnd_board.application.resolution_service import ResolutionOperations, resolve_pending_roll
 from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
@@ -115,4 +115,4 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
         await actions.broadcast_sheets(room)
         return result
 
-    return await offer_inspiration(room, actor, payload, resolve) or await resolve(payload)
+    return await offer_outgoing_inspiration(room, actor, payload, resolve)

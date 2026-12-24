@@ -23,12 +23,12 @@ def seed_training_party(work: Path, campaign: str, *, mage_armor: bool = False) 
         party.members[0].sheet.specialSpeeds = [MovementRate(SpeedMode.FLY, 50)]
     if campaign == "help-check":
         party.members[0].sheet.proficiencies = ["Thieves’ Tools"]
-    if campaign in ("help-check", "opportunity", "ready-attack", "ready-dodge", "ready", "movement", "dodge", "grapple", "close-hit", "reaction-cost"):
+    if campaign in ("help-attack", "help-check", "opportunity", "ready-attack", "ready-dodge", "ready", "movement", "dodge", "grapple", "close-hit", "reaction-cost"):
         conditions = [ConditionType.UNCONSCIOUS] if campaign == "close-hit" else []
         party.members.append(PartyMemberConfig(id="player-2", name="Marina", maxHp=25,
                                               sheet=PartyMemberSheet(conditions=conditions),
                                               abilityScores=AbilityScores(12, 16, 10, 10, 10, 10)))
-    if campaign == "reaction-cost":
+    if campaign in ("help-attack", "reaction-cost"):
         from dnd_board.character_sheet import EquipmentItem, EquipmentSlot, EquipmentType, FightingStyleType
         party.members.append(PartyMemberConfig(
             id="player-3", name="Guard", maxHp=25, abilityScores=AbilityScores(14, 12, 14, 10, 10, 10),
@@ -204,6 +204,7 @@ def main() -> None:
         seed_training_party(work, "dodge")
         seed_training_party(work, "movement")
         seed_training_party(work, "ready")
+        seed_training_party(work, "help-attack")
         seed_training_party(work, "help-check")
         seed_training_party(work, "ready-attack")
         seed_training_party(work, "ready-dodge")

@@ -181,10 +181,102 @@
           "test": "tests/test_check_help.py::test_checkpoint"
         },
         {
-          "rule": "Allow Help by distracting an enemy within 5 feet for the next allied attack before the helper’s next turn",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "Help §§1–4, 7–8 · pp. 182–183 · decision 040. Help §§5–6 remain open. Do not preselect an ally."
+          "rule": "Spend an action to distract an enemy within 5 feet for the next allied attack",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "Help §§1, 5–8 · pp. 182–183 · decision 041. Confirm enemy, distance and alliances at the table. Public participants in initiative only. Private targets and exploration remain open.",
+          "test": "tests/test_attack_help.py::test_payment_and_membership"
+        },
+        {
+          "rule": "Review the enemy and allies before spending Help under both DM review policies",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Help §§1, 5–8 · pp. 182–183 · decision 041. Decline and resubmit to change the declaration.",
+          "test": "tests/test_attack_help.py::test_review"
+        },
+        {
+          "rule": "Use the first allied attack against the enemy, excluding the helper and other creatures",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Help §§1, 5–8 · pp. 182–183 · decision 041. The DM can correct the group before resolution.",
+          "test": "tests/test_attack_help.py::test_nonallies"
+        },
+        {
+          "rule": "Use attack Help even on a miss and preserve it against unrelated targets",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Help §§1, 5–8 · pp. 182–183 · decision 041. Apply when the card meets its target.",
+          "test": "tests/test_attack_help.py::test_drag_and_miss"
+        },
+        {
+          "rule": "Exclude previously rolled cards from a new distraction",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Help §§1, 5–8 · pp. 182–183 · decision 041. Resolve pending cards in order.",
+          "test": "tests/test_attack_help.py::test_older_card"
+        },
+        {
+          "rule": "Consume matching distractions together when other Advantage or Disadvantage applies",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Help §§1, 5–8 · pp. 182–183 · decision 041. Do not add a third die.",
+          "test": "tests/test_attack_help.py::test_stack"
+        },
+        {
+          "rule": "Apply attack Help to direct spell attack rolls",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Help §§1, 5–8 · pp. 182–183 · decision 041. Check both separate and combined rolls.",
+          "test": "tests/test_attack_help.py::test_spell"
+        },
+        {
+          "rule": "Apply Help to only the first eligible nested attack",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Help §§1, 5–8 · pp. 182–183 · decision 041. Each triggered attack has its own target and timing.",
+          "test": "tests/test_attack_help.py::test_nested_attacks"
+        },
+        {
+          "rule": "Keep attack Help pending when a shove uses only a saving throw",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Help §§1, 5–8 · pp. 182–183 · decision 041. Distinguish damaging unarmed attacks from control options.",
+          "test": "tests/test_attack_help.py::test_save_only"
+        },
+        {
+          "rule": "Allow Heroic Inspiration on the added die without double spending on retry",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Help §§1, 5–8 · pp. 182–183 · decision 041. Resume the same attack.",
+          "test": "tests/test_attack_help.py::test_inspiration"
+        },
+        {
+          "rule": "Offer Heroic Inspiration only on the final dice after Help and Disadvantage interact",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Help §§1, 5–8 · pp. 182–183 · decision 041. Wait for targeting on direct, draggable and reaction attacks.",
+          "test": "tests/test_attack_help.py::test_inspiration_at_target"
+        },
+        {
+          "rule": "Allow an alliance correction before targeting an attack card",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Help §§1, 5–8 · pp. 182–183 · decision 041. The DM may correct the participant group.",
+          "test": "tests/test_attack_help.py::test_correction_before_drop"
+        },
+        {
+          "rule": "Apply the distraction to the first attacking ally regardless of roster order",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Help §§1, 5–8 · pp. 182–183 · decision 041. No advance reservation for a chosen attacker.",
+          "test": "tests/test_attack_help.py::test_multiple_allies"
+        },
+        {
+          "rule": "Track attack Help through readied and opportunity attacks, expiry, removal, reload and failed writes",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Help §§1, 5–8 · pp. 182–183 · decision 041. Expire at the start of the helper’s next turn. Verify direct and dragged resolution.",
+          "test": "tests/test_attack_help.py::test_checkpoint"
         },
         {
           "rule": "Support optional fixed initiative using 10 plus Dexterity modifier with applicable adjustments",

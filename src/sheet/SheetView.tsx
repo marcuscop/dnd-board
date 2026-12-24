@@ -1,4 +1,4 @@
-import { CheckHelp } from "./CheckHelp";
+import { HelpControl } from "./HelpControl";
 import { DartVolley, ManualDartHint } from "./DartVolley";
 import { openQuickAction, QuickBar } from "./QuickBar";
 import { ActionReview } from "./ActionReview";
@@ -1452,7 +1452,7 @@ function FullSheet({
             <DodgeControl key={sheet.id} {...markContext} sheet={sheet} available={canAct} />
           )}
           {encounterParticipant && canRoll && (
-            <CheckHelp key={`help-${sheet.id}-${encounter.turnId}`} {...markContext} sheet={sheet} encounter={encounter}
+            <HelpControl key={`help-${sheet.id}-${encounter.turnId}`} {...markContext} sheet={sheet} encounter={encounter}
               review={markContext.targetedReview} />
           )}
           {encounterParticipant && canRoll && (

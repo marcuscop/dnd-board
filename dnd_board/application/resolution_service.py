@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from time import time_ns
 from typing import Any, TypeVar
 
-from dnd_board.application import defenses
+from dnd_board.application import assistance, defenses
 from dnd_board.application.action_service import (
     ActionOperations,
     _declare_spell,
@@ -684,7 +684,7 @@ def continue_effect_resolution(
                 current_source,
                 current_target,
                 advanced.effectNodeId,
-                advanced.pendingEffect.attack,
+                advanced.pendingEffect.attack, room=room,
                 defender_sees_attacker=(pending.roll.defenderSeesAttacker
                                         if current_source.id == pending.roll.sheetId and current_target.id == pending.targetSheetId
                                         else None),
@@ -905,8 +905,11 @@ def resolve_roll_or_prompt(
         if not defense_checked and not (room.selection and target.id in room.selection.defenseChecked):
             if prompt := defenses.offer(target, roll, roll, room.encounter):
                 return prompt
+    roll = assistance.apply_attack(room, roll, source, target)
     working_roll = attack_roll_with_target_condition_modifiers(roll, target, source)
-    if source and working_roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS:
+    if source and working_roll.inspirationAtTarget:
+        working_roll = yield source, replace(working_roll, inspirationAtTarget=False)
+    elif source and working_roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS:
         added_die = len(working_roll.dice) > len(roll.dice)
         modifiers = working_roll.modifierBreakdown[len(roll.modifierBreakdown):]
         if added_die or modifiers:
@@ -1071,7 +1074,7 @@ def runtime_attack_roll_for_effect(
     target: CharacterSheet,
     node_id: EffectNodeId,
     attack: AttackRoll,
-    *, within_five_feet: bool = False, defender_sees_attacker: bool | None = None,
+    *, room: Room | None = None, within_five_feet: bool = False, defender_sees_attacker: bool | None = None,
 ) -> RollPayload:
     ability = attack.ability
     if ability is None and attack.attackType == AttackRollType.SPELL:
@@ -1096,6 +1099,8 @@ def runtime_attack_roll_for_effect(
         withinFiveFeet=within_five_feet, defenderSeesAttacker=defender_sees_attacker,
         criticalMinimum=20 if attack.attackType == AttackRollType.SPELL else attack_roll.criticalMinimum,
     )
+    if room is not None:
+        attack_roll = assistance.apply_attack(room, attack_roll, source, target)
     return attack_roll_with_target_condition_modifiers(attack_roll, target, source)
 
 

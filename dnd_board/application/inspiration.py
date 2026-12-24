@@ -7,7 +7,7 @@ from typing import Any, TYPE_CHECKING
 from uuid import uuid4
 
 from dnd_board.application.resource_service import spend_sheet_resources
-from dnd_board.character_sheet import CharacterSheet, RollPayload
+from dnd_board.character_sheet import CharacterSheet, RollPayload, RollResolutionMode
 from dnd_board.rules.shared import inspiration
 from dnd_board.rules.shared.resources import ResourceCost, ResourceId
 
@@ -33,6 +33,18 @@ class PendingInspiration:
 def available(room: Room, sheet: CharacterSheet) -> bool:
     tracker = next((t for t in sheet.resources if t.resource == ResourceId.HEROIC_INSPIRATION), None)
     return tracker is not None and room.resource_uses.get(sheet.tokenId, {}).get(tracker.id, tracker.currentUses) > 0
+
+
+async def offer_outgoing_inspiration(room: Room, sheet: CharacterSheet, roll: RollPayload, resume: Resume):
+    # A distraction can add a die or cancel Disadvantage. Wait for the target
+    # before offering a choice that might otherwise spend a reroll on a lost die.
+    if (room.encounter and roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS
+            # The DM can correct allies before a card is dropped.
+            and any(sheet.id not in (state.participantId, grant.target)
+                    for state in room.encounter.participantStates for grant in state.attackHelp)
+            and available(room, sheet)):
+        return await resume(replace(roll, inspirationAtTarget=True))
+    return await offer_inspiration(room, sheet, roll, resume) or await resume(roll)
 
 
 async def offer_inspiration(room: Room, sheet: CharacterSheet, roll: RollPayload, resume: Resume):

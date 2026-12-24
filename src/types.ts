@@ -123,6 +123,7 @@ export type EncounterState = {
   transitionBoundary?: "start" | "end" | null;
   transitionPhase?: "endEffects" | "advance" | "startEffects" | "startTriggers" | "complete" | null;
   participantStates: {
+    attackHelp: { id: string; target: string; allies: string[] }[];
     checkHelp: { id: string; target: string; label: string }[];
     participantId: string;
     resources: { resource: ResourceId; current: number; maximum: number }[];

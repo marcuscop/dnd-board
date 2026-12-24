@@ -338,7 +338,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (dismiss_defense, set_action_policy, take_help, dismiss_help, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action)
+        starts_action = casting or execute in (dismiss_defense, set_action_policy, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
@@ -1247,11 +1247,23 @@ async def dismiss_defense(room_id: str, sheet_id: str, playerKey: str, turnId: s
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/help")
 @gameplay_checkpoint
-async def take_help(room_id: str, sheet_id: str, playerKey: str, turnId: str, request: assistance.Request):
+async def take_help(room_id: str, sheet_id: str, playerKey: str, turnId: str, request: assistance.Request | assistance.Distract):
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
     if not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision first")
     return await action_service_response(assistance.take(room, player, sheet, turnId, request, action_operations()))
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/help/{grant_id}/allies")
+@gameplay_checkpoint
+async def correct_allies(room_id: str, sheet_id: str, playerKey: str, turnId: str, grant_id: str, request: assistance.Allies):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    try:
+        return assistance.correct(room, player, sheet, turnId, grant_id, request, visible_sheets(room, player))
+    except ActionServiceError as error:
+        raise HTTPException(error.status_code, error.detail) from error
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/help/{grant_id}/dismiss")
@@ -2694,10 +2706,16 @@ async def prepare_action(room, handler, kind, args, approved):
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
     if kind == Kind.HELP:
         try:
-            ally, _, _, proficiency = assistance.validate(room, actor, args["request"], visible_sheets(room, player))
+            request = args["request"]
+            if isinstance(request, assistance.Distract):
+                enemy, allies = assistance.distraction(room, actor, request, visible_sheets(room, player))
+                names = ", ".join(s.name for s in allies) or "none"
+                label = f"Help · Distract {enemy.name} within 5 feet · Allies · {names}"
+            else:
+                ally, _, _, proficiency = assistance.validate(room, actor, request, visible_sheets(room, player))
+                label = f"Help · {ally.name} · {proficiency} · Confirm ally and proximity at check time"
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
-        label = f"Help · {ally.name} · {proficiency} · Confirm ally and proximity at check time"
         mode, attack, intent = declarations.TargetMode.NONE, False, ""
     elif kind == Kind.VOLLEY:
         request = args["request"]
