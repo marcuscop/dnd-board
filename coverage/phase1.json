@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "shield_checkpoint (independent Shield checkpoint review)",
+    "reviewer": "volley_checkpoint (independent direct volley checkpoint review)",
     "date": "2026-12-23",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "95b6e57b80f1084b8c8b993c2f41bff795ce32b5f43bc2dac171e72e318b4a38"
+    "digest": "ef2ed560d0c2f00c6b1a3521880591af530d34526f94c519d214bc2efa7bd075"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "shield_checkpoint (independent Shield checkpoint review)",
+    "reviewer": "volley_checkpoint (independent direct volley checkpoint review)",
     "date": "2026-12-23",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "30530582b8412d2cd3cad89b852c00a00f3745e981973fe6488fe4db5143b5d1"
+    "digest": "8697bef39c8e89fcac515764970ef22b0af1206c22b08198ffb949cfb23892ea"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "shield_checkpoint (independent Shield checkpoint review)",
+    "reviewer": "volley_checkpoint (independent direct volley checkpoint review)",
     "date": "2026-12-23",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "3b629c4870c01497d0d3c0fd636880414cfc2d5fc4c7f3a28bc646af7e100adb"
+    "digest": "cdfef049327e3c75cafceeb95067a7dec37fa718ace0b539e6835028013c87d4"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "shield_checkpoint (independent Shield checkpoint review)",
+    "reviewer": "volley_checkpoint (independent direct volley checkpoint review)",
     "date": "2026-12-23",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "c4e50e82bf3f87eae588efceb7af170cdcfed265df6859b7d67b54687b8b8b40"
+    "digest": "a9c8c372ee804dae6c0c41548473f811f6c26f2ffd4f6e477cace44238b20447"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "shield_checkpoint (independent Shield checkpoint review)",
+    "reviewer": "volley_checkpoint (independent direct volley checkpoint review)",
     "date": "2026-12-23",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "d121f5e5f00238eec76bb75a8fdbf72dddc46de303feadf20454c1548c2a4b93"
+    "digest": "2eb328ab2271924537974e6fe15ef52b5f06b00316314964427de0cb68e56a96"
   }
 }

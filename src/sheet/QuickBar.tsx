@@ -1,3 +1,4 @@
+import { DartVolley, ManualDartHint } from "./DartVolley";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { DefenseHint } from "./DefenseControl";
 import { HoldSpell, ReleaseSpell } from "./HeldSpell";
@@ -287,6 +288,10 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
   </dialog>;
 }
 
+function castingKey(spell: Spell, payment: Payment | undefined, quicken: boolean) {
+  return (payment?.pactSlot ? "pact-" : "") + (quicken && spell.quickened ? spell.quickened.key : spell.castKey);
+}
+
 function composerRequest(entry: Action, payment: Payment | undefined, effect: number, choice: number | undefined,
                          part: number, quicken: boolean, weapon: string | undefined, dc: string) {
   const { attack, spell } = entry;
@@ -295,7 +300,7 @@ function composerRequest(entry: Action, payment: Payment | undefined, effect: nu
 
   const action = (payment?.actions ?? spell.controls.actions)[effect];
   if (!action) return { path: undefined, params: {} };
-  const casts = (payment?.pactSlot ? "pact-" : "") + (quicken && spell.quickened ? spell.quickened.key : spell.castKey);
+  const casts = castingKey(spell, payment, quicken);
   const endpoint = {
     temporaryHitPoints: "temporary-hit-points", boundWeaponAttack: "weapon-attack", boundWeaponEffect: "effect",
     attack: "attack", damage: "damage", healing: "healing", effect: "effect",
@@ -361,6 +366,9 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     return hasTargets && (multi || matches.length <= 1) ? [...new Set(matches)] : [];
   });
 
+  const [manual, setManual] = useState(false);
+  const canAllocate = spell?.mechanics?.readyDartsBlockedBy && button?.kind === "damage" && !parts.length;
+  const volley = canAllocate && !manual;
   const { path, params } = composerRequest(entry, payment, effect, choiceIndex, part, quicken, weapon, dc);
   const review = playerKey !== "dm" && (props.policy === "approval" || (props.policy === "adjudication" && hasTargets));
   const invalid = entry.reason ||
@@ -371,8 +379,8 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     (spell && spell.level > 0 && participant?.usedQuickenedSpell && !paid && "Quickened Spell already used this turn") ||
     (quicken && !canQuicken && "Quickened Spell unavailable") ||
     (paid && !paid.remaining.includes(part) && "Already used this part") ||
-    (targets.some(id => !creatures.some(s => s.id === id)) && "A target left. Review your selection.") ||
-    (targets.length > 0 && !multi && (!hasTargets || targets.length > 1) && "Review your target selection");
+    (!volley && targets.some(id => !creatures.some(s => s.id === id)) && "A target left. Review your selection.") ||
+    (!volley && targets.length > 0 && !multi && (!hasTargets || targets.length > 1) && "Review your target selection");
   const isFallback = entry.reason === "Use sheet";
 
   async function submit() {
@@ -400,7 +408,8 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     await props.reload();
   }
 
-  return <form onSubmit={event => { event.preventDefault(); void submit(); }}>
+  const Container = volley ? "div" : "form";
+  return <Container onSubmit={volley ? undefined : event => { event.preventDefault(); void submit(); }}>
     <h3>{entry.name}</h3>
     <small>{entry.detail}</small>
     {spell && <p>{spell.targeting.summary} · {spell.componentsLabel.join(", ")}
@@ -454,28 +463,35 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
             {button.choices.map(c => <option key={c.index} value={c.index}>{c.label}</option>)}
           </select>
         </label>}
-        {button && button.instanceCount > 1 && <label>{button.label}
+        {canAllocate && <label><input type="checkbox" checked={manual} onChange={e => setManual(e.target.checked)} />
+          Roll one dart at a time with the DM</label>}
+        {!volley && spell?.mechanics?.readyDartsBlockedBy && <ManualDartHint />}
+        {!volley && button && button.instanceCount > 1 && <label>{button.label}
           <select value={part} onChange={e => selectInstance(Number(e.target.value))}>
             {Array.from({ length: button.instanceCount }, (_, i) =>
               <option key={i} value={i} disabled={!!paid && !paid.remaining.includes(i)}>{i + 1}</option>)}
           </select>
         </label>}
-        {hasTargets && <small>Check range, clear path, required sight and cover at the table.
+        {!volley && hasTargets && <small>Check range, clear path, required sight and cover at the table.
           {multi && " Describe the origin and include everyone affected, even allies."}</small>}
-        {hasTargets && <Targets multi={multi} creatures={creatures} ids={targets} pick={pick} mentions={mentions} />}
-        {review && <label>Intent (optional)
+        {!volley && hasTargets && <Targets multi={multi} creatures={creatures} ids={targets} pick={pick} mentions={mentions} />}
+        {!volley && review && <label>Intent (optional)
           <input data-initial={!hasTargets && !entry.check ? "" : undefined} value={intent} onChange={e => setIntent(e.target.value)} maxLength={160}
             placeholder="Describe what you want to do…" />
         </label>}
       </fieldset>
-      {hasTargets && !targets.length && <small>Leave targets empty for the DM to assign the roll.</small>}
+      {!volley && hasTargets && !targets.length && <small>Leave targets empty for the DM to assign the roll.</small>}
       {review && <small>The DM will review your declaration before it resolves.</small>}
       {(invalid || error) && <small role="alert">{invalid || error}</small>}
-      <button type="submit" disabled={busy || disabled || !!invalid || !path} className="quick-submit">
+      {volley ? <DartVolley key={[spell.castKey, cost, quicken, turnId, button.instanceCount].join("/")}
+        {...props} spell={spell} count={button.instanceCount} initial={targets} slot={payment?.slotLevel}
+        castKey={castingKey(spell, payment, quicken)}
+        review={review} disabled={disabled || !!invalid} />
+      : <button type="submit" disabled={busy || disabled || !!invalid || !path} className="quick-submit">
         {busy ? "Sending…" : review ? "Send to DM" : "Declare action"}
-      </button>
+      </button>}
     </>}
-  </form>;
+  </Container>;
 }
 
 function Targets({ multi, creatures, ids, pick, mentions }: {

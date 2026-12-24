@@ -2506,11 +2506,11 @@
           "test": "tests/test_shield.py::test_split_volley"
         },
         {
-          "rule": "Protect each declared direct dart and coordinate all direct targets before damage",
+          "rule": "Collect Shield decisions once per eligible direct volley recipient before any damage",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "SRD 5.2.1. Decision 037. See shield-source.md 4–5. Direct multipart cards still require table coordination across declarations.",
-          "test": "tests/test_shield.py::test_direct_darts"
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 038. See volley-source.md 11–14, 20. Repeats share the response. Separate manual cards still require table coordination.",
+          "test": "tests/test_volley.py::test_two_defenders"
         },
         {
           "rule": "Expire both protections at turn start or dismissal during initiative",
@@ -2581,6 +2581,122 @@
           "status": "Complete",
           "notes": "SRD 5.2.1. Decision 037. See shield-source.md 5. Restore the dart if the checkpoint fails.",
           "test": "tests/test_shield.py::test_blocked_dart_card"
+        },
+        {
+          "rule": "Cast Magic Missile once with a fixed split and independent Force rolls",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 038. See volley-source.md 3, 7, 15, 20–21, 26. Provisional per-dart ruling under 036.",
+          "test": "tests/test_volley.py::test_ordered_split"
+        },
+        {
+          "rule": "Scale a direct volley to eleven assignments with a ninth-level slot",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 038. See volley-source.md 3, 7.",
+          "test": "tests/test_volley.py::test_highest_slot"
+        },
+        {
+          "rule": "Reject missing confirmations, invalid counts, unknown targets and unauthorized casters",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 038. See volley-source.md 1–3, 7–10. Confirm components, sight, cover, range and charm restrictions at the table.",
+          "test": "tests/test_volley.py::test_denied_before_payment"
+        },
+        {
+          "rule": "Require DM approval of the full split under both review policies before rolling",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 038. See volley-source.md 7–12. Decline and resubmit to change a specialized assignment.",
+          "test": "tests/test_volley.py::test_review"
+        },
+        {
+          "rule": "Spend the cast on ineffective assignments and resume fixed darts through Inspiration",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 038. See volley-source.md 10, 14, 20–21. Includes manual protection, out-of-initiative and failed writes.",
+          "test": "tests/test_volley.py::test_checkpoint"
+        },
+        {
+          "rule": "Interrupt the direct declaration once before creating any dart",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 038. See volley-source.md 11–12. Keep the slot on a failed Constitution save.",
+          "test": "tests/test_volley.py::test_counterspell"
+        },
+        {
+          "rule": "Restore the pre-cast state on restart during a Shield decision",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 038. See volley-source.md 11, 14. Decision 002.",
+          "test": "tests/test_volley.py::test_reload_during_shield"
+        },
+        {
+          "rule": "Keep paid card continuations separate from new whole volleys",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 038. See volley-source.md 3, 7. Decision 025.",
+          "test": "tests/test_volley.py::test_part_continuation"
+        },
+        {
+          "rule": "Leave existing draggable dart cards intact when resolving a new casting",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 038. See volley-source.md 3, 7. Decisions 025 and 035.",
+          "test": "tests/test_volley.py::test_ordinary_cards"
+        },
+        {
+          "rule": "Charge Quickened Spell, Pact Magic and slot preservation once across all darts",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 038. See volley-source.md 3–5. Decisions 018 and 025.",
+          "test": "tests/test_volley.py::test_quickened_pact"
+        },
+        {
+          "rule": "Use a qualifying free Magic Initiate grant for a base volley",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 038. See volley-source.md 4.",
+          "test": "tests/test_volley.py::test_free_grant"
+        },
+        {
+          "rule": "Apply Force resistance, vulnerability or immunity to each assigned dart",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 038. See volley-source.md 15, 23. Per-instance rounding under 036.",
+          "test": "tests/test_volley.py::test_force_defense"
+        },
+        {
+          "rule": "Resume a direct volley across each applicable Concentration decision",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 038. See volley-source.md 24, 26. Provisional per-dart ruling under 036.",
+          "test": "tests/test_volley.py::test_concentration"
+        },
+        {
+          "rule": "Resolve direct dart damage in order across zero HP",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 038. See volley-source.md 25–26. Provisional per-dart ruling under 036.",
+          "test": "tests/test_volley.py::test_zero_hp"
+        },
+        {
+          "rule": "Validate preparation, Spell Mastery and remaining class casting restrictions",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD 5.2.1. Decision 038. See volley-source.md 1–4. Direct controls rely on authored preparations and grants."
+        },
+        {
+          "rule": "Reconcile Distant, Subtle, Twinned, Empowered and remaining class modifiers for darts",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1. Decision 038. See volley-source.md 5, 7, 22. Twinned eligibility needs adjudication."
+        },
+        {
+          "rule": "Resolve Sanctuary targeting, antimagic, Wish immunity and item absorption for split volleys",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1. Decision 038. See volley-source.md 13, 16–19. Other exceptional defenses remain in the projectile inventory."
         }
       ]
     },

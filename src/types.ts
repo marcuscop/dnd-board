@@ -415,6 +415,7 @@ export type EffectNode = {
   };
 };
 export type FeatureMechanics = {
+  readyDartsBlockedBy?: ConditionType;
   hitDefense?: ConditionType;
   activatedEffects: EffectNode[];
   passiveModifiers: unknown[];

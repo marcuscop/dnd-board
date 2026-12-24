@@ -1,3 +1,4 @@
+import { DartVolley, ManualDartHint } from "./DartVolley";
 import { openQuickAction, QuickBar } from "./QuickBar";
 import { ActionReview } from "./ActionReview";
 import type { ActionPolicy, Proposal } from "../types";
@@ -179,6 +180,8 @@ const DAMAGE_TYPE_OPTIONS: DamageType[] = [
   "slashing",
   "thunder"
 ];
+
+type SheetContext = MarkContext & { volleyReview: boolean; pendingProposal: boolean };
 
 export type SheetViewProps = {
   lastReview: string | null;
@@ -427,7 +430,8 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
             <CircumstanceControl key={"CircumstanceControl-" + expandedSheet.id} sheet={expandedSheet} playerKey={playerKey}
               roomId={roomId} disabled={pendingDecision} reload={onReloadSheets} />
           ) : <QueuedRuling ruling={expandedSheet.circumstance} />}
-          markContext={{ roomId, playerKey, sheets, turnId: encounter?.turnId, reload: onReloadSheets,
+          markContext={{ roomId, playerKey, sheets, volleyReview: !isDm && actionPolicy !== "automatic",
+            pendingProposal: proposals.some(p => p.actor === expandedSheet.id), turnId: encounter?.turnId, reload: onReloadSheets,
             disabled: pendingDecision || !canRollSheet(expandedSheet, playerKey, isDm) }}
           unarmedActions={canRollSheet(expandedSheet, playerKey, isDm) && (
             <UnarmedActions key={"UnarmedActions-" + expandedSheet.id} roomId={roomId} playerKey={playerKey}
@@ -1338,7 +1342,7 @@ function FullSheet({
   preparedProactiveResource
 }: {
   circumstance: React.ReactNode;
-  markContext: MarkContext;
+  markContext: SheetContext;
   unarmedActions: React.ReactNode;
   npcInitiative: React.ReactNode;
   armorPreference: React.ReactNode;
@@ -1900,7 +1904,7 @@ function SheetSpellList({
   sheet
 }: {
   canRoll: boolean;
-  markContext: MarkContext;
+  markContext: SheetContext;
   slotCastUsed: boolean;
   usedQuickened: boolean;
   canQuicken: boolean;
@@ -1953,9 +1957,11 @@ function SheetSpellList({
           const canSelect = !!option && canQuicken && !paidParts.length
             && sheet.resources.some(r => r.resource === option.resource && r.currentUses >= option.amount);
           const selected = canSelect && quickened === option?.key;
+          const castingKey = prefix + (selected && option ? option.key : spell.castKey);
+          const dart = spell.mechanics?.readyDartsBlockedBy && actions.find(a => a.kind === "damage");
           const castKey = () => {
             setQuickened(undefined);
-            return prefix + (selected && option ? option.key : spell.castKey);
+            return castingKey;
           };
           const spellCanRoll = canRoll && !needsPayment && !(slotCastUsed && paysSlot) && !(usedQuickened && spell.level > 0)
             && (!spell.controls.requiresSpellSlot || selectedSlotLevel !== undefined)
@@ -2034,6 +2040,12 @@ function SheetSpellList({
                         name={spell.nameLabel} limit={1 + ((selectedSlotLevel ?? spell.level) - spell.level) * spell.protection.extraTargets} />}
                       {isMark && <MarkControl {...markContext} sheet={sheet} castKey={prefix + spell.castKey}
                         slot={selectedSlotLevel} canCast={spellCanRoll} />}
+                      {canRoll && dart && !paidParts.length && <DartVolley
+                        key={[sheet.id, castingKey, selectedSlotLevel, markContext.turnId, dart.instanceCount].join("/")}
+                        {...markContext} sheet={sheet} spell={spell} castKey={castingKey} slot={selectedSlotLevel}
+                        review={markContext.volleyReview} count={dart.instanceCount} done={() => setQuickened(undefined)}
+                        disabled={markContext.disabled || markContext.pendingProposal || !spellCanRoll} />}
+                      {dart && <ManualDartHint />}
                       {actions.map((action, actionIndex) => {
                         const choiceKey = `${spell.source}:${spell.castKey}:${action.kind}:${action.effectIndex ?? actionIndex}`;
                         const selectedChoice = selectedSpellChoices[choiceKey] ?? action.choices[0]?.index ?? 0;
@@ -2060,7 +2072,7 @@ function SheetSpellList({
                             )}
                             {action.kind === "damage" && Array.from({ length: action.instanceCount }, (_value, instanceIndex) => (
                               <button
-                                disabled={paid ? !canRoll || !paid.remaining.includes(instanceIndex) : !spellCanRoll}
+                                disabled={(!!dart && markContext.pendingProposal) || (paid ? !canRoll || !paid.remaining.includes(instanceIndex) : !spellCanRoll)}
                                 key={instanceIndex}
                                 onClick={() => onRollSpellDamage(sheet, castKey(), effectIndex, selectedSlotLevel, action.instanceCount > 1 ? instanceIndex : undefined, choiceIndex)}
                               >

@@ -21,7 +21,7 @@ from pydantic import BaseModel, StrictBool, StrictInt
 
 from dnd_board.application import defenses, dodge, held, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
-from dnd_board.application import declarations
+from dnd_board.application import declarations, volley
 from dnd_board.application.declarations import Kind
 from dnd_board.application.campaign_state import ActionPolicy, CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -332,7 +332,7 @@ def gameplay_checkpoint(endpoint):
         starts_hit = (execute is respond_to_resolution_prompt and prompt and
                       (prompt.interceptorType in (ResolutionInterceptorType.HIT_SPELL, ResolutionInterceptorType.HIT_DEFENSE) or room.pending_cast))
         casting = execute in (
-            change_area, hold_spell, release_spell, cast_protection, end_protection, choose_protection, cast_table_spell, update_mark, roll_sheet_spell_attack, roll_sheet_spell_damage,
+            change_area, cast_volley, hold_spell, release_spell, cast_protection, end_protection, choose_protection, cast_table_spell, update_mark, roll_sheet_spell_attack, roll_sheet_spell_damage,
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
@@ -906,6 +906,17 @@ async def change_area(room_id: str, sheet_id: str, playerKey: str, action: susta
         raise HTTPException(409, "Finish the pending decision first")
     return await action_service_response(sustained_areas.change(
         room, player, sheet, action, castKey, spellSlotLevel, storm, confirmed, startedAt, strikes, turnId, action_operations(),
+    ))
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/volley")
+@gameplay_checkpoint
+async def cast_volley(room_id: str, sheet_id: str, playerKey: str, request: volley.Cast, turnId: str | None = None):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(volley.cast(
+        room, player, sheet, request, turnId, visible_sheets(room, player), action_operations(),
     ))
 
 
@@ -2618,7 +2629,7 @@ ACTION_KINDS = {
     roll_sheet_ability_check: Kind.CHECK, roll_sheet_saving_throw: Kind.SAVE,
     roll_sheet_resource_action: Kind.FEATURE, roll_sheet_ability_action: Kind.FEATURE,
     cast_table_spell: Kind.TABLE, change_area: Kind.AREA, cast_protection: Kind.PROTECTION,
-    update_mark: Kind.MARK, hold_spell: Kind.READY, ready_action: Kind.READY,
+    cast_volley: Kind.VOLLEY, update_mark: Kind.MARK, hold_spell: Kind.READY, ready_action: Kind.READY,
     take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
     exchange_resource: Kind.EXCHANGE, unarmed_action: Kind.UNARMED,
 }
@@ -2638,8 +2649,17 @@ async def prepare_action(room, handler, kind, args, approved):
     if not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
         return None, None
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
-    label, mode, attack = declarations.describe(kind, actor, args)
-    intent = args.get("intent", "").strip()
+    if kind == Kind.VOLLEY:
+        request = args["request"]
+        try:
+            plan = volley.allocate(room, actor, request, visible_sheets(room, player))
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
+        label, mode, attack = plan.label, declarations.TargetMode.NONE, False
+        intent = request.intent
+    else:
+        label, mode, attack = declarations.describe(kind, actor, args)
+        intent = args.get("intent", "").strip()
     if len(intent) > 160:
         raise HTTPException(400, "Keep the intent under 161 characters")
     ruling = approved[1] if approved else declarations.Ruling()

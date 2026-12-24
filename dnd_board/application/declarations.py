@@ -18,6 +18,7 @@ from dnd_board.rules.shared.condition_effects import critical_on_close_hit
 class Kind(StrEnum):
     ATTACK = "Attack"
     DAMAGE = "Damage"
+    VOLLEY = "Cast darts"
     SPELL = "Cast"
     SPELL_ATTACK = "Spell attack"
     CHECK = "Ability check"
@@ -165,6 +166,6 @@ def needs_review(policy, kind, mode):
     return policy == ActionPolicy.APPROVAL or (
         policy == ActionPolicy.ADJUDICATION and (
             mode in (TargetMode.SINGLE, TargetMode.AREA)
-            or kind in (Kind.PROTECTION, Kind.MARK, Kind.AREA, Kind.UNARMED)
+            or kind in (Kind.VOLLEY, Kind.PROTECTION, Kind.MARK, Kind.AREA, Kind.UNARMED)
         )
     )

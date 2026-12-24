@@ -11,6 +11,7 @@ from dnd_board.application.action_service import (
     assert_spell_cast_allowed, find_spell, replace_concentration, validate_spell_slot_level,
 )
 from dnd_board.application.declarations import Selection
+from dnd_board.application.volley import bind_darts
 from dnd_board.application.encounter_service import commit_action_authorization
 from dnd_board.application.history import public_subject, record_event
 from dnd_board.application.hit_spells import hit_spell_declaration
@@ -18,7 +19,7 @@ from dnd_board.application.inspiration import offer_inspiration
 from dnd_board.application.resolution_service import ResolutionOperations, resolve_pending_roll
 from dnd_board.application.room_state import ActiveConcentration, Player, Room
 from dnd_board.character_sheet import (
-    active_cover_conditions, CharacterSheet, ConditionType, HeldSpell, SpellComponent, SpellDurationUnit, SpellEntry,
+    CharacterSheet, ConditionType, HeldSpell, SpellComponent, SpellDurationUnit, SpellEntry,
     SpellRangeType, TimeEconomy, TurnProtection, ability_modifier, build_spell_healing_roll_payload,
     build_spell_damage_roll_payload, enum_key, enum_label, spell_casting_ability,
 )
@@ -188,26 +189,19 @@ def bind_projectiles(sheet, player, spell, plan, request, recipients):
     if (plan.darts != bool(blocker) or not (blocker or spell.mechanics.readyRangedAttack)
             or plan.limit != _spell_effect_instance_count(sheet, spell, 0, plan.level or None, None)):
         raise ActionServiceError(409, "Restore the original spell effect")
+    if plan.darts:
+        return bind_darts(sheet, player, spell, plan.level, recipients)
+    target = recipients[0]
     close, sees = request.withinFiveFeet, request.defenderSeesAttacker
-    if not plan.darts:
-        target = recipients[0]
-        needs_close = critical_on_close_hit(target.conditions, target.suppressedConditions)
-        if ((needs_close or target.dodging) and player.player_key != "dm"
-                or needs_close and close is None or target.dodging and sees is None):
-            raise ActionServiceError(409, "Ask the DM to release with distance and sight confirmed")
-    rolls = []
-    for index, target in enumerate(recipients):
-        if blocker and blocker in active_cover_conditions(target):
-            continue
-        roll = build_spell_damage_roll_payload(
-            sheet, player.player_key, spell, 0, plan.level or None, index if plan.darts else None,
-        )
-        roll.source = replace(roll.source, actionId="release-" + uuid4().hex)
-        if not plan.darts:
-            roll.withinFiveFeet = bool(close) if needs_close else False
-            roll.defenderSeesAttacker = sees if target.dodging else None
-        rolls.append((target.id, roll))
-    return rolls
+    needs_close = critical_on_close_hit(target.conditions, target.suppressedConditions)
+    if ((needs_close or target.dodging) and player.player_key != "dm"
+            or needs_close and close is None or target.dodging and sees is None):
+        raise ActionServiceError(409, "Ask the DM to release with distance and sight confirmed")
+    roll = build_spell_damage_roll_payload(sheet, player.player_key, spell, 0, plan.level or None)
+    roll.source = replace(roll.source, actionId="release-" + uuid4().hex)
+    roll.withinFiveFeet = bool(close) if needs_close else False
+    roll.defenderSeesAttacker = sees if target.dodging else None
+    return [(target.id, roll)]
 
 
 async def resolve_projectile(room, caster, target, payload, actions, resolution):
