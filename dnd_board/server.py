@@ -252,7 +252,7 @@ async def guard_pending_roll(connection: HTTPConnection):
         ):
             raise HTTPException(409, "Finish the rest before changing the party")
         if room and room.pending_save and connection.scope["endpoint"] != respond_to_save:
-            raise HTTPException(409, "Finish the saving throw decision first")
+            raise HTTPException(409, "Finish the pending decision first")
         if room:
             aid = next((p for p in room.pending_resolution_prompts.values() if p.sourceRoll.firstAidTarget), None)
             if aid and (connection.scope["endpoint"] != respond_to_resolution_prompt
@@ -343,11 +343,11 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action)
+        starts_action = casting or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
-        protected = bool(helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
+        protected = bool(room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         # An own-turn readied Attack can leave ordinary strikes after its declaration is gone.
         if room.encounter:
             protected = protected or any(
@@ -633,6 +633,7 @@ class GroupedInitiativeRequest(BaseModel):
 
 
 @app.post("/api/rooms/{room_id}/encounter/initiative")
+@gameplay_checkpoint
 async def roll_encounter_initiative(
     room_id: str,
     playerKey: str,
@@ -693,12 +694,20 @@ async def roll_encounter_initiative(
             return await offer_inspiration(room, sheet, roll, resume)
         for subject, summary in outcomes:
             record_event(room, player, subject, "initiative", summary)
-        if outcomes:
+        interrupted = room.knockouts.keys() & rolls.keys()
+        if interrupted:
+            from dnd_board.application.knockout import interrupt
+            for key in interrupted:
+                interrupt(room, key)
+            await after_checkpoint(broadcast_sheet_state)(room)
+        if outcomes or interrupted:
             save_room_to_disk(room)
         if delayed:
-            for viewer in list(room.players.values()):
-                if is_dm(viewer):
-                    await send(viewer, {"type": "initiative_result", "initiatives": results})
+            async def publish_initiative(room):
+                for viewer in list(room.players.values()):
+                    if is_dm(viewer):
+                        await send(viewer, {"type": "initiative_result", "initiatives": results})
+            await after_checkpoint(publish_initiative)(room)
         return {"roomId": room.id, "initiatives": results}
 
     return await advance()
@@ -1257,8 +1266,11 @@ def first_aid_target(room, player, actor, target_id, confirmed):
     target = get_visible_sheet(room, player, target_id)
     if not confirmed:
         raise HTTPException(400, "Confirm you can reach the patient to give first aid")
-    if not target or target.id == actor.id or not can_stabilize(target) or actor.kind != TokenKind.CHARACTER:
-        raise HTTPException(409, "Choose another living character at 0 HP")
+    knocked_out = (target and target.knockoutResting is not None and target.hp.current > 0
+                   and ConditionType.DEAD not in target.conditions)
+    if (not target or target.id == actor.id or actor.kind != TokenKind.CHARACTER
+            or not (can_stabilize(target) or knocked_out)):
+        raise HTTPException(409, "Choose another living character at 0 HP or knocked out")
     if target.deathSaves and target.deathSaves.stable:
         raise HTTPException(409, "This character is already Stable")
     return target
@@ -1334,7 +1346,7 @@ async def unarmed_action(room_id: str, sheet_id: str, playerKey: str, request: u
 
 @app.post("/api/rooms/{room_id}/save-choices/{decision_id}")
 @gameplay_checkpoint
-async def respond_to_save(room_id: str, decision_id: str, playerKey: str, fail: bool, ability: str | None = None) -> dict[str, Any]:
+async def respond_to_save(room_id: str, decision_id: str, playerKey: str, fail: bool | None = None, ability: str | None = None, knockout: bool | None = None) -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
     pending = room.pending_save
     if pending is None or pending.id != decision_id:
@@ -1342,7 +1354,13 @@ async def respond_to_save(room_id: str, decision_id: str, playerKey: str, fail: 
     key = normalize_player_key(playerKey, room.id)
     player = Player("save-choice", key, key, None, room.id)
     if not can_control_sheet_roll(player, pending.request.sheet):
-        raise HTTPException(403, "Only the character owner or DM can choose whether to save")
+        raise HTTPException(403, "Only the character owner or DM can make this choice")
+    if pending.request.knockout:
+        if knockout is None or fail is not None or ability is not None:
+            raise HTTPException(400, "Choose whether to knock out the target")
+        fail = knockout
+    elif fail is None or knockout is not None:
+        raise HTTPException(400, "Choose whether to fail the saving throw")
     options = pending.request.abilities
     selected = enum_value(AbilityType, ability) if ability else None
     if (ability is not None or (options and not fail)) and selected not in options:
@@ -1713,6 +1731,11 @@ async def complete_room_rest(
         )
         if die_results:
             room.hit_points[sheet.tokenId] = next_hp
+            if next_hp > sheet.hp.current and sheet.id in room.knockouts:
+                from dnd_board.application.knockout import recover
+                conditions = room.condition_overrides.get(sheet.id, sheet.conditions)
+                room.condition_overrides[sheet.id] = recover(room, sheet.id, conditions)
+                persist_sheet_conditions(room.id, sheet.id, room.condition_overrides[sheet.id])
         for result in die_results:
             resource = next(resource for resource in sheet.resources if resource.resource == result.resource)
             room.resource_uses.setdefault(sheet.tokenId, {})[resource.id] = result.remaining
@@ -2724,8 +2747,12 @@ async def prepare_action(room, handler, kind, args, approved):
         return None, None
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
     if kind == Kind.FIRST_AID:
+        if args.get("turnId") != declarations.turn(room):
+            raise HTTPException(409, "Check the current turn before proposing first aid")
         patient = first_aid_target(room, player, actor, args["targetSheetId"], args["confirmed"])
         label = f"First aid · {patient.name} · DC 10 Wisdom (Medicine)"
+        if patient.hp.current > 0:
+            label += " · End knockout"
         mode, attack, intent = declarations.TargetMode.NONE, False, ""
     elif kind == Kind.HELP:
         try:
@@ -2989,6 +3016,8 @@ def token_to_sheet(
         sheet.grapples = [g for g in room.grapples if token.id in (g.sourceId, g.targetId)]
         sheet.tradeOpen = token.tradeOpen
         sheet.deathSaves = room.death_saves.get(token.id)
+        if knockout := room.knockouts.get(token.id):
+            sheet.knockoutResting = knockout.resting
         from dnd_board.rules.shared.condition_effects import suppressed_conditions
 
         explicit = room.suppressed_conditions.get(token.id, [])

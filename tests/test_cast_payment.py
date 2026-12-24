@@ -120,7 +120,7 @@ def checkpoint(monkeypatch, room, attempt):
         monkeypatch.setattr(server, name, notify)
 
     def durable(r):
-        return deepcopy((r.grapples, r.exhaustion_levels, r.death_saves, r.resource_uses, r.encounter,
+        return deepcopy((r.knockouts, r.grapples, r.exhaustion_levels, r.death_saves, r.resource_uses, r.encounter,
                          r.active_casts, r.active_concentrations,
                          r.events, r.party, r.ongoing_effects, r.condition_overrides, r.temporary_hit_points, r.hit_points))
 

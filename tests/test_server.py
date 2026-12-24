@@ -3096,7 +3096,7 @@ def test_martial_feat_interactions_add_damage_on_the_owner_turn(
 
 @pytest.mark.parametrize(
     ("next_action", "target_hp", "attack_roll"),
-    (("hew", 4, 15), ("secondWind", 4, 15), ("hew", 30, 20)),
+    (("hew", 4, 15), ("secondWind", 4, 15), ("hew", 30, 20), ("knockout", 4, 15), ("knockout", 4, 20)),
 )
 def test_great_weapon_master_hew_grants_bound_bonus_attack_until_next_action(
     tmp_path,
@@ -3162,9 +3162,20 @@ def test_great_weapon_master_hew_grants_bound_bonus_attack_until_next_action(
         f"/api/rooms/{room_id}/resolution-prompts/{prompt['id']}/respond?playerKey=player-1&use=false"
     )
 
+    if target_hp == 4:
+        state = client.get(f"/api/rooms/{room_id}/sheet?playerKey=player-1").json()
+        choice, = state["pendingSaveChoices"]
+        assert choice["knockout"]
+        response = client.post(f"/api/rooms/{room_id}/save-choices/{choice['id']}",
+                               params=dict(playerKey="player-1", knockout=next_action == "knockout"))
+        assert response.is_success, response.text
+
     sheet = client.get(
         f"/api/rooms/{room_id}/sheet/player-1?playerKey=player-1"
     ).json()["sheet"]
+    if next_action == "knockout" and attack_roll != 20:
+        assert all(ability["id"] != "hew" for ability in sheet["abilities"])
+        return
     hew = next(ability for ability in sheet["abilities"] if ability["id"] == "hew")
     assert hew["activation"] == "bonusAction"
     assert len(hew["controls"]) == 1

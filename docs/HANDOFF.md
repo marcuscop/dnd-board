@@ -8,6 +8,10 @@ Run `npm run test:local` after each batch. Once local checks and independent rev
 
 ## Current work
 
+Phase 2 · [Melee knockout](decisions/043-knockout.md). After a qualifying direct melee weapon or Unarmed Strike hit against a public character, the attacker or DM can leave the target at 1 HP. Use First aid on the quick bar or expanded sheet. See [inventory](../coverage/reviews/knockout-source.md) frozen at 1c2e01e and [review](../coverage/reviews/knockout-review.md).
+
+**Provisional assumptions.** The table confirms downtime and handles dropped items. Rolling Initiative or taking damage interrupts the knockout rest. A later Short Rest alone does not end the interrupted knockout. Actual healing or first aid can. Keep private and NPC targets, mixed effects, competing replacements and exceptional spellcasting open.
+
 Phase 2 · [First aid](decisions/042-first-aid.md). Choose a patient at 0 HP in Quick action or the expanded sheet. Keep History & HP for manual stabilization and elapsed recovery. See the [source inventory](../coverage/reviews/first-aid-source.md) frozen at eaaea02 and [review](../coverage/reviews/first-aid-review.md).
 
 **Provisional assumptions.** Confirm physical access at the table. Player characters can assist another living character even outside initiative. Leave NPC exceptions and the recovery clock open. Never identify a knockout from HP and Unconscious alone.
@@ -92,7 +96,7 @@ Independent reviewer **review** checked decisions 002 and 021, the slotless inve
 
 ## Next batch
 
-1. Audit melee knockout against first-aid-source.md §§6, 11 and actions-combat-source.md. Verify the attacker’s decision at a qualifying hit, 1 HP, separate unconsciousness source, Short Rest start and interruption, healing, Medicine, Prone and failed checkpoints. Preserve unrelated conditions and ordinary lethal damage. Follow 035 for quick action access, target choice and review. Keep situational attack modifiers, objects, special defenses and other spell forms open. Keep remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
+1. Audit melee spell attack classification and knockout. Trace the attack node and its damage through direct and nested spells. Verify ranged and save-only exclusions, reach, independent damage, DM targeting and interruption. Use knockout-source.md and decision 043. Keep private assets separate until creatures can be distinguished from objects. Follow 035 for inline targeting and review. Keep situational attack modifiers, objects, special defenses and other spell forms open. Keep remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
 2. Keep BL-01, 07–08 and 11–16 open for progression, focus enforcement, weapon transformations, dependent attacks and the broader item rules. Campaign authors currently supply invocation choices, unique equipment IDs, magicWeapon and attunedTo. Separate the mounted Lance exception, Loading and Light follow-ups from the direct attack evidence. Review these against the original source before expanding coverage.
 3. Reconcile the remaining action, combat, condition and rest inventories in both directions. Follow the three-role process, run the linked evidence and both audits. Run campaign verification at the phase boundary. Only open a dev-to-main PR after independent review and phase audit pass.
 

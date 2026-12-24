@@ -16,6 +16,7 @@ type Props = {
   sheet: CharacterSheet;
   sheets: CharacterSheet[];
   turnId?: string;
+  loadingTurn: boolean;
   encounter?: EncounterState | null;
   disabled: boolean;
   reload: () => Promise<void>;
@@ -133,8 +134,8 @@ function actions(sheet: CharacterSheet, turnId?: string): Action[] {
       path: "rolls/ability-check", params: { ability: tool.ability, tool: tool.id } });
   }
   if (sheet.kind === TokenKind.CHARACTER) list.push({
-    id: "first-aid", name: "First aid", terms: "help medicine stabilize stabilise dying",
-    detail: "Action · DC 10 Wisdom (Medicine) for a character at 0 HP"
+    id: "first-aid", name: "First aid", terms: "help medicine stabilize stabilise dying wake knockout",
+    detail: "Action · DC 10 Wisdom (Medicine) to stabilize or end a knockout"
   });
   return list;
 }

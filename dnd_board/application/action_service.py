@@ -1223,10 +1223,12 @@ def commit_death_save(room: Room, roll: RollPayload, operations: ActionOperation
     result = death_save(state, resolved_d20(roll), roll.total, turn)
     if result.recovered:
         room.hit_points[sheet.id] = 1
-        conditions = clear_death_saves(room, sheet.id, sheet.conditions)
+        from dnd_board.application.knockout import recover
+        conditions = recover(room, sheet.id, clear_death_saves(room, sheet.id, sheet.conditions))
         outcome = "regains 1 HP"
     elif result.dead:
         room.death_saves.pop(sheet.id, None)
+        room.knockouts.pop(sheet.id, None)
         conditions = normalize_conditions([*sheet.conditions, ConditionType.DEAD])
         outcome = "dead"
     else:
@@ -1249,8 +1251,14 @@ async def store_roll(
     if payload.firstAidTarget:
         target = next(s for s in operations.all_sheets(room) if s.id == payload.firstAidTarget)
         if payload.testSucceeded:
-            stabilize_sheet(room, target)
-            payload.label += " · Stable at 0 HP"
+            if target.knockoutResting is not None and target.hp.current > 0:
+                from dnd_board.application.knockout import recover
+                room.condition_overrides[target.id] = recover(room, target.id, target.conditions)
+                operations.state_persistence.persist_conditions(room.id, target.id, room.condition_overrides[target.id])
+                payload.label += " · Knockout ended"
+            else:
+                stabilize_sheet(room, target)
+                payload.label += " · Stable at 0 HP"
         await operations.broadcast_room(room)
         await operations.broadcast_sheets(room)
         return await log_dice(room, payload, operations)

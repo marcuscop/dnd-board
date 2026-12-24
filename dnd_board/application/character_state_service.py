@@ -12,6 +12,7 @@ from dnd_board.application.action_service import (
     roll_advantage_log_label,
     save_modifier,
 )
+from dnd_board.application import knockout
 from dnd_board.application.history import public_subject
 from dnd_board.application.resource_service import reset_sheet_resources
 from dnd_board.application.room_state import (
@@ -145,6 +146,7 @@ def apply_roll_result_flow(
     resolution = resolve_dnd_roll_against_target(
         resolved_roll, target, source, effect_resolution, target_modifiers_applied=target_modifiers_applied,
     )
+    next_knockout = knockout.resolve(room, target, effect_resolution, resolution)
     damage_triggered_condition_outcomes = yield from _resolve_damage_triggered_condition_saves(
         room, roll, target, resolution,
     )
@@ -156,6 +158,10 @@ def apply_roll_result_flow(
         voluntary_concentration = yield from choose_failure(
             target, AbilityType.CONSTITUTION, _concentration_dc(damage_taken), f"Concentration · {active.spellName}",
         )
+    if next_knockout:
+        room.knockouts[target.id] = next_knockout
+    else:
+        room.knockouts.pop(target.id, None)
     _apply_effect_sheet_updates(room, resolution, sheets, persistence)
     concentration_update_sheet_ids: set[str] = set()
     response_rolls = _dedupe_response_rolls(
@@ -197,6 +203,8 @@ def apply_roll_result_flow(
                 concentration.canMoveMark = True
                 concentration_update_sheet_ids.add(caster_id)
     death_outcome = _apply_zero_hp_rules(room, target, resolution)
+    if ConditionType.DEAD in resolution.targetConditions:
+        room.knockouts.pop(target.id, None)
     if death_outcome:
         resolution.outcome = f"{resolution.outcome}; {death_outcome}"
     concentration_outcome, concentration_roll = _resolve_concentration_save_after_damage(
@@ -568,6 +576,10 @@ def reset_character_for_rest(
     else:
         room.ongoing_effects.pop(sheet.tokenId, None)
     reset_sheet_conditions(room, sheet, rest_type, persistence)
+    if sheet.knockoutResting:
+        conditions = room.condition_overrides.get(sheet.id, sheet.conditions)
+        room.condition_overrides[sheet.id] = knockout.recover(room, sheet.id, conditions)
+        persistence.persist_conditions(room.id, sheet.id, room.condition_overrides[sheet.id])
     if rest_type == RestType.LONG_REST:
         room.temporary_hit_points.pop(sheet.tokenId, None)
         room.max_hit_point_increases.pop(sheet.tokenId, None)
@@ -582,6 +594,10 @@ def reset_character_for_rest(
         refreshed = persistence.rebuild_sheet(room, sheet.tokenId)
         if refreshed is not None:
             room.hit_points[sheet.tokenId] = refreshed.hp.max
+            if refreshed.hp.max > sheet.hp.current and sheet.id in room.knockouts:
+                conditions = knockout.recover(room, sheet.id, refreshed.conditions)
+                room.condition_overrides[sheet.id] = conditions
+                persistence.persist_conditions(room.id, sheet.id, conditions)
     return recovered
 
 
@@ -690,6 +706,11 @@ def update_condition_state(
     persistence: CharacterStatePersistence,
 ) -> str:
     next_conditions = updated_conditions(sheet.conditions, condition, active)
+    if state := room.knockouts.get(sheet.id):
+        if condition == ConditionType.UNCONSCIOUS and active:
+            room.knockouts[sheet.id] = replace(state, addedUnconscious=False)
+        elif (condition == ConditionType.UNCONSCIOUS and not active) or (condition == ConditionType.DEAD and active):
+            room.knockouts.pop(sheet.id)
     sheet_id = sheet.tokenId
     room.condition_overrides[sheet_id] = next_conditions
     if active:
@@ -727,7 +748,8 @@ def update_exhaustion_state(
         room.condition_overrides.get(sheet_id, sheet.conditions),
         next_level,
     )
-    if next_level >= 6 and ConditionType.DEAD not in next_conditions:
+    if next_level >= 6:
+        room.knockouts.pop(sheet_id, None)
         next_conditions = normalize_conditions([*next_conditions, ConditionType.DEAD])
     room.condition_overrides[sheet_id] = next_conditions
     if next_level >= 6 and (active := room.active_concentrations.get(sheet_id)) and active.timed:

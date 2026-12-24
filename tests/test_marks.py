@@ -58,7 +58,7 @@ def mark(client, action="cast", target=TARGET, slot=None, player=ACTOR):
     return client.post(PATH + "/mark/" + action, params=params)
 
 
-def attack(client, target=TARGET, actor=ACTOR, spell=False):
+def attack(client, target=TARGET, actor=ACTOR, spell=False, *, knockout=None):
     params = dict(playerKey=actor)
     if live().encounter:
         params["turnId"] = live().encounter.turnId
@@ -72,6 +72,12 @@ def attack(client, target=TARGET, actor=ACTOR, spell=False):
     key = response.json()["roll"]["id"]
     result = client.post(f"{BASE}/rolls/{key}/resolve?playerKey=dm&targetSheetId={target}")
     assert result.is_success, result.text
+    if knockout is not None:
+        choice = result.json()["saveChoice"]
+        assert choice["knockout"] and choice["sheetId"] == actor
+        assert not sheet().activeConcentration.canMoveMark
+        result = client.post(BASE + "/save-choices/" + choice["id"], params=dict(playerKey=actor, knockout=knockout))
+        assert result.is_success, result.text
     return result.json()["resolution"]
 
 
@@ -120,10 +126,21 @@ def test_prior_slot_and_recovery(monkeypatch):
         assert sheet().activeConcentration is None
 
 
+@pytest.mark.parametrize("hp", [1, 2])
+def test_knockout_does_not_unlock_transfer(monkeypatch, hp):
+    # Lethal on either the weapon component or the extra mark damage.
+    client = setup(monkeypatch, hp=hp)
+    assert mark(client).is_success
+    assert attack(client, knockout=True)["targetHp"]["current"] == 1
+    server.rooms.clear()
+    assert not sheet().activeConcentration.canMoveMark
+    assert live().knockouts[TARGET].resting
+
+
 def test_transfer_after_zero(monkeypatch):
     client = setup(monkeypatch, 9, hp=2)
     assert mark(client, slot=3).is_success
-    assert attack(client)["targetHp"]["current"] == 0
+    assert attack(client, knockout=False)["targetHp"]["current"] == 0
     assert mark(client, "move", ACTOR).status_code == 409
     assert client.delete(BASE + "/encounter?playerKey=dm").is_success
     server.rooms.clear()
@@ -224,7 +241,7 @@ def test_hp_correction_rollback_and_incapacitation(monkeypatch):
 def test_move_on_later_turn_consumes_only_bonus_action(monkeypatch):
     client = setup(monkeypatch, hp=2)
     assert mark(client).is_success
-    assert attack(client)["targetHp"]["current"] == 0
+    assert attack(client, knockout=False)["targetHp"]["current"] == 0
     for _ in range(2):
         assert client.post(BASE + "/encounter/advance",
                            params={"playerKey": "dm", "turnId": live().encounter.turnId}).is_success

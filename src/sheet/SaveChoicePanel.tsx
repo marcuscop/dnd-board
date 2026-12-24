@@ -13,7 +13,7 @@ function useSaveRequest({ roomId, playerKey, reload }: SaveContext) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const submit = async (path: string, choice: { enabled: boolean } | { fail: boolean; ability?: string } | { formula: string }) => {
+  const submit = async (path: string, choice: { knockout: boolean } | { enabled: boolean } | { fail: boolean; ability?: string } | { formula: string }) => {
     setBusy(true);
     setFailed(false);
     try {
@@ -69,6 +69,20 @@ export function SavePreference(props: SaveContext & { sheet: CharacterSheet; dis
 export function SaveChoicePanel(props: SaveContext & { choice: SaveChoice }) {
   const { choice } = props;
   const { busy, failed, submit } = useSaveRequest(props);
+  if (choice.knockout) {
+    const choose = (knockout: boolean) => submit(`save-choices/${encodeURIComponent(choice.id)}`, { knockout });
+    return (
+      <section className="sheet-panel resolution-prompt-panel" aria-label={`Knockout choice for ${choice.name}`} aria-live="polite">
+        <h2>{choice.name} · {choice.label}</h2>
+        <p>Knocking out leaves the target at 1 HP, Unconscious and Prone, and starts a Short Rest. Drop held items.</p>
+        <div className="resolution-prompt-actions inspiration-actions">
+          <button type="button" disabled={busy} onClick={() => choose(true)}>Knock out</button>
+          <button type="button" disabled={busy} onClick={() => choose(false)}>Apply normal damage</button>
+        </div>
+        {failed && <small role="alert">Couldn’t save the choice. Retry the same decision.</small>}
+      </section>
+    );
+  }
   const decide = (fail: boolean, ability?: string) => submit(`save-choices/${encodeURIComponent(choice.id)}`, { fail, ability });
   return (
     <section className="sheet-panel resolution-prompt-panel" aria-label={`Saving throw for ${choice.name}`} aria-live="polite">

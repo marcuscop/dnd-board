@@ -247,6 +247,9 @@ def test_death_cleanup_retry(monkeypatch, cause):
         weapon.attacks[0].damageBonus = 100
         result = client.post(f"{BASE}/sheet/{OTHER}/rolls/attack?playerKey=dm&attackId=blade")
         url = f"{BASE}/rolls/{result.json()['roll']['id']}/resolve?playerKey=dm&targetSheetId={ACTOR}"
+        choice = client.post(url).json()["saveChoice"]
+        assert choice["knockout"] and config().pactWeaponId == key
+        url = f"{BASE}/save-choices/{choice['id']}?playerKey=dm&knockout=false"
     else:
         assert client.post(PATH + "/hp?playerKey=dm", json={"current": 0}).is_success
         assert config().pactWeaponId == key
@@ -260,7 +263,7 @@ def test_death_cleanup_retry(monkeypatch, cause):
             assert client.post(url).is_success
             url = f"{BASE}/inspiration/{room.pending_inspiration.id}?playerKey={ACTOR}"
     def snapshot():
-        return deepcopy((room.party, room.events, room.hit_points, room.condition_overrides,
+        return deepcopy((room.party, room.events, room.hit_points, room.condition_overrides, room.pending_save, room.knockouts,
                          room.pending_rolls, room.death_saves, room.pending_inspiration, room.ongoing_effects,
                          room.resource_uses, room.equipment_slots, room.roll_history, room.exhaustion_levels))
     def fail(*args):

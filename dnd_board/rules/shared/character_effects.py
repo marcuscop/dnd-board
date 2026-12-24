@@ -186,6 +186,7 @@ class AttackDamage:
     before: HitPoints
     saves: DeathSaves
     amount: int = 0
+    knockout: bool | None = None
 
 
 @dataclass
@@ -222,6 +223,10 @@ class CharacterWorkingState:
             if self.attackDamage is None or self.attackDamage.node != attack:
                 self.attackDamage = AttackDamage(attack, hp, saves)
             self.attackDamage.amount += amount
+            if self.attackDamage.knockout:
+                # All remaining components belong to the same replaced hit.
+                self.hitPoints = replace(self.hitPoints, current=1)
+                return
             amount, hp, saves = self.attackDamage.amount, self.attackDamage.before, self.attackDamage.saves
         if self.hitPoints.current:
             return

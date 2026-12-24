@@ -1803,6 +1803,7 @@ class CharacterSheet:
     suppressedConditions: list[ConditionType] = field(default_factory=list)
     spellDamageTraits: list[SpellDamageTrait] = field(default_factory=list)
     deathSaves: DeathSaves | None = None
+    knockoutResting: bool | None = None
     tradeOpen: bool | None = None
     challengeRating: str | None = None
     printedInitiative: PrintedInitiative | None = None

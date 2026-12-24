@@ -19,10 +19,11 @@ if TYPE_CHECKING:
 @dataclass(frozen=True)
 class SaveRequest:
     sheet: CharacterSheet
-    ability: AbilityType
+    ability: AbilityType | None
     dc: int | None
     label: str
     abilities: tuple[AbilityType, ...] = ()
+    knockout: bool = False
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,9 @@ class PendingSave:
 
     def public(self):
         request = self.request
+        if request.knockout:
+            return dict(id=self.id, sheetId=request.sheet.id, name=request.sheet.name,
+                        label=request.label, knockout=True)
         if request.abilities:
             return dict(id=self.id, sheetId=request.sheet.id, name=request.sheet.name,
                         label=request.label, dc=request.dc, abilities=[enum_key(a) for a in request.abilities])

@@ -37,8 +37,15 @@ class ActionPolicy(StrEnum):
     APPROVAL = "approval"
 
 
+@dataclass(frozen=True)
+class Knockout:
+    addedUnconscious: bool
+    resting: bool = True
+
+
 @dataclass(kw_only=True)
 class CampaignRuntime:
+    knockouts: dict[str, Knockout] = field(default_factory=dict)
     action_policy: ActionPolicy = ActionPolicy.AUTOMATIC
     merchant_open: bool = False
     long_rest_capacity: dict[str, dict[ResourceId, int]] = field(default_factory=dict)

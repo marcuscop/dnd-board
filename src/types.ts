@@ -624,6 +624,7 @@ export type InspirationAward = {
 };
 
 export type SaveChoice = {
+  knockout?: boolean;
   abilities?: string[];
   id: string;
   sheetId: string;
@@ -810,6 +811,7 @@ export type CharacterSheet = {
   background: string;
   alignment: string;
   proficiencyBonus: number;
+  knockoutResting?: boolean | null;
   deathSaves?: { successes: number; failures: number; stable: boolean; lastTurn?: string };
   hp: {
     current: number;

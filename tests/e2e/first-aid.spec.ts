@@ -9,14 +9,28 @@ test("choose the patient inline and review first aid before spending the action"
   expect((await request.post(base + "/action-policy?playerKey=dm&policy=adjudication")).ok()).toBeTruthy();
   await page.goto("/first-aid-action/player=dm/sheet");
   const player = await browser.newPage();
+  // Delay the encounter so HTTP sheet data cannot submit an unstamped proposal.
+  let releaseRoom!: () => void;
+  const ready = new Promise<void>(resolve => { releaseRoom = resolve; });
+  await player.routeWebSocket("**/ws", socket => {
+    const server = socket.connectToServer();
+    server.onMessage(async message => {
+      await ready;
+      socket.send(message);
+    });
+  });
   await player.goto("/first-aid-action/player=player-1/sheet");
   const name = "Quick action for Scout";
-  await player.getByRole("button", { name }).click();
+  const quick = player.getByRole("button", { name });
+  await quick.click();
   const dialog = player.getByRole("dialog", { name });
   await dialog.getByLabel("Find an action").fill("stabilize");
   await dialog.getByRole("option", { name: /First aid/ }).click();
   await expect(dialog).toContainText("No training or kit required");
   const patient = dialog.getByRole("combobox", { name: "Patient" });
+  await expect(patient).toBeDisabled();
+  releaseRoom();
+  await expect(patient).toBeEnabled();
   await expect(patient.locator("option")).toHaveCount(2);
   await patient.selectOption("player-2");
   await dialog.getByLabel(/reach this patient/).check();

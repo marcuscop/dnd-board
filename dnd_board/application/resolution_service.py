@@ -656,6 +656,10 @@ def continue_effect_resolution(
             if advanced.effectNodeId is not None
             else None
         )
+        if advanced.eventType == ResolutionEventType.DAMAGE_APPLIED and pending_damage is not None:
+            from dnd_board.application.knockout import choose_at_damage
+            yield from choose_at_damage(room, pending, pending_damage)
+            current_target = pending.active.context.current_target()
         if advanced.eventType == ResolutionEventType.DAMAGE_PENDING and pending_damage is not None:
             yield from _offer_runtime_damage(pending, current_source, pending_damage)
         event_amount = (

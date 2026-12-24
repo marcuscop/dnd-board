@@ -183,7 +183,7 @@ const DAMAGE_TYPE_OPTIONS: DamageType[] = [
   "thunder"
 ];
 
-type SheetContext = MarkContext & { readyReview: boolean; targetedReview: boolean; pendingProposal: boolean };
+type SheetContext = MarkContext & { loadingTurn: boolean; readyReview: boolean; targetedReview: boolean; pendingProposal: boolean };
 
 export type SheetViewProps = {
   lastReview: string | null;
@@ -245,7 +245,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
   const pendingDecision = defending || offers.length > 0 || pendingSaveChoices.length > 0 || pendingInspiration.length > 0 || inspirationAwards.length > 0;
   const quickBar = (sheet: CharacterSheet) => !defending && canRollSheet(sheet, playerKey, isDm) && (
     <QuickBar key={roomId + sheet.id} roomId={roomId} playerKey={playerKey} sheet={sheet} sheets={sheets}
-      turnId={encounter?.turnId} encounter={encounter} policy={actionPolicy}
+      loadingTurn={connection === "connecting"} turnId={encounter?.turnId} encounter={encounter} policy={actionPolicy}
       disabled={pendingDecision || proposals.some(p => p.actor === sheet.id)} reload={onReloadSheets}
       onOpenSheet={() => onExpand(sheet.id)} />
   );
@@ -432,7 +432,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
             <CircumstanceControl key={"CircumstanceControl-" + expandedSheet.id} sheet={expandedSheet} playerKey={playerKey}
               roomId={roomId} disabled={pendingDecision} reload={onReloadSheets} />
           ) : <QueuedRuling ruling={expandedSheet.circumstance} />}
-          markContext={{ roomId, playerKey, sheets, readyReview: !isDm && actionPolicy === "approval",
+          markContext={{ roomId, playerKey, sheets, loadingTurn: connection === "connecting", readyReview: !isDm && actionPolicy === "approval",
             targetedReview: !isDm && actionPolicy !== "automatic",
             pendingProposal: proposals.some(p => p.actor === expandedSheet.id), turnId: encounter?.turnId, reload: onReloadSheets,
             disabled: pendingDecision || !canRollSheet(expandedSheet, playerKey, isDm) }}
@@ -1581,6 +1581,10 @@ function FullSheet({
         <SheetStat label="Temp HP" value={String(sheet.hp.temporary)} />
       </div>
 
+      {sheet.knockoutResting != null && sheet.hp.current > 0 && (
+        <p>Knocked out · {sheet.knockoutResting ? "Short Rest underway · confirm one hour of downtime" :
+          "Short Rest interrupted"} · Healing or first aid ends the knockout.</p>
+      )}
       {sheet.challengeRating && <small>Challenge rating {sheet.challengeRating}</small>}
       {sheet.printedInitiative && <small>Stat block Initiative {formatSigned(sheet.printedInitiative.modifier)} ({sheet.printedInitiative.score})</small>}
       {npcInitiative}

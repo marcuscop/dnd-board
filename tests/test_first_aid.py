@@ -86,6 +86,8 @@ def test_review(monkeypatch, party, policy):
     start()
     assert client.post(BASE + "/action-policy?playerKey=dm&policy=" + policy).is_success
     monkeypatch.setattr("random.randint", lambda a, b: pytest.fail("Premature roll"))
+    missing = client.post(FIRST + "/first-aid", params=dict(playerKey=A, targetSheetId=B, confirmed=True))
+    assert missing.status_code == 409 and not room().proposals
     proposal = aid().json()["proposal"]
     assert "Hero2" in proposal["label"] and "Medicine" in proposal["label"]
     url = BASE + "/proposals/" + proposal["id"] + "/approve?playerKey=dm"
