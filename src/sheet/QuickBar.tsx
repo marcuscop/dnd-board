@@ -1,5 +1,6 @@
 import { DartVolley, ManualDartHint } from "./DartVolley";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ReadyControl } from "./ReadyControl";
 import { DefenseHint } from "./DefenseControl";
 import { HoldSpell, ReleaseSpell } from "./HeldSpell";
 import { postJson } from "../api/client";
@@ -31,6 +32,7 @@ type Action = {
   reason?: string;
   spell?: Spell;
   ready?: Spell;
+  readyAttack?: "declare" | "respond";
   release?: boolean;
   attack?: CharacterSheet["attacks"][number];
   path?: string;
@@ -44,6 +46,14 @@ const slotKey = (p: Pick<Payment, "slotLevel" | "pactSlot">) => (p.pactSlot ? "p
 
 function actions(sheet: CharacterSheet, turnId?: string): Action[] {
   const list: Action[] = [];
+  if (turnId) {
+    list.push({ id: "ready-attack", name: "Ready Attack", readyAttack: "declare",
+      detail: "Action · Choose a trigger now, weapon and target later" });
+    if (sheet.readied.some(plan => plan.response === "attack")) {
+      list.push({ id: "use-attack", name: "Use readied Attack", readyAttack: "respond",
+        detail: "Reaction · Choose attack and target", terms: "release attack react" });
+    }
+  }
   if (sheet.heldSpell) list.push({ id: "release", release: true,
     name: "Release " + sheet.activeConcentration?.spellName, detail: "Reaction · Choose targets now" });
   for (const attack of sheet.attacks) {
@@ -243,7 +253,10 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       <strong>{sheet.name}</strong>
       <button type="button" aria-label="Close quick actions" onClick={close}>✕</button>
     </header>
-    {selected?.ready ? <QuickHold key={selected.id + props.turnId} {...props} spell={selected.ready} done={remember} />
+    {selected?.readyAttack && props.encounter
+      ? <ReadyControl key={selected.id + props.turnId} {...props} encounter={props.encounter} quick={selected.readyAttack}
+          review={playerKey !== "dm" && props.policy === "approval"} done={remember} />
+      : selected?.ready ? <QuickHold key={selected.id + props.turnId} {...props} spell={selected.ready} done={remember} />
       : selected?.release ? <ReleaseSpell key={sheet.heldSpell?.id + ":" + props.turnId} {...props} done={remember}
           canReact={props.encounter?.status === "active" && !!props.encounter.participantStates
             .find(p => p.participantId === sheet.id)?.resources.some(r => r.resource === "reaction" && r.current > 0)} />

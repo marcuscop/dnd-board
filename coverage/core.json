@@ -636,7 +636,7 @@
           "rule": "Choose either an action or movement up to Speed as the response",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "SRD pp. 186–187. Decision 033. See ready-source.md 1, 5–9. Move, Dash, Dodge, Disengage and selected spells supported. Attack, remaining spells and other actions open.",
+          "notes": "SRD pp. 186–187. Decision 033. See ready-source.md 1, 5–9. Move, Dash, Dodge, Disengage, ordinary Attack (039) and selected spells supported. Remaining spells, attacks and other actions open.",
           "test": "tests/test_ready.py::test_movement"
         },
         {
@@ -2697,6 +2697,156 @@
           "mode": "unsupported",
           "status": "Missing",
           "notes": "SRD 5.2.1. Decision 038. See volley-source.md 13, 16–19. Other exceptional defenses remain in the projectile inventory."
+        },
+        {
+          "rule": "Spend the Ready action on a private Attack declaration and apply full review before payment",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 1–4. A response needs no new proposal.",
+          "test": "tests/test_ready_attack.py::test_review"
+        },
+        {
+          "rule": "Require a finished trigger before the start of the next turn",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 1–3. Ignoring one occurrence follows 033.",
+          "test": "tests/test_ready_attack.py::test_trigger_and_expiry"
+        },
+        {
+          "rule": "Share one Reaction with Opportunity Attacks until the actor’s next turn",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 2–5.",
+          "test": "tests/test_ready_attack.py::test_competing_reaction"
+        },
+        {
+          "rule": "Resolve one ordinary off-turn strike after Disengage, including misses, critical hits and unarmed damage",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 2–5, 8, 12–13.",
+          "test": "tests/test_ready_attack.py::test_off_turn"
+        },
+        {
+          "rule": "Reject unavailable reactions, unsuitable weapons and invalid unarmed options without losing the declaration",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 3–4, 6, 8, 12.",
+          "test": "tests/test_ready_attack.py::test_denials"
+        },
+        {
+          "rule": "Choose the wielded weapon and thrown option at response time",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 6, 8–9. Equipment changes remain separate.",
+          "test": "tests/test_ready_attack.py::test_weapon_chosen_on_trigger"
+        },
+        {
+          "rule": "Permit reach and ranged attacks at confirmed distance",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 6–8. Table checks actual reach, range and situational modifiers.",
+          "test": "tests/test_ready_attack.py::test_reach_and_ranged"
+        },
+        {
+          "rule": "Require a DM ruling for Dodge sight and close critical distance on attack rolls",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 6–8. Apply current target conditions.",
+          "test": "tests/test_ready_attack.py::test_dm_ruling"
+        },
+        {
+          "rule": "Forbid attacks on the tracked charmer",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 6. Check any untracked charm at the table.",
+          "test": "tests/test_ready_attack.py::test_known_charmer"
+        },
+        {
+          "rule": "Resolve readied Grapple and Shove through the defender’s save",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 8, 12. Confirm distance and relative size.",
+          "test": "tests/test_ready_attack.py::test_unarmed_save"
+        },
+        {
+          "rule": "Apply forced failure on a readied Shove",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 12.",
+          "test": "tests/test_ready_attack.py::test_forced_save"
+        },
+        {
+          "rule": "Use remaining ordinary attacks after a same-turn readied Grapple",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 12–13.",
+          "test": "tests/test_ready_attack.py::test_own_turn_control"
+        },
+        {
+          "rule": "Scale same-turn readied Attack with ordinary Fighter Extra Attack",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 13. Remaining strikes use ordinary attack controls.",
+          "test": "tests/test_ready_attack.py::test_own_turn"
+        },
+        {
+          "rule": "Keep unused strikes from another Attack when Action Surge funds Ready",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 13–14.",
+          "test": "tests/test_ready_attack.py::test_surge"
+        },
+        {
+          "rule": "Resume a readied attack after Heroic Inspiration and a failed checkpoint",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 2, 6–8 and SRD pp. 8, 183.",
+          "test": "tests/test_ready_attack.py::test_inspiration"
+        },
+        {
+          "rule": "Keep the defender’s Shield prompt private and recheck a readied hit",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 6–8 and SRD pp. 161–162. Decision 037.",
+          "test": "tests/test_ready_attack.py::test_shield"
+        },
+        {
+          "rule": "Support private targets, locations, objects and unseen attack rulings",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 6–8. Public creature targeting only."
+        },
+        {
+          "rule": "Automate weapon handling, ammunition, Loading and improvised readied attacks",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 8–11. Equipment and ammunition remain table checks."
+        },
+        {
+          "rule": "Reconcile remaining readied Attack counts, class features, mastery and Light exceptions",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 12–16, 19. Includes Haste, pact restrictions, Cleave, Nick and Sneak Attack."
+        },
+        {
+          "rule": "Resolve monster Multiattack and specialized readied attack replacements",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 17–19. Monster, item, species and familiar variants remain open."
+        },
+        {
+          "rule": "Keep a readied hit’s Concentration decision private through retry",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 18, 179. Decisions 002 and 039. Only the affected player and DM receive the choice.",
+          "test": "tests/test_ready_attack.py::test_private_concentration"
+        },
+        {
+          "rule": "Preserve remaining same-turn strikes on failed writes and allow retry",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decisions 002 and 039. Includes ordinary weapon and unarmed follow-ups and turn expiry.",
+          "test": "tests/test_ready_attack.py::test_followup_checkpoint"
         }
       ]
     },

@@ -115,6 +115,8 @@ def describe(kind: Kind, sheet: CharacterSheet, args: dict):
             parts = [args.get(k) for k in ("ability", "skill", "tool", "action", "castKey", "key",
                                             "resource_id", "ability_id", "action_id", "targetSheetId", "mode", "equipmentInstanceId")]
             if request:
+                if kind == Kind.READY and hasattr(request, "response"):
+                    parts.append(request.response.value)
                 parts.extend(getattr(request, k, None) for k in ("castKey", "trigger", "action", "target"))
             if kind == Kind.PROTECTION:
                 parts.extend(args["targets"])

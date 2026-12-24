@@ -78,6 +78,7 @@ from dnd_board.application.persistence import (
 from dnd_board.application.resolution_service import (
     ResolutionOperations,
     ResolutionServiceError,
+    StaleResolutionError,
     offer_volley_defense,
     resolve_pending_roll,
     resolve_turn_boundary_event,
@@ -143,6 +144,7 @@ from dnd_board.character_sheet import (
     PrintedInitiative,
     CircumstanceMode, D20Circumstance, D20TestType,
     ClassType,
+    AttackKind,
     ConditionType,
     DamageType,
     DiceType,
@@ -200,7 +202,7 @@ from dnd_board.rules.shared.resources import (
     adjust_resource,
 )
 from dnd_board.rules.rest import HitDieSpend, can_benefit_from_rest, roll_hit_dice_for_rest, validate_hit_die_spends
-from dnd_board.rules.encounter import EncounterParticipant, EncounterStatus
+from dnd_board.rules.encounter import ActivationKind, EncounterParticipant, EncounterStatus
 from dnd_board.rules.dying import DeathSaves, stabilize
 
 BOARD_WIDTH = 1200
@@ -252,10 +254,10 @@ async def guard_pending_roll(connection: HTTPConnection):
             raise HTTPException(409, "Finish the saving throw decision first")
         if room:
             reaction = next((p for p in room.pending_resolution_prompts.values()
-                             if p.sourceRoll.attackKind == opportunity.AttackKind.OPPORTUNITY), None)
+                             if p.sourceRoll.attackKind in (AttackKind.OPPORTUNITY, AttackKind.READIED)), None)
             if reaction and (connection.scope["endpoint"] != respond_to_resolution_prompt
                              or connection.path_params.get("prompt_id") != reaction.id):
-                raise HTTPException(409, "Finish the Opportunity Attack before moving")
+                raise HTTPException(409, "Finish the reaction attack first")
             hit = next((p for p in room.pending_resolution_prompts.values()
                         if p.interceptorType in (ResolutionInterceptorType.HIT_SPELL, ResolutionInterceptorType.HIT_DEFENSE)), None)
             if hit and (connection.scope["endpoint"] != respond_to_resolution_prompt
@@ -338,6 +340,12 @@ def gameplay_checkpoint(endpoint):
         )
         starts_action = casting or execute in (dismiss_defense, set_action_policy, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action)
         protected = bool(dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
+        # An own-turn readied Attack can leave ordinary strikes after its declaration is gone.
+        if room.encounter:
+            protected = protected or any(
+                action.key.kind == ActivationKind.ATTACK_ACTION
+                for state in room.encounter.participantStates for action in state.activeActions
+            )
         if execute in (start_room_encounter, edit_room_encounter, advance_room_encounter, end_room_encounter, unarmed_action,
                        rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
             starts_action = protected or bool(movement.actors(room.encounter) or ready.actors(room.encounter))
@@ -348,7 +356,7 @@ def gameplay_checkpoint(endpoint):
                 for r in room.pending_rolls.values():
                     if r.id == sanitize_identifier(kwargs.get("roll_id") or ""):
                         affected.add(r.sheetId)
-                        protected = protected or bool(r.areaStrike or r.casterOnly or r.blockedByDefense)
+                        protected = protected or bool(r.containsAttack or r.areaStrike or r.casterOnly or r.blockedByDefense)
             starts_action = protected or bool(room.party and any(
                 m.sheet and m.sheet.pactWeaponId and normalize_party_member_id(m.id, f"player-{i}") in affected
                 for i, m in enumerate(room.party.members, 1)
@@ -383,11 +391,15 @@ def gameplay_checkpoint(endpoint):
                            and room.roll_history
                            and room.roll_history[-1].entryType == RollLogEntryType.ROLL_BLOCKED
                            and room.roll_history[-1] not in before["roll_history"])
-                # A stale hit is intentionally canceled so it cannot lock the room.
-                canceled = (starts_hit and prompt.id not in room.pending_resolution_prompts
-                            and prompt.effectExecutionId not in room.pending_effect_executions)
+                # Keep deliberate cancellations so stale prompts cannot lock the room.
+                canceled = isinstance(error.__cause__, StaleResolutionError) or (
+                    starts_hit and prompt.id not in room.pending_resolution_prompts
+                    and prompt.effectExecutionId not in room.pending_effect_executions
+                )
                 if approved or selection or (not blocked and not canceled):
                     raise
+                if canceled:
+                    room.selection = None
                 denial = error
             held_before = {key for key, active in before["active_concentrations"].items() if active.held}
             if held_before:
@@ -1162,7 +1174,14 @@ async def ready_action(room_id: str, sheet_id: str, playerKey: str, turnId: str,
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
     if not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision first")
-    return await action_service_response(ready.take(room, player, sheet, turnId, request, action_operations()))
+    try:
+        result = await ready.take(room, player, sheet, turnId, request, resolution_operations())
+    except (ActionServiceError, ResolutionServiceError) as error:
+        raise HTTPException(error.status_code, error.detail) from error
+    # Deliver nested decisions through the filtered sheet and prompt channels.
+    if not is_dm(player) and (private_result(room, result) or {"saveChoice", "inspiration", "prompt"} & result.keys()):
+        return {"outcome": result["outcome"]}
+    return result
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/movement")
@@ -2960,7 +2979,6 @@ def token_to_sheet(
 
     if room:
         from dnd_board.character_sheet import SpellParts
-        from dnd_board.rules.encounter import ActivationKind
 
         if room.encounter:
             sheet.dodging = sheet.id in dodge.actors(room.encounter) and dodge.eligible(sheet)

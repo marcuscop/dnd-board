@@ -1042,6 +1042,7 @@ class AttackKind(Enum):
     STANDARD = auto()
     TWO_WEAPON_FIGHTING = auto()
     OPPORTUNITY = auto()
+    READIED = auto()
 
 
 class AttackActionType(Enum):
@@ -1079,6 +1080,7 @@ class MovementRate:
 
 
 class ReadyResponse(Enum):
+    ATTACK = "attack"
     MOVE = "move"
     DODGE = "dodge"
     DASH = "dash"

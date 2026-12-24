@@ -4166,7 +4166,8 @@ def test_weapon_damage_stacks_each_eligible_interceptor_before_committing(tmp_pa
     assert "deals 1 damage" in final["outcome"]
 
 
-def test_paused_effect_execution_does_not_overwrite_newer_participant_state(tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize("direct", [False, True])
+def test_paused_effect_execution_does_not_overwrite_newer_participant_state(tmp_path, monkeypatch, direct) -> None:
     longsword = AttackAction(
         id="longsword",
         name="Longsword",
@@ -4208,18 +4209,38 @@ def test_paused_effect_execution_does_not_overwrite_newer_participant_state(tmp_
     monkeypatch.setattr(random, "randint", lambda minimum, maximum: next(rolls))
     client = TestClient(server.app)
 
-    attack = client.post(
-        "/api/rooms/stale-effect-execution-test/sheet/player-1/rolls/attack?playerKey=player-1&attackId=longsword"
-    ).json()["roll"]
-    prompt = client.post(
-        f"/api/rooms/stale-effect-execution-test/rolls/{attack['id']}/resolve?playerKey=dm&targetSheetId=player-3"
-    ).json()["prompt"]
+    base = "/api/rooms/stale-effect-execution-test"
     room = server.get_or_create_room("stale-effect-execution-test")
+    server.save_room_to_disk(room)
+    params = {"playerKey": "player-1", "attackId": "longsword"}
+    if direct:
+        params["targets"] = '["player-3"]'
+    attack = client.post(f"{base}/sheet/player-1/rolls/attack", params=params).json()["roll"]
+    if not direct:
+        client.post(f"{base}/rolls/{attack['id']}/resolve?playerKey=dm&targetSheetId=player-3").raise_for_status()
+    prompt, = room.pending_resolution_prompts.values()
+    assert (room.selection is not None) == direct
     room.hit_points["player-3"] = 35
+    url = f"{base}/resolution-prompts/{prompt.id}/respond?playerKey=player-2&use=false"
+    notices = []
 
-    response = client.post(
-        f"/api/rooms/stale-effect-execution-test/resolution-prompts/{prompt['id']}/respond?playerKey=player-2&use=false"
-    )
+    async def notify(*args):
+        notices.append(args)
+
+    def fail(*args):
+        raise OSError("disk full")
+
+    before = server.save_path(room.id).read_bytes()
+    monkeypatch.setattr(server, "broadcast", notify)
+    with monkeypatch.context() as patch:
+        patch.setattr(server, "write_room_save", fail)
+        assert client.post(url).status_code == 503
+    assert not notices and server.save_path(room.id).read_bytes() == before
+    assert prompt.id in room.pending_resolution_prompts and prompt.effectExecutionId in room.pending_effect_executions
+    assert (room.selection is not None) == direct
+
+    response = client.post(url)
+    assert room.selection is None
     target = client.get(
         "/api/rooms/stale-effect-execution-test/sheet/player-3?playerKey=player-3"
     ).json()["sheet"]
@@ -4228,6 +4249,8 @@ def test_paused_effect_execution_does_not_overwrite_newer_participant_state(tmp_
     assert "participant state changed" in response.json()["detail"]
     assert target["hp"]["current"] == 35
     assert room.pending_effect_executions == {}
+    assert room.pending_resolution_prompts == {}
+    assert room.casting_notifications is None
 
 
 def test_damage_event_executes_bound_scheduled_and_recurring_children(tmp_path, monkeypatch) -> None:

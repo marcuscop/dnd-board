@@ -3,7 +3,7 @@ import { openQuickAction, QuickBar } from "./QuickBar";
 import { ActionReview } from "./ActionReview";
 import type { ActionPolicy, Proposal } from "../types";
 import { HoldSpell, ReleaseSpell } from "./HeldSpell";
-import { ReadyControl } from "./ReadyControl";
+import { ReadyControl, canTakeAction } from "./ReadyControl";
 import { MovementControl } from "./MovementControl";
 import { DefenseControl, DefenseHint } from "./DefenseControl";
 import { DodgeControl } from "./DodgeControl";
@@ -181,7 +181,7 @@ const DAMAGE_TYPE_OPTIONS: DamageType[] = [
   "thunder"
 ];
 
-type SheetContext = MarkContext & { volleyReview: boolean; pendingProposal: boolean };
+type SheetContext = MarkContext & { readyReview: boolean; volleyReview: boolean; pendingProposal: boolean };
 
 export type SheetViewProps = {
   lastReview: string | null;
@@ -430,7 +430,8 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
             <CircumstanceControl key={"CircumstanceControl-" + expandedSheet.id} sheet={expandedSheet} playerKey={playerKey}
               roomId={roomId} disabled={pendingDecision} reload={onReloadSheets} />
           ) : <QueuedRuling ruling={expandedSheet.circumstance} />}
-          markContext={{ roomId, playerKey, sheets, volleyReview: !isDm && actionPolicy !== "automatic",
+          markContext={{ roomId, playerKey, sheets, readyReview: !isDm && actionPolicy === "approval",
+            volleyReview: !isDm && actionPolicy !== "automatic",
             pendingProposal: proposals.some(p => p.actor === expandedSheet.id), turnId: encounter?.turnId, reload: onReloadSheets,
             disabled: pendingDecision || !canRollSheet(expandedSheet, playerKey, isDm) }}
           unarmedActions={canRollSheet(expandedSheet, playerKey, isDm) && (
@@ -1402,10 +1403,7 @@ function FullSheet({
     usage.resource === "spellSlot" && usage.turnId === encounter?.turnId
   );
   const actionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "action");
-  const canAct = canRoll && encounter?.currentParticipantId === sheet.id && encounter.status === "active" &&
-    ((actionBudget?.current ?? 0) > 0 || !!encounterParticipant?.allowances.some(grant =>
-      grant.resource === "action" && grant.amount > 0 &&
-      (!grant.allowedCategories.length || grant.allowedCategories.includes("other"))));
+  const canAct = canRoll && !!encounter && canTakeAction(encounter, sheet.id);
   const extraItemAction = encounterParticipant?.allowances.some(grant =>
     grant.resource === "action" && (!grant.allowedCategories.length || grant.allowedCategories.includes("item"))
   );
@@ -1453,8 +1451,8 @@ function FullSheet({
             <DodgeControl key={sheet.id} {...markContext} sheet={sheet} available={canAct} />
           )}
           {encounterParticipant && canRoll && (
-            <ReadyControl key={`ready-${sheet.id}-${encounter.turnId}`} {...markContext} sheet={sheet} canAct={canAct}
-              canReact={encounter.status === "active" && (reactionBudget?.current ?? 0) > 0} />
+            <ReadyControl key={`ready-${sheet.id}-${encounter.turnId}`} {...markContext} sheet={sheet} encounter={encounter}
+              review={markContext.readyReview} pendingProposal={markContext.pendingProposal} />
           )}
           {encounterParticipant && (canRoll || sheet.disengaged || sheet.dashes.length > 0) && (
             <MovementControl key={sheet.id + encounter.turnId} {...markContext} sheet={sheet} isDm={isDm} participants={encounter.participantStates}

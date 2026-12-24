@@ -14,7 +14,7 @@ from dnd_board.application.inspiration import offer_inspiration
 from dnd_board.application.room_state import Player, Room
 from dnd_board.application.save_choice import SaveRequest, offer_save, voluntary_save
 from dnd_board.character_sheet import (
-    AbilityType, CharacterSheet, ConditionType, EquipmentSlot, Grapple, RollPayload, SkillType,
+    AbilityType, AttackKind, CharacterSheet, ConditionType, EquipmentSlot, Grapple, RollPayload, SkillType,
     TimeEconomy, ability_modifier, build_ability_check_roll_payload, build_saving_throw_roll_payload,
     condition_immunity_blocks, condition_saving_throw_forced_failure_conditions,
 )
@@ -63,7 +63,7 @@ def end_invalid_holds(room: Room, release: Grapple | None = None) -> None:
 
 async def perform(room: Room, player: Player, sheet: CharacterSheet, target: CharacterSheet,
                   action: Action, turn_id: str | None, operations: ActionOperations, *,
-                  opportunity: bool = False):
+                  reaction: AttackKind | None = None):
     if not all(public_subject(room, s.id) for s in (sheet, target)):
         raise ActionServiceError(409, "Both creatures need public sheets")
     escape = action in (Action.ATHLETICS, Action.ACROBATICS)
@@ -92,10 +92,11 @@ async def perform(room: Room, player: Player, sheet: CharacterSheet, target: Cha
 
     label = {Action.GRAPPLE: "Grapple", Action.PRONE: "Shove prone", Action.PUSH: "Push 5 ft"}.get(action, "Escape")
     category = ActionCategory.OTHER if escape else ActionCategory.ATTACK
-    if opportunity:
-        label = f"Opportunity Attack · {label}"
-    activation = TimeEconomy.REACTION if opportunity else TimeEconomy.ACTION
-    key = None if escape or opportunity else ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
+    if reaction:
+        prefix = "Readied Attack" if reaction == AttackKind.READIED else "Opportunity Attack"
+        label = f"{prefix} · {label}"
+    activation = TimeEconomy.REACTION if reaction else TimeEconomy.ACTION
+    key = None if escape or reaction else ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
     await assert_activation_allowed(room, sheet, player, activation, label, label,
                                     operations, category, turn_id, activation_key=key)
     dc = hold.dc if escape else 8 + ability_modifier(sheet.abilityScores.strength) + sheet.proficiencyBonus
@@ -105,11 +106,11 @@ async def perform(room: Room, player: Player, sheet: CharacterSheet, target: Cha
         spent = await consume_action_resources(
             room, sheet, player, (), roll, operations, activation=activation,
             category=category, turn_id=turn_id, activation_key=key,
-            activation_instances=1 if escape or opportunity else character_allocation_value(
+            activation_instances=1 if escape or reaction else character_allocation_value(
                 sheet, CalculationType.ATTACKS_PER_ACTION, participant_sheets=operations.all_sheets(room),
             ),
         )
-        if opportunity:
+        if reaction:
             clear_conditions_after_event(room, sheet, operations.state_persistence, is_attack=True)
             await operations.broadcast_room(room)
         if spent and not escape:

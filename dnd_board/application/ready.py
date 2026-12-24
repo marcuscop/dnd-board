@@ -4,13 +4,20 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from dnd_board.application import dodge, movement
-from dnd_board.application.action_service import ActionOperations, ActionServiceError, assert_activation_allowed
+from dnd_board.application import dodge, movement, reaction_attack
+from dnd_board.application.action_service import ActionServiceError, assert_activation_allowed
+from dnd_board.application.resolution_service import ResolutionOperations
 from dnd_board.application.encounter_service import commit_action_authorization
-from dnd_board.application.history import record_event
+from dnd_board.application.history import public_subject, record_event
 from dnd_board.application.room_state import Player, Room
-from dnd_board.character_sheet import CharacterSheet, MovementAction, ReadiedAction, ReadyResponse, SpeedMode, TimeEconomy
-from dnd_board.rules.encounter import EncounterState, EncounterStatus, participant_state, replace_participant_state
+from dnd_board.character_sheet import AttackKind, CharacterSheet, MovementAction, ReadiedAction, ReadyResponse, SpeedMode, TimeEconomy
+from dnd_board.rules.encounter import (
+    ActionCategory, ActivationKey, ActivationKind, ActiveActionActivation, EncounterState, EncounterStatus,
+    participant_state, replace_participant_state,
+)
+from dnd_board.rules.shared.character_effects import character_allocation_value
+from dnd_board.rules.shared.condition_effects import critical_on_close_hit
+from dnd_board.rules.shared.effects import CalculationType
 
 
 class Declare(BaseModel):
@@ -20,11 +27,17 @@ class Declare(BaseModel):
     perceivable: StrictBool
 
 
+class Attack(reaction_attack.Strike):
+    model_config = ConfigDict(extra="forbid")
+    target: str
+
+
 class Respond(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     finished: StrictBool
     mode: SpeedMode | None = None
+    attack: Attack | None = None
 
 
 def actors(encounter: EncounterState | None) -> set[str]:
@@ -36,7 +49,8 @@ def declarations(room: Room, actor: str) -> tuple[ReadiedAction, ...]:
 
 
 async def take(room: Room, player: Player, sheet: CharacterSheet, turn: str, request: Declare | Respond,
-               operations: ActionOperations):
+               resolution: ResolutionOperations):
+    operations = resolution.action_operations
     encounter = room.encounter
     if not encounter or encounter.status != EncounterStatus.ACTIVE or encounter.turnId != turn:
         raise ActionServiceError(409, "Check the current turn")
@@ -51,6 +65,12 @@ async def take(room: Room, player: Player, sheet: CharacterSheet, turn: str, req
             raise ActionServiceError(409, "Confirm the declared trigger just finished")
         if request.mode and plan.response not in (ReadyResponse.DASH, ReadyResponse.MOVE):
             raise ActionServiceError(400, "This response does not use a speed")
+        if plan.response == ReadyResponse.ATTACK:
+            if not request.attack:
+                raise ActionServiceError(400, "Choose the attack and its target")
+            return await respond_attack(room, player, sheet, turn, plan, request.attack, resolution)
+        if request.attack:
+            raise ActionServiceError(400, "This declaration does not allow an attack")
         cost = TimeEconomy.REACTION
 
     authorization = await assert_activation_allowed(
@@ -80,3 +100,36 @@ async def take(room: Room, player: Player, sheet: CharacterSheet, turn: str, req
     await operations.broadcast_room(room)
     await operations.broadcast_sheets(room)
     return {"outcome": outcome}
+
+
+async def respond_attack(room: Room, player: Player, sheet: CharacterSheet, turn: str, plan: ReadiedAction,
+                         attack: Attack, resolution: ResolutionOperations):
+    sheets = resolution.all_sheets(room)
+    target = next((s for s in sheets if s.id == attack.target and public_subject(room, s.id)), None)
+    if target is None:
+        raise ActionServiceError(409, "Choose a current encounter participant")
+    if not attack.control and player.player_key != "dm" and (
+        target.dodging or critical_on_close_hit(target.conditions, target.suppressedConditions)
+    ):
+        raise ActionServiceError(409, "Ask the DM to confirm distance or sight for this attack")
+    own_turn = room.encounter.currentParticipantId == sheet.id
+    count = character_allocation_value(
+        sheet, CalculationType.ATTACKS_PER_ACTION, participant_sheets=sheets,
+    ) if own_turn else 1
+    result = await reaction_attack.strike(room, player, sheet, target, turn, attack, AttackKind.READIED, resolution)
+    # Keep the declaration on a denied attack. A successful response may already
+    # have changed the participant's Reaction, even if a later decision is pending.
+    state = participant_state(room.encounter, sheet.id)
+    state = replace(state, readied=tuple(a for a in state.readied if a.id != plan.id))
+    if count > 1:
+        # Ordinary attacks and unarmed replacements consume this same entitlement.
+        # Preserve any unfinished attacks from a separate Action Surge activation.
+        key = ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
+        prior = sum(a.remainingParts for a in state.activeActions if a.key == key)
+        remaining = ActiveActionActivation(key, ActionCategory.ATTACK, tuple(range(1, count + prior)))
+        state = replace(state, activeActions=(*(a for a in state.activeActions if a.key != key), remaining))
+    room.encounter = replace_participant_state(room.encounter, state)
+    record_event(room, player, sheet.id, "ready", f"{sheet.name} · Reaction · Readied Attack")
+    await resolution.broadcast_room(room)
+    await resolution.action_operations.broadcast_sheets(room)
+    return {**result, "outcome": "Reaction · Readied Attack"}

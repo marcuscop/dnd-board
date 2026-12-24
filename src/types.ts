@@ -290,7 +290,7 @@ export type WeaponProperty = "ammunition" | "finesse" | "heavy" | "light" | "rea
 export type AttackRangeType = "melee" | "ranged";
 export type WeaponCategory = "melee" | "ranged";
 export type AttackDamageAbilityModifierMode = "included" | "excluded";
-export type AttackKind = "standard" | "twoWeaponFighting" | "opportunity";
+export type AttackKind = "standard" | "twoWeaponFighting" | "opportunity" | "readied";
 export type AttackActionType = "standard" | "unarmedStrike" | "thrownWeapon";
 export type EquipmentSlot = "head" | "carried" | "mainHand" | "offHand" | "twoHands" | "armor";
 export type EquipmentType = "armor" | "gear" | "shield" | "weapon";
@@ -547,6 +547,8 @@ export type AttackAction = {
   weaponCategoryLabel: string;
   damageAbilityModifier: AttackDamageAbilityModifierMode;
   damageAbilityModifierLabel: string;
+  readyEligible?: boolean;
+  readyOptions?: { id: string; label: string }[];
   opportunityEligible?: boolean;
   opportunityOptions?: { id: string; label: string }[];
   attackKind: AttackKind;
@@ -770,7 +772,7 @@ export type CharacterSheet = {
   specialSpeeds: MovementRate[];
   dashes: MovementRate[];
   heldSpell?: { rangeFeet: number; darts: boolean; id: string; trigger: string; level: number; limit: number; protection?: object | null } | null;
-  readied: { id: string; trigger: string; response: "move" | "dash" | "dodge" | "disengage" }[];
+  readied: { id: string; trigger: string; response: "move" | "dash" | "dodge" | "disengage" | "attack" }[];
   disengaged: boolean;
   bonusMovementActions: MovementAction[];
   weaponBond?: {

@@ -169,6 +169,10 @@ class ResolutionServiceError(Exception):
         self.detail = detail
 
 
+class StaleResolutionError(ResolutionServiceError):
+    """The stale execution and its prompt were deliberately removed."""
+
+
 async def resolve_turn_boundary_event(
     room: Room,
     participant: CharacterSheet,
@@ -466,7 +470,8 @@ async def _respond_to_effect_choice(
     if pending_execution_conflicts(pending, operations.all_sheets(room)):
         room.pending_effect_executions.pop(prompt.effectExecutionId, None)
         room.pending_resolution_prompts.pop(prompt.id, None)
-        raise ResolutionServiceError(409, "Effect execution canceled because participant state changed. Roll again.")
+        await operations.broadcast(room, {"type": "resolution_prompt_resolved", "promptId": prompt.id})
+        raise StaleResolutionError(409, "Effect execution canceled because participant state changed. Roll again.")
     event = pending.active.execution.waitingFor
     effect = event.pendingEffect if event is not None else None
     if event is None or event.eventType != ResolutionEventType.CHOICE_PENDING or not isinstance(effect, ChoiceEffect):
@@ -1425,8 +1430,10 @@ async def _respond_to_effect_prompt(
     conflicting_participants = pending_execution_conflicts(pending, operations.all_sheets(room))
     if conflicting_participants:
         room.pending_effect_executions.pop(execution_id, None)
+        room.pending_resolution_prompts.pop(prompt.id, None)
+        await operations.broadcast(room, {"type": "resolution_prompt_resolved", "promptId": prompt.id})
         names = ", ".join(conflicting_participants)
-        raise ResolutionServiceError(
+        raise StaleResolutionError(
             409,
             f"Effect execution canceled because participant state changed: {names}. Roll again.",
         )

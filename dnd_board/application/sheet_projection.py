@@ -92,17 +92,25 @@ class SpellControlProjection:
 
 
 def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
-    from dnd_board.application.opportunity import eligible, melee_options
+    from dnd_board.application.reaction_attack import eligible, options
+    from dnd_board.character_sheet import AttackKind
     from dnd_board.application.held import can_hold
+
+    def reaction_controls(attack, kind, prefix):
+        allowed = eligible(sheet, attack, kind)
+        choices = options(sheet, attack, kind) if allowed else []
+        return {
+            prefix + "Eligible": allowed,
+            prefix + "Options": [{"id": enum_key(option.id), "label": option.label} for option in choices],
+        }
 
     projected = serialize_dataclass(sheet)
     projected["criticalOnCloseHit"] = critical_on_close_hit(sheet.conditions, sheet.suppressedConditions)
     projected["attacks"] = [
         {
             **serialized,
-            "opportunityEligible": eligible(sheet, attack),
-            "opportunityOptions": [{"id": enum_key(option.id), "label": option.label}
-                                   for option in melee_options(sheet, attack)] if eligible(sheet, attack) else [],
+            **reaction_controls(attack, AttackKind.OPPORTUNITY, "opportunity"),
+            **reaction_controls(attack, AttackKind.READIED, "ready"),
             "available": weapon_attack_is_wielded(sheet, attack),
             "unavailableReason": (
                 None

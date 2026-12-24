@@ -8,6 +8,10 @@ Run `npm run test:local` after each batch. Once local checks and independent rev
 
 ## Current work
 
+Phase 2 · [Readied Attack](decisions/039-readied-attack.md). Search Ready Attack to declare a trigger, then Use readied Attack to choose the strike and target. The expanded sheet shares both controls. See the [independent inventory](../coverage/reviews/ready-attack-source.md) at d026bda and [review](../coverage/reviews/ready-attack-review.md).
+
+**Provisional assumptions.** Apply 033 for repeated occurrences. Use ordinary attack controls to spend remaining Extra Attack strikes on the actor’s own turn. Off turn, ordinary Attack gives one strike. Keep private creatures, locations, objects, ammunition, weapon handling and feature exceptions open. The table checks situational modifiers.
+
 Phase 2 · [Direct Magic Missile](decisions/038-direct-darts.md). Choose the payment and assign all darts in Quick action or the expanded sheet. Each eligible defender answers once before any damage. DM approval keeps the split fixed. Follow [the source inventory](../coverage/reviews/volley-source.md) at f17233f and [review](../coverage/reviews/volley-review.md).
 
 **Provisional assumptions.** Follow 036 for separate rolls, Concentration and death saves per dart in the current turn controller’s chosen order. Confirm special senses, charm and other defenses at the table. Separate cards retain manual coordination for assignments and defenses. Keep Sanctuary, absorption, area protections, reflection and class exceptions open.
@@ -76,7 +80,7 @@ Independent reviewer **review** checked decisions 002 and 021, the slotless inve
 
 ## Next batch
 
-1. Audit readied Attack against ready-source.md 1–6. Check the trigger, action and Reaction, weapon choice and eligibility, off-turn Extra Attack limits, target rulings, interruptions and failed checkpoints. Follow 035 for quick action access, target choice and review. Keep situational attack modifiers, objects, special defenses and other spell forms open. Keep remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
+1. Audit Help against actions-combat-source.md and the existing assistance rows. Check proficiency, proximity, choice of ally or enemy, next matching check or attack, turn-start expiry and failed checkpoints. Follow 035 for quick action access, target choice and review. Keep situational attack modifiers, objects, special defenses and other spell forms open. Keep remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
 2. Keep BL-01, 07–08 and 11–16 open for progression, focus enforcement, weapon transformations, dependent attacks and the broader item rules. Campaign authors currently supply invocation choices, unique equipment IDs, magicWeapon and attunedTo. Separate the mounted Lance exception, Loading and Light follow-ups from the direct attack evidence. Review these against the original source before expanding coverage.
 3. Reconcile the remaining action, combat, condition and rest inventories in both directions. Follow the three-role process, run the linked evidence and both audits. Run campaign verification at the phase boundary. Only open a dev-to-main PR after independent review and phase audit pass.
 
