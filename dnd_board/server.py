@@ -19,7 +19,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import assistance, defenses, dodge, held, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
+from dnd_board.application import assistance, defenses, dodge, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application import declarations, volley
 from dnd_board.application.declarations import Kind
@@ -347,7 +347,7 @@ def gameplay_checkpoint(endpoint):
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
-        protected = bool(room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
+        protected = bool(hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         # An own-turn readied Attack can leave ordinary strikes after its declaration is gone.
         if room.encounter:
             protected = protected or any(
@@ -357,7 +357,8 @@ def gameplay_checkpoint(endpoint):
         if execute in (start_room_encounter, edit_room_encounter, advance_room_encounter, end_room_encounter, unarmed_action,
                        rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
             starts_action = protected or bool(movement.actors(room.encounter) or ready.actors(room.encounter))
-        if execute in (roll_sheet_death_saving_throw, update_sheet_condition, update_sheet_exhaustion,
+        if execute in (roll_sheet_resource_action, roll_sheet_ability_action,
+                       roll_sheet_death_saving_throw, update_sheet_condition, update_sheet_exhaustion,
                        resolve_roll, roll_sheet_attack, roll_sheet_damage):
             affected = {sanitize_identifier(kwargs.get("targetSheetId") or ""), sanitize_identifier(kwargs.get("sheet_id") or "")}
             if execute is resolve_roll:
@@ -420,6 +421,7 @@ def gameplay_checkpoint(endpoint):
             if helping != assistance.active(room.encounter):
                 await after_checkpoint(broadcast_room_state)(room)
             if (held_before - {key for key, active in room.active_concentrations.items() if active.held}
+                    or hit_restrictions.active(before["encounter"]) != hit_restrictions.active(room.encounter)
                     or defenses.actors(before["encounter"]) - defenses.actors(room.encounter)
                     or helping != assistance.active(room.encounter)
                     or dodge.actors(before["encounter"]) - dodge.actors(room.encounter)
@@ -3064,6 +3066,7 @@ def token_to_sheet(
     refresh_passive_perception(sheet)
     sheet.armorPreference = token.armorPreference
     if room and room.encounter:
+        hit_restrictions.project(room.encounter, sheet)
         sheet.hitDefense = next((p.hitDefense for p in room.encounter.participantStates if p.participantId == sheet.id), None)
     sheet.armorClass = condition_adjusted_armor_class(sheet)
     sheet.speed = condition_adjusted_speed_for_exhaustion(

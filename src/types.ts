@@ -776,7 +776,7 @@ export type MovementRate = { mode: "speed" | "burrow" | "climb" | "fly" | "swim"
 export type CharacterSheet = {
   specialSpeeds: MovementRate[];
   dashes: MovementRate[];
-  heldSpell?: { rangeFeet: number; darts: boolean; id: string; trigger: string; level: number; limit: number; protection?: object | null } | null;
+  heldSpell?: { melee?: boolean; rangeFeet: number; darts: boolean; id: string; trigger: string; level: number; limit: number; protection?: object | null } | null;
   readied: { id: string; trigger: string; response: "move" | "dash" | "dodge" | "disengage" | "attack" }[];
   disengaged: boolean;
   bonusMovementActions: MovementAction[];
@@ -813,6 +813,8 @@ export type CharacterSheet = {
   background: string;
   alignment: string;
   proficiencyBonus: number;
+  healingBlocked?: boolean;
+  opportunityBlocked?: boolean;
   knockoutResting?: boolean | null;
   deathSaves?: { successes: number; failures: number; stable: boolean; lastTurn?: string };
   hp: {

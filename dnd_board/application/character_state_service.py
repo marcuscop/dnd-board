@@ -12,7 +12,7 @@ from dnd_board.application.action_service import (
     roll_advantage_log_label,
     save_modifier,
 )
-from dnd_board.application import knockout
+from dnd_board.application import hit_restrictions, knockout
 from dnd_board.application.history import public_subject
 from dnd_board.application.resource_service import reset_sheet_resources
 from dnd_board.application.room_state import (
@@ -175,6 +175,7 @@ def apply_roll_result_flow(
             room.knockouts[sheet_id] = state
         else:
             room.knockouts.pop(sheet_id, None)
+    hit_restrictions.apply(room, source, target, effect_resolution, resolution)
     _apply_effect_sheet_updates(room, resolution, sheets, persistence)
     concentration_update_sheet_ids: set[str] = set()
     response_rolls = _dedupe_response_rolls(
@@ -616,7 +617,7 @@ def reset_character_for_rest(
         room.max_hit_point_reductions.pop(sheet.tokenId, None)
     if rest_type == RestType.LONG_REST:
         refreshed = persistence.rebuild_sheet(room, sheet.tokenId)
-        if refreshed is not None:
+        if refreshed is not None and not sheet.healingBlocked:
             room.hit_points[sheet.tokenId] = refreshed.hp.max
             if refreshed.hp.max > sheet.hp.current and sheet.id in room.knockouts:
                 conditions = knockout.recover(room, sheet.id, refreshed.conditions)

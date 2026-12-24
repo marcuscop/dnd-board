@@ -1220,7 +1220,7 @@ def commit_death_save(room: Room, roll: RollPayload, operations: ActionOperation
         raise ActionServiceError(409, "Death save no longer applies")
     state = room.death_saves.get(sheet.id, DeathSaves(addedUnconscious=ConditionType.UNCONSCIOUS not in sheet.conditions))
     turn = room.encounter.turnId if room.encounter else None
-    result = death_save(state, resolved_d20(roll), roll.total, turn)
+    result = death_save(state, resolved_d20(roll), roll.total, turn, healing_blocked=sheet.healingBlocked)
     if result.recovered:
         room.hit_points[sheet.id] = 1
         from dnd_board.application.knockout import recover

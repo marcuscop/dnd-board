@@ -376,6 +376,8 @@ def _apply_order(
             )
             states.append(replace(
                 previous,
+                healingBlockedNextTurn=tuple(t for t in previous.healingBlockedNextTurn if t in ids),
+                healingBlockedThisTurn=tuple(t for t in previous.healingBlockedThisTurn if t in ids),
                 checkHelp=tuple(h for h in previous.checkHelp if h.target in ids),
                 attackHelp=tuple(replace(h, allies=tuple(a for a in h.allies if a in ids))
                                  for h in previous.attackHelp if h.target in ids),

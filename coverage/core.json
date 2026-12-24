@@ -3745,10 +3745,108 @@
           "test": "tests/test_spell_knockout.py::test_exclusions"
         },
         {
+          "rule": "Apply Chill Touch and Shocking Grasp restrictions on hits even with immunity, Temporary HP or knockout",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Timed hit inventory §§1–2. Decision 045.",
+          "test": "tests/test_timed_hits.py::test_hit"
+        },
+        {
+          "rule": "End Chill Touch after the caster’s next turn and Shocking Grasp at the start of the target’s next turn",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Timed hit inventory §§3, 6–7. Decision 045.",
+          "test": "tests/test_timed_hits.py::test_clocks"
+        },
+        {
+          "rule": "Block HP recovery, including natural 20 healing, without preventing stabilization or Temporary HP",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Timed hit inventory §§4–5. Decision 045.",
+          "test": "tests/test_timed_hits.py::test_healing"
+        },
+        {
+          "rule": "Prevent healing to a chilled attacker without blocking damage or DM corrections",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Timed hit inventory §§4. Decision 045.",
+          "test": "tests/test_timed_hits.py::test_drain_and_correction"
+        },
+        {
+          "rule": "Keep independent expiry for different casters and simultaneous restrictions",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Timed hit inventory §§8. Decision 045.",
+          "test": "tests/test_timed_hits.py::test_overlap"
+        },
+        {
+          "rule": "Renew a healing restriction when its caster hits again during the expiry turn",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Timed hit inventory §§8. Decision 045.",
+          "test": "tests/test_timed_hits.py::test_refresh"
+        },
+        {
+          "rule": "Choose a target on readied melee cantrip release and count turns from the hit",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Timed hit inventory §§1, 8. Decision 045.",
+          "test": "tests/test_timed_hits.py::test_release"
+        },
+        {
+          "rule": "Prompt the table to track restrictions outside shared initiative",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Timed hit inventory §§3, 6, 8. Decision 045.",
+          "test": "tests/test_timed_hits.py::test_untracked"
+        },
+        {
+          "rule": "Check the final attack result after Shield before applying a hit restriction",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Timed hit inventory §§1–2. Decision 045.",
+          "test": "tests/test_timed_hits.py::test_final_hit"
+        },
+        {
+          "rule": "Apply restrictions only to the approved target after DM review",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Timed hit inventory §§1. Decision 045.",
+          "test": "tests/test_timed_hits.py::test_approval"
+        },
+        {
+          "rule": "Spend Second Wind without restoring HP while healing is blocked",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Timed hit inventory §§4. Decision 045.",
+          "test": "tests/test_timed_hits.py::test_second_wind"
+        },
+        {
+          "rule": "Block Sentinel Guardian while Opportunity Attacks are prohibited",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Timed hit inventory §§6–7. Decision 045.",
+          "test": "tests/test_timed_hits.py::test_bound_opportunity"
+        },
+        {
+          "rule": "Allow a readied attack using the same Reaction while Opportunity Attacks are prohibited",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Timed hit inventory §§6–7. Decision 045.",
+          "test": "tests/test_timed_hits.py::test_other_reaction"
+        },
+        {
+          "rule": "Remove healing restrictions when a source or target leaves initiative",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Timed hit inventory §§3, 8. Decision 045.",
+          "test": "tests/test_timed_hits.py::test_roster"
+        },
+        {
           "rule": "Keep spell hit effects when the victim is knocked out",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Spell knockout inventory §§5, 10–12. Preserve damage-based healing. Track Chill Touch healing prevention and Shocking Grasp Opportunity Attack restrictions at the table pending implementation.",
+          "notes": "Spell knockout inventory §§5, 10–12. Preserve damage-based healing and apply timed hit restrictions in initiative under 045. Other spells and targets outside initiative remain open.",
           "test": "tests/test_spell_knockout.py::test_direct"
         },
         {

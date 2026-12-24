@@ -1698,6 +1698,7 @@ class HeldSpell:
     remaining: int = 1
     rangeFeet: int = 0
     darts: bool = False
+    melee: bool = False
 
 
 @dataclass
@@ -1791,6 +1792,8 @@ class CharacterSheet:
     conditionImmunities: list[ConditionType] = field(default_factory=list)
     dodging: bool = False
     hitDefense: ConditionType | None = None
+    healingBlocked: bool = False
+    opportunityBlocked: bool = False
     heldSpell: HeldSpell | None = None
     readied: tuple[ReadiedAction, ...] = ()
     dashes: tuple[MovementRate, ...] = ()
@@ -3573,10 +3576,10 @@ def resolve_roll_against_target(
             target_hp = HitPoints(current=next_hp, max=target.hp.max, temporary=next_temporary)
     elif roll.resolution == RollResolutionMode.HEAL_SELF:
         next_hp = target.hp.current
-        if ConditionType.DEAD not in target.conditions:
+        if not target.healingBlocked and ConditionType.DEAD not in target.conditions:
             next_hp = min(target.hp.max, next_hp + max(0, roll.total))
         target_hp = HitPoints(current=next_hp, max=target.hp.max, temporary=target.hp.temporary)
-        outcome = f"heals {next_hp - target.hp.current} hit points"
+        outcome = "healing blocked" if target.healingBlocked else f"heals {next_hp - target.hp.current} hit points"
     elif roll.resolution == RollResolutionMode.APPLY_TEMPORARY_HIT_POINTS:
         rolled_temporary = max(0, roll.total)
         next_temporary = max(target.hp.temporary, rolled_temporary)

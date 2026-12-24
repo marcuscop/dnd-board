@@ -1,0 +1,14 @@
+# Timed melee cantrip hits · 2026-12-24
+
+[Independent inventory](timed-hit-source.md) frozen at 047cb9d. See [045](../../docs/decisions/045-timed-hits.md), [API cases](../../tests/test_timed_hits.py) and [browser scenario](../../tests/e2e/timed-hits.spec.ts).
+
+- §§1–2. The [melee spell inventory](spell-knockout-source.md) §§5, 10–11 left the hit riders to the table. The damage ledger now separates them from knockout. Check the attack after Shield and approval. Retain the restriction through immunity, absorption, critical damage and knockout. The existing attack owns scaling and critical dice.
+- §§3–5. Track each caster’s end boundary. Cover healing on the patient, drain to the attacker, Second Wind, blocked natural 20 recovery, stabilization, Temporary HP and DM edits. Rest requests require ending initiative first. Check the denial and subsequent rest. No creature-specific regeneration or unattended recovery is certified.
+- §§6–7. Keep the movement eligibility evidence under 032. Check the reactor independently of the mover, including Grapple and Shove. Reject Sentinel Guardian and preserve readied attacks. The prohibition does not consume the Reaction. Other movement exceptions remain separate.
+- §8. Use existing Ready declaration and Reaction release with inline target confirmation under 034–036. Cover off-turn hits, repeated hits, independent casters, both restrictions together, removal, restart and failed writes. The turn owner still adjudicates simultaneous events. Leave initiative-free timing and exceptional expiry ordering open.
+
+The initial reload stripped the restriction from serialized attacks. Register its enum with the effect codec. Independent review found Sentinel Guardian could spend a Reaction despite the prohibition. Filter bound attack controls and reject the modified attack before rolling. The Second Wind failed-write case exposed missing protection for feature endpoints. Include resource and ability rolls in the checkpoint while protected state is active.
+
+On 2026-12-24 timed_review cleared the fixes with 42 linked and regression cases plus 18 independent probes covering level scaling, prior death saves, interruptions, readied knockout and Sentinel. timed_checkpoint cleared the five affected Phase 1 records with 31 signed tests, 33 timed hit cases and 12 independent probes. Legacy saves default to no restrictions. Chromium verified choosing and changing the readied touch target inline before release.
+
+The full suite exposed an intermittent resize test teardown during the second WebSocket broadcast. Both clients now assert the token update and room snapshot before disconnect. On 2026-12-24 timed_checkpoint rechecked SAVE_MIGRATION and SNAPSHOT because the signed evidence includes tests/test_server.py. All 13 WebSocket and resize tests, 50 repeats and 31 signed cases passed.

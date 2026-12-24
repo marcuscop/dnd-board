@@ -19,7 +19,7 @@ export function OpportunityAttack({ path, playerKey, turnId, facts, actors, move
   const [choice, setChoice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const actor = actors.find(s => s.id === id);
+  const actor = actors.find(s => s.id === id && !s.opportunityBlocked);
   const attacks = actor?.attacks.filter(a => a.opportunityEligible) ?? [];
   const weapon = attacks.find(a => "attack-" + a.id === choice);
   const reaction = (s: CharacterSheet) => participants.find(p => p.participantId === s.id)
@@ -63,7 +63,7 @@ export function OpportunityAttack({ path, playerKey, turnId, facts, actors, move
           <option value="">Choose attacker</option>
           {actors.filter(s => s.id !== mover.id && reaction(s) !== undefined &&
             (s.kind === TokenKind.CHARACTER || s.tradeOpen != null)).map(s =>
-            <option key={s.id} value={s.id} disabled={!reaction(s)}>{s.name} · Reaction {reaction(s)}</option>)}
+            <option key={s.id} value={s.id} disabled={!reaction(s) || s.opportunityBlocked}>{s.name} · {s.opportunityBlocked ? "No Opportunity Attacks" : `Reaction ${reaction(s)}`}</option>)}
         </select></label>
         {actor && <label> Attack <select required value={choice} onChange={e => { setChoice(e.target.value); setError(""); }}>
           <option value="">Choose one</option>
@@ -85,7 +85,7 @@ export function OpportunityAttack({ path, playerKey, turnId, facts, actors, move
           </select></label>}
           <p><label><input name="confirmed" type="checkbox" required /> {actor?.name} chooses to react and sees {mover.name} leaving this attack’s reach.
             Check cover, Charmed and any special restrictions.</label></p>
-          <button type="submit">Spend Reaction and attack</button>
+          <button type="submit" disabled={!actor}>Spend Reaction and attack</button>
         </div>}
         <button type="button" onClick={finish}>Pass without spending</button>
         {error && <p role="alert">{error}</p>}

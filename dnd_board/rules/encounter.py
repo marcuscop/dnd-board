@@ -170,6 +170,10 @@ class EncounterParticipantState:
     quickenedTurn: str | None = None
     dodging: bool = False
     hitDefense: ConditionType | None = None
+    opportunityBlocked: bool = False
+    # Target IDs live on the source so each caster's next turn is independent.
+    healingBlockedNextTurn: tuple[str, ...] = ()
+    healingBlockedThisTurn: tuple[str, ...] = ()
     dashes: tuple[MovementRate, ...] = ()
     disengaged: bool = False
     attackHelp: tuple[AttackHelp, ...] = ()
@@ -454,6 +458,7 @@ def participant_state_after_turn_end(
         participant,
         dashes=(),
         disengaged=False,
+        healingBlockedThisTurn=(),
         resources=tuple(
             replace(entry, current=0)
             if entry.resource in {ResourceId.ACTION, ResourceId.BONUS_ACTION}
@@ -479,6 +484,9 @@ def participant_state_after_turn_start(
         participant,
         dodging=False,
         hitDefense=None,
+        opportunityBlocked=False,
+        healingBlockedThisTurn=participant.healingBlockedNextTurn,
+        healingBlockedNextTurn=(),
         attackHelp=(),
         checkHelp=(),
         readied=(),

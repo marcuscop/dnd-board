@@ -362,6 +362,11 @@ class SavingThrow:
     forcedFailureCreatureTypes: list[CreatureType] = field(default_factory=list)
 
 
+class HitRestriction(Enum):
+    NO_HEALING_UNTIL_SOURCE_TURN_END = auto()
+    NO_OPPORTUNITY_UNTIL_TARGET_TURN_START = auto()
+
+
 class AttackRollType(Enum):
     WEAPON = auto()
     SPELL = auto()
@@ -373,6 +378,7 @@ class AttackRoll:
     ability: AbilityType | None = None
     # Spell range and the distance to the attacker do not classify the attack.
     attackRange: AttackRangeType | None = None
+    restriction: HitRestriction | None = None
 
 
 @dataclass(frozen=True)
@@ -1564,6 +1570,7 @@ class FeatureMechanics:
     weaponBond: WeaponBondRule | None = None
     turnProtection: TurnProtectionRule | None = None
     readyRangedAttack: bool = False
+    readyMeleeAttack: bool = False
     hitDefense: ConditionType | None = None
     readyDartsBlockedBy: ConditionType | None = None
     sustainedArea: SustainedAreaRule | None = None
@@ -2400,6 +2407,7 @@ def effect_model_types() -> list[type[object]]:
         AttackRoll,
         AttackRollEffect,
         AttackRollType,
+        HitRestriction,
         AttackerIsVisiblePredicate,
         CalculatedAmount,
         CalculationAbilityPredicate,

@@ -115,7 +115,7 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
-    if campaign in ("spell-knockout", "declare", "review", "projectiles", "volley", "volley-review"):
+    if campaign in ("timed-hits", "spell-knockout", "declare", "review", "projectiles", "volley", "volley-review"):
         from copy import deepcopy
         from dnd_board.rules.spells import wizard_spell_entry, SpellId
         caster, guard = party.members
@@ -125,6 +125,8 @@ def seed_hit_party(work: Path, campaign: str) -> None:
         caster.sheet.spells = [wizard_spell_entry(SpellId.FIREBALL), wizard_spell_entry(SpellId.FIRE_BOLT)]
         if campaign in ("projectiles", "volley", "volley-review"):
             caster.sheet.spells.append(wizard_spell_entry(SpellId.MAGIC_MISSILE))
+        if campaign == "timed-hits":
+            caster.sheet.spells.append(wizard_spell_entry(SpellId.SHOCKING_GRASP))
         if campaign == "spell-knockout":
             caster.sheet.spells.append(wizard_spell_entry(SpellId.VAMPIRIC_TOUCH))
         guard.name = "Grunt 1"
@@ -179,6 +181,7 @@ def main() -> None:
             source = Path("campaigns") / name
             shutil.copytree(source, work / source, ignore=shutil.ignore_patterns("saves"))
         (work / "shared").symlink_to(root / "shared", target_is_directory=True)
+        seed_hit_party(work, "timed-hits")
         seed_hit_party(work, "spell-knockout")
         seed_hit_party(work, "declare")
         seed_hit_party(work, "projectiles")

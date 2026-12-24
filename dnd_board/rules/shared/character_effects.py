@@ -48,6 +48,7 @@ from dnd_board.rules.shared.effects import (
     ApplyEffect,
     AttackRoll,
     AttackRollEffect,
+    HitRestriction,
     ChoiceEffect,
     ConditionalEffect,
     ConditionChangeEffect,
@@ -203,6 +204,8 @@ class CharacterWorkingState:
     attackDamage: AttackDamage | None = None
     knockout: Knockout | None = None
     interruptedConcentration: bool = False
+    healingBlocked: bool = False
+    hitRestrictions: set[HitRestriction] = field(default_factory=set)
 
     def take_damage(self, amount: int, attack: EffectNodeId | None, critical: bool, *, player: bool) -> None:
         from dnd_board.rules.shared.condition_effects import normalize_conditions
@@ -253,7 +256,7 @@ class CharacterWorkingState:
             self.attackDamage.saves = replace(self.attackDamage.saves, addedUnconscious=not active)
 
     def heal(self, amount: int) -> int:
-        if amount <= 0 or ConditionType.DEAD in self.conditions:
+        if self.healingBlocked or amount <= 0 or ConditionType.DEAD in self.conditions:
             return 0
         hp = self.hitPoints
         applied = max(0, min(amount, hp.max - hp.current))
@@ -278,6 +281,7 @@ class CharacterWorkingState:
             hitPoints=sheet.hp,
             deathSaves=sheet.deathSaves,
             knockout=sheet.knockout,
+            healingBlocked=sheet.healingBlocked,
             conditions=list(sheet.conditions),
             suppressedConditions=list(sheet.suppressedConditions),
             damageResistances=list(sheet.damageResistances),
@@ -643,6 +647,9 @@ class CharacterEffectExecutionContext:
             else:
                 applied = self.targetState.heal(healing)
                 outcome = f"heals {applied} hit points"
+            recipient = self.sourceState if effect.target == EffectTarget.SOURCE else self.targetState
+            if recipient and recipient.healingBlocked:
+                outcome += " (healing blocked)"
             self.outcomes.append(outcome)
             return AppliedEffectResult(effect=effect, amount=applied, effectNodeId=node_id)
         if isinstance(effect, TemporaryHitPointsEffect) and isinstance(effect.amount, FixedAmount):
@@ -842,6 +849,11 @@ class CharacterEffectExecutionContext:
                         self.evaded[passed if outcome == RollOutcome.SUCCESS else failed] = outcome
                         self.outcomes.append(f"{benefit.name} · " + ("no damage" if outcome == RollOutcome.SUCCESS else "half damage"))
         if isinstance(effect, AttackRollEffect):
+            restriction = effect.attack.restriction
+            if outcome == RollOutcome.HIT and restriction:
+                self.targetState.hitRestrictions.add(restriction)
+                if restriction == HitRestriction.NO_HEALING_UNTIL_SOURCE_TURN_END:
+                    self.targetState.healingBlocked = True
             attack_roll = self.attackRollPayloads.get(node_id, self.roll)
             self.outcomes.append(
                 "critically hits"

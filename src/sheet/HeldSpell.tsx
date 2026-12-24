@@ -64,7 +64,7 @@ export function ReleaseSpell(props: Context & { canReact: boolean }) {
   if (!held) return null;
   const { id, trigger, limit, level, protection } = held;
   const name = sheet.activeConcentration?.spellName;
-  if (held.rangeFeet) return <ProjectileRelease key={id} {...props} held={held} />;
+  if (held.rangeFeet || held.melee) return <ProjectileRelease key={id} {...props} held={held} />;
   return <fieldset disabled={busy || props.disabled}>
     <legend>Holding {name} · {level ? "Level " + level : "Cantrip"}</legend>
     <p>React immediately after “{trigger}” finishes, before your next turn. Choose up to {limit} targets.</p>
@@ -111,6 +111,7 @@ function ProjectileRelease(props: Context & { held: NonNullable<CharacterSheet["
     <legend>Holding {sheet.activeConcentration?.spellName} · {held.level ? "Level " + held.level : "Cantrip"}</legend>
     <p>React immediately after “{held.trigger}” finishes, before your next turn.</p>
     <p>{held.darts ? "Assign every dart before rolling. Darts strike simultaneously. Check Shield and special defenses at the table."
+      : held.melee ? "Melee spell attack · confirm reach and visibility with the DM."
       : "Check cover, visibility and nearby enemies with the DM. Resolve object attacks and ignition at the table."}</p>
     <form onSubmit={event => {
       event.preventDefault();
@@ -139,7 +140,7 @@ function ProjectileRelease(props: Context & { held: NonNullable<CharacterSheet["
               <option value="" disabled>Choose</option><option value="yes">Yes</option><option value="no">No</option>
             </select></label>}
           <label><input type="checkbox" required checked={confirmed} onChange={e => confirm(e.target.checked)} />
-            The trigger just finished. Each eligible target is {held.darts && "visible and "}within {held.rangeFeet} feet with a clear path.</label>
+            The trigger just finished. Each eligible target is {held.darts && "visible and "}within {held.melee ? "reach" : `${held.rangeFeet} feet`} with a clear path.</label>
           <button disabled={!confirmed || !choices.every(Boolean)}>Release {sheet.activeConcentration?.spellName} · Reaction</button>
         </>}
         <button type="reset" onClick={() => { assign(choices.map(() => "")); ignore(true); }}>Ignore this trigger</button>

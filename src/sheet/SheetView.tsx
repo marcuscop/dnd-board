@@ -734,6 +734,8 @@ function SheetCard({
         </p>
         {sheet.disengaged && <span className="condition-pill">Disengaged</span>}
         {sheet.dodging && <span className="condition-pill">Dodging</span>}
+        {sheet.healingBlocked && <span className="condition-pill">Cannot regain HP</span>}
+        {sheet.opportunityBlocked && <span className="condition-pill">No Opportunity Attacks until next turn</span>}
         {sheet.hitDefense && <span className="condition-pill">{cleanName(sheet.hitDefense)}</span>}
         <QueuedRuling ruling={sheet.circumstance} />
         {interaction}

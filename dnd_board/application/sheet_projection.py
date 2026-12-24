@@ -44,7 +44,7 @@ from dnd_board.rules.shared.effects import (
     TemporaryHitPointsEffect,
     SelectWeaponEffect,
 )
-from dnd_board.rules.shared.weapon_effects import eligible_weapon_attacks, weapon_selection_effect
+from dnd_board.rules.shared.weapon_effects import blocked_opportunity, eligible_weapon_attacks, weapon_selection_effect
 from dnd_board.rules.shared.resources import ResourceId, allows_slot_instead
 from dnd_board.rules.equipment import valid_equipment_slots
 from dnd_board.rules.inventory import catalog
@@ -371,6 +371,8 @@ def _bound_weapon_controls(
         if found is None:
             continue
         _node_id, selection = found
+        if blocked_opportunity(sheet, selection.effect):
+            continue
         kind = (
             ActionControlKind.BOUND_WEAPON_ATTACK
             if first_attack_roll_effect(selection.effect) is not None

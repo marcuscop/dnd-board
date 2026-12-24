@@ -57,6 +57,8 @@ def can_hold(spell: SpellEntry) -> bool:
         return spell.targeting.rangeType == SpellRangeType.DISTANCE
     if spell.targeting.rangeType != SpellRangeType.TOUCH:
         return False
+    if spell.mechanics.readyMeleeAttack:
+        return True
     if spell.mechanics.turnProtection:
         return True
     effects = spell.mechanics.activatedEffects
@@ -90,6 +92,7 @@ async def declare(room: Room, player: Player, sheet: CharacterSheet, request: De
         plan.rangeFeet = spell.targeting.distanceFeet
         plan.darts = spell.mechanics.readyDartsBlockedBy is not None
         plan.limit = _spell_effect_instance_count(sheet, spell, 0, slot, None)
+    plan.melee = spell.mechanics.readyMeleeAttack
     if rule := spell.mechanics.turnProtection:
         plan.limit += (level - spell.level) * rule.extraTargetsPerLevel
         amount = max(0, ability_modifier(getattr(sheet.abilityScores, enum_key(ability))))
@@ -151,7 +154,7 @@ async def release(room: Room, player: Player, sheet: CharacterSheet, request: Re
             if spell_casting_ability(sheet, matches[0]) != plan.ability:
                 raise ActionServiceError(409, "Restore the original casting ability")
             spell = matches[0]
-            if plan.rangeFeet:
+            if plan.rangeFeet or plan.melee:
                 projectiles = bind_projectiles(sheet, player, spell, plan, request, recipients)
             else:
                 payload = build_spell_healing_roll_payload(sheet, player.player_key, spell, 0, plan.level)
@@ -186,7 +189,8 @@ async def release(room: Room, player: Player, sheet: CharacterSheet, request: Re
 def bind_projectiles(sheet, player, spell, plan, request, recipients):
     """Freeze assignments before any damage or decision, including repeated recipients."""
     blocker = spell.mechanics.readyDartsBlockedBy
-    if (plan.darts != bool(blocker) or not (blocker or spell.mechanics.readyRangedAttack)
+    if (plan.darts != bool(blocker) or plan.melee != spell.mechanics.readyMeleeAttack
+            or not (blocker or spell.mechanics.readyRangedAttack or plan.melee)
             or plan.limit != _spell_effect_instance_count(sheet, spell, 0, plan.level or None, None)):
         raise ActionServiceError(409, "Restore the original spell effect")
     if plan.darts:

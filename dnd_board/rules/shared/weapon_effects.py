@@ -478,6 +478,11 @@ def build_bound_weapon_spell_attack_payload(
     )
 
 
+def blocked_opportunity(sheet: CharacterSheet, effect: EffectNode) -> bool:
+    return bool(sheet.opportunityBlocked and isinstance(effect, AttackRollEffect)
+                and effect.weaponModification and effect.weaponModification.attackKind == AttackKind.OPPORTUNITY)
+
+
 def build_bound_weapon_attack_payload(
     sheet: CharacterSheet,
     roller: str,
@@ -498,6 +503,8 @@ def build_bound_weapon_attack_payload(
     _selected_root, selection_node_id, selection, selected = selected_weapon_effect(authored_root, choice_index)
     if not isinstance(selected, AttackRollEffect) or selected.weaponSelection != selection.selection:
         raise ValueError("Selected effect is not a bound weapon attack")
+    if blocked_opportunity(sheet, selected):
+        raise ValueError("No Opportunity Attacks until the start of your next turn")
     selected_attack = selected_weapon_attack(sheet, equipment_instance_id, selection.eligibility)
     if selected_attack is None:
         raise ValueError(f"Selected weapon is not eligible for this {eligibility_label}")

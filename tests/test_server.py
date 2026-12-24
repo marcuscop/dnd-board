@@ -1127,6 +1127,12 @@ def test_dm_resize_visible_to_player_through_websocket() -> None:
         dm.send_json({"type": "set_token_radius", "tokenId": "player-1", "radius": 96})
         dm_resized = dm.receive_json()
         player_resized = player.receive_json()
+        # Resize publishes both a token update and the authoritative room state.
+        # Keep both connections open until the second broadcast reaches each client.
+        for socket in (dm, player):
+            state = socket.receive_json()
+            assert state["type"] == "room_state"
+            assert token_by_id(state, "player-1")["radius"] == 96
 
     assert dm_resized["type"] == "token_updated"
     assert dm_resized["token"]["radius"] == 96

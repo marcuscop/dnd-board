@@ -58,6 +58,8 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
         for s in (actor, target)
     ):
         raise ActionServiceError(409, "Choose two different public encounter participants")
+    if kind == AttackKind.OPPORTUNITY and actor.opportunityBlocked:
+        raise ActionServiceError(409, "No Opportunity Attacks until the start of your next turn")
     if not request.confirmed:
         raise ActionServiceError(409, "Confirm this attack and target")
     label = "Readied Attack" if kind == AttackKind.READIED else "Opportunity Attack"
