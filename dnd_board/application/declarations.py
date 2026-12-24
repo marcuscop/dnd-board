@@ -99,6 +99,8 @@ def describe(kind: Kind, sheet: CharacterSheet, args: dict):
         elif "spell_id" in args:
             spell = find_spell(sheet, args["spell_id"])
             detail = f"{enum_label(spell.name)} · {spell.targeting.summary}"
+            if spell.targeting.attackNote:
+                detail += f" · {spell.targeting.attackNote}"
             attack = kind == Kind.SPELL_ATTACK or any(
                 first_attack_roll_effect(root) for root in (spell.mechanics.activatedEffects if spell.mechanics else [])
             )

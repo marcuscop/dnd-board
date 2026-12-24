@@ -9,7 +9,7 @@ from typing import get_args, get_origin, get_type_hints
 
 from dnd_board.character_sheet import AbilityType, ConditionDuration, ConditionType, DamageType, EquipmentSlot, Grapple
 from dnd_board.rules.encounter import ActiveActionActivation, EncounterState
-from dnd_board.rules.dying import DeathSaves
+from dnd_board.rules.dying import DeathSaves, Knockout
 from dnd_board.rules.shared.resources import ResourceId
 
 
@@ -35,12 +35,6 @@ class ActionPolicy(StrEnum):
     AUTOMATIC = "automatic"
     ADJUDICATION = "adjudication"
     APPROVAL = "approval"
-
-
-@dataclass(frozen=True)
-class Knockout:
-    addedUnconscious: bool
-    resting: bool = True
 
 
 @dataclass(kw_only=True)

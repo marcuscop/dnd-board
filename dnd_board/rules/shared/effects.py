@@ -371,6 +371,8 @@ class AttackRollType(Enum):
 class AttackRoll:
     attackType: AttackRollType
     ability: AbilityType | None = None
+    # Spell range and the distance to the attacker do not classify the attack.
+    attackRange: AttackRangeType | None = None
 
 
 @dataclass(frozen=True)
@@ -1880,6 +1882,7 @@ class EffectEngine:
                             owningAttackNodeId=(
                                 frame.effectNodeId
                                 if isinstance(frame.effect, AttackRollEffect) and frame.rollOutcome == RollOutcome.HIT
+                                else None if isinstance(frame.effect, (AttackRollEffect, SavingThrowEffect, ContestedCheckEffect))
                                 else frame.owningAttackNodeId
                             ),
                         )

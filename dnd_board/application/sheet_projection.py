@@ -5,6 +5,7 @@ from enum import Enum
 
 from dnd_board.rules.metamagic import QUICKENED_KEY_PREFIX, quickening_cost
 from dnd_board.character_sheet import (
+    AttackRangeType,
     CharacterSheet,
     DamageType,
     EquipmentSlot,
@@ -74,6 +75,7 @@ class EffectActionControl:
     choices: tuple[SpellControlChoice, ...] = ()
     attackId: str | None = None
     damageType: DamageType | None = None
+    attackRange: AttackRangeType | None = None
 
 
 @dataclass(frozen=True)
@@ -105,6 +107,8 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
         }
 
     projected = serialize_dataclass(sheet)
+    if projected.pop("knockout", None) is not None:
+        projected["knockoutResting"] = sheet.knockoutResting
     projected["criticalOnCloseHit"] = critical_on_close_hit(sheet.conditions, sheet.suppressedConditions)
     projected["attacks"] = [
         {
@@ -274,10 +278,12 @@ def spell_action_controls(
             else 1
         )
         authored_label = activated_effect_label(root, "")
+        attack = first_attack_roll_effect(root)
         controls.append(EffectActionControl(
             kind=ActionControlKind.DAMAGE,
+            attackRange=attack.attack.attackRange if attack else None,
             label=(authored_label or "Instance") if instance_count > 1
-            else (authored_label or "Cast") if first_attack_roll_effect(root) is not None
+            else (authored_label or "Cast") if attack is not None
             else (authored_label or "Damage"),
             effectIndex=effect_index,
             instanceCount=instance_count,

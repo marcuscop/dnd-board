@@ -3,6 +3,12 @@ from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
+class Knockout:
+    addedUnconscious: bool
+    resting: bool = True
+
+
+@dataclass(frozen=True)
 class DeathSaves:
     successes: int = 0
     failures: int = 0

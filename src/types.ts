@@ -338,6 +338,7 @@ export type SpellCylinderArea = {
 export type SpellArea = SpellNoArea | SpellRadiusArea | SpellConeArea | SpellCubeArea | SpellLineArea | SpellCylinderArea;
 export type SpellSaveOutcome = "none" | "negates" | "halfDamage" | "partial" | "special";
 export type SpellTargeting = {
+  attackNote?: string;
   rangeType: SpellRangeType;
   rangeTypeLabel: string;
   distanceFeet: number;
@@ -425,6 +426,7 @@ export type FeatureMechanics = {
 };
 export type ActionControlKind = "attack" | "damage" | "healing" | "temporaryHitPoints" | "effect" | "boundWeaponAttack" | "boundWeaponEffect";
 export type EffectActionControl = {
+  attackRange?: AttackRangeType;
   kind: ActionControlKind;
   label: string;
   effectIndex?: number;

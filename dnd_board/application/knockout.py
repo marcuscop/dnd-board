@@ -1,12 +1,10 @@
 """Resolve the attacker's replacement before publishing any zero-HP consequences."""
 from dataclasses import replace
 
-from dnd_board.application.campaign_state import Knockout
+from dnd_board.rules.dying import Knockout
 from dnd_board.application.history import public_subject
 from dnd_board.application.save_choice import SaveRequest
-from dnd_board.rules.shared.effects import (
-    AttackRollEffect, AttackRollType, ConditionChangeEffect, ConditionOperation, DamageEffect, HealingEffect,
-)
+from dnd_board.rules.shared.effects import AttackRollEffect, AttackRollType
 from dnd_board.character_sheet import AttackActionType, AttackRangeType, ConditionType as C, SheetSectionType, TokenKind
 
 
@@ -23,41 +21,33 @@ def recover(room, key, conditions):
 
 
 def resolve(room, target, effect, result):
-    key = target.id
-    update = next((u for u in result.sheetUpdates or [] if u.sheetId == key), None)
-    hp = result.targetHp
-    applied = (update.appliedEffects or []) if update else []
-    previous = room.knockouts.get(key)
+    # An ordered effect may include several hits, healing and independent damage.
+    # Its working state already processed those in order. Plain cards have no such state.
     if effect:
-        state = next((p.state for p in effect.participants if p.sheet.id == key), None)
-        if state and state.attackDamage and state.attackDamage.knockout:
-            if C.UNCONSCIOUS not in result.targetConditions:
-                return None
-            added = previous.addedUnconscious if previous else C.UNCONSCIOUS not in target.conditions
-            return Knockout(added)
-    if previous:
-        for entry in applied:
-            change = entry.effect
-            if isinstance(change, ConditionChangeEffect) and change.condition == C.UNCONSCIOUS:
-                if change.operation == ConditionOperation.ADD:
-                    previous = replace(previous, addedUnconscious=False)
-                elif change.operation == ConditionOperation.REMOVE and C.UNCONSCIOUS not in result.targetConditions:
-                    return None
-        if (not effect and hp.current > target.hp.current) or any(
-                isinstance(e.effect, HealingEffect) and e.amount for e in applied):
-            if hp.current and previous.addedUnconscious:
-                result.targetConditions = [c for c in result.targetConditions if c != C.UNCONSCIOUS]
-                if update:
-                    update.conditions = result.targetConditions
-            elif not hp.current and previous.addedUnconscious:
-                # A later drop in the same sequence now owns Unconscious.
-                dying = update.dyingResult
-                if dying and dying.progress:
-                    update.dyingResult = replace(dying, progress=replace(dying.progress, addedUnconscious=True))
-            return None
-        if result.damageTaken or any(isinstance(e.effect, DamageEffect) and e.amount for e in applied):
-            return replace(previous, resting=False)
+        for participant in effect.participants:
+            if participant.sheet.id == target.id:
+                return participant.state.knockout
+    previous = room.knockouts.get(target.id)
+    if previous and result.targetHp.current > target.hp.current:
+        if previous.addedUnconscious:
+            result.targetConditions = [c for c in result.targetConditions if c != C.UNCONSCIOUS]
+        return None
+    if previous and result.damageTaken:
+        return replace(previous, resting=False)
     return previous
+
+
+def _melee_hit(pending, node):
+    # Use the executing attack. The card may hold multiple attacks of different kinds.
+    frame = next((f for f in reversed(pending.active.execution.stack) if f.effectNodeId == node), None)
+    if not frame or not isinstance(frame.effect, AttackRollEffect):
+        return False
+    attack = frame.effect.attack
+    if attack.attackType == AttackRollType.SPELL:
+        return attack.attackRange == AttackRangeType.MELEE
+    roll = pending.roll
+    return (not node.path and roll.source.section == SheetSectionType.ATTACKS
+            and roll.attackRange == AttackRangeType.MELEE and roll.attackType != AttackActionType.THROWN_WEAPON)
 
 
 def choose_at_damage(room, pending, damage):
@@ -69,11 +59,7 @@ def choose_at_damage(room, pending, damage):
     roll = pending.roll
     if (not hit or hit.knockout is not None or damage.owningAttackNodeId != hit.node
             or not source or source.id != roll.sheetId or target.id != pending.targetSheetId
-            # A nested spell attack can inherit its parent weapon card's source and range.
-            or hit.node.path or not isinstance(roll.pendingEffect, AttackRollEffect)
-            or roll.pendingEffect.attack.attackType != AttackRollType.WEAPON
-            or roll.source.section != SheetSectionType.ATTACKS or roll.attackRange != AttackRangeType.MELEE
-            or roll.attackType == AttackActionType.THROWN_WEAPON
+            or not _melee_hit(pending, hit.node)
             or target.kind != TokenKind.CHARACTER or not public_subject(room, target.id)
             or hit.before.current <= 0 or state.hitPoints.current or state.hitPoints.max <= 0
             or not state.dyingResult or C.DEAD in target.conditions):
@@ -85,6 +71,9 @@ def choose_at_damage(room, pending, damage):
     state.dyingResult = state.deathSaves = None
     state.conditions = [c for c in state.conditions if c not in (C.DEAD, C.UNCONSCIOUS)]
     if C.UNCONSCIOUS not in target.conditionImmunities:
+        added = state.knockout.addedUnconscious if state.knockout else hit.saves.addedUnconscious
+        state.knockout = Knockout(added)
+        state.interruptedConcentration = True
         state.conditions.append(C.UNCONSCIOUS)
         if C.PRONE not in target.conditionImmunities and C.PRONE not in state.conditions:
             state.conditions.append(C.PRONE)

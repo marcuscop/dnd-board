@@ -383,7 +383,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const [intent, setIntent] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const spellAttack = buttons.some(b => b.kind === "attack" || b.kind === "boundWeaponAttack");
+  const spellAttack = !!button?.attackRange || button?.kind === "attack" || button?.kind === "boundWeaponAttack";
   const multi = !!spell && !spellAttack && spell.targeting.area.shape !== "none";
   const hasTargets = !!attack || (!!spell && (spellAttack || multi || spell.targeting.rangeType !== "self"));
   const creatures = sheets.filter(s => s.kind === TokenKind.CHARACTER || s.tradeOpen != null);
@@ -443,6 +443,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     <small>{entry.detail}</small>
     {spell && <p>{spell.targeting.summary} · {spell.componentsLabel.join(", ")}
       {spell.concentration && " · Concentration"}</p>}
+    {button?.attackRange === "melee" && <p>Melee spell attack · {spell?.targeting.attackNote ?? "Confirm reach at the table."}</p>}
     {spell?.mechanics?.hitDefense && !isFallback && spell.description && <p>{spell.description}</p>}
     {spell?.mechanics?.hitDefense && turnId && <DefenseHint />}
     {isFallback ? <>

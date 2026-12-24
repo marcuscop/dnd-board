@@ -364,7 +364,8 @@ def gameplay_checkpoint(endpoint):
                 for r in room.pending_rolls.values():
                     if r.id == sanitize_identifier(kwargs.get("roll_id") or ""):
                         affected.add(r.sheetId)
-                        protected = protected or bool(r.containsAttack or r.areaStrike or r.casterOnly or r.blockedByDefense)
+                        protected = protected or bool(r.pendingEffect or r.containsAttack or r.areaStrike
+                                                      or r.casterOnly or r.blockedByDefense)
             starts_action = protected or bool(room.party and any(
                 m.sheet and m.sheet.pactWeaponId and normalize_party_member_id(m.id, f"player-{i}") in affected
                 for i, m in enumerate(room.party.members, 1)
@@ -3016,8 +3017,7 @@ def token_to_sheet(
         sheet.grapples = [g for g in room.grapples if token.id in (g.sourceId, g.targetId)]
         sheet.tradeOpen = token.tradeOpen
         sheet.deathSaves = room.death_saves.get(token.id)
-        if knockout := room.knockouts.get(token.id):
-            sheet.knockoutResting = knockout.resting
+        sheet.knockout = room.knockouts.get(token.id)
         from dnd_board.rules.shared.condition_effects import suppressed_conditions
 
         explicit = room.suppressed_conditions.get(token.id, [])

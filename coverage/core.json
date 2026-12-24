@@ -3692,8 +3692,64 @@
           "rule": "When a melee attack would reduce a creature to 0 HP, allow knocking it out at 1 HP",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Knockout inventory §§1–3. Direct weapons and damaging Unarmed Strikes against public characters. Assets, melee spells and competing replacements remain open.",
+          "notes": "Knockout inventory §§1–3. Direct weapons, damaging Unarmed Strikes and four melee spell attacks against public characters. Assets, other attacks and competing replacements remain open.",
           "test": "tests/test_knockout.py::test_choice"
+        },
+        {
+          "rule": "Offer knockout on melee spell hits that would reduce a creature to 0 HP",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "Spell knockout inventory §§1–6, 10–17. Four initial attacks against public characters. Keep Flame Blade, Arcane Hand, Arcane Sword, Conjure Fey, later actions and delivery exceptions open.",
+          "test": "tests/test_spell_knockout.py::test_direct"
+        },
+        {
+          "rule": "Choose the victim of Vampiric Touch inline and apply DM target review before rolling and paying",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Spell knockout inventory §§3, 12. Self identifies the origin. Confirm reach at the table.",
+          "test": "tests/test_spell_knockout.py::test_review"
+        },
+        {
+          "rule": "Apply Uncanny Dodge before deciding knockout and use adjusted Necrotic damage for Vampiric Touch healing",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Spell knockout inventory §§4–6, 12. The HP replacement does not change damage dealt.",
+          "test": "tests/test_spell_knockout.py::test_defense"
+        },
+        {
+          "rule": "Use the caster’s proximity ruling separately from the melee classification of Spiritual Weapon",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Spell knockout inventory §§3, 7, 17. Table confirms force placement and proximity.",
+          "test": "tests/test_spell_knockout.py::test_origin"
+        },
+        {
+          "rule": "Resolve successive spell attacks separately and apply later healing and independent damage in order after a knockout",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Spell knockout inventory §§4, 6–8. Ordered effects on one character.",
+          "test": "tests/test_spell_knockout.py::test_ordered"
+        },
+        {
+          "rule": "Do not inherit a parent weapon’s melee eligibility for a nested ranged attack or separate save damage",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Spell knockout inventory §§1, 4, 18–19. Unclassified attacks have no automatic knockout.",
+          "test": "tests/test_spell_knockout.py::test_nested_denials"
+        },
+        {
+          "rule": "Exclude close Fire Bolt and touch-range Inflict Wounds from melee knockout",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Spell knockout inventory §18. Neither qualifies by proximity.",
+          "test": "tests/test_spell_knockout.py::test_exclusions"
+        },
+        {
+          "rule": "Keep spell hit effects when the victim is knocked out",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "Spell knockout inventory §§5, 10–12. Preserve damage-based healing. Track Chill Touch healing prevention and Shocking Grasp Opportunity Attack restrictions at the table pending implementation.",
+          "test": "tests/test_spell_knockout.py::test_direct"
         },
         {
           "rule": "Decline knockout and apply ordinary damage once",

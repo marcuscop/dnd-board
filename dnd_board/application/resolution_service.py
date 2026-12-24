@@ -1099,6 +1099,7 @@ def runtime_attack_roll_for_effect(
         attack_roll,
         source=parent_roll.source,
         sourceLabel=parent_roll.sourceLabel,
+        attackRange=attack.attackRange if attack.attackType == AttackRollType.SPELL else attack_roll.attackRange,
         label="Spell Attack" if attack.attackType == AttackRollType.SPELL else "Attack Roll",
         withinFiveFeet=within_five_feet, defenderSeesAttacker=defender_sees_attacker,
         criticalMinimum=20 if attack.attackType == AttackRollType.SPELL else attack_roll.criticalMinimum,

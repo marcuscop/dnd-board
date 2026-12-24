@@ -2008,6 +2008,7 @@ function SheetSpellList({
                   onUpdate={(currentUses) => onUpdateResource(sheet, resource.id, currentUses)}
                 />
               )}
+              {spell.targeting.attackNote && <p>{spell.targeting.attackNote}</p>}
               {spell.description && <p>{spell.description}</p>}
               {spell.mechanics?.hitDefense && markContext.turnId && <DefenseHint />}
               {(spell.area || spell.protection || isMark || actions.length > 0 || matchingRolls.length > 0 || matchingResolvedRolls.length > 0) && (

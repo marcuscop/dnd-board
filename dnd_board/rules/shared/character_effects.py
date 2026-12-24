@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, replace
 import random
 
 import dnd_board.character_sheet as character_sheet
-from dnd_board.rules.dying import DeathSaves, DyingResult, damage_at_zero
+from dnd_board.rules.dying import DeathSaves, DyingResult, Knockout, damage_at_zero
 from dnd_board.character_sheet import (
     AbilityType,
     CharacterSheet,
@@ -201,6 +201,8 @@ class CharacterWorkingState:
     deathSaves: DeathSaves | None = None
     dyingResult: DyingResult | None = None
     attackDamage: AttackDamage | None = None
+    knockout: Knockout | None = None
+    interruptedConcentration: bool = False
 
     def take_damage(self, amount: int, attack: EffectNodeId | None, critical: bool, *, player: bool) -> None:
         from dnd_board.rules.shared.condition_effects import normalize_conditions
@@ -228,6 +230,8 @@ class CharacterWorkingState:
                 self.hitPoints = replace(self.hitPoints, current=1)
                 return
             amount, hp, saves = self.attackDamage.amount, self.attackDamage.before, self.attackDamage.saves
+        if self.knockout:
+            self.knockout = replace(self.knockout, resting=False)
         if self.hitPoints.current:
             return
         result = damage_at_zero(saves, amount, hp.current, hp.temporary, hp.max, critical)
@@ -239,6 +243,8 @@ class CharacterWorkingState:
     def set_independent_unconscious(self, active: bool) -> None:
         # At zero HP, removing the independent cause still leaves the character
         # unconscious until healing. Save which cause will remain on recovery.
+        if self.knockout:
+            self.knockout = replace(self.knockout, addedUnconscious=not active)
         if self.deathSaves is None:
             return
         self.deathSaves = replace(self.deathSaves, addedUnconscious=not active)
@@ -254,7 +260,12 @@ class CharacterWorkingState:
         if applied:
             self.attackDamage = None
             self.hitPoints = replace(hp, current=hp.current + applied)
+            if self.knockout:
+                if self.knockout.addedUnconscious:
+                    self.conditions = [c for c in self.conditions if c != ConditionType.UNCONSCIOUS]
+                self.knockout = None
             if self.deathSaves:
+                self.interruptedConcentration = True
                 if self.deathSaves.addedUnconscious:
                     self.conditions = [c for c in self.conditions if c != ConditionType.UNCONSCIOUS]
                 self.deathSaves = None
@@ -266,6 +277,7 @@ class CharacterWorkingState:
         return cls(
             hitPoints=sheet.hp,
             deathSaves=sheet.deathSaves,
+            knockout=sheet.knockout,
             conditions=list(sheet.conditions),
             suppressedConditions=list(sheet.suppressedConditions),
             damageResistances=list(sheet.damageResistances),
@@ -668,6 +680,8 @@ class CharacterEffectExecutionContext:
                         self.outcomes.append(f"gains {label}")
             elif effect.operation == ConditionOperation.REMOVE:
                 self.suppressedConditions = [condition for condition in self.suppressedConditions if condition != effect.condition]
+                if effect.condition == ConditionType.UNCONSCIOUS:
+                    self.targetState.knockout = None
                 if effect.condition == ConditionType.UNCONSCIOUS and self.targetState.deathSaves is not None:
                     self.targetState.set_independent_unconscious(False)
                     self.outcomes.append("remains unconscious at zero HP")
@@ -2264,6 +2278,7 @@ def build_direct_spell_damage_roll_payload(
                 sourceId=character_sheet.spell_cast_key(sheet, spell),
                 actionId=action_id,
             ),
+            attackRange=core_root.attack.attackRange,
             label=(f"{authored_label} Damage" if authored_label else enum_label(spell.name)),
             damageType=primary.damageType,
             damageComponents=components,

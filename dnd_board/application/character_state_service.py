@@ -154,14 +154,27 @@ def apply_roll_result_flow(
     voluntary_concentration = False
     active = room.active_concentrations.get(target.id)
     damage_taken = _hit_point_damage_taken(target.hp, resolution.targetHp)
-    if active and damage_taken > 0 and not protected_mark(target, active) and not _concentration_ends_without_save(resolution):
+    # Healing later in the same sequence cannot restore lost Concentration.
+    interrupted_concentration = effect_resolution is not None and any(
+        p.sheet.id == target.id and p.state.interruptedConcentration
+        for p in effect_resolution.participants
+    )
+    if (active and damage_taken > 0 and not protected_mark(target, active)
+            and not interrupted_concentration and not _concentration_ends_without_save(resolution)):
         voluntary_concentration = yield from choose_failure(
             target, AbilityType.CONSTITUTION, _concentration_dc(damage_taken), f"Concentration · {active.spellName}",
         )
-    if next_knockout:
-        room.knockouts[target.id] = next_knockout
-    else:
-        room.knockouts.pop(target.id, None)
+    # Secondary participants can recover too, e.g. the caster of Vampiric Touch.
+    knockouts = {target.id: next_knockout}
+    if effect_resolution:
+        for participant in effect_resolution.participants:
+            if participant.sheet.knockout != participant.state.knockout:
+                knockouts[participant.sheet.id] = participant.state.knockout
+    for sheet_id, state in knockouts.items():
+        if state:
+            room.knockouts[sheet_id] = state
+        else:
+            room.knockouts.pop(sheet_id, None)
     _apply_effect_sheet_updates(room, resolution, sheets, persistence)
     concentration_update_sheet_ids: set[str] = set()
     response_rolls = _dedupe_response_rolls(
@@ -215,6 +228,7 @@ def apply_roll_result_flow(
         resolution,
         persistence,
         voluntary_concentration,
+        interrupted_concentration,
     )
     if concentration_outcome:
         resolution.outcome = f"{resolution.outcome}; {concentration_outcome}"
@@ -223,13 +237,23 @@ def apply_roll_result_flow(
         response_rolls = _dedupe_response_rolls([*response_rolls, concentration_roll])
         room.pending_rolls[_roll_queue_key(concentration_roll)] = concentration_roll
         resolution.responseRolls = response_rolls
+    # Resolving a delayed card or healing after a self-hit cannot restart
+    # Concentration broken by the caster's knockout.
+    concentration_source = source
+    if source and (
+        source.knockout or source.hp.current <= 0
+        or (source.id == target.id and (
+            interrupted_concentration or _concentration_ends_without_save(resolution)
+        ))
+    ):
+        concentration_source = None
     _apply_resolved_conditions(
         room,
         target.id,
         target.conditions,
         resolution.targetConditions,
         roll,
-        source,
+        concentration_source,
         persistence,
     )
     if roll.areaStrike and source and (damage_taken > 0 or resolution.damageTaken > 0):
@@ -923,12 +947,13 @@ def _resolve_concentration_save_after_damage(
     resolution: RollResolution,
     persistence: CharacterStatePersistence,
     voluntary_failure: bool,
+    interrupted_concentration: bool,
 ) -> tuple[str | None, RollPayload | None]:
     active = room.active_concentrations.get(target.id)
     damage_taken = _hit_point_damage_taken(target.hp, resolution.targetHp)
     if active is None:
         return None, None
-    if _concentration_ends_without_save(resolution):
+    if interrupted_concentration or _concentration_ends_without_save(resolution):
         removed_conditions = clear_active_concentration(room, target.id, persistence)
         removed_label = (
             f" and removes {_text_list_label(removed_conditions)}" if removed_conditions else ""

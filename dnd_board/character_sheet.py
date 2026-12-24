@@ -7,7 +7,7 @@ from time import time_ns
 from types import SimpleNamespace, UnionType
 from typing import TYPE_CHECKING, Any, Iterable, Union, get_args, get_origin, get_type_hints
 
-from dnd_board.rules.dying import DeathSaves, DyingResult
+from dnd_board.rules.dying import DeathSaves, DyingResult, Knockout
 from dnd_board.rules.proficiency import ProficiencyAdjustment, adjusted_proficiency
 from dnd_board.rules.shared.tool_types import SELECTABLE_TOOL_TYPES, ToolType
 from dnd_board.rules.shared.resources import RESOURCE_DEFINITIONS, ProactiveRerollPolicy, ResourceCost, ResourceId, ResourceKey, ResourceKind, ResourceRecovery, ResourceState, ResourceUpdate
@@ -828,6 +828,7 @@ class SpellTargeting:
     rangeType: SpellRangeType
     distanceFeet: int = 0
     area: SpellArea = SpellNoArea()
+    attackNote: str | None = None
 
     @api_field
     def summary(self) -> str:
@@ -1803,7 +1804,7 @@ class CharacterSheet:
     suppressedConditions: list[ConditionType] = field(default_factory=list)
     spellDamageTraits: list[SpellDamageTrait] = field(default_factory=list)
     deathSaves: DeathSaves | None = None
-    knockoutResting: bool | None = None
+    knockout: Knockout | None = None
     tradeOpen: bool | None = None
     challengeRating: str | None = None
     printedInitiative: PrintedInitiative | None = None
@@ -1814,6 +1815,10 @@ class CharacterSheet:
     spellParts: list[SpellParts] = field(default_factory=list)
     askBeforeSave: bool = False
     circumstance: D20Circumstance | None = None
+
+    @property
+    def knockoutResting(self) -> bool | None:
+        return self.knockout.resting if self.knockout else None
 
     @property
     def trained_tools(self) -> set[ToolType]:
