@@ -1,3 +1,4 @@
+import { rulingLabel } from "./Circumstance";
 import { RollLogEntryType, RollResolutionMode } from "../types";
 import type { CharacterSheet, RollLogEntry, RollPayload } from "../types";
 
@@ -65,13 +66,14 @@ export function RollCard({
         window.requestAnimationFrame(() => element.classList.add("drag-source-hidden"));
       }}
     >
-      <span className="die-badge">
-        <img src={diceImagePath(roll.diceType)} alt="" draggable={false} />
+      {!roll.voluntarySaveFailure && <span className="die-badge">
+        {roll.dice.length > 0 && <img src={diceImagePath(roll.diceType)} alt="" draggable={false} />}
         <strong>{roll.total}</strong>
-      </span>
+      </span>}
       <span className="roll-main">
         <strong>{roll.label}</strong>
-        <small>{rollDamageTypeLabel(roll) ? `${rollParentLabel} · ${rollDamageTypeLabel(roll)}` : rollParentLabel}</small>
+        {roll.circumstance && <small>DM ruling · {rulingLabel(roll.circumstance)}</small>}
+        <small>{rollDamageTypeLabel(roll) ? `${rollParentLabel} · ${rollDamageTypeLabel(roll)}` : rollParentLabel}{compact && testOutcome(roll)}</small>
       </span>
       {!compact && <span className="roll-total roll-result-number">{rollMathText(roll)}</span>}
     </li>
@@ -168,7 +170,12 @@ export function isTargetableRoll(roll: RollPayload | undefined) {
   return Boolean((roll.damageSavingThrow && roll.damageSaveDc) || roll.pendingEffect !== undefined);
 }
 
+function testOutcome(roll: RollPayload) {
+  return roll.testSucceeded == null ? "" : roll.testSucceeded ? " · Success" : " · Failure";
+}
+
 function rollMathText(roll: RollPayload) {
+  if (roll.voluntarySaveFailure) return "No dice rolled";
   const advantageText = rollAdvantageText(roll);
   const dice = rollDieText(roll);
   const modifierParts = (roll.modifierBreakdown ?? []).filter((part) => part.value !== 0);
@@ -185,19 +192,24 @@ function rollMathText(roll: RollPayload) {
     }
     return `${components} = ${roll.total}${advantageText}`;
   }
-  return `${dice} ${modifiers} = ${roll.total}${advantageText}`;
+  return `${dice} ${modifiers} = ${roll.total}${advantageText}${testOutcome(roll)}`;
 }
 
 function rollAdvantageText(roll: RollPayload) {
+  const advantageReasons = [
+    ...(roll.advantageConditionsLabel ?? []),
+    ...(roll.toolAdvantage ? ["skill and tool proficiency"] : []),
+  ];
   const disadvantageReasons = [
     ...(roll.disadvantageConditionsLabel ?? []),
     ...(roll.disadvantageSourcesLabel ?? []),
   ];
   const parts = [
-    roll.advantageConditionsLabel?.length ? `Advantage: ${roll.advantageConditionsLabel.join(", ")}` : "",
-    disadvantageReasons.length ? `Disadvantage: ${disadvantageReasons.join(", ")}` : "",
+    advantageReasons.length ? `Advantage from ${advantageReasons.join(", ")}` : "",
+    disadvantageReasons.length ? `Disadvantage from ${disadvantageReasons.join(", ")}` : "",
+    advantageReasons.length && disadvantageReasons.length ? "Advantage and Disadvantage cancel" : "",
   ].filter(Boolean);
-  return parts.length ? ` (${parts.join("; ")})` : "";
+  return parts.length ? ` (${parts.join(" · ")})` : "";
 }
 
 function rollComponentMathText(component: NonNullable<RollPayload["damageComponents"]>[number]) {
@@ -205,7 +217,7 @@ function rollComponentMathText(component: NonNullable<RollPayload["damageCompone
   const modifiers = modifierParts.length
     ? ` ${modifierParts.map((part) => `${part.value >= 0 ? "+" : "-"} ${part.source} (${Math.abs(part.value)})`).join(" ")}`
     : component.modifier !== 0 ? ` ${formatSigned(component.modifier)}` : "";
-  return `${component.dice.join("+")}${modifiers}`;
+  return `${component.dice.length ? component.dice.join("+") : "Fixed"}${modifiers}`;
 }
 
 function rollDamageTypeLabel(roll: RollPayload) {
@@ -218,7 +230,7 @@ function rollDamageTypeLabel(roll: RollPayload) {
 function rollDieText(roll: RollPayload) {
   if (roll.dice.length === 2 && roll.die === "2d20kh1") return `${roll.dice.join(", ")} keep ${Math.max(...roll.dice)}`;
   if (roll.dice.length === 2 && roll.die === "2d20kl1") return `${roll.dice.join(", ")} keep ${Math.min(...roll.dice)}`;
-  return roll.dice.join("+");
+  return roll.dice.length ? roll.dice.join("+") : "Fixed";
 }
 
 function diceImagePath(diceType: RollPayload["diceType"]) {

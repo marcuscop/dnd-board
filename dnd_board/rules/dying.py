@@ -3,6 +3,12 @@ from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
+class Knockout:
+    addedUnconscious: bool
+    resting: bool = True
+
+
+@dataclass(frozen=True)
 class DeathSaves:
     successes: int = 0
     failures: int = 0
@@ -29,11 +35,11 @@ def fail(state: DeathSaves, count: int) -> DyingResult:
     return DyingResult(replace(state, stable=False, failures=failures))
 
 
-def death_save(state: DeathSaves, die: int, total: int, turn: str | None) -> DyingResult:
+def death_save(state: DeathSaves, die: int, total: int, turn: str | None, *, healing_blocked: bool = False) -> DyingResult:
     if state.stable or (turn and state.lastTurn == turn):
         raise ValueError("Death save is not due")
     state = replace(state, lastTurn=turn)
-    if die == 20:
+    if die == 20 and not healing_blocked:
         return DyingResult(None, recovered=True)
     if die == 1 or total < 10:
         return fail(state, 2 if die == 1 else 1)

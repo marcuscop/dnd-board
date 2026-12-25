@@ -1,0 +1,94 @@
+import { useState } from "react";
+import { postJson } from "../api/client";
+import type { ActionPolicy, CharacterSheet, Proposal } from "../types";
+import "./ActionReview.css";
+
+type Props = {
+  roomId: string;
+  playerKey: string;
+  isDm: boolean;
+  sheets: CharacterSheet[];
+  lastReview: string | null;
+  policy: ActionPolicy;
+  proposals: Proposal[];
+  reload: () => Promise<void>;
+};
+
+const labels = {
+  automatic: "Automatic",
+  adjudication: "Review targeted actions",
+  approval: "Review all supported actions"
+};
+
+export function ActionReview({ roomId, playerKey, isDm, sheets, lastReview, policy, proposals, reload }: Props) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function send(path: string, body?: unknown, policy?: string) {
+    setBusy(true);
+    setError("");
+    try {
+      await postJson("/api/rooms/" + roomId + "/" + path, { playerKey, policy }, body);
+      await reload();
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Could not update actions";
+      try { setError(String(JSON.parse(message).detail)); } catch { setError(message); }
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!lastReview && !isDm && policy === "automatic" && !proposals.length && !error) return null;
+  return <section className="action-review" aria-label="Action review">
+    {isDm ? <details>
+      <summary>Action settings · {labels[policy]}</summary>
+      <label>Player action review <select disabled={busy} value={policy}
+        onChange={e => send("action-policy", undefined, e.target.value)}>
+        {Object.entries(labels).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+      </select></label>
+      <p>Applies to new player declarations, including sheet attacks and spells. All supported actions also includes checks and saves.
+        Reactions, inventory, free dice and DM actions stay direct. Distance and sight may still require a ruling.</p>
+    </details> : <small>DM settings · {labels[policy]}</small>}
+    {lastReview && <div role="status">Last review · {lastReview}</div>}
+    {proposals.map(p => <Review key={p.id} proposal={p} sheets={sheets} dm={isDm} busy={busy}
+      decide={(decision, body) => send("proposals/" + p.id + "/" + decision, body)} />)}
+    {error && <p role="alert">{error}</p>}
+  </section>;
+}
+
+function Review({ proposal: p, sheets, dm, busy, decide }: {
+  proposal: Proposal; sheets: CharacterSheet[]; dm: boolean; busy: boolean;
+  decide: (decision: string, body?: unknown) => void;
+}) {
+  const [targets, select] = useState(p.targets);
+  const [close, setClose] = useState("");
+  const [sees, setSees] = useState("");
+  const find = (id: string) => sheets.find(s => s.id === id);
+  const target = find(targets[0]);
+  const distance = p.attack && target?.criticalOnCloseHit;
+  const sight = p.attack && target?.dodging;
+  const editable = p.mode === "single" || p.mode === "area";
+  return <article aria-label="Pending action">
+    <strong>{find(p.actor)?.name} · {p.label}</strong>
+    {p.intent && <p>{p.intent}</p>}
+    {editable && <p>Proposed targets · {p.targets.map(id => find(id)?.name ?? id).join(", ") || "Choose later by dragging"}</p>}
+    {dm ? <fieldset disabled={busy}>
+      <legend>DM review</legend>
+      {editable && <small>Check range, clear path, required sight and cover at the table.
+        {p.mode === "area" && " Confirm the origin and include everyone affected, even allies."}</small>}
+      {editable && <div>{sheets.filter(s => p.eligible.includes(s.id)).map(s => <button type="button" key={s.id} aria-pressed={targets.includes(s.id)}
+        onClick={() => {
+          select(targets.includes(s.id) ? targets.filter(t => t !== s.id) : p.mode === "area" ? [...targets, s.id] : [s.id]);
+          setClose(""); setSees("");
+        }}>{s.name}</button>)}</div>}
+      {distance && <label>Within five feet? <select value={close} onChange={e => setClose(e.target.value)}>
+        <option value="">Choose</option><option>Yes</option><option>No</option>
+      </select></label>}
+      {sight && <label>Defender sees attacker? <select value={sees} onChange={e => setSees(e.target.value)}>
+        <option value="">Choose</option><option>Yes</option><option>No</option>
+      </select></label>}
+      <button disabled={!!((p.targets.length && !targets.length) || (distance && !close) || (sight && !sees))}
+        onClick={() => decide("approve", { targets, withinFiveFeet: distance ? close === "Yes" : undefined,
+          defenderSeesAttacker: sight ? sees === "Yes" : undefined })}>Approve</button>
+      <button onClick={() => decide("decline")}>Decline</button>
+    </fieldset> : <div>Awaiting DM review <button disabled={busy} onClick={() => decide("withdraw")}>Withdraw</button></div>}
+  </article>;
+}

@@ -593,11 +593,25 @@ def test_encounter_endpoints_enforce_turns_and_persist(tmp_path, monkeypatch) ->
             for participant in room.encounter.participantStates
         ),
     )
+    blocked = client.put(
+        f"/api/rooms/{campaign_id}/encounter?playerKey=dm",
+        json=[{"participantId": "player-1", "initiative": 18}],
+    )
+    assert blocked.status_code == 409
+    assert room.encounter.turnId == next_turn_id
+    assert client.post(f"/api/rooms/{campaign_id}/sheet/player-2/rolls/clear?playerKey=player-2").is_success
     removed_current = client.put(
         f"/api/rooms/{campaign_id}/encounter?playerKey=dm",
         json=[{"participantId": "player-1", "initiative": 18}],
     )
     assert removed_current.status_code == 200
+    assert removed_current.json()["encounter"]["status"] == "transitioning"
+    prompt_id, = room.pending_resolution_prompts
+    assert client.post(
+        f"/api/rooms/{campaign_id}/resolution-prompts/{prompt_id}/respond"
+        "?playerKey=dm&use=false"
+    ).is_success
+    assert room.encounter.currentParticipantId == "player-1"
     replacement = participant_state(room.encounter, "player-1")
     assert replacement.allowances == ()
     assert replacement.interactionUsages == ()
@@ -617,3 +631,29 @@ def test_only_dm_can_start_or_end_encounter(tmp_path, monkeypatch) -> None:
         json=[{"participantId": "player-1", "initiative": 10}],
     )
     assert response.status_code == 403
+
+
+def test_own_turn_reaction_is_separate_from_action_and_bonus():
+    encounter = start_encounter_state("encounter-1", "turn-1", (EncounterParticipant("a", 10),))
+    for activation in (TimeEconomy.ACTION, TimeEconomy.BONUS_ACTION, TimeEconomy.REACTION):
+        authorization = authorize_activation(encounter, "a", activation, ActionCategory.FEATURE)
+        assert authorization.allowed
+        encounter = spend_activation(encounter, "a", authorization)
+        assert not authorize_activation(encounter, "a", activation, ActionCategory.FEATURE).allowed
+
+
+def test_choose_narrow_turn_allowance_before_flexible_or_longer_lived_actions():
+    encounter = start_encounter_state("encounter", "turn", (EncounterParticipant("a", 10),))
+    broad = ActionAllowance(ResourceId.ACTION, 1, AllowanceSource(ResourceId.ACTION, 1),
+                            (ActionCategory.ATTACK, ActionCategory.ITEM))
+    narrow = ActionAllowance(ResourceId.ACTION, 1, AllowanceSource(ResourceId.ACTION, 2),
+                             (ActionCategory.ATTACK,))
+    later = replace(narrow, source=AllowanceSource(ResourceId.ACTION, 3),
+                    expires=AllowanceExpiration.ENCOUNTER_END)
+    for allowance in (later, broad, narrow):
+        encounter = grant_action_allowance(encounter, "a", allowance)
+    for expected in (narrow, broad, None, later):
+        payment = authorize_activation(encounter, "a", TimeEconomy.ACTION, ActionCategory.ATTACK)
+        assert payment.allowed and payment.allowance == expected
+        encounter = spend_activation(encounter, "a", payment)
+    assert not authorize_activation(encounter, "a", TimeEconomy.ACTION, ActionCategory.ATTACK).allowed

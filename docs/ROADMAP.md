@@ -6,9 +6,9 @@ Each phase includes tests, visible player feedback and DM controls where relevan
 | --- | --- | --- | --- | --- | --- |
 | 0 | Development tools | Complete | - | Rules ledger / Batch verification / Disposable test campaigns | Inspect catalog gaps, trace one rule to evidence, run isolated browser tests |
 | 1 | Campaign state and history | Complete | 0 | Save migration / Event visibility / DM corrections / Restart recovery | Load old saves, apply a DM correction, restart, verify state and visibility for two players |
-| 2 | Core mechanics | Complete | 1 | D20 tests and proficiency / Actions and timing / Combat and damage / Conditions / Dying and recovery / Rest and time | Resolve checks, turns, damage, conditions, death and rests with fixed dice |
-| 3 | Inventory | Complete | 1, 2 | Currency and quantities / Equipment slots / Consumable charges / Trading | Buy, transfer, equip and consume items across reloads |
-| 4 | Core feats | Planned | 2, 3 | Eligibility / Choice grants / Passive effects / Limited uses | Audit prerequisites, choices and effects by mechanic |
+| 2 | Core mechanics | In progress | 1 | D20 tests and proficiency / Actions and timing / Combat and damage / Conditions / Dying and recovery / Rest and time | Resolve checks, turns, damage, conditions, death and rests with fixed dice |
+| 3 | Inventory | In progress | 1, 2 | Currency and quantities / Equipment slots / Consumable charges / Trading | Buy, transfer, equip and consume items across reloads |
+| 4 | Core feats | In progress | 2, 3 | Eligibility / Choice grants / Passive effects / Limited uses | Audit prerequisites, choices and effects by mechanic |
 | 5 | Character creation | Planned | 3, 4 | Species / Backgrounds / Languages and skills / Starting loadouts | Combine species, background, abilities, languages and starting gear |
 | 6 | Spellcasting | Planned | 2, 3 | Components / Preparation / Slot costs / Concentration and interruptions | Prepare, upcast, interrupt and end concentration |
 | 7 | Classes | Planned | 5, 6 | Class progression / Subclasses / Multiclass rules / Feature interactions | Level through subclasses and test multiclass grants and costs |
@@ -23,8 +23,12 @@ Each phase includes tests, visible player feedback and DM controls where relevan
 
 Class order follows coverage/manifest.json. Work through 2024 core content before additional books. Expand the inventory for each family before measuring completion.
 
-## Phase 2 handoff
+### Phase 2 action workflow
 
-[Campaign snapshots and history](decisions/002-campaign-state.md) describes the migration and pending decision limits. The [core session test](../tests/test_core_mechanics.py) exercises a check, damage, initiative, turn advancement, recovery and rest across two restarts. A completed phase means its delivery scenario passes. Individual rules still require a separate source audit in the ledger.
+[Declaration and DM review](decisions/035-action-declarations.md) and the quick bar ship together. Test both direct and reviewed play for each new action family. Retain sheet controls for discovery, special choices and manual adjudication. Migrate specialized target controls as their rules are audited.
 
-Next, track item identity and quantity separately from the shared equipment definition. Test a purchase, transfer, equipment change and consumption across a restart. Preserve the existing slot and action rules.
+## Review order
+
+Phase 1 passed review against the single-process campaign contract in decisions 002 and 004. Phases 2–4 are reopened. Hold Phase 5 and the Phase 4 merge until their dependencies pass review. Exit examples are regression scenarios. Completion requires a reviewed source inventory, audited requirements, passing evidence and completed dependencies. Phase 0 tracks tooling only.
+
+The Hollow Keep uses two preset fighters, including one who selects Durable. It exercises purchases, transfers, combat, recovery and reloads. Use focused tests to cover the other branches of each rule.

@@ -14,6 +14,7 @@ from dnd_board.character_sheet import (
     DiceType,
     EquipmentItem,
     EquipmentSlot,
+    SpellId,
     EquipmentType,
     Money,
     WeaponCategory,
@@ -49,6 +50,23 @@ MULTICLASS_ARMOR_TRAINING: dict[ClassType, tuple[tuple[ArmorCategory, ...], bool
 
 
 class EquipmentId(Enum):
+    HANDAXE = "Handaxe"
+    BATTLEAXE = "Battleaxe"
+    FLAIL = "Flail"
+    GREATAXE = "Greataxe"
+    GREATSWORD = "Greatsword"
+    LANCE = "Lance"
+    LONGSWORD = "Longsword"
+    MAUL = "Maul"
+    MORNINGSTAR = "Morningstar"
+    RAPIER = "Rapier"
+    SCIMITAR = "Scimitar"
+    SHORTSWORD = "Shortsword"
+    TRIDENT = "Trident"
+    WARHAMMER = "Warhammer"
+    WAR_PICK = "War Pick"
+    WHIP = "Whip"
+    HELM_OF_COMPREHENDING_LANGUAGES = "Helm of Comprehending Languages"
     ACID = "Acid"
     ALCHEMISTS_FIRE = "Alchemist's Fire"
     ARCANE_FOCUS = "Arcane Focus"
@@ -81,6 +99,7 @@ class EquipmentId(Enum):
     HALBERD = "Halberd"
     HAND_CROSSBOW = "Hand Crossbow"
     HEAVY_CROSSBOW = "Heavy Crossbow"
+    CHIME_OF_OPENING = "Chime of Opening"
     HEALERS_KIT = "Healer's Kit"
     HOLY_SYMBOL = "Holy Symbol"
     HOLY_WATER = "Holy Water"
@@ -206,9 +225,9 @@ def catalog_attack_weapon_training(
         (item for item in equipment if item.itemType == EquipmentType.WEAPON and item.id == attack_id),
         None,
     )
-    if item is None:
+    if item is None or item.definitionId is None:
         return None
-    definition = equipment_definition(item.definitionId or item.name)
+    definition = equipment_definition(item.definitionId)
     return training.permits(definition) if definition is not None and definition.weaponTraining is not None else None
 
 
@@ -275,6 +294,8 @@ class EquipmentDefinition:
     mastery: WeaponMastery | None = None
     toolType: ToolType | None = None
     notes: str = ""
+    wornSpell: SpellId | None = None
+    wornSlot: EquipmentSlot | None = None
 
     @property
     def itemType(self) -> EquipmentType:
@@ -296,6 +317,9 @@ def equipment_type_for_category(category: EquipmentCategory) -> EquipmentType:
 
 
 def valid_equipment_slots(item: EquipmentItem) -> set[EquipmentSlot]:
+    definition = equipment_definition(item.definitionId) if item.definitionId else None
+    if definition and definition.wornSlot:
+        return {EquipmentSlot.CARRIED, definition.wornSlot}
     if item.itemType == EquipmentType.ARMOR:
         return {EquipmentSlot.CARRIED, EquipmentSlot.ARMOR}
     if item.itemType == EquipmentType.SHIELD:
@@ -390,6 +414,86 @@ def gear_definition(equipment_id: EquipmentId, weight: float, cost: EquipmentCos
 
 
 EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
+    EquipmentId.HANDAXE: weapon_definition(
+        EquipmentId.HANDAXE, WeaponTrainingCategory.SIMPLE, WeaponCategory.MELEE,
+        1, DiceType.D6, DamageType.SLASHING, (WeaponProperty.LIGHT, WeaponProperty.THROWN,),
+        WeaponMastery.VEX, 2, cost_gp(5), 20, 60,
+    ),
+    EquipmentId.BATTLEAXE: weapon_definition(
+        EquipmentId.BATTLEAXE, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D8, DamageType.SLASHING, (WeaponProperty.VERSATILE,),
+        WeaponMastery.TOPPLE, 4, cost_gp(10),
+    ),
+    EquipmentId.FLAIL: weapon_definition(
+        EquipmentId.FLAIL, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D8, DamageType.BLUDGEONING, (),
+        WeaponMastery.SAP, 2, cost_gp(10),
+    ),
+    EquipmentId.GREATAXE: weapon_definition(
+        EquipmentId.GREATAXE, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D12, DamageType.SLASHING, (WeaponProperty.HEAVY, WeaponProperty.TWO_HANDED,),
+        WeaponMastery.CLEAVE, 7, cost_gp(30),
+    ),
+    EquipmentId.GREATSWORD: weapon_definition(
+        EquipmentId.GREATSWORD, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        2, DiceType.D6, DamageType.SLASHING, (WeaponProperty.HEAVY, WeaponProperty.TWO_HANDED,),
+        WeaponMastery.GRAZE, 6, cost_gp(50),
+    ),
+    EquipmentId.LANCE: weapon_definition(
+        EquipmentId.LANCE, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D10, DamageType.PIERCING, (WeaponProperty.HEAVY, WeaponProperty.REACH, WeaponProperty.TWO_HANDED,),
+        WeaponMastery.TOPPLE, 6, cost_gp(10),
+    ),
+    EquipmentId.LONGSWORD: weapon_definition(
+        EquipmentId.LONGSWORD, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D8, DamageType.SLASHING, (WeaponProperty.VERSATILE,),
+        WeaponMastery.SAP, 3, cost_gp(15),
+    ),
+    EquipmentId.MAUL: weapon_definition(
+        EquipmentId.MAUL, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        2, DiceType.D6, DamageType.BLUDGEONING, (WeaponProperty.HEAVY, WeaponProperty.TWO_HANDED,),
+        WeaponMastery.TOPPLE, 10, cost_gp(10),
+    ),
+    EquipmentId.MORNINGSTAR: weapon_definition(
+        EquipmentId.MORNINGSTAR, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D8, DamageType.PIERCING, (),
+        WeaponMastery.SAP, 4, cost_gp(15),
+    ),
+    EquipmentId.RAPIER: weapon_definition(
+        EquipmentId.RAPIER, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D8, DamageType.PIERCING, (WeaponProperty.FINESSE,),
+        WeaponMastery.VEX, 2, cost_gp(25),
+    ),
+    EquipmentId.SCIMITAR: weapon_definition(
+        EquipmentId.SCIMITAR, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D6, DamageType.SLASHING, (WeaponProperty.FINESSE, WeaponProperty.LIGHT,),
+        WeaponMastery.NICK, 3, cost_gp(25),
+    ),
+    EquipmentId.SHORTSWORD: weapon_definition(
+        EquipmentId.SHORTSWORD, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D6, DamageType.PIERCING, (WeaponProperty.FINESSE, WeaponProperty.LIGHT,),
+        WeaponMastery.VEX, 2, cost_gp(10),
+    ),
+    EquipmentId.TRIDENT: weapon_definition(
+        EquipmentId.TRIDENT, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D8, DamageType.PIERCING, (WeaponProperty.THROWN, WeaponProperty.VERSATILE,),
+        WeaponMastery.TOPPLE, 4, cost_gp(5), 20, 60,
+    ),
+    EquipmentId.WARHAMMER: weapon_definition(
+        EquipmentId.WARHAMMER, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D8, DamageType.BLUDGEONING, (WeaponProperty.VERSATILE,),
+        WeaponMastery.PUSH, 5, cost_gp(15),
+    ),
+    EquipmentId.WAR_PICK: weapon_definition(
+        EquipmentId.WAR_PICK, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D8, DamageType.PIERCING, (WeaponProperty.VERSATILE,),
+        WeaponMastery.SAP, 2, cost_gp(5),
+    ),
+    EquipmentId.WHIP: weapon_definition(
+        EquipmentId.WHIP, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE,
+        1, DiceType.D4, DamageType.SLASHING, (WeaponProperty.FINESSE, WeaponProperty.REACH,),
+        WeaponMastery.SLOW, 3, cost_gp(2),
+    ),
     EquipmentId.DAGGER: weapon_definition(EquipmentId.DAGGER, WeaponTrainingCategory.SIMPLE, WeaponCategory.MELEE, 1, DiceType.D4, DamageType.PIERCING, (WeaponProperty.FINESSE, WeaponProperty.LIGHT, WeaponProperty.THROWN), WeaponMastery.NICK, 1, cost_gp(2), 20, 60),
     EquipmentId.CLUB: weapon_definition(EquipmentId.CLUB, WeaponTrainingCategory.SIMPLE, WeaponCategory.MELEE, 1, DiceType.D4, DamageType.BLUDGEONING, (WeaponProperty.LIGHT,), WeaponMastery.SLOW, 2, cost_sp(1)),
     EquipmentId.GREATCLUB: weapon_definition(EquipmentId.GREATCLUB, WeaponTrainingCategory.SIMPLE, WeaponCategory.MELEE, 1, DiceType.D8, DamageType.BLUDGEONING, (WeaponProperty.TWO_HANDED,), WeaponMastery.PUSH, 10, cost_sp(2)),
@@ -410,6 +514,11 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.ARROWS: gear_definition(EquipmentId.ARROWS, 1, cost_gp(1), "Ammunition for bows.", EquipmentCategory.AMMUNITION),
     EquipmentId.BOLTS: gear_definition(EquipmentId.BOLTS, 1.5, cost_gp(1), "Ammunition for crossbows.", EquipmentCategory.AMMUNITION),
     EquipmentId.BOOK: gear_definition(EquipmentId.BOOK, 5, cost_gp(25)),
+    EquipmentId.HELM_OF_COMPREHENDING_LANGUAGES: EquipmentDefinition(
+        EquipmentId.HELM_OF_COMPREHENDING_LANGUAGES, "Helm of Comprehending Languages",
+        EquipmentCategory.CLOTHING, VARIABLE_COST, wornSpell=SpellId.COMPREHEND_LANGUAGES,
+        wornSlot=EquipmentSlot.HEAD, notes="Wear on your head to cast Comprehend Languages.",
+    ),
     EquipmentId.BACKPACK: gear_definition(EquipmentId.BACKPACK, 5, cost_gp(2)),
     EquipmentId.BALL_BEARINGS: gear_definition(EquipmentId.BALL_BEARINGS, 2, cost_gp(1)),
     EquipmentId.BASKET: gear_definition(EquipmentId.BASKET, 2, cost_sp(4)),
@@ -429,6 +538,10 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.GAMING_SET: gear_definition(EquipmentId.GAMING_SET, 0, VARIABLE_COST, category=EquipmentCategory.TOOL),
     EquipmentId.GLASS_BOTTLE: gear_definition(EquipmentId.GLASS_BOTTLE, 2, cost_gp(2)),
     EquipmentId.GRAPPLING_HOOK: gear_definition(EquipmentId.GRAPPLING_HOOK, 4, cost_gp(2)),
+    EquipmentId.CHIME_OF_OPENING: gear_definition(
+        EquipmentId.CHIME_OF_OPENING, 1, VARIABLE_COST,
+        "Rare wondrous item. Strike to cast Knock as a Magic action. Cracks after ten uses.",
+    ),
     EquipmentId.HEALERS_KIT: gear_definition(EquipmentId.HEALERS_KIT, 3, cost_gp(5)),
     EquipmentId.HOLY_SYMBOL: gear_definition(EquipmentId.HOLY_SYMBOL, 0, cost_gp(5), category=EquipmentCategory.FOCUS),
     EquipmentId.HOLY_WATER: gear_definition(EquipmentId.HOLY_WATER, 1, cost_gp(25)),

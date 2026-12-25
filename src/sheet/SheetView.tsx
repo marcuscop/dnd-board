@@ -1,3 +1,15 @@
+import { FirstAid } from "./FirstAid";
+import { HelpControl } from "./HelpControl";
+import { DartVolley, ManualDartHint } from "./DartVolley";
+import { openQuickAction, QuickBar } from "./QuickBar";
+import { ActionReview } from "./ActionReview";
+import type { ActionPolicy, Proposal } from "../types";
+import { HoldSpell, ReleaseSpell } from "./HeldSpell";
+import { ReadyControl, canTakeAction } from "./ReadyControl";
+import { MovementControl } from "./MovementControl";
+import { DefenseControl, DefenseHint } from "./DefenseControl";
+import { DodgeControl } from "./DodgeControl";
+import { NpcInitiative } from "./NpcInitiative";
 import { Trade } from "./Trade";
 import { Inventory } from "./Inventory";
 import { CampaignHistory } from "./CampaignHistory";
@@ -5,6 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { AbilityRollType, RollResolutionMode, SheetSectionType, TokenKind } from "../types";
 import type {
+  AbilityCheckRequest,
   AbilityType,
   CharacterBuilderDraft,
   CharacterSheet,
@@ -13,6 +26,9 @@ import type {
   DiceType,
   EncounterState,
   EquipmentSlot,
+  SaveChoice,
+  InspirationChoice,
+  InspirationAward,
   ProgressionChoice,
   ResolutionInterceptorPrompt,
   RestGrantPrompt,
@@ -27,6 +43,16 @@ import { CharacterBuilderPanel, shouldShowCharacterBuilder } from "../builder/Ch
 import { AdHocDiceRoller } from "./AdHocDiceRoller";
 import { EncounterControls } from "./EncounterControls";
 import { ResolutionPromptPanel } from "./ResolutionPromptPanel";
+import { AwardInspiration, InspirationAwardPanel, InspirationPanel } from "./InspirationPanel";
+import { CircumstanceControl, QueuedRuling } from "./Circumstance";
+import { SustainedArea } from "./SustainedArea";
+import { ProtectionCast, ProtectionStatus, TemporaryChoice } from "./Protection";
+import { WeaponBond } from "./WeaponBond";
+import { ResourceExchange } from "./ResourceExchange";
+import { TableCasting } from "./TableCasting";
+import { MarkControl, type MarkContext } from "./MarkControl";
+import { UnarmedActions } from "./UnarmedActions";
+import { ArmorPreference, SaveChoicePanel, SavePreference } from "./SaveChoicePanel";
 import { RestGrantPromptPanel } from "./RestGrantPromptPanel";
 import { RestControls } from "./RestControls";
 import type { RestHitDieSelection } from "./RestControls";
@@ -157,7 +183,12 @@ const DAMAGE_TYPE_OPTIONS: DamageType[] = [
   "thunder"
 ];
 
+type SheetContext = MarkContext & { loadingTurn: boolean; readyReview: boolean; targetedReview: boolean; pendingProposal: boolean };
+
 export type SheetViewProps = {
+  lastReview: string | null;
+  actionPolicy: ActionPolicy;
+  proposals: Proposal[];
   connection: ConnectionState;
   encounter: EncounterState | null;
   expandedSheetId: string | null;
@@ -167,7 +198,7 @@ export type SheetViewProps = {
   onExpand: (sheetId: string | null) => void;
   onEncounterChange: (encounter: EncounterState | null) => void;
   onClearSheetRolls: (sheet: CharacterSheet) => void;
-  onRollAbilityCheck: (sheet: CharacterSheet, ability: string, difficultyClass?: number) => void;
+  onRollAbilityCheck: (sheet: CharacterSheet, check: AbilityCheckRequest) => void;
   onRollAttack: (sheet: CharacterSheet, attackId: string, weaponOption?: string) => void;
   onRollDamage: (sheet: CharacterSheet, attackId: string, weaponOption?: string) => void;
   onRollResourceAction: (sheet: CharacterSheet, abilityId: string, actionId: string) => void;
@@ -196,6 +227,9 @@ export type SheetViewProps = {
   roomId: string;
   resolutionPrompts: ResolutionInterceptorPrompt[];
   restPrompts: RestGrantPrompt[];
+  pendingSaveChoices: SaveChoice[];
+  pendingInspiration: InspirationChoice[];
+  inspirationAwards: InspirationAward[];
   preparedProactiveResources: Record<string, ResourceId>;
   rollHistory: RollLogEntry[];
   rolls: RollPayload[];
@@ -204,7 +238,17 @@ export type SheetViewProps = {
   tokens: Token[];
 };
 
-export function SheetView({ connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToResolutionPrompt, onRespondToRestGrantPrompt, playerKey, roomId, resolutionPrompts, restPrompts, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
+export function SheetView({ lastReview, actionPolicy, proposals, connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToResolutionPrompt, onRespondToRestGrantPrompt, playerKey, roomId, resolutionPrompts, restPrompts, pendingSaveChoices, pendingInspiration, inspirationAwards, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
+  const offers = sheets.filter(s => s.temporaryOffer != null);
+  // A modal quick action must yield to the defender's private response.
+  const defending = resolutionPrompts.some(prompt => prompt.interceptorType === "hitDefense");
+  const pendingDecision = defending || offers.length > 0 || pendingSaveChoices.length > 0 || pendingInspiration.length > 0 || inspirationAwards.length > 0;
+  const quickBar = (sheet: CharacterSheet) => !defending && canRollSheet(sheet, playerKey, isDm) && (
+    <QuickBar key={roomId + sheet.id} roomId={roomId} playerKey={playerKey} sheet={sheet} sheets={sheets}
+      loadingTurn={connection === "connecting"} turnId={encounter?.turnId} encounter={encounter} policy={actionPolicy}
+      disabled={pendingDecision || proposals.some(p => p.actor === sheet.id)} reload={onReloadSheets}
+      onOpenSheet={() => onExpand(sheet.id)} />
+  );
   const expandedSheet = expandedSheetId ? sheets.find((sheet) => sheet.id === expandedSheetId) : null;
   const partySheets = useMemo(() => sheets.filter((sheet) => sheet.kind === TokenKind.CHARACTER), [sheets]);
   const otherSheets = useMemo(() => sheets.filter((sheet) => sheet.kind !== TokenKind.CHARACTER), [sheets]);
@@ -220,16 +264,31 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
   const draggingRoll = useMemo(() => rolls.find((roll) => roll.id === draggingRollId), [draggingRollId, rolls]);
   const canDropRoll = isDm && isTargetableRoll(draggingRoll);
 
+  const distanceDialog = useRef<HTMLDialogElement>(null);
+  const [distanceChoice, setDistanceChoice] = useState<{
+    rollId: string;
+    target: CharacterSheet;
+    preserveRoll: boolean;
+    askDistance: boolean;
+  } | null>(null);
+
   const applyRollToSheet = useCallback(
-    async (rollId: string, target: CharacterSheet, preserveRoll = false) => {
-      if (!isTargetableRoll(rolls.find((roll) => roll.id === rollId))) {
-        setDraggingRollId(null);
-        preserveDraggingRollRef.current = false;
-        setDropTargetSheetId(null);
+    async (rollId: string, target: CharacterSheet, preserveRoll = false, withinFiveFeet?: boolean, sees?: boolean) => {
+      setDraggingRollId(null);
+      preserveDraggingRollRef.current = false;
+      setDropTargetSheetId(null);
+      const roll = rolls.find((candidate) => candidate.id === rollId);
+      if (!isDm || !isTargetableRoll(roll)) return;
+      const askDistance = !!target.criticalOnCloseHit || roll?.resolution !== RollResolutionMode.ATTACK_VS_ARMOR_CLASS;
+      if (withinFiveFeet === undefined && roll?.containsAttack && (target.dodging || askDistance)) {
+        setDistanceChoice({ rollId, target, preserveRoll, askDistance });
+        distanceDialog.current?.showModal();
         return;
       }
       try {
         const params = new URLSearchParams({ playerKey, targetSheetId: target.id, preserveRoll: String(preserveRoll) });
+        if (sees !== undefined) params.set("defenderSeesAttacker", String(sees));
+        if (withinFiveFeet !== undefined) params.set("withinFiveFeet", String(withinFiveFeet));
         const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/rolls/${encodeURIComponent(rollId)}/resolve?${params}`, {
           method: "POST"
         });
@@ -239,14 +298,18 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
         await onReloadSheets();
       } catch (error) {
         console.error(error);
-      } finally {
-        setDraggingRollId(null);
-        preserveDraggingRollRef.current = false;
-        setDropTargetSheetId(null);
       }
     },
-    [onReloadSheets, playerKey, rolls]
+    [isDm, onReloadSheets, playerKey, rolls, roomId]
   );
+
+  function chooseDistance(withinFiveFeet: boolean, sees?: boolean) {
+    distanceDialog.current?.close();
+    if (!distanceChoice) return;
+    const { rollId, target, preserveRoll } = distanceChoice;
+    void applyRollToSheet(rollId, target, preserveRoll, withinFiveFeet, sees);
+  }
+
   useEffect(() => {
     const handleShiftRollDrop = (event: Event) => {
       const detail = (event as CustomEvent<{ rollId?: string; targetSheetId?: string }>).detail;
@@ -269,6 +332,31 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
 
   return (
     <main className="sheet-shell">
+      <dialog ref={distanceDialog} className="attack-distance" aria-labelledby="attack-distance-title"
+        onClose={() => setDistanceChoice(null)}>
+        {distanceChoice?.target.dodging ? <>
+          <h2 id="attack-distance-title">Can {distanceChoice.target.name} see the attacker?</h2>
+          <p>Judge sight at the time of the attack, including darkness, conditions and special senses.
+            Dodge gives a visible attacker Disadvantage. An unseen attacker gains Advantage.</p>
+          {(distanceChoice.askDistance ? [true, false] : [false]).map(close => (
+            <div key={String(close)} className="roll-action-buttons" role="group"
+              aria-label={distanceChoice.askDistance ? (close ? "Within 5 feet" : "Farther away") : "Sight"}>
+              {distanceChoice.askDistance && <span>{close ? "Within 5 feet" : "Farther away"}</span>}
+              <button onClick={() => chooseDistance(close, true)}>Yes, visible</button>
+              <button onClick={() => chooseDistance(close, false)}>No, unseen</button>
+            </div>
+          ))}
+          <button onClick={() => distanceDialog.current?.close()}>Cancel</button>
+        </> : <>
+          <h2 id="attack-distance-title">Is the attacker within 5 feet of {distanceChoice?.target.name}?</h2>
+          <p>The attack still has to hit. Within 5 feet, hits against a Paralyzed or Unconscious target become critical hits.</p>
+          <div className="roll-action-buttons">
+            <button onClick={() => chooseDistance(true)}>Within 5 feet</button>
+            <button onClick={() => chooseDistance(false)}>Farther away</button>
+            <button onClick={() => distanceDialog.current?.close()}>Cancel</button>
+          </div>
+        </>}
+      </dialog>
       <header className="sheet-header">
         <div>
           <h1>Character Sheets</h1>
@@ -290,6 +378,7 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
         {!expandedSheet && (
           <EncounterControls
             encounter={encounter}
+            inspirationPending={pendingInspiration.length > 0}
             isDm={isDm}
             onEncounterChange={onEncounterChange}
             playerKey={playerKey}
@@ -300,12 +389,38 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
         )}
       </header>
 
-      <ResolutionPromptPanel
-        isDm={isDm}
-        prompts={resolutionPrompts}
-        onRespond={onRespondToResolutionPrompt}
-      />
-      <RestGrantPromptPanel prompts={restPrompts} onRespond={onRespondToRestGrantPrompt} />
+      {(isDm || lastReview || expandedSheet || proposals.length || actionPolicy !== "automatic" || pendingDecision || resolutionPrompts.length > 0 || restPrompts.length > 0) && (
+        <div className="sheet-prompts">
+          <ActionReview lastReview={lastReview} roomId={roomId} playerKey={playerKey} isDm={isDm} sheets={sheets}
+            policy={actionPolicy} proposals={proposals} reload={onReloadSheets} />
+          {expandedSheet && quickBar(expandedSheet)}
+          {offers.filter(s => canRollSheet(s, playerKey, isDm)).map(sheet =>
+            <TemporaryChoice key={sheet.id} sheet={sheet} sheets={sheets} roomId={roomId} playerKey={playerKey}
+              turnId={encounter?.turnId} reload={onReloadSheets} disabled={!encounter?.turnId} />)}
+          {pendingSaveChoices.map((choice) => (
+            <SaveChoicePanel key={choice.id} choice={choice} roomId={roomId} playerKey={playerKey} reload={onReloadSheets} />
+          ))}
+          {inspirationAwards.map((award) => (
+            <InspirationAwardPanel key={award.id} award={award} roomId={roomId} playerKey={playerKey} reload={onReloadSheets} />
+          ))}
+          {pendingInspiration.map((choice) => (
+            <InspirationPanel
+              key={choice.id}
+              choice={choice}
+              name={sheets.find((sheet) => sheet.id === choice.sheetId)?.name ?? choice.sheetId}
+              roomId={roomId}
+              playerKey={playerKey}
+              reload={onReloadSheets}
+            />
+          ))}
+          <ResolutionPromptPanel
+            isDm={isDm}
+            prompts={resolutionPrompts}
+            onRespond={onRespondToResolutionPrompt}
+          />
+          <RestGrantPromptPanel prompts={restPrompts} onRespond={onRespondToRestGrantPrompt} />
+        </div>
+      )}
 
       {expandedSheet ? (
         <FullSheet
@@ -313,9 +428,39 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
             <Inventory key={roomId + "/" + expandedSheet.id} sheet={expandedSheet} party={partySheets} roomId={roomId}
               isDm={isDm} playerKey={playerKey} turnId={encounter?.turnId} reload={onReloadSheets} /> : null}
           sheet={expandedSheet}
+          circumstance={isDm ? (
+            <CircumstanceControl key={"CircumstanceControl-" + expandedSheet.id} sheet={expandedSheet} playerKey={playerKey}
+              roomId={roomId} disabled={pendingDecision} reload={onReloadSheets} />
+          ) : <QueuedRuling ruling={expandedSheet.circumstance} />}
+          markContext={{ roomId, playerKey, sheets, loadingTurn: connection === "connecting", readyReview: !isDm && actionPolicy === "approval",
+            targetedReview: !isDm && actionPolicy !== "automatic",
+            pendingProposal: proposals.some(p => p.actor === expandedSheet.id), turnId: encounter?.turnId, reload: onReloadSheets,
+            disabled: pendingDecision || !canRollSheet(expandedSheet, playerKey, isDm) }}
+          unarmedActions={canRollSheet(expandedSheet, playerKey, isDm) && (
+            <UnarmedActions key={"UnarmedActions-" + expandedSheet.id} roomId={roomId} playerKey={playerKey}
+              sheet={expandedSheet} sheets={sheets} turnId={encounter?.turnId}
+              reload={onReloadSheets} disabled={pendingDecision} />
+          )}
+          npcInitiative={isDm && expandedSheet.kind === TokenKind.ASSET && (
+            <NpcInitiative key={JSON.stringify([expandedSheet.id, expandedSheet.printedInitiative])}
+              roomId={roomId} playerKey={playerKey} sheet={expandedSheet} reload={onReloadSheets} disabled={pendingDecision} />
+          )}
+          armorPreference={canRollSheet(expandedSheet, playerKey, isDm) && (
+            <ArmorPreference key={"ArmorPreference-" + expandedSheet.id} roomId={roomId} playerKey={playerKey} sheet={expandedSheet}
+              reload={onReloadSheets} disabled={pendingDecision} />
+          )}
+          savePreference={expandedSheet.kind === TokenKind.CHARACTER && canRollSheet(expandedSheet, playerKey, isDm) && (
+            <SavePreference key={"SavePreference-" + expandedSheet.id} roomId={roomId} playerKey={playerKey} sheet={expandedSheet}
+              reload={onReloadSheets} disabled={pendingDecision} />
+          )}
+          awardInspiration={isDm && (
+            <AwardInspiration key={"AwardInspiration-" + expandedSheet.id} roomId={roomId} playerKey={playerKey} sheetId={expandedSheet.id}
+              reload={onReloadSheets} disabled={pendingDecision} />
+          )}
+          pendingDecision={pendingDecision}
           encounter={encounter}
           currentParticipantName={sheets.find((sheet) => sheet.id === encounter?.currentParticipantId)?.name}
-          canRoll={canRollSheet(expandedSheet, playerKey, isDm)}
+          canRoll={connection !== "connecting" && canRollSheet(expandedSheet, playerKey, isDm)}
           pendingRolls={rolls.filter((roll) => roll.tokenId === expandedSheet.tokenId)}
           resolvedRolls={cardResolvedRolls(expandedSheet, rollHistory, clearedCardRollIds)}
           rollDraggable={isDm}
@@ -358,6 +503,7 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
         <div className="sheet-sections" aria-busy={sheetStatus === "loading"}>
           {showCharacterBuilder && <CharacterBuilderPanel isDm={isDm} onCreateCharacter={onCreateCharacter} playerKey={playerKey} roomId={roomId} sheets={partySheets} />}
           <SheetSection
+            interaction={quickBar}
             title="Party"
             sheets={partySheets}
             canDrop={canDropRoll}
@@ -388,7 +534,7 @@ export function SheetView({ connection, encounter, expandedSheetId, isDm, onRelo
           {otherSheets.length > 0 && (
             <SheetSection
               title="NPCs"
-              interaction={interaction}
+              interaction={sheet => <>{quickBar(sheet)}{interaction(sheet)}</>}
               sheets={otherSheets}
               canDrop={canDropRoll}
               dropTargetSheetId={dropTargetSheetId}
@@ -586,6 +732,12 @@ function SheetCard({
         <p className="status">
           HP {formatHp(sheet.hp)} · AC {sheet.armorClass} · {sheet.characterClass.nameLabel} {sheet.characterClass.level}
         </p>
+        {sheet.disengaged && <span className="condition-pill">Disengaged</span>}
+        {sheet.dodging && <span className="condition-pill">Dodging</span>}
+        {sheet.healingBlocked && <span className="condition-pill">Cannot regain HP</span>}
+        {sheet.opportunityBlocked && <span className="condition-pill">No Opportunity Attacks until next turn</span>}
+        {sheet.hitDefense && <span className="condition-pill">{cleanName(sheet.hitDefense)}</span>}
+        <QueuedRuling ruling={sheet.circumstance} />
         {interaction}
         {rollDraggable && sheet.kind === TokenKind.CHARACTER && <LevelStepper sheet={sheet} onUpdateSheetLevel={onUpdateSheetLevel} />}
         {sheet.pendingChoices.length > 0 && (
@@ -1151,6 +1303,14 @@ function ResourceStepper({
 
 function FullSheet({
   inventory,
+  circumstance,
+  markContext,
+  unarmedActions,
+  npcInitiative,
+  armorPreference,
+  savePreference,
+  awardInspiration,
+  pendingDecision,
   sheet,
   encounter,
   currentParticipantName,
@@ -1186,6 +1346,14 @@ function FullSheet({
   onPrepareProactiveResource,
   preparedProactiveResource
 }: {
+  circumstance: React.ReactNode;
+  markContext: SheetContext;
+  unarmedActions: React.ReactNode;
+  npcInitiative: React.ReactNode;
+  armorPreference: React.ReactNode;
+  savePreference: React.ReactNode;
+  awardInspiration: React.ReactNode;
+  pendingDecision: boolean;
   inventory: React.ReactNode;
   sheet: CharacterSheet;
   encounter: EncounterState | null;
@@ -1199,7 +1367,7 @@ function FullSheet({
   onDragRollEnd: () => void;
   onDragRollStart: (rollId: string, preserveRoll: boolean) => void;
   onClose: () => void;
-  onRollAbilityCheck: (sheet: CharacterSheet, ability: string, difficultyClass?: number) => void;
+  onRollAbilityCheck: (sheet: CharacterSheet, check: AbilityCheckRequest) => void;
   onRollAttack: (sheet: CharacterSheet, attackId: string, weaponOption?: string) => void;
   onRollDamage: (sheet: CharacterSheet, attackId: string, weaponOption?: string) => void;
   onRollResourceAction: (sheet: CharacterSheet, resourceId: string, actionId: string) => void;
@@ -1225,11 +1393,26 @@ function FullSheet({
   const scores = Object.entries(sheet.abilityScores);
   const metadata = [sheet.race, sheet.background, sheet.alignment].filter(Boolean).join(" · ");
   const [selectedWeaponOptions, setSelectedWeaponOptions] = useState<Record<string, string>>({});
+  const inspiration = sheet.resources.find((resource) => resource.resource === "heroicInspiration");
+  const proactiveResources = sheet.resources.filter((resource) => resource !== inspiration && resource.proactiveReroll);
+  const [checkSkill, setCheckSkill] = useState("");
+  const [checkTool, setCheckTool] = useState("");
+  const selectedTool = sheet.checkTools.find((tool) => tool.id === checkTool);
   const [testDc, setTestDc] = useState<number | "">("");
+  const invalidDc = testDc !== "" && (!Number.isInteger(testDc) || testDc < 1 || testDc > 99);
   const deathSaveDue = sheet.hp.current === 0 && !sheet.deathSaves?.stable && !sheet.conditions.includes("dead") &&
     (!encounter || (encounter.currentParticipantId === sheet.id && encounter.turnId !== sheet.deathSaves?.lastTurn));
   const encounterParticipant = encounter?.participantStates.find((participant) => participant.participantId === sheet.id);
+  const slotCastUsed = encounterParticipant?.interactionUsages.some(usage =>
+    usage.resource === "spellSlot" && usage.turnId === encounter?.turnId
+  );
   const actionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "action");
+  const canAct = canRoll && !!encounter && canTakeAction(encounter, sheet.id);
+  const extraItemAction = encounterParticipant?.allowances.some(grant =>
+    grant.resource === "action" && (!grant.allowedCategories.length || grant.allowedCategories.includes("item"))
+  );
+  const canUtilize = canRoll && (!encounter ||
+    (encounter.currentParticipantId === sheet.id && ((actionBudget?.current ?? 0) > 0 || !!extraItemAction)));
   const bonusActionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "bonusAction");
   const reactionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "reaction");
 
@@ -1256,6 +1439,9 @@ function FullSheet({
           </div>
         </div>
       </div>
+      {circumstance}
+      {canRoll && <FirstAid key={`aid-${sheet.id}-${encounter?.turnId}`} {...markContext} sheet={sheet}
+        encounter={encounter} review={markContext.targetedReview} />}
       {canRoll && sheet.pendingChoices.length > 0 && (
         <ProgressionChoicePanel sheet={sheet} onUpdateProgressionChoice={onUpdateProgressionChoice} />
       )}
@@ -1264,8 +1450,102 @@ function FullSheet({
           {deathSaveDue ? "Death save due · Roll in Saving Throws before advancing the turn" : encounter.currentParticipantId === sheet.id
             ? `Current turn · Action ${actionBudget?.current ?? 0}/${actionBudget?.maximum ?? 0} · Bonus Action ${bonusActionBudget?.current ?? 0}/${bonusActionBudget?.maximum ?? 0} · Reaction ${reactionBudget?.current ?? 0}/${reactionBudget?.maximum ?? 0}`
             : `Waiting for ${currentParticipantName ?? "current participant"} · Reactions ${reactionBudget?.current ?? 0}/${reactionBudget?.maximum ?? 0}`}
+          {encounterParticipant?.usedQuickenedSpell && <span> · Quickened Spell used. Only cantrips for the rest of this turn.</span>}
+          {slotCastUsed && <span> · Spell slot used this turn</span>}
+          {sheet.hitDefense && <DefenseControl key={`defense-${sheet.id}`} {...markContext} sheet={sheet} canRoll={canRoll} />}
+          {encounterParticipant && (canRoll || sheet.dodging) && (
+            <DodgeControl key={sheet.id} {...markContext} sheet={sheet} available={canAct} />
+          )}
+          {encounterParticipant && canRoll && (
+            <HelpControl key={`help-${sheet.id}-${encounter.turnId}`} {...markContext} sheet={sheet} encounter={encounter}
+              review={markContext.targetedReview} />
+          )}
+          {encounterParticipant && canRoll && (
+            <ReadyControl key={`ready-${sheet.id}-${encounter.turnId}`} {...markContext} sheet={sheet} encounter={encounter}
+              review={markContext.readyReview} pendingProposal={markContext.pendingProposal} />
+          )}
+          {encounterParticipant && (canRoll || sheet.disengaged || sheet.dashes.length > 0) && (
+            <MovementControl key={sheet.id + encounter.turnId} {...markContext} sheet={sheet} isDm={isDm} participants={encounter.participantStates}
+              actionAvailable={canAct} bonusAvailable={canRoll && encounter.currentParticipantId === sheet.id &&
+                encounter.status === "active" && (bonusActionBudget?.current ?? 0) > 0} />
+          )}
+          {encounterParticipant?.allowances.map(grant => {
+            const source = sheet.resources.find(resource => resource.resource === grant.sourceResource);
+            return (
+              <span key={`${grant.sourceResource}-${grant.sourceGrantIndex}`}>
+                {" · "}{source?.name ?? cleanName(grant.sourceResource)} · +{grant.amount} {grant.resource}
+                {grant.allowedCategories.length > 0 && ` (${grant.allowedCategories.join(", ")})`}
+              </span>
+            );
+          })}
         </div>
       )}
+
+      <section className="sheet-panel proactive-resource-panel">
+        <label className="proactive-dc-input">
+          Skill for checks
+          <select value={checkSkill} onChange={(event) => setCheckSkill(event.target.value)}>
+            <option value="">No skill</option>
+            {sheet.skills.map((skill) => (
+              <option key={skill.name} value={skill.name}>
+                {cleanName(skill.name)} ({shortAbilityName(skill.ability)}){skill.proficiency === "none" ? "" : " · " + cleanName(skill.proficiency)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="proactive-dc-input">
+          Tool for checks
+          <select value={checkTool} onChange={(event) => setCheckTool(event.target.value)}>
+            <option value="">No tool</option>
+            {sheet.checkTools.map((tool) => (
+              <option key={tool.id} value={tool.id}>
+                {tool.name} · {tool.trained ? "Trained" : "Untrained"}
+              </option>
+            ))}
+          </select>
+        </label>
+        {selectedTool && (
+          <div className="tool-tasks">
+            <small>Confirm with the DM that the tool is available, applies to the task and meets any special requirements.</small>
+            {selectedTool.tasks.length > 0 && (
+              <>
+                <strong>Utilize · 1 Action</strong>
+                <div className="tool-task-buttons">
+                  {selectedTool.tasks.map((task, index) => (
+                    <button
+                      key={index}
+                      type="button"
+                      disabled={!canUtilize}
+                      onClick={() => onRollAbilityCheck(sheet, {
+                        ability: selectedTool.ability,
+                        difficultyClass: task.dc,
+                        skill: checkSkill || undefined,
+                        tool: selectedTool.id,
+                        task: index,
+                      })}
+                    >
+                      {task.description} · {cleanName(selectedTool.ability)} DC {task.dc}
+                    </button>
+                  ))}
+                </div>
+                <small>The DM resolves the effects of each task.</small>
+              </>
+            )}
+          </div>
+        )}
+        <label className="proactive-dc-input">
+          Check or save DC
+          <input
+            type="number"
+            min={1}
+            max={99}
+            value={testDc}
+            onChange={(event) => setTestDc(event.currentTarget.value === "" ? "" : Number(event.currentTarget.value))}
+          />
+        </label>
+        {invalidDc && <small role="alert">Enter a whole DC from 1 to 99 or leave it blank.</small>}
+        <small>For an improvised check, use Roll Check under the ability the DM calls for. The suggested ability is in parentheses.</small>
+      </section>
 
       <div className="ability-grid">
         {scores.map(([ability, score]) => (
@@ -1274,7 +1554,12 @@ function FullSheet({
             <strong>{score}</strong>
             <small>{formatSigned(Math.floor((score - 10) / 2))}</small>
             <div className="ability-roll-actions">
-              <button disabled={!canRoll} onClick={() => onRollAbilityCheck(sheet, ability, testDc || undefined)}>
+              <button disabled={!canRoll || invalidDc} onClick={() => onRollAbilityCheck(sheet, {
+                ability,
+                difficultyClass: testDc || undefined,
+                skill: checkSkill || undefined,
+                tool: selectedTool?.id,
+              })}>
                 Roll Check
               </button>
             </div>
@@ -1298,19 +1583,35 @@ function FullSheet({
         <SheetStat label="Temp HP" value={String(sheet.hp.temporary)} />
       </div>
 
-      {sheet.resources.some((resource) => resource.proactiveReroll) && (
+      {sheet.knockoutResting != null && sheet.hp.current > 0 && (
+        <p>Knocked out · {sheet.knockoutResting ? "Short Rest underway · confirm one hour of downtime" :
+          "Short Rest interrupted"} · Healing or first aid ends the knockout.</p>
+      )}
+      {sheet.challengeRating && <small>Challenge rating {sheet.challengeRating}</small>}
+      {sheet.printedInitiative && <small>Stat block Initiative {formatSigned(sheet.printedInitiative.modifier)} ({sheet.printedInitiative.score})</small>}
+      {npcInitiative}
+      {armorPreference}
+
+      {(inspiration || proactiveResources.length > 0) && (
         <section className="sheet-panel proactive-resource-panel">
-          <label className="proactive-dc-input">
-            Check DC
-            <input
-              type="number"
-              min={1}
-              max={99}
-              value={testDc}
-              onChange={(event) => setTestDc(event.currentTarget.value === "" ? "" : Number(event.currentTarget.value))}
-            />
-          </label>
-          {sheet.resources.filter((resource) => resource.proactiveReroll).map((resource) => (
+          {inspiration && (
+            <div className="proactive-resource-row" role="group" aria-label="Heroic Inspiration">
+              <strong>{inspiration.name}</strong>
+              <small>After rolling, you can spend it to reroll one die. You must use the new result.</small>
+              {awardInspiration}
+              {isDm ? (
+                <ResourceStepper
+                  canRoll={!pendingDecision}
+                  currentUses={inspiration.currentUses}
+                  maxUses={inspiration.maxUses}
+                  onUpdate={(currentUses) => onUpdateResource(sheet, inspiration.id, currentUses)}
+                />
+              ) : (
+                <span>{inspiration.currentUses}/{inspiration.maxUses}</span>
+              )}
+            </div>
+          )}
+          {proactiveResources.map((resource) => (
             <div className="proactive-resource-row" key={resource.id}>
               <strong>{resource.name}</strong>
               <ResourceStepper
@@ -1336,13 +1637,14 @@ function FullSheet({
       <div className="sheet-columns">
         <section className="sheet-panel">
           <h2>Saving Throws</h2>
+          {savePreference}
           <div className="saving-throw-list">
             {sheet.savingThrows.map((save) => (
               <div className="saving-throw-row" key={save.ability}>
                 <span>
                   {cleanName(save.ability)} {save.proficient ? "*" : ""} <strong>{formatSigned(save.modifier)}</strong>
                 </span>
-                <button disabled={!canRoll} onClick={() => onRollSavingThrow(sheet, save.ability, testDc || undefined)}>
+                <button disabled={!canRoll || invalidDc || pendingDecision} onClick={() => onRollSavingThrow(sheet, save.ability, testDc || undefined)}>
                   Roll Save
                 </button>
                 <InlineRolls
@@ -1427,7 +1729,19 @@ function FullSheet({
         onUpdateResource={onUpdateResource}
       />
 
+      {sheet.heldSpell && canRoll && <ReleaseSpell key={sheet.heldSpell.id + encounter?.turnId}
+        {...markContext} sheet={sheet} canReact={encounter?.status === "active" && (reactionBudget?.current ?? 0) > 0} />}
+      <ProtectionStatus key={"protection-" + sheet.id} {...markContext} sheet={sheet} />
+      <WeaponBond key={"bond-" + sheet.id} {...markContext} sheet={sheet} isDm={isDm}
+        hasBonus={!encounter || (encounter.currentParticipantId === sheet.id && (bonusActionBudget?.current ?? 0) > 0)} />
+      <ResourceExchange key={"exchange-" + sheet.id} {...markContext} sheet={sheet}
+        hasBonus={!encounter || (encounter.currentParticipantId === sheet.id && (bonusActionBudget?.current ?? 0) > 0)} />
       <SheetSpellList
+        markContext={markContext}
+        slotCastUsed={!!slotCastUsed}
+        usedQuickened={!!encounterParticipant?.usedQuickenedSpell}
+        canQuicken={!encounter || (encounter.currentParticipantId === sheet.id && !encounterParticipant?.castLevelledSpell
+          && (bonusActionBudget?.current ?? 0) > 0)}
         canRoll={canRoll}
         pendingRolls={pendingRolls}
         resolvedRolls={resolvedRolls}
@@ -1446,11 +1760,16 @@ function FullSheet({
 
       <section className="attack-list sheet-panel">
         <h2>Attacks</h2>
+        {unarmedActions}
         {sheet.attacks.map((attack) => {
-          const weaponOption = selectedWeaponOptions[attack.id] ?? attack.weaponAttackOptions?.[0]?.id;
+          const weaponOption = attack.weaponAttackOptions?.find(o => o.id === selectedWeaponOptions[attack.id])?.id
+            ?? attack.weaponAttackOptions?.[0]?.id;
           return <div className="attack-actions" key={attack.id}>
             <span>
-              {attack.name} · {attack.abilityLabel} · {attack.damageDie} {attack.damageTypeLabel}
+              {attack.name} · {(attack.weaponAttackOptions?.length ?? 0) < 2 && `${attack.abilityLabel} · `}{attack.damageDie} {attack.damageTypeLabel}
+              {canRoll && <button type="button" onClick={() => openQuickAction({
+                sheetId: sheet.id, attackId: attack.id, weaponOption
+              })}>Quick action…</button>}
               {attack.activeSpellConditions?.map((spellId) => (
                 <small className="attack-condition-pill" key={spellId}>{cleanName(spellId)}</small>
               ))}
@@ -1458,6 +1777,7 @@ function FullSheet({
             {attack.weaponAttackOptions && attack.weaponAttackOptions.length > 1 && (
               <select
                 disabled={!canRoll}
+                aria-label={`${attack.name} attack option`}
                 value={weaponOption}
                 onChange={(event) => setSelectedWeaponOptions((current) => ({
                   ...current,
@@ -1576,7 +1896,11 @@ function FullSheet({
 }
 
 function SheetSpellList({
+  markContext,
   canRoll,
+  slotCastUsed,
+  usedQuickened,
+  canQuicken,
   onDragRollEnd,
   onDragRollStart,
   onRollSpellAttack,
@@ -1592,6 +1916,10 @@ function SheetSpellList({
   sheet
 }: {
   canRoll: boolean;
+  markContext: SheetContext;
+  slotCastUsed: boolean;
+  usedQuickened: boolean;
+  canQuicken: boolean;
   onDragRollEnd: () => void;
   onDragRollStart: (rollId: string, preserveRoll: boolean) => void;
   onRollSpellAttack: (sheet: CharacterSheet, spellId: string, spellSlotLevel?: number) => void;
@@ -1606,29 +1934,52 @@ function SheetSpellList({
   rollDraggable: boolean;
   sheet: CharacterSheet;
 }) {
-  const [selectedSpellSlots, setSelectedSpellSlots] = useState<Record<string, number>>({});
+  const [quickened, setQuickened] = useState<string>();
+  const [selectedSpellSlots, setSelectedSpellSlots] = useState<Record<string, string>>({});
   const [selectedSpellChoices, setSelectedSpellChoices] = useState<Record<string, number>>({});
-  if (sheet.spells.length === 0 && sheet.spellbook.length === 0) return null;
+  if (!sheet.tableCasts?.length && !sheet.activeConcentration?.ritualActionsLeft && sheet.spells.length === 0 && sheet.spellbook.length === 0) return null;
 
   return (
     <section className="sheet-panel">
       <h2>Spells</h2>
+      <TableCasting key={sheet.id} {...markContext} sheet={sheet} slotUsed={slotCastUsed} quickened={usedQuickened} />
       {sheet.spells.length > 0 && <div className="spell-list">
         {sheet.spells.map((spell) => {
           const resource = spell.resourceId ? sheet.resources.find((candidate) => candidate.resource === spell.resourceId) : undefined;
-          const matchingRolls = pendingRolls.filter((roll) => rollMatchesSource(roll, SheetSectionType.SPELLS, spell.id));
-          const matchingResolvedRolls = resolvedRolls.filter((entry) => rollMatchesSource(entry.roll, SheetSectionType.SPELLS, spell.id));
-          const slotControlKey = `${spell.source}:${spell.id}`;
-          const slotLevels = spell.controls.castOptions.map((option) => option.slotLevel);
-          const cachedSlotLevel = selectedSpellSlots[slotControlKey];
-          const selectedSlotLevel = cachedSlotLevel !== undefined && slotLevels.includes(cachedSlotLevel)
-            ? cachedSlotLevel
-            : slotLevels[0];
-          const selectedCastOption = spell.controls.castOptions.find((option) => option.slotLevel === selectedSlotLevel);
+          const matchingRolls = pendingRolls.filter((roll) => rollMatchesSource(roll, SheetSectionType.SPELLS, spell.castKey));
+          const matchingResolvedRolls = resolvedRolls.filter((entry) => rollMatchesSource(entry.roll, SheetSectionType.SPELLS, spell.castKey));
+          const slotControlKey = spell.castKey;
+          const paymentId = (slot: { slotLevel: number; pactSlot: boolean }) =>
+            (slot.pactSlot ? "pact-" : "") + slot.slotLevel;
+          const paidParts = sheet.spellParts.filter(part => part.castKey === spell.castKey);
+          const payments = spell.controls.castOptions;
+          const freeCast = spell.controls.allowsFreeCast;
+          const cached = selectedSpellSlots[slotControlKey];
+          const paidIds = new Set(paidParts.map(paymentId));
+          const payment = paidParts.length ? (paidIds.has(cached) ? cached : paymentId(paidParts[0])) : cached;
+          const selectedCastOption = payment === undefined && !freeCast
+            ? payments[0] : payments.find(o => paymentId(o) === payment);
+          const needsPayment = !!payment && payment !== "0" && !selectedCastOption;
+          const selectedSlotLevel = selectedCastOption?.slotLevel;
+          const prefix = selectedCastOption?.pactSlot ? "pact-" : "";
           const actions = selectedCastOption?.actions ?? spell.controls.actions;
-          const spellCanRoll = canRoll
+          const isMark = spell.id === "hunterSMark";
+          const paysSlot = spell.controls.requiresSpellSlot || (freeCast && selectedSlotLevel !== undefined);
+          const option = spell.quickened;
+          const canSelect = !!option && canQuicken && !paidParts.length
+            && sheet.resources.some(r => r.resource === option.resource && r.currentUses >= option.amount);
+          const selected = canSelect && quickened === option?.key;
+          const castingKey = prefix + (selected && option ? option.key : spell.castKey);
+          const dart = spell.mechanics?.readyDartsBlockedBy && actions.find(a => a.kind === "damage");
+          const castKey = () => {
+            setQuickened(undefined);
+            return castingKey;
+          };
+          const spellCanRoll = canRoll && !needsPayment && !(slotCastUsed && paysSlot) && !(usedQuickened && spell.level > 0)
             && (!spell.controls.requiresSpellSlot || selectedSlotLevel !== undefined)
-            && (!resource || resource.currentUses > 0);
+            && (freeCast
+              ? selectedSlotLevel !== undefined || (resource?.currentUses ?? 0) > 0
+              : !resource || resource.currentUses > 0);
           const tags = [
             spell.sourceLabel,
             spell.level === 0 ? "Cantrip" : `Level ${spell.level}`,
@@ -1639,9 +1990,12 @@ function SheetSpellList({
           ].filter(Boolean);
 
           return (
-            <article className="spell-row" key={`${spell.source}:${spell.id}`}>
+            <article className="spell-row" key={spell.castKey}>
               <div>
                 <strong>{spell.nameLabel}</strong>
+                {canRoll && actions.length > 0 && <button type="button" onClick={() => openQuickAction({
+                  sheetId: sheet.id, castKey: spell.castKey, cost: payment, quicken: selected
+                })}>Quick action…</button>}
                 <span>{tags.join(" · ")}</span>
                 <small>
                   {spell.castingTimeLabel} · {spell.targeting.summary} · {spell.duration.summary} · {spell.componentsLabel.join(", ")}
@@ -1656,27 +2010,63 @@ function SheetSpellList({
                   onUpdate={(currentUses) => onUpdateResource(sheet, resource.id, currentUses)}
                 />
               )}
+              {spell.targeting.attackNote && <p>{spell.targeting.attackNote}</p>}
               {spell.description && <p>{spell.description}</p>}
-              {(actions.length > 0 || matchingRolls.length > 0 || matchingResolvedRolls.length > 0) && (
+              {spell.mechanics?.hitDefense && markContext.turnId && <DefenseHint />}
+              {(spell.area || spell.protection || isMark || actions.length > 0 || matchingRolls.length > 0 || matchingResolvedRolls.length > 0) && (
                 <div className="inline-roll-area">
-                  {actions.length > 0 && (
+                  {(spell.area || spell.protection || isMark || actions.length > 0) && (
                     <div className="roll-action-buttons">
-                      {slotLevels.length > 0 && (
+                      {option && !paidParts.length && (
+                        <label>
+                          <input type="checkbox" checked={selected} disabled={!canSelect || !spellCanRoll}
+                            onChange={event => setQuickened(event.target.checked ? option.key : undefined)} />
+                          Quickened Spell · Bonus Action · {option.amount} Sorcery Points
+                        </label>
+                      )}
+                      {(payments.length > 0 || needsPayment) && (
                         <select
-                          disabled={!canRoll}
-                          value={selectedSlotLevel}
-                          onChange={(event) => setSelectedSpellSlots((current) => ({ ...current, [slotControlKey]: Number(event.target.value) }))}
+                          disabled={!canRoll || paidIds.size === 1}
+                          aria-label={`Casting cost for ${spell.nameLabel} (${spell.sourceLabel})`}
+                          value={selectedCastOption ? paymentId(selectedCastOption) : needsPayment ? "" : "0"}
+                          onChange={(event) => setSelectedSpellSlots((current) => ({ ...current, [slotControlKey]: event.target.value }))}
                         >
-                          {slotLevels.map((slotLevel) => (
-                            <option key={slotLevel} value={slotLevel}>L{slotLevel}</option>
+                          {needsPayment && <option value="" disabled>Selected slot unavailable</option>}
+                          {freeCast && <option value={0} disabled={!!paidIds.size && !paidIds.has("0")}>Free cast ({resource?.currentUses ?? 0} left)</option>}
+                          {payments.map(slot => (
+                            <option key={paymentId(slot)} value={paymentId(slot)}
+                              disabled={paidIds.size ? !paidIds.has(paymentId(slot)) : slotCastUsed}>
+                              {slot.pactSlot ? "Pact Magic · " : ""}L{slot.slotLevel}
+                            </option>
                           ))}
                         </select>
                       )}
+                      {markContext.turnId && spell.canHold && !selected && <HoldSpell
+                        key={sheet.id + spell.castKey + prefix + selectedSlotLevel + markContext.turnId}
+                        {...markContext} sheet={sheet} name={spell.nameLabel} castKey={prefix + spell.castKey}
+                        slot={selectedSlotLevel} protection={!!spell.protection} canCast={spellCanRoll} />}
+                      {spell.area && <SustainedArea key={sheet.id + ":" + sheet.activeConcentration?.area?.startedAt}
+                        {...markContext} sheet={sheet} spell={spell} castKey={castKey} slot={selectedSlotLevel}
+                        pending={pendingRolls.some(roll => roll.areaStrike)} canCast={spellCanRoll} />}
+                      {spell.protection && <ProtectionCast key={sheet.id + ":" + selectedSlotLevel}
+                        {...markContext} sheet={sheet} castKey={castKey} slot={selectedSlotLevel} canCast={spellCanRoll}
+                        name={spell.nameLabel} limit={1 + ((selectedSlotLevel ?? spell.level) - spell.level) * spell.protection.extraTargets} />}
+                      {isMark && <MarkControl {...markContext} sheet={sheet} castKey={prefix + spell.castKey}
+                        slot={selectedSlotLevel} canCast={spellCanRoll} />}
+                      {canRoll && dart && !paidParts.length && <DartVolley
+                        key={[sheet.id, castingKey, selectedSlotLevel, markContext.turnId, dart.instanceCount].join("/")}
+                        {...markContext} sheet={sheet} spell={spell} castKey={castingKey} slot={selectedSlotLevel}
+                        review={markContext.targetedReview} count={dart.instanceCount} done={() => setQuickened(undefined)}
+                        disabled={markContext.disabled || markContext.pendingProposal || !spellCanRoll} />}
+                      {dart && <ManualDartHint />}
                       {actions.map((action, actionIndex) => {
-                        const choiceKey = `${spell.source}:${spell.id}:${action.kind}:${action.effectIndex ?? actionIndex}`;
+                        const choiceKey = `${spell.source}:${spell.castKey}:${action.kind}:${action.effectIndex ?? actionIndex}`;
                         const selectedChoice = selectedSpellChoices[choiceKey] ?? action.choices[0]?.index ?? 0;
                         const choiceIndex = action.choices.length > 0 ? selectedChoice : undefined;
                         const effectIndex = action.effectIndex ?? 0;
+                        const paid = paidParts.find(part => part.effectIndex === effectIndex
+                          && part.pactSlot === !!selectedCastOption?.pactSlot
+                          && part.slotLevel === (selectedSlotLevel ?? 0) && part.choiceIndex === (choiceIndex ?? 0));
                         return (
                           <span className="spell-roll-control" key={`${action.kind}-${effectIndex}-${action.attackId ?? actionIndex}-${action.damageType ?? ""}`}>
                             {action.choices.length > 0 && (
@@ -1691,31 +2081,31 @@ function SheetSpellList({
                               </select>
                             )}
                             {action.kind === "attack" && (
-                              <button disabled={!spellCanRoll} onClick={() => onRollSpellAttack(sheet, spell.id, selectedSlotLevel)}>{action.label}</button>
+                              <button disabled={!spellCanRoll} onClick={() => onRollSpellAttack(sheet, castKey(), selectedSlotLevel)}>{action.label}</button>
                             )}
                             {action.kind === "damage" && Array.from({ length: action.instanceCount }, (_value, instanceIndex) => (
                               <button
-                                disabled={!spellCanRoll}
+                                disabled={(!!dart && markContext.pendingProposal) || (paid ? !canRoll || !paid.remaining.includes(instanceIndex) : !spellCanRoll)}
                                 key={instanceIndex}
-                                onClick={() => onRollSpellDamage(sheet, spell.id, effectIndex, selectedSlotLevel, action.instanceCount > 1 ? instanceIndex : undefined, choiceIndex)}
+                                onClick={() => onRollSpellDamage(sheet, castKey(), effectIndex, selectedSlotLevel, action.instanceCount > 1 ? instanceIndex : undefined, choiceIndex)}
                               >
                                 {action.label}{action.instanceCount > 1 ? ` ${instanceIndex + 1}` : ""}
                               </button>
                             ))}
                             {action.kind === "healing" && (
-                              <button disabled={!spellCanRoll} onClick={() => onRollSpellHealing(sheet, spell.id, effectIndex, selectedSlotLevel)}>{action.label}</button>
+                              <button disabled={!spellCanRoll} onClick={() => onRollSpellHealing(sheet, castKey(), effectIndex, selectedSlotLevel)}>{action.label}</button>
                             )}
                             {action.kind === "temporaryHitPoints" && (
-                              <button disabled={!spellCanRoll} onClick={() => onRollSpellTemporaryHitPoints(sheet, spell.id, effectIndex, selectedSlotLevel)}>{action.label}</button>
+                              <button disabled={!spellCanRoll} onClick={() => onRollSpellTemporaryHitPoints(sheet, castKey(), effectIndex, selectedSlotLevel)}>{action.label}</button>
                             )}
                             {action.kind === "effect" && (
-                              <button disabled={!spellCanRoll} onClick={() => onRollSpellEffect(sheet, spell.id, effectIndex, selectedSlotLevel, choiceIndex)}>{action.label}</button>
+                              <button disabled={!spellCanRoll} onClick={() => onRollSpellEffect(sheet, castKey(), effectIndex, selectedSlotLevel, choiceIndex)}>{action.label}</button>
                             )}
                             {action.kind === "boundWeaponAttack" && action.attackId && (
-                              <button disabled={!spellCanRoll} onClick={() => onRollBoundWeaponSpell(sheet, spell.id, effectIndex, action.attackId!, choiceIndex)}>{action.label}</button>
+                              <button disabled={!spellCanRoll} onClick={() => onRollBoundWeaponSpell(sheet, castKey(), effectIndex, action.attackId!, choiceIndex)}>{action.label}</button>
                             )}
                             {action.kind === "boundWeaponEffect" && action.attackId && (
-                              <button disabled={!spellCanRoll} onClick={() => onRollSpellEffect(sheet, spell.id, effectIndex, selectedSlotLevel, choiceIndex, action.attackId!)}>{action.label}</button>
+                              <button disabled={!spellCanRoll} onClick={() => onRollSpellEffect(sheet, castKey(), effectIndex, selectedSlotLevel, choiceIndex, action.attackId!)}>{action.label}</button>
                             )}
                           </span>
                         );

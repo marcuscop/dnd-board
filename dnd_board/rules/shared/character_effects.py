@@ -5,6 +5,7 @@ from dataclasses import dataclass, field, replace
 import random
 
 import dnd_board.character_sheet as character_sheet
+from dnd_board.rules.dying import DeathSaves, DyingResult, Knockout, damage_at_zero
 from dnd_board.character_sheet import (
     AbilityType,
     CharacterSheet,
@@ -47,6 +48,7 @@ from dnd_board.rules.shared.effects import (
     ApplyEffect,
     AttackRoll,
     AttackRollEffect,
+    HitRestriction,
     ChoiceEffect,
     ConditionalEffect,
     ConditionChangeEffect,
@@ -180,6 +182,15 @@ class CharacterEffectExecution:
 
 
 @dataclass
+class AttackDamage:
+    node: EffectNodeId
+    before: HitPoints
+    saves: DeathSaves
+    amount: int = 0
+    knockout: bool | None = None
+
+
+@dataclass
 class CharacterWorkingState:
     hitPoints: HitPoints
     conditions: list[ConditionType]
@@ -188,11 +199,89 @@ class CharacterWorkingState:
     damageVulnerabilities: list[character_sheet.DamageType]
     damageImmunities: list[character_sheet.DamageType]
     ongoingEffects: list[ActiveOngoingEffect]
+    deathSaves: DeathSaves | None = None
+    dyingResult: DyingResult | None = None
+    attackDamage: AttackDamage | None = None
+    knockout: Knockout | None = None
+    interruptedConcentration: bool = False
+    healingBlocked: bool = False
+    hitRestrictions: set[HitRestriction] = field(default_factory=set)
+
+    def take_damage(self, amount: int, attack: EffectNodeId | None, critical: bool, *, player: bool) -> None:
+        from dnd_board.rules.shared.condition_effects import normalize_conditions
+
+        if amount <= 0:
+            return
+        hp = self.hitPoints
+        self.hitPoints = replace(hp, current=max(0, hp.current - max(0, amount - hp.temporary)),
+                                 temporary=max(0, hp.temporary - amount))
+        # DM-authored conditions can coexist with positive HP. Damage still
+        # consumes those pools, but cannot restart death saves for the dead.
+        if ConditionType.DEAD in self.conditions:
+            return
+        saves = self.deathSaves or DeathSaves(addedUnconscious=ConditionType.UNCONSCIOUS not in self.conditions)
+        # Re-evaluate the whole hit from its original HP and counters as each
+        # component lands. Unbound damage nodes are independent events.
+        if attack is None:
+            self.attackDamage = None
+        else:
+            if self.attackDamage is None or self.attackDamage.node != attack:
+                self.attackDamage = AttackDamage(attack, hp, saves)
+            self.attackDamage.amount += amount
+            if self.attackDamage.knockout:
+                # All remaining components belong to the same replaced hit.
+                self.hitPoints = replace(self.hitPoints, current=1)
+                return
+            amount, hp, saves = self.attackDamage.amount, self.attackDamage.before, self.attackDamage.saves
+        if self.knockout:
+            self.knockout = replace(self.knockout, resting=False)
+        if self.hitPoints.current:
+            return
+        result = damage_at_zero(saves, amount, hp.current, hp.temporary, hp.max, critical)
+        self.dyingResult = result if player else DyingResult(None, dead=True)
+        self.deathSaves = self.dyingResult.progress
+        condition = ConditionType.DEAD if self.dyingResult.dead else ConditionType.UNCONSCIOUS
+        self.conditions = normalize_conditions([*self.conditions, condition])
+
+    def set_independent_unconscious(self, active: bool) -> None:
+        # At zero HP, removing the independent cause still leaves the character
+        # unconscious until healing. Save which cause will remain on recovery.
+        if self.knockout:
+            self.knockout = replace(self.knockout, addedUnconscious=not active)
+        if self.deathSaves is None:
+            return
+        self.deathSaves = replace(self.deathSaves, addedUnconscious=not active)
+        self.dyingResult = DyingResult(self.deathSaves)
+        if self.attackDamage is not None:
+            self.attackDamage.saves = replace(self.attackDamage.saves, addedUnconscious=not active)
+
+    def heal(self, amount: int) -> int:
+        if self.healingBlocked or amount <= 0 or ConditionType.DEAD in self.conditions:
+            return 0
+        hp = self.hitPoints
+        applied = max(0, min(amount, hp.max - hp.current))
+        if applied:
+            self.attackDamage = None
+            self.hitPoints = replace(hp, current=hp.current + applied)
+            if self.knockout:
+                if self.knockout.addedUnconscious:
+                    self.conditions = [c for c in self.conditions if c != ConditionType.UNCONSCIOUS]
+                self.knockout = None
+            if self.deathSaves:
+                self.interruptedConcentration = True
+                if self.deathSaves.addedUnconscious:
+                    self.conditions = [c for c in self.conditions if c != ConditionType.UNCONSCIOUS]
+                self.deathSaves = None
+                self.dyingResult = DyingResult(None, recovered=True)
+        return applied
 
     @classmethod
     def from_sheet(cls, sheet: CharacterSheet) -> CharacterWorkingState:
         return cls(
             hitPoints=sheet.hp,
+            deathSaves=sheet.deathSaves,
+            knockout=sheet.knockout,
+            healingBlocked=sheet.healingBlocked,
             conditions=list(sheet.conditions),
             suppressedConditions=list(sheet.suppressedConditions),
             damageResistances=list(sheet.damageResistances),
@@ -265,6 +354,7 @@ class CharacterEffectExecutionContext:
         self.criticalAttackNodes: set[EffectNodeId] = set()
         self.criticalDamagePreparedNodes: set[EffectNodeId] = set()
         self.pendingDamages: dict[EffectNodeId, PendingDamage] = {}
+        self.evaded: dict[EffectNodeId, RollOutcome] = {}
         self.runtimeDamageDice: dict[EffectNodeId, list[tuple[int, int]]] = {}
         self.amountInputs = {entry.effectNodeId: entry.amount for entry in roll.effectInputs.amounts} if roll.effectInputs else {}
         self.selectionInputs = {
@@ -334,7 +424,9 @@ class CharacterEffectExecutionContext:
             owning_attack_node_id in self.criticalAttackNodes
             and node_id not in self.criticalDamagePreparedNodes
         ):
-            amount += self.resolve_critical_dice(damage.amount, damage.scaling, damage.damageType)
+            amount += self.resolve_critical_dice(
+                damage.amount, damage.scaling, damage.damageType, self.runtimeDamageDice.setdefault(node_id, []),
+            )
             self.amountInputs[node_id] = amount
         prepared = replace(damage, amount=FixedAmount(amount), scaling=[])
         self.pendingDamages[node_id] = PendingDamage(
@@ -376,12 +468,18 @@ class CharacterEffectExecutionContext:
         amount: FixedAmount | DiceAmount | CalculatedAmount | CombinedAmount | DerivedAmount,
         scaling: list[AmountScaling],
         damage_type: DamageType | None,
+        dice: list[tuple[int, int]],
     ) -> int:
         parts = amount.amounts if isinstance(amount, CombinedAmount) else [amount]
         trait = character_sheet.spell_damage_trait(self.source, damage_type) if self.source_spell() is not None else None
         minimum_die_result = trait.minimumDieResult if trait is not None else 1
+        def draw(sides: int) -> int:
+            value = character_sheet.random.randint(1, sides)
+            dice.append((sides, value))
+            return max(minimum_die_result, value)
+
         total = sum(
-            sum(max(minimum_die_result, character_sheet.random.randint(1, part.diceType.value)) for _ in range(part.diceCount))
+            sum(draw(part.diceType.value) for _ in range(part.diceCount))
             for part in parts
             if isinstance(part, DiceAmount)
         )
@@ -391,7 +489,7 @@ class CharacterEffectExecutionContext:
             increments = effect_scaling_increments(scale, source, source_spell.level if source_spell else 1, None)
             if scale.additionalDice is not None:
                 total += sum(
-                    max(minimum_die_result, character_sheet.random.randint(1, scale.additionalDice.diceType.value))
+                    draw(scale.additionalDice.diceType.value)
                     for _ in range(increments * scale.additionalDice.diceCount)
                 )
         return total
@@ -459,6 +557,7 @@ class CharacterEffectExecutionContext:
         return replace(
             self.target,
             hp=state.hitPoints,
+            deathSaves=state.deathSaves,
             conditions=state.conditions,
             suppressedConditions=state.suppressedConditions,
             damageResistances=state.damageResistances,
@@ -511,16 +610,17 @@ class CharacterEffectExecutionContext:
             )
             trait = character_sheet.spell_damage_trait(self.source, effect.damageType) if self.source_spell() is not None else None
             ignores_resistance = trait.ignoresResistance if trait is not None else False
-            adjusted_damage = damage_after_defenses(raw_damage, effect.damageType, current_target, reduction, ignores_resistance=ignores_resistance)
-            adjusted_damage = max(0, adjusted_damage * effect.multiplierNumerator // effect.multiplierDenominator)
-            remaining_damage = adjusted_damage
-            next_temporary = max(0, self.hitPoints.temporary - remaining_damage)
-            remaining_damage = max(0, remaining_damage - self.hitPoints.temporary)
-            self.hitPoints = HitPoints(
-                current=max(0, self.hitPoints.current - remaining_damage),
-                max=self.hitPoints.max,
-                temporary=next_temporary,
-            )
+            # SRD p. 17 applies damage multipliers before Resistance and Vulnerability.
+            amount = raw_damage * effect.multiplierNumerator // effect.multiplierDenominator
+            if node_id in self.evaded:
+                amount = 0 if self.evaded[node_id] == RollOutcome.SUCCESS else raw_damage // 2
+            adjusted_damage = damage_after_defenses(max(0, amount), effect.damageType, current_target, reduction,
+                                                   ignores_resistance=ignores_resistance)
+            pending = self.pendingDamages.get(node_id)
+            attack = pending.owningAttackNodeId if pending else None
+            critical = attack in self.criticalAttackNodes
+            self.targetState.take_damage(adjusted_damage, attack, critical,
+                                         player=self.target.kind == character_sheet.TokenKind.CHARACTER)
             self.outcomes.append(
                 damage_outcome(
                     raw_damage,
@@ -533,21 +633,23 @@ class CharacterEffectExecutionContext:
                     ignores_resistance=ignores_resistance,
                 )
             )
-            return AppliedEffectResult(effect=effect, amount=adjusted_damage, effectNodeId=node_id)
+            return AppliedEffectResult(
+                effect=effect, amount=adjusted_damage, effectNodeId=node_id,
+                owningAttackNodeId=attack, criticalDamage=bool(adjusted_damage and critical),
+            )
         if isinstance(effect, HealingEffect) and isinstance(effect.amount, (FixedAmount, DerivedAmount)):
             healing = max(0, resolved_applied_amount(effect.amount, previous_results))
             if effect.target == EffectTarget.SOURCE:
-                if self.sourceHitPoints is None:
+                if self.sourceState is None or self.source is None:
                     raise ValueError("Source-targeted healing requires a source character")
-                next_current = min(self.sourceHitPoints.max, self.sourceHitPoints.current + healing)
-                applied = next_current - self.sourceHitPoints.current
-                self.sourceHitPoints = replace(self.sourceHitPoints, current=next_current)
-                outcome = f"{self.source.name} heals {applied} hit points" if self.source is not None else f"heals {applied} hit points"
+                applied = self.sourceState.heal(healing)
+                outcome = f"{self.source.name} heals {applied} hit points"
             else:
-                next_current = min(self.hitPoints.max, self.hitPoints.current + healing)
-                applied = next_current - self.hitPoints.current
-                self.hitPoints = replace(self.hitPoints, current=next_current)
+                applied = self.targetState.heal(healing)
                 outcome = f"heals {applied} hit points"
+            recipient = self.sourceState if effect.target == EffectTarget.SOURCE else self.targetState
+            if recipient and recipient.healingBlocked:
+                outcome += " (healing blocked)"
             self.outcomes.append(outcome)
             return AppliedEffectResult(effect=effect, amount=applied, effectNodeId=node_id)
         if isinstance(effect, TemporaryHitPointsEffect) and isinstance(effect.amount, FixedAmount):
@@ -577,13 +679,22 @@ class CharacterEffectExecutionContext:
                     source_condition = preventing_condition(self.conditions, effect.condition, self.suppressedConditions)
                     suffix = f" due to {enum_label(source_condition)}" if source_condition is not None else ""
                     self.outcomes.append(f"resists {label}{suffix}")
-                elif effect.condition not in self.conditions:
-                    self.conditions.append(effect.condition)
-                    self.outcomes.append(f"gains {label}")
+                else:
+                    if effect.condition == ConditionType.UNCONSCIOUS:
+                        self.targetState.set_independent_unconscious(True)
+                    if effect.condition not in self.conditions:
+                        self.conditions.append(effect.condition)
+                        self.outcomes.append(f"gains {label}")
             elif effect.operation == ConditionOperation.REMOVE:
-                self.conditions = [condition for condition in self.conditions if condition != effect.condition]
                 self.suppressedConditions = [condition for condition in self.suppressedConditions if condition != effect.condition]
-                self.outcomes.append(f"loses {label}")
+                if effect.condition == ConditionType.UNCONSCIOUS:
+                    self.targetState.knockout = None
+                if effect.condition == ConditionType.UNCONSCIOUS and self.targetState.deathSaves is not None:
+                    self.targetState.set_independent_unconscious(False)
+                    self.outcomes.append("remains unconscious at zero HP")
+                else:
+                    self.conditions = [condition for condition in self.conditions if condition != effect.condition]
+                    self.outcomes.append(f"loses {label}")
             else:
                 if effect.condition in self.conditions and effect.condition not in self.suppressedConditions:
                     self.suppressedConditions.append(effect.condition)
@@ -669,10 +780,10 @@ class CharacterEffectExecutionContext:
         if isinstance(amount, FixedAmount):
             return amount.value
         if isinstance(amount, DiceAmount):
-            results = [max(minimum_die_result, character_sheet.random.randint(1, amount.diceType.value)) for _ in range(amount.diceCount)]
+            results = [character_sheet.random.randint(1, amount.diceType.value) for _ in range(amount.diceCount)]
             if dice is not None:
                 dice.extend((amount.diceType.value, result) for result in results)
-            return sum(results) + amount.staticBonus
+            return sum(max(minimum_die_result, value) for value in results) + amount.staticBonus
         if isinstance(amount, DerivedAmount):
             raise TypeError("Derived runtime amounts require a preceding applied result")
         if amount.calculation in {
@@ -721,7 +832,28 @@ class CharacterEffectExecutionContext:
 
     def record_roll_outcome(self, node_id: EffectNodeId, effect: EffectNode, outcome: RollOutcome) -> None:
         self.lastRollOutcome = outcome
+        if isinstance(effect, SavingThrowEffect) and direct_save_outcome(effect) == SpellSaveOutcome.HALF_DAMAGE:
+            from dnd_board.rules.shared.condition_effects import condition_blocks_all_actions
+
+            target = self.current_target()
+            benefit = next((f for f in target.features if f.mechanics and
+                            f.mechanics.evadeHalfDamageSave == effect.savingThrow.ability), None)
+            if benefit and not any(condition_blocks_all_actions(c) for c in target.conditions
+                                   if c not in target.suppressedConditions):
+                # Only the paired damage branches change. Keep other failed-save consequences.
+                failures = damage_effect_nodes(effect.onFailure, node_id.child(0))
+                successes = damage_effect_nodes(effect.onSuccess, node_id.child(1))
+                for (failed, full), (passed, half) in zip(failures, successes):
+                    if (damage_roll_spec_matches(full, half) and full.multiplierNumerator == full.multiplierDenominator
+                            and half.multiplierNumerator * 2 == half.multiplierDenominator):
+                        self.evaded[passed if outcome == RollOutcome.SUCCESS else failed] = outcome
+                        self.outcomes.append(f"{benefit.name} · " + ("no damage" if outcome == RollOutcome.SUCCESS else "half damage"))
         if isinstance(effect, AttackRollEffect):
+            restriction = effect.attack.restriction
+            if outcome == RollOutcome.HIT and restriction:
+                self.targetState.hitRestrictions.add(restriction)
+                if restriction == HitRestriction.NO_HEALING_UNTIL_SOURCE_TURN_END:
+                    self.targetState.healingBlocked = True
             attack_roll = self.attackRollPayloads.get(node_id, self.roll)
             self.outcomes.append(
                 "critically hits"
@@ -948,20 +1080,22 @@ class CharacterEffectExecutionContext:
     def source_spell(self) -> SpellEntry | None:
         if self.source is None or self.roll.source.section != SheetSectionType.SPELLS:
             return None
-        return next(
-            (
-                spell
-                for spell in [*self.source.spells, *self.source.spellbook]
-                if enum_key(spell.id) == self.roll.source.sourceId
-            ),
-            None,
-        )
+        return character_sheet.spell_for_cast(self.source, self.roll.source.sourceId)
 
     def source_attack(self):
         if self.source is None:
             return None
         attack_id = self.roll.boundAttackId or self.roll.source.sourceId
-        return next((attack for attack in self.source.attacks if attack.id == attack_id), None)
+        attack = next((attack for attack in self.source.attacks if attack.id == attack_id), None)
+        if attack is None or self.roll.attackAbility is None:
+            return attack
+        return replace(
+            attack, ability=self.roll.attackAbility,
+            attackRange=self.roll.attackRange or attack.attackRange,
+            attackType=self.roll.attackType or attack.attackType,
+            attackKind=self.roll.attackKind or attack.attackKind,
+            activation=character_sheet.TimeEconomy.REACTION if self.roll.attackKind == character_sheet.AttackKind.OPPORTUNITY else attack.activation,
+        )
 
     def source_time_economy(self):
         spell = self.source_spell()
@@ -1029,6 +1163,7 @@ class CharacterEffectExecutionContext:
             effect=effect,
             bindings=self._bindings.selections,
             sourceSpellId=source_spell.id if source_spell is not None else None,
+            sourceSpellStatus=source_spell.status if source_spell is not None else None,
             ownerSheetId=self.owner.id,
         ))
 
@@ -1091,7 +1226,7 @@ def resolved_character_effect(
 ) -> ResolvedCharacterEffect:
     from dnd_board.rules.shared.condition_effects import suppressed_conditions
 
-    derived_suppressions = suppressed_conditions(context.conditions)
+    derived_suppressions = suppressed_conditions(context.conditions, context.suppressedConditions)
     context.suppressedConditions = list(dict.fromkeys([
         *context.suppressedConditions,
         *(condition for condition in context.conditions if condition in derived_suppressions),
@@ -1312,9 +1447,14 @@ def resolved_d20(roll: RollPayload) -> int:
     return roll.dice[0]
 
 
-def attack_hits(roll: RollPayload, armor_class: int) -> bool:
+def attack_scores_critical(roll: RollPayload, *, hit: bool = False) -> bool:
+    """Use the retained face, including changes made by reactions or rerolls."""
     natural = resolved_d20(roll)
-    return natural == 20 or (natural != 1 and roll.total >= armor_class)
+    return natural == 20 or (natural > 1 and (natural >= roll.criticalMinimum or (hit and roll.criticalOnHit)))
+
+
+def attack_hits(roll: RollPayload, armor_class: int) -> bool:
+    return attack_scores_critical(roll) or (resolved_d20(roll) != 1 and roll.total >= armor_class)
 
 
 def direct_damage_effect_at(mechanics: FeatureMechanics, effect_index: int) -> DamageEffect | None:
@@ -2077,6 +2217,7 @@ def build_direct_spell_damage_roll_payload(
     instance_index: int | None,
     damage_save_succeeded: bool | None,
     choice_index: int | None = None,
+    *, bonus_dice: int = 0,
 ) -> RollPayload:
     if spell.mechanics is None:
         raise ValueError("Spell has no direct mechanics")
@@ -2105,8 +2246,11 @@ def build_direct_spell_damage_roll_payload(
     components: list[RollDamageComponent] = []
     amount_inputs: list[EffectAmountInput] = []
     for node_ids, damage in damage_groups:
+        amount = damage.amount
+        if bonus_dice and isinstance(amount, DiceAmount):
+            amount = replace(amount, diceCount=amount.diceCount + bonus_dice)
         dice, dice_type, modifier_breakdown, rolled_total = roll_effect_amount(
-            damage.amount,
+            amount,
             damage.scaling,
             sheet,
             spell,
@@ -2143,9 +2287,10 @@ def build_direct_spell_damage_roll_payload(
             attack_roll,
             source=RollSource(
                 section=SheetSectionType.SPELLS,
-                sourceId=enum_key(spell.id),
+                sourceId=character_sheet.spell_cast_key(sheet, spell),
                 actionId=action_id,
             ),
+            attackRange=core_root.attack.attackRange,
             label=(f"{authored_label} Damage" if authored_label else enum_label(spell.name)),
             damageType=primary.damageType,
             damageComponents=components,
@@ -2166,7 +2311,7 @@ def build_direct_spell_damage_roll_payload(
         roller=roller,
         source=RollSource(
             section=SheetSectionType.SPELLS,
-            sourceId=enum_key(spell.id),
+            sourceId=character_sheet.spell_cast_key(sheet, spell),
             actionId=action_id,
         ),
         sourceLabel=enum_label(spell.name),
@@ -2224,7 +2369,7 @@ def build_direct_spell_healing_roll_payload(
         roller=roller,
         source=RollSource(
             section=SheetSectionType.SPELLS,
-            sourceId=enum_key(spell.id),
+            sourceId=character_sheet.spell_cast_key(sheet, spell),
             actionId=spell_healing_action_id(effect_index, spell_slot_level),
         ),
         sourceLabel=enum_label(spell.name),
@@ -2272,7 +2417,7 @@ def build_direct_spell_condition_roll_payload(
         roller=roller,
         source=RollSource(
             section=SheetSectionType.SPELLS,
-            sourceId=enum_key(spell.id),
+            sourceId=character_sheet.spell_cast_key(sheet, spell),
             actionId=spell_condition_action_id(effect_index),
         ),
         sourceLabel=enum_label(spell.name),
@@ -2324,7 +2469,7 @@ def build_direct_spell_temporary_hit_points_roll_payload(
         roller=roller,
         source=RollSource(
             section=SheetSectionType.SPELLS,
-            sourceId=enum_key(spell.id),
+            sourceId=character_sheet.spell_cast_key(sheet, spell),
             actionId=f"temporary-hit-points-{effect_index}",
         ),
         sourceLabel=enum_label(spell.name),
@@ -2416,12 +2561,11 @@ def roll_effect_amount(
             modifier_breakdown.append(RollModifierBreakdown(source="Effect", value=scaled_fixed_amount))
     if trait is not None and trait.minimumDieResult > 1:
         die_adjustment = sum(max(0, trait.minimumDieResult - die) for die in dice)
-        if die_adjustment:
-            modifier_breakdown.append(RollModifierBreakdown(
-                source=trait.sourceLabel,
-                value=die_adjustment,
-                description=f"Treat damage dice below {trait.minimumDieResult} as {trait.minimumDieResult}.",
-            ))
+        # Retain a zero adjustment too. A later replacement may roll below the floor.
+        modifier_breakdown.append(RollModifierBreakdown(
+            source=trait.sourceLabel, value=die_adjustment, minimumDieResult=trait.minimumDieResult,
+            description=f"Treat damage dice below {trait.minimumDieResult} as {trait.minimumDieResult}.",
+        ))
     modifier = sum(part.value for part in modifier_breakdown)
     return dice, dice_type, modifier_breakdown, sum(dice) + modifier
 

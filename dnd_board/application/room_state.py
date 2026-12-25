@@ -3,6 +3,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
+from typing import TYPE_CHECKING, Awaitable, Callable, Any
+
+if TYPE_CHECKING:
+    from .declarations import Proposal, Selection
+    from .save_choice import PendingSave
+    from .action_service import PendingCast
+    from .inspiration import InspirationAward, PendingInspiration
 
 from fastapi import WebSocket
 
@@ -12,6 +19,8 @@ from dnd_board.character_sheet import (
     AbilityType,
     PartyManifest,
     CharacterSheet,
+    PrintedInitiative, HeldSpell, TurnProtection, SustainedArea,
+    D20Circumstance,
     ConditionDuration,
     ConditionType,
     DamageType,
@@ -52,6 +61,10 @@ class Token:
     avatarUrl: str | None = None
     lockedBy: str | None = None
     tradeOpen: bool | None = None
+    challengeRating: str | None = None
+    armorPreference: str | None = None
+    npcStatSeed: str | None = None
+    printedInitiative: PrintedInitiative | None = None
 
 
 @dataclass
@@ -116,6 +129,18 @@ class ActiveConcentration:
     spellId: SpellId
     spellName: str
     conditionSources: list[ActiveConditionSource]
+    markedTargetId: str | None = None
+    markHours: int | None = None
+    canMoveMark: bool = False
+    ritualActionsLeft: int | None = None
+    ritualTurn: str | None = None
+    protection: TurnProtection | None = None
+    area: SustainedArea | None = None
+    held: HeldSpell | None = None
+
+    @property
+    def timed(self) -> TurnProtection | SustainedArea | HeldSpell | None:
+        return self.protection or self.area or self.held
 
 
 @dataclass
@@ -166,6 +191,9 @@ class PendingCharacterResolution:
     ignoredInterceptors: list[str]
     participantSnapshots: dict[str, CharacterRuntimeSnapshot]
     interactionEvent: InteractionEventKey | None = None
+    defenseAnswered: bool = False
+    hitSpellAnswered: bool = False
+    weaponBenefitAnswered: bool = False
     dispatchedEvents: set[InteractionEventKey] = field(default_factory=set)
     scheduledEffectStates: dict[str, list[ActiveScheduledEffect]] = field(default_factory=dict)
     touchedScheduledTargets: set[str] = field(default_factory=set)
@@ -188,6 +216,7 @@ class RestGrantPrompt:
     resource: ResourceId
     maximumTargets: int
     targets: tuple[RestGrantTarget, ...]
+    instructions: str | None = None
 
 
 @dataclass
@@ -220,6 +249,19 @@ class Room(CampaignRuntime):
     ongoing_effects: dict[str, list[ActiveOngoingEffect]]
     scheduled_effects: dict[str, list[ActiveScheduledEffect]]
     pending_effect_executions: dict[int, PendingCharacterResolution]
+    circumstances: dict[str, D20Circumstance] = field(default_factory=dict)
     pending_rest: PendingRest | None = None
+    inspiration_awards: dict[str, InspirationAward] = field(default_factory=dict)
+    pending_save: PendingSave | None = None
+    protection_choice: tuple[str, int] | None = None
+    protection_turn: str | None = None
+    area_hits: dict[str, tuple[str, set[str]]] = field(default_factory=dict)
+    pending_cast: PendingCast | None = None
+    last_review: dict[str, str] = field(default_factory=dict)
+    proposals: dict[str, Proposal] = field(default_factory=dict)
+    selection: Selection | None = None
+    retry_decision: Callable[..., Awaitable[dict[str, Any]]] | None = None
+    casting_notifications: list[Callable[[], Awaitable[None]]] | None = None
+    pending_inspiration: PendingInspiration | None = None
     prepared_proactive_resources: dict[str, ResourceId] = field(default_factory=dict)
     party: PartyManifest | None = None

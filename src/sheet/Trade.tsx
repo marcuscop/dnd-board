@@ -22,7 +22,7 @@ export function Trade({ npc, party, roomId, playerKey, isDm, inEncounter, reload
   const [busy, setBusy] = useState(false);
   const buyers = party.filter(s => isDm || s.owner === playerKey);
   const buyer = buyers.find(s => s.id === buyerId) ?? buyers[0];
-  const stock = npc.stock ?? [];
+  const stock = npc.stock?.filter(entry => entry.price != null) ?? [];
   const product = stock.find(s => s.id === stockId) ?? stock[0];
   const quantity = product?.use === "consume" ? Number(count) : 1;
   const inactive = (!npc.hp.current || npc.conditions.some(c =>

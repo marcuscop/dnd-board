@@ -1,0 +1,15 @@
+# Ordinary slot capacity review · 2026-12-22
+
+**slot_source** froze the [source inventory](slot-capacity-source.md) at dec233d. Codex compared it in both directions with the [direct casting inventory](cast-payment-source.md), the action and recovery rows of core.json, existing class tables and [decision 026](../../docs/decisions/026-slot-capacity.md).
+
+- Items 1–4 expand the combined capacity row. In the old sheet a Wizard 3/Sorcerer 2/Warlock 5 used only Wizard 3 for ordinary capacity. A Wizard 2/Arcane Trickster 4 instead had two level 1 trackers. Combine Spellcasting contributions before projecting one pool per rank. Exclude noncasting classes, unrelated subclasses and Warlock. Tests compare all twenty rows, both class orders and simultaneous equal-level Pact and ordinary payments.
+- The Basic Rules add Eldritch Knight and Arcane Trickster to the multiclass calculation. The earlier direct casting inventory omitted these subclasses. The individual subclass tables are regression tested against existing behavior and await separate source verification. Rounding each odd half-caster contribution independently remains provisional.
+- Items 5–9 link to the existing preparation, upcasting, Pact, interruption and rest rows. A new slot does not supply a new spell. The new evidence rejects an absent Fireball and upcasts Burning Hands. Keep authoring limits, preparation counts and independent Warlock class features open.
+- Items 10–14 overlap the Font and recovery inventories. Check temporary capacity on a combined caster and round trips through conversion. Sorcerer level gates and point limits apply independently of higher shared slots. The ledger now distinguishes missing Bard and Druid exchanges. Keep special recovery, item restrictions and expiration rules for other grants open.
+- The ledger and decisions 002, 009, 022 and 025 additionally require authored capacity, old IDs, failed writes and paid-part persistence. Preserve the existing absolute balance on a rank with a saved override and never add balances from two aliases. tests/test_slot_capacity.py exercises failures on an upcast, slot creation and conversion. The two browser flows in slot-capacity.spec.ts and cast-payment.spec.ts exercise the original mixed sheet.
+
+## Independent review
+
+**capacity_review** checked the class rows and ran temporary-campaign probes. An authored Sorcery Points tracker using the first-level slot ID incorrectly gained points after a cast. Reserve normalized authored IDs before assigning a generated slot ID. Ignore an occupied legacy alias as well. The reviewer verified the fix through casting, Font creation and Long Rest and confirmed the precedence of standard and legacy balances. All 43 focused cases passed on recheck, following 176 cases in the earlier linked run.
+
+The reviewer passed all 59 dashboard and capacity cases and requested two clarifications. Decision 026 now specifies Fighter or Rogue class levels. The ledger separates verified retention of existing progression from the blocked comparison against the inaccessible 2024 Player’s Handbook subclass tables. No Phase 2 sign-off.

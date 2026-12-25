@@ -23,10 +23,13 @@ class ResourceKind(Enum):
 class ResourceId(Enum):
     HEROIC_INSPIRATION = "Heroic Inspiration"
     SPELL_SLOT = "Selected Spell Slot"
+    SORCERY_POINTS = "Sorcery Points"
     HIT_DIE_D6 = "Hit Die d6"
     HIT_DIE_D8 = "Hit Die d8"
     HIT_DIE_D10 = "Hit Die d10"
     HIT_DIE_D12 = "Hit Die d12"
+    ELDRITCH_SMITE = "Eldritch Smite"
+    PACT_MAGIC_SLOTS = "Pact Magic Slots"
     FIRST_LEVEL_SPELL_SLOTS = "First Level Spell Slots"
     SECOND_LEVEL_SPELL_SLOTS = "Second Level Spell Slots"
     THIRD_LEVEL_SPELL_SLOTS = "Third Level Spell Slots"
@@ -56,6 +59,9 @@ class ResourceId(Enum):
     BOON_OF_DIMENSIONAL_TRAVEL = "Boon of Dimensional Travel"
     BOON_OF_FATE = "Boon of Fate"
     BOON_OF_RECOVERY = "Boon of Recovery"
+    RECOVER_VITALITY = "Recover Vitality"
+    FAVORED_ENEMY = "Favored Enemy"
+    PALADINS_SMITE = "Paladin’s Smite"
     MAGIC_INITIATE_FREE_CAST = "Magic Initiate Free Cast"
     GROUP_RECOVERY = "Group Recovery"
     KNOW_YOUR_ENEMY = "Know Your Enemy"
@@ -103,6 +109,7 @@ class ResourceId(Enum):
 
 
 class ResourceRecoveryTrigger(Enum):
+    INITIATIVE = "Initiative"
     SHORT_REST = "Short Rest"
     LONG_REST = "Long Rest"
     TURN_STARTED = "Turn Started"
@@ -110,10 +117,12 @@ class ResourceRecoveryTrigger(Enum):
 
 
 class RestGrantRecipient(Enum):
+    SELF = "Self"
     ALLY = "Ally"
 
 
 class RestGrantCount(Enum):
+    ONE = "One"
     PROFICIENCY_BONUS = "Proficiency Bonus"
 
 
@@ -129,6 +138,8 @@ class RestResourceGrant:
     recipient: RestGrantRecipient
     maximumTargets: RestGrantCount
     requirements: tuple[ToolProficiencyRequirement, ...] = ()
+    requiresHearing: bool = False
+    instructions: str | None = None
 
 
 def rest_grant_requirements_met(grant: RestResourceGrant, proficiencies: Sequence[str]) -> bool:
@@ -170,6 +181,8 @@ class ResourceDefinition:
     label: str
     recoveries: tuple[ResourceRecovery, ...] = ()
     proactiveReroll: ProactiveRerollPolicy | None = None
+    transferableOverflow: bool = False
+    allowsSpellSlotInstead: bool = False
 
 
 @dataclass(frozen=True)
@@ -216,6 +229,9 @@ SPELL_SLOT_RESOURCE_IDS: tuple[ResourceId, ...] = (
 )
 
 
+CASTING_SLOT_IDS = (*SPELL_SLOT_RESOURCE_IDS, ResourceId.PACT_MAGIC_SLOTS)
+
+
 def spell_slot_resource_id(level: int) -> ResourceId:
     if level < 1 or level > len(SPELL_SLOT_RESOURCE_IDS):
         raise ValueError(f"Invalid spell slot level: {level}")
@@ -234,16 +250,43 @@ def full_recovery(trigger: ResourceRecoveryTrigger) -> ResourceRecovery:
 
 
 RESOURCE_DEFINITIONS: Mapping[ResourceId, ResourceDefinition] = {
+    # The encounter tracks this use by turn ID, separately from the slot balance.
+    ResourceId.ELDRITCH_SMITE: ResourceDefinition(
+        ResourceKey(ResourceId.ELDRITCH_SMITE, ResourceKind.FEATURE_USE),
+        ResourceId.ELDRITCH_SMITE.value,
+    ),
+    ResourceId.PACT_MAGIC_SLOTS: ResourceDefinition(
+        ResourceKey(ResourceId.PACT_MAGIC_SLOTS, ResourceKind.SPELL_SLOT),
+        ResourceId.PACT_MAGIC_SLOTS.value,
+        (full_recovery(ResourceRecoveryTrigger.SHORT_REST), full_recovery(ResourceRecoveryTrigger.LONG_REST)),
+    ),
+    ResourceId.SORCERY_POINTS: ResourceDefinition(
+        ResourceKey(ResourceId.SORCERY_POINTS, ResourceKind.FEATURE_USE),
+        ResourceId.SORCERY_POINTS.value,
+        (full_recovery(ResourceRecoveryTrigger.LONG_REST),),
+    ),
+    ResourceId.FAVORED_ENEMY: ResourceDefinition(
+        ResourceKey(ResourceId.FAVORED_ENEMY, ResourceKind.FEATURE_USE),
+        ResourceId.FAVORED_ENEMY.value,
+        (full_recovery(ResourceRecoveryTrigger.LONG_REST),),
+        allowsSpellSlotInstead=True,
+    ),
+    ResourceId.PALADINS_SMITE: ResourceDefinition(
+        ResourceKey(ResourceId.PALADINS_SMITE, ResourceKind.FEATURE_USE),
+        ResourceId.PALADINS_SMITE.value,
+        (full_recovery(ResourceRecoveryTrigger.LONG_REST),),
+        allowsSpellSlotInstead=True,
+    ),
+    ResourceId.MAGIC_INITIATE_FREE_CAST: ResourceDefinition(
+        ResourceKey(ResourceId.MAGIC_INITIATE_FREE_CAST, ResourceKind.FEATURE_USE),
+        ResourceId.MAGIC_INITIATE_FREE_CAST.value,
+        (full_recovery(ResourceRecoveryTrigger.LONG_REST),),
+        allowsSpellSlotInstead=True,
+    ),
     ResourceId.HEROIC_INSPIRATION: ResourceDefinition(
         ResourceKey(ResourceId.HEROIC_INSPIRATION, ResourceKind.INSPIRATION),
         ResourceId.HEROIC_INSPIRATION.value,
-        proactiveReroll=ProactiveRerollPolicy(
-            (
-                ProactiveRerollTrigger.FAILED_D20_TEST,
-                ProactiveRerollTrigger.MINIMUM_DAMAGE_DIE,
-            ),
-            "House rule: declare before one roll. Replace the first failed test die; otherwise replace the first damage die showing 1. Spend only when a die is replaced.",
-        ),
+        transferableOverflow=True,
     ),
     **{
         resource: ResourceDefinition(
@@ -331,9 +374,7 @@ _SHORT_REST_RESOURCE_IDS = {
     ResourceId.SUPERIORITY_DICE,
     ResourceId.STROKE_OF_LUCK,
     ResourceId.MAGE_SLAYER,
-    ResourceId.BOON_OF_COMBAT_PROWESS,
     ResourceId.BOON_OF_DIMENSIONAL_TRAVEL,
-    ResourceId.BOON_OF_FATE,
     ResourceId.GROUP_RECOVERY,
     ResourceId.ARCANE_SHOT,
     ResourceId.STEADY_AIM,
@@ -357,7 +398,7 @@ _LONG_REST_RESOURCE_IDS = {
     ResourceId.SOULKNIFE_PSIONIC_ENERGY_DICE,
     ResourceId.LUCK_POINTS,
     ResourceId.BOON_OF_RECOVERY,
-    ResourceId.MAGIC_INITIATE_FREE_CAST,
+    ResourceId.RECOVER_VITALITY,
     ResourceId.KNOW_YOUR_ENEMY,
     ResourceId.UNWAVERING_MARK,
     ResourceId.WARDING_MANEUVER,
@@ -385,6 +426,16 @@ _LONG_REST_RESOURCE_IDS = {
 
 RESOURCE_DEFINITIONS = {
     **RESOURCE_DEFINITIONS,
+    ResourceId.BOON_OF_COMBAT_PROWESS: ResourceDefinition(
+        ResourceKey(ResourceId.BOON_OF_COMBAT_PROWESS, ResourceKind.FEATURE_USE),
+        ResourceId.BOON_OF_COMBAT_PROWESS.value, (full_recovery(ResourceRecoveryTrigger.TURN_STARTED),),
+    ),
+    ResourceId.BOON_OF_FATE: ResourceDefinition(
+        ResourceKey(ResourceId.BOON_OF_FATE, ResourceKind.FEATURE_USE),
+        ResourceId.BOON_OF_FATE.value,
+        tuple(full_recovery(t) for t in (ResourceRecoveryTrigger.SHORT_REST, ResourceRecoveryTrigger.LONG_REST,
+                                         ResourceRecoveryTrigger.INITIATIVE)),
+    ),
     **{
         resource: ResourceDefinition(
             ResourceKey(resource, ResourceKind.FEATURE_USE),
@@ -405,6 +456,11 @@ RESOURCE_DEFINITIONS = {
         for resource in _LONG_REST_RESOURCE_IDS
     },
 }
+
+
+def allows_slot_instead(resource: ResourceId | None) -> bool:
+    definition = RESOURCE_DEFINITIONS.get(resource) if resource is not None else None
+    return bool(definition and definition.allowsSpellSlotInstead)
 
 
 def spend_resources(states: Sequence[ResourceState], costs: Sequence[ResourceCost]) -> list[ResourceState]:

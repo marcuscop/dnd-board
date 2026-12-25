@@ -18,6 +18,7 @@ from dnd_board.character_sheet import (
     enum_key,
     enum_label,
 )
+from dnd_board.rules.shared.effects import FeatureMechanics
 from dnd_board.rules.sources import RuleSource, rule_source_label
 from dnd_board.rules.feats import FeatCategory
 from dnd_board.rules.spells import SpellListType, spell_entries_for_list, spell_entry_for_list
@@ -399,6 +400,7 @@ def feature_for_type(feature_type: WizardFeatureType, progression: WizardProgres
         source=enum_label(ClassType.WIZARD),
         activation=feature_activation(feature_type),
         description=descriptions[feature_type],
+        mechanics=FeatureMechanics(spellbookRituals=True) if feature_type == WizardFeatureType.RITUAL_ADEPT else None,
     )
 
 

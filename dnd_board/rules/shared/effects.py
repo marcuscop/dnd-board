@@ -16,13 +16,16 @@ from dnd_board.character_sheet import (
     ClassType,
     ConditionType,
     CreatureType,
+    CreatureSize,
     DamageType,
     DiceType,
+    MovementAction,
     RestType,
     RollModifierType,
     RollResolutionMode,
     SkillType,
     SpellId,
+    SpellStatus,
     SpellComponent,
     TimeEconomy,
     WeaponProperty,
@@ -93,11 +96,12 @@ class AbilityScoreAdjustment:
 
 
 def adjusted_ability_score(current: int, adjustment: AbilityScoreAdjustment) -> int:
-    value = (
-        current + adjustment.amount
-        if adjustment.operation == AbilityScoreAdjustmentOperation.ADD
-        else adjustment.amount
-    )
+    value = adjustment.amount
+    if adjustment.operation == AbilityScoreAdjustmentOperation.ADD:
+        # Replaying a capped increase must preserve a higher score granted by another source.
+        if current >= adjustment.maximum:
+            return current
+        value += current
     return max(adjustment.minimum, min(adjustment.maximum, value))
 
 
@@ -358,6 +362,11 @@ class SavingThrow:
     forcedFailureCreatureTypes: list[CreatureType] = field(default_factory=list)
 
 
+class HitRestriction(Enum):
+    NO_HEALING_UNTIL_SOURCE_TURN_END = auto()
+    NO_OPPORTUNITY_UNTIL_TARGET_TURN_START = auto()
+
+
 class AttackRollType(Enum):
     WEAPON = auto()
     SPELL = auto()
@@ -367,6 +376,9 @@ class AttackRollType(Enum):
 class AttackRoll:
     attackType: AttackRollType
     ability: AbilityType | None = None
+    # Spell range and the distance to the attacker do not classify the attack.
+    attackRange: AttackRangeType | None = None
+    restriction: HitRestriction | None = None
 
 
 @dataclass(frozen=True)
@@ -692,6 +704,7 @@ class ModifierOperation(Enum):
     MULTIPLY = auto()
     SET = auto()
     MINIMUM = auto()
+    BASE_FORMULA = auto()
 
 
 class ModifierScope(Enum):
@@ -853,7 +866,7 @@ class ActionModificationType(Enum):
 
 @dataclass(frozen=True)
 class CancelPendingAction:
-    pass
+    saveAbility: AbilityType | None = None
 
 
 @dataclass(frozen=True)
@@ -964,6 +977,7 @@ class Interaction:
     activationTiming: ActivationTiming = ActivationTiming.UNRESTRICTED
     usageScope: UsageScope | None = None
     usageResource: ResourceId | None = None
+    actionCategory: ActionCategory = ActionCategory.FEATURE
 
     def __post_init__(self) -> None:
         if self.usageScope is not None and self.usageResource is None:
@@ -1038,6 +1052,10 @@ class WeaponDamageChoice(Enum):
 
 class WeaponAttackOptionId(Enum):
     ORIGINAL = auto()
+    STRENGTH = auto()
+    DEXTERITY = auto()
+    THROW_STRENGTH = auto()
+    THROW_DEXTERITY = auto()
     SPELLCASTING_ABILITY = auto()
     ALTERNATE_DAMAGE_TYPE = auto()
     SPELLCASTING_ABILITY_AND_ALTERNATE_DAMAGE_TYPE = auto()
@@ -1072,6 +1090,9 @@ class WeaponAttackModification:
     fixedDamageType: DamageType | None = None
     attackKind: AttackKind | None = None
     damageAbilityModifier: AttackDamageAbilityModifierMode | None = None
+    fixedAbility: AbilityType | None = None
+    attackRange: AttackRangeType | None = None
+    attackType: AttackActionType | None = None
 
     def __post_init__(self) -> None:
         if self.damageType == WeaponDamageTypeReference.FIXED and self.fixedDamageType is None:
@@ -1206,6 +1227,7 @@ class ActiveOngoingEffect:
     sourceSpellId: SpellId | None = None
     ownerSheetId: str | None = None
     installedTurnId: str | None = None
+    sourceSpellStatus: SpellStatus | None = None
 
 
 @dataclass(frozen=True)
@@ -1484,11 +1506,82 @@ class HitDieAction:
 
 
 @dataclass(frozen=True)
+class ActivationLimit:
+    resource: ResourceId
+    scope: UsageScope
+
+
+@dataclass(frozen=True)
+class ResourceExchange:
+    cost: ResourceCost
+    gain: ResourceId
+    amount: int
+    activation: TimeEconomy
+    extendUntilLongRest: bool = False
+
+
+@dataclass(frozen=True)
+class WeaponBondRule:
+    forms: tuple[EquipmentId, ...]
+    alternateAbility: AbilityType
+    alternateDamage: tuple[DamageType, ...]
+    distanceFeet: int
+    separationMinutes: int
+
+
+@dataclass(frozen=True)
+class WeaponHitBenefit:
+    weaponId: str
+    cost: ResourceCost
+    usage: ResourceId
+    scope: UsageScope
+    damage: DamageEffect
+    optionalCondition: ConditionType
+    maximumSize: CreatureSize
+
+
+@dataclass(frozen=True)
+class SustainedAreaRule:
+    casterTurns: int
+    stormDice: int
+    placement: str
+    strike: str
+
+
+@dataclass(frozen=True)
+class TurnProtectionRule:
+    """One concentration grant to willing creatures, with recurring temporary HP."""
+    immunity: ConditionType
+    casterTurns: int
+    extraTargetsPerLevel: int
+
+
+@dataclass(frozen=True)
 class FeatureMechanics:
     activatedEffects: list[EffectNode] = field(default_factory=list)
     passiveModifiers: list[Modifier] = field(default_factory=list)
     interactions: list[Interaction] = field(default_factory=list)
     hitDieActions: list[HitDieAction] = field(default_factory=list)
+    optionalTurnStartInspiration: bool = False
+    preserveSlotOnMatchingDie: DiceType | None = None
+    quickeningCost: ResourceCost | None = None
+    meleeHitSpell: bool = False
+    proficientWeaponId: str | None = None
+    weaponBond: WeaponBondRule | None = None
+    turnProtection: TurnProtectionRule | None = None
+    readyRangedAttack: bool = False
+    readyMeleeAttack: bool = False
+    hitDefense: ConditionType | None = None
+    readyDartsBlockedBy: ConditionType | None = None
+    sustainedArea: SustainedAreaRule | None = None
+    evadeHalfDamageSave: AbilityType | None = None
+    weaponHitBenefit: WeaponHitBenefit | None = None
+    spellbookRituals: bool = False
+    weaponAndUnarmedCriticalMinimum: int | None = None
+    activationLimit: ActivationLimit | None = None
+    actionCategory: ActionCategory = ActionCategory.FEATURE
+    exchanges: tuple[ResourceExchange, ...] = ()
+    bonusMovementActions: tuple[MovementAction, ...] = ()
 
 
 class GrantedActionId(Enum):
@@ -1522,6 +1615,8 @@ class AppliedEffectResult:
     amount: int | None = None
     effectNodeId: EffectNodeId | None = None
     bindings: EffectParticipantBindings | None = None
+    owningAttackNodeId: EffectNodeId | None = None
+    criticalDamage: bool = False
 
 
 @dataclass(frozen=True)
@@ -1552,6 +1647,7 @@ class EffectExecutionFrame:
     bindings: EffectParticipantBindings | None = None
     dispatchSource: EffectDispatchSource | None = None
     owningAttackNodeId: EffectNodeId | None = None
+    hitAdditions: list[EffectNode] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -1793,6 +1889,7 @@ class EffectEngine:
                             owningAttackNodeId=(
                                 frame.effectNodeId
                                 if isinstance(frame.effect, AttackRollEffect) and frame.rollOutcome == RollOutcome.HIT
+                                else None if isinstance(frame.effect, (AttackRollEffect, SavingThrowEffect, ContestedCheckEffect))
                                 else frame.owningAttackNodeId
                             ),
                         )
@@ -2018,6 +2115,10 @@ class EffectEngine:
             raise TypeError(f"Unsupported roll branch: {effect.__class__.__name__}")
         frame.children = [] if branch is None else [branch]
         frame.childNodeIndexes = [] if branch is None else [branch_index]
+        if outcome == RollOutcome.HIT and frame.hitAdditions:
+            # Append to the hit without renumbering prepared damage or the miss branch.
+            frame.children.extend(frame.hitAdditions)
+            frame.childNodeIndexes.extend(range(2, 2 + len(frame.hitAdditions)))
         frame.nextChildIndex = 0
         frame.phase = EffectFramePhase.CHILDREN
 
@@ -2306,6 +2407,7 @@ def effect_model_types() -> list[type[object]]:
         AttackRoll,
         AttackRollEffect,
         AttackRollType,
+        HitRestriction,
         AttackerIsVisiblePredicate,
         CalculatedAmount,
         CalculationAbilityPredicate,
@@ -2346,6 +2448,12 @@ def effect_model_types() -> list[type[object]]:
         EndingCondition,
         EndingConditionType,
         FeatureMechanics,
+        WeaponHitBenefit,
+        WeaponBondRule,
+        TurnProtectionRule,
+        SustainedAreaRule,
+        ResourceExchange,
+        ActivationLimit,
         FixedAmount,
         GrantedAction,
         GrantedActionId,
@@ -2443,6 +2551,8 @@ def effect_model_types() -> list[type[object]]:
         TurnParticipantReference,
         TurnTiming,
         UsageScope,
+        ActionCategory,
+        AllowanceExpiration,
         WeaponHasPropertyPredicate,
         WeaponHasAnyPropertyPredicate,
         WeaponAbilityReference,

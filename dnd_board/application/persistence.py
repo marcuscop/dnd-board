@@ -18,9 +18,10 @@ from dnd_board.application.room_state import (
     Token,
 )
 from dnd_board.character_sheet import (
-    ConditionType,
+    ConditionType, HeldSpell, TurnProtection, SustainedArea,
     PartyManifest,
     RestType,
+    ResourceId,
     RollSource,
     SpellId,
     enum_key,
@@ -54,7 +55,7 @@ class CampaignState:
     @classmethod
     def from_room(cls, room: Room) -> CampaignState:
         runtime = CampaignRuntime(**{f.name: getattr(room, f.name) for f in fields(CampaignRuntime)})
-        tokens = tuple(token_to_dict(token) for token in room.tokens.values())
+        tokens = tuple(token_to_dict(token, saving=True) for token in room.tokens.values())
         for token in tokens:
             token.pop("lockedBy", None)
         return cls(
@@ -89,12 +90,20 @@ def load_room(path: Path) -> CampaignState | None:
         raise ValueError("Invalid saved party")
     tokens = tuple(token for token in data["tokens"] if isinstance(token, dict))
     fog = data.get("fog") if isinstance(data.get("fog"), dict) else {}
+    resources = decode(data["resources"], dict[str, dict[str, int]]) if version else _resource_uses(data.get("resources"))
+    # Early migrations lowercased tracker IDs. Preserve newer canonical entries
+    # when both spellings exist and leave custom IDs alone.
+    for entries in resources.values():
+        for resource in ResourceId:
+            key = enum_key(resource)
+            if key.lower() != key and key.lower() in entries:
+                entries.setdefault(key, entries.pop(key.lower()))
     return CampaignState(
         id=str(data.get("roomId", path.stem)), runtime=runtime, party=party,
         board_id=str(data.get("boardId", "")),
         tokens=tokens,
         fog=fog,
-        resource_uses=decode(data["resources"], dict[str, dict[str, int]]) if version else _resource_uses(data.get("resources")),
+        resource_uses=resources,
         max_hit_point_increases=_max_hit_point_increases(data.get("maxHitPointIncreases")),
         max_hit_point_reductions=_max_hit_point_reductions(data.get("maxHitPointReductions")),
         exhaustion_levels=_exhaustion_levels(data.get("exhaustionLevels")),
@@ -116,7 +125,10 @@ def _resource_uses(raw: Any) -> dict[str, dict[str, int]]:
         entries: dict[str, int] = {}
         for raw_resource_id, raw_current in raw_resources.items():
             try:
-                entries[sanitize_identifier(str(raw_resource_id))] = max(0, int(raw_current))
+                # Resource overrides use the exact case-sensitive tracker ID (e.g. secondWind).
+                key = str(raw_resource_id)
+                sanitized = sanitize_identifier(key)
+                entries[key if key.lower() == sanitized else sanitized] = max(0, int(raw_current))
             except (TypeError, ValueError):
                 continue
         if sheet_id and entries:
@@ -224,7 +236,23 @@ def _active_concentrations(raw: Any) -> dict[str, ActiveConcentration]:
             source_caster = sanitize_identifier(str(raw_source.get("casterSheetId", caster_id)))
             if condition is not None and source_spell is not None and target_id and source_caster:
                 sources.append(ActiveConditionSource(target_id, condition, source_spell, source_caster, bool(raw_source.get("wasAlreadyActive", False))))
-        loaded[sheet_id] = ActiveConcentration(caster_id, spell_id, str(value.get("spellName") or enum_label(spell_id)), sources)
+        active = ActiveConcentration(caster_id, spell_id, str(value.get("spellName") or enum_label(spell_id)), sources)
+        if spell_id == SpellId.HUNTER_S_MARK and value.get("markedTargetId"):
+            active.markedTargetId = sanitize_identifier(str(value["markedTargetId"]))
+            hours = value.get("markHours")
+            active.markHours = hours if type(hours) is int and 1 <= hours <= 24 else 1
+            active.canMoveMark = value.get("canMoveMark") is True
+        if value.get("held") is not None:
+            active.held = decode(value["held"], HeldSpell)
+        if value.get("area") is not None:
+            active.area = decode(value["area"], SustainedArea)
+        if value.get("protection") is not None:
+            active.protection = decode(value["protection"], TurnProtection)
+        remaining = value.get("ritualActionsLeft")
+        if type(remaining) is int and remaining > 0:
+            active.ritualActionsLeft = remaining
+            active.ritualTurn = value.get("ritualTurn")
+        loaded[sheet_id] = active
     return loaded
 
 
@@ -311,8 +339,11 @@ def campaign_data(state: CampaignState) -> dict[str, Any]:
     }
 
 
-def token_to_dict(token: Token) -> dict[str, Any]:
+def token_to_dict(token: Token, *, saving: bool = False) -> dict[str, Any]:
     data = asdict(token)
+    for key in ("armorPreference", "challengeRating", "npcStatSeed", "printedInitiative"):
+        if not saving or data[key] is None:
+            data.pop(key)
     if token.tradeOpen is None:
         data.pop("tradeOpen")
     data["kind"] = enum_key(token.kind)
@@ -374,6 +405,13 @@ def active_concentrations_to_dict(
             "casterSheetId": concentration.casterSheetId,
             "spellId": enum_key(concentration.spellId),
             "spellName": concentration.spellName,
+            **({"held": encode(concentration.held)} if concentration.held else {}),
+            **({"area": encode(concentration.area)} if concentration.area else {}),
+            **({"protection": encode(concentration.protection)} if concentration.protection else {}),
+            **({"ritualActionsLeft": concentration.ritualActionsLeft, "ritualTurn": concentration.ritualTurn}
+               if concentration.ritualActionsLeft else {}),
+            **({"markedTargetId": concentration.markedTargetId, "markHours": concentration.markHours,
+                "canMoveMark": concentration.canMoveMark} if concentration.markedTargetId else {}),
             "conditionSources": [
                 {
                     "targetSheetId": source.targetSheetId,

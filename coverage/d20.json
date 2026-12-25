@@ -1,0 +1,800 @@
+{
+  "reference": "SRD 5.2.1 · pp. 5–9, 16–18, 21, 25, 29–30, 32, 37, 42, 49–50, 52, 54, 58, 65, 69, 72, 78, 85–94, 106, 128, 145, 175, 177, 179, 182–183, 186, 190–191, 209, 256, 343–344 · D20 tests, proficiency, tools and Passive Perception",
+  "audited": false,
+  "requirements": [
+    {
+      "rule": "Map scores 1–30 to modifiers",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_score_table"
+    },
+    {
+      "rule": "Choose when an uncertain task needs a check, the ability, relevant skill and DC",
+      "mode": "assisted",
+      "status": "Partial",
+      "test": "tests/test_d20_audit.py::test_skill_training_and_reload",
+      "notes": "The roller can select one skill and a DC. The table adjudicates relevance. The GM cannot assign a check directly."
+    },
+    {
+      "rule": "Compare a check or save total to the DC, including ties and natural 1 or 20",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_dc_and_natural_faces"
+    },
+    {
+      "rule": "Reject invalid or multiple skills and DCs outside the app input range of 1–99",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_invalid_inputs_do_not_roll",
+      "notes": "This range is an input constraint. Typical SRD check DCs run from 5 to 30."
+    },
+    {
+      "rule": "Include situational spell modifiers in checks and saves",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_character_sheet.py::test_spell_conditions_modify_ability_checks_saves_and_damage_rolls",
+      "notes": "Guidance does not modify initiative. Its skill selection for ordinary checks needs separate review. Other spells need individual review."
+    },
+    {
+      "rule": "Apply forced save failure despite a high total",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_automatic_failure_overrides_high_total"
+    },
+    {
+      "rule": "Choose to fail an ordinary saving throw without rolling",
+      "mode": "automated",
+      "status": "Complete",
+      "notes": "Decision 006 · The default is to roll. Enable Ask before saving throws to choose before a die is drawn.",
+      "test": "tests/test_inspiration_saves.py::test_save_choice_before_spell_dice_and_inspiration"
+    },
+    {
+      "rule": "Use the effect or GM supplied save DC",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_character_sheet.py::test_tashas_hideous_laughter_spell_effect_roll_uses_wisdom_save_dc",
+      "notes": "Check the effect catalog and monster DCs independently."
+    },
+    {
+      "rule": "Use the six ability modifiers and add training only to matching saves",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_all_abilities"
+    },
+    {
+      "rule": "Use Strength for melee and unarmed attacks and Dexterity for ranged attacks, allowing exceptions",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_catalog_attacks.py::test_catalog_weapon_modes_and_training",
+      "notes": "Catalog weapons and ordinary damaging Unarmed Strikes verified. Martial Arts and other feature exceptions need review."
+    },
+    {
+      "rule": "Use spellcasting ability and proficiency for spell attacks",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_spell_sources.py::test_source_selects_ability_with_total_level_proficiency",
+      "notes": "Core spell sources, multiclass proficiency and Magic Initiate checked. Other feature and species grants need their own tests."
+    },
+    {
+      "rule": "Hit on an AC tie, miss on a kept 1, hit on a kept 20",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_core_mechanics.py::test_attack_kept_die_precedes_armor_class"
+    },
+    {
+      "rule": "Treat a natural 20 attack as critical",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_character_sheet.py::test_direct_vampiric_touch_skips_damage_on_miss_and_doubles_damage_dice_on_critical",
+      "notes": "Direct and triggered attacks covered. Remaining interaction checks include mixed damage sources and critical negation."
+    },
+    {
+      "rule": "Start unarmored AC at 10 plus full Dexterity modifier unless overridden",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_unarmored_ac"
+    },
+    {
+      "rule": "Modify AC for armor, shields and magic",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_character_sheet.py::test_mage_armor_condition_uses_spell_armor_class_only_without_worn_armor",
+      "notes": "Armor category and shield calculations covered below. Review individual magic effects, including ending Mage Armor on donning armor. Currently wearing armor suspends that formula."
+    },
+    {
+      "rule": "Choose one base AC when multiple calculations are available",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_armor_choice.py::test_armor_choice_is_exclusive_and_persistent",
+      "notes": "Controller chooses an eligible formula. Standard and Mage Armor exercise the core mechanism. Class formulas require their own reviews."
+    },
+    {
+      "rule": "Roll twice and retain the higher or lower die without stacking, cancel all opposing sources",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_core_mechanics.py::test_advantage_and_disadvantage_cancel_without_stacking"
+    },
+    {
+      "rule": "Let the GM grant situational Advantage or Disadvantage",
+      "mode": "assisted",
+      "status": "Complete",
+      "notes": "Decision 007 · The DM chooses the circumstances and the engine combines all applicable sources.",
+      "test": "tests/test_circumstance.py::test_one_dm_ruling_survives_invalid_and_unrelated_attempts"
+    },
+    {
+      "rule": "Choose either die for a single reroll or replacement under Advantage or Disadvantage",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_inspiration_saves.py::test_target_chooses_after_success_before_spell_damage",
+      "notes": "Heroic Inspiration and Indomitable support either die. Review further replacement features before sign-off."
+    },
+    {
+      "rule": "Spend Heroic Inspiration immediately after any die and keep the replacement",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_server.py::test_post_roll_inspiration_rerolls_one_eligible_die_and_spends_once",
+      "notes": "Post-roll choice implemented for sheet and nested rolls. Review feature-specific dice outside the standard roll flow before signing off any-die coverage."
+    },
+    {
+      "rule": "Let the DM award Heroic Inspiration and limit each PC to one use",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_awards.py::test_decline_and_no_eligible_recipient_keep_original_use"
+    },
+    {
+      "rule": "Pass an excess Heroic Inspiration award to a party member without it",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_awards.py::test_excess_goes_only_to_eligible_party_member_once"
+    },
+    {
+      "rule": "Use the proficiency bonus table for character levels 1–20",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_core_mechanics.py::test_proficiency_tiers_and_expertise"
+    },
+    {
+      "rule": "Use challenge rating for monster proficiency including fractional ratings through CR 30",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_proficiency_math.py::test_challenge_rating_proficiency_table",
+      "notes": "SRD pp. 8, 256. Stat block training and equipment are separate requirements."
+    },
+    {
+      "rule": "Apply a single skill bonus, doubled once for Expertise, across a save and reload",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_skill_training_and_reload"
+    },
+    {
+      "rule": "Allow at most one multiplication and one division of proficiency per calculation",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_proficiency_math.py::test_proficiency_adjustments_apply_once_before_rounding",
+      "notes": "Generic arithmetic and Expertise. No current feature supplies half proficiency. Audit Jack of All Trades separately."
+    },
+    {
+      "rule": "Use the usual ability for each of the 18 skills on the sheet",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_skill_defaults"
+    },
+    {
+      "rule": "Support trained and untrained checks with a different ability when requested",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_skill_training_and_reload"
+    },
+    {
+      "rule": "Determine saving throw proficiencies from class training",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_d20_audit.py::test_all_abilities",
+      "notes": "Default saves exist for Fighter, Rogue and Wizard. Remaining core classes need class training."
+    },
+    {
+      "rule": "Add weapon proficiency when trained and permit untrained attacks without that bonus",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_catalog_attacks.py::test_catalog_weapon_modes_and_training",
+      "notes": "Fighter, Rogue and Wizard checked across the registered catalog. Review remaining class, feat and monster training sources."
+    },
+    {
+      "rule": "Add proficiency on relevant trained tool checks",
+      "mode": "automated",
+      "status": "Complete",
+      "notes": "SRD p. 9 · General ability checks. Listed Utilize tasks tracked separately.",
+      "test": "tests/test_d20_audit.py::test_tool_training_and_variants"
+    },
+    {
+      "rule": "Grant Advantage when both relevant skill and tool are trained",
+      "mode": "automated",
+      "status": "Complete",
+      "notes": "SRD p. 9 · General ability checks. Listed Utilize tasks tracked separately.",
+      "test": "tests/test_d20_audit.py::test_tool_advantage_uses_one_bonus_and_cancels"
+    },
+    {
+      "rule": "Apply net Advantage or Disadvantage from conditions as +5 or −5 to Passive Perception",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_passive_perception"
+    },
+    {
+      "mode": "automated",
+      "status": "Complete",
+      "rule": "Calculate base Passive Perception from Wisdom and skill training",
+      "test": "tests/test_d20_audit.py::test_passive_perception"
+    },
+    {
+      "mode": "automated",
+      "status": "Complete",
+      "rule": "Keep both original attack dice when the target grants another source of the same Advantage or Disadvantage",
+      "test": "tests/test_d20_audit.py::test_attack_dice_survive_same_direction_target_effect"
+    },
+    {
+      "mode": "automated",
+      "status": "Complete",
+      "rule": "Validate the ordinary 1–30 score range at input",
+      "test": "tests/test_score_limits.py::test_score_inputs_reject_invalid_values"
+    },
+    {
+      "mode": "unsupported",
+      "status": "Missing",
+      "rule": "Apply effect-specific consequences of reducing a score to zero",
+      "notes": "Requires a source-specific outcome rather than the default score floor."
+    },
+    {
+      "rule": "Determine skill training at creation and from progression",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_progression.py::test_skill_expert_grants_distinct_proficiency_and_expertise_choices",
+      "notes": "Configured skills and individual grants are available. Creation options still need class and origin audits."
+    },
+    {
+      "rule": "Read monster skills and saving throw training from stat blocks",
+      "mode": "unsupported",
+      "status": "Blocked",
+      "notes": "Needs creature templates and stat block import or authoring."
+    },
+    {
+      "rule": "Reject tool categories, duplicate tools, unknown tools and tools on saving throws",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_audit.py::test_reject_bad_tool_inputs_before_rolling"
+    },
+    {
+      "rule": "Apply explicit exceptions over general rules and round fractional results down unless specified",
+      "mode": "unsupported",
+      "status": "Unverified",
+      "notes": "SRD pp. 5–6 · Independent inventory, evidence review pending."
+    },
+    {
+      "rule": "Enforce ordinary adventurer score cap and allow specific increases beyond it",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_score_limits.py::test_ordinary_improvement_and_epic_boon_use_their_own_caps",
+      "notes": "Ordinary ASI and an Epic Boon exercise the cap policy. Individual class exceptions remain with those classes."
+    },
+    {
+      "rule": "Require prior proficiency and prevent repeated Expertise on one skill",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_training.py::test_expertise_requires_distinct_proficiencies_across_sources"
+    },
+    {
+      "rule": "Include proficiency in spell save DCs",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_training.py::test_spell_save_dc"
+    },
+    {
+      "rule": "Use proficiency for damaging unarmed strikes independent of weapon training",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_training.py::test_unarmed_proficiency_is_independent_of_weapon_training"
+    },
+    {
+      "rule": "Respect Finesse and Thrown ability exceptions",
+      "mode": "automated",
+      "status": "Partial",
+      "test": "tests/test_catalog_attacks.py::test_saved_authored_dagger_preserves_default_and_validates_choices",
+      "notes": "Direct attacks verified for authored and purchased catalog weapons. Choice propagation through feature-bound weapon attacks remains open."
+    },
+    {
+      "rule": "Derive monster tool proficiency from stat block equipment",
+      "mode": "unsupported",
+      "status": "Blocked",
+      "notes": "SRD p. 93 · Needs creature stat block equipment bindings."
+    },
+    {
+      "rule": "Show the owner or DM the selected dice and debit at most once across reconnects",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration.py::test_only_owner_or_dm_can_answer_once_and_no_early_commit"
+    },
+    {
+      "rule": "Allow keeping a success or replacing it with a lower result",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration.py::test_keeping_a_roll_does_not_spend_or_prevent_a_later_choice"
+    },
+    {
+      "rule": "Use the replacement before a death save is committed",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_server.py::test_post_roll_inspiration_rerolls_failed_death_save"
+    },
+    {
+      "rule": "Resolve a target save after its owner chooses either die",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_saves.py::test_target_chooses_after_success_before_spell_damage"
+    },
+    {
+      "rule": "Allow replacement of a die in mixed triggered damage",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_saves.py::test_triggered_attack_decline_then_replace_one_mixed_damage_die"
+    },
+    {
+      "rule": "Defer contested results for the participating roller",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_server.py::test_post_roll_inspiration_rerolls_losing_contested_check"
+    },
+    {
+      "rule": "Resolve initiative choices per participant without disclosing another roll",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration.py::test_initiative_decisions_stay_with_each_roller"
+    },
+    {
+      "rule": "Use the chosen level-up Hit Die and retain the spent use",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration.py::test_level_up_roll_uses_replacement_and_preserves_spend"
+    },
+    {
+      "rule": "Defer short rest healing until each owner chooses",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_rest.py::test_rest_waits_for_each_owner_and_keeps_paid_uses_across_recovery"
+    },
+    {
+      "rule": "Keep the attacker's choice and cost when defensive Lucky adds a die",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_server.py::test_lucky_can_impose_disadvantage_on_attack_against_owner"
+    },
+    {
+      "rule": "Offer only new critical damage dice after a target changes",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_saves.py::test_only_new_critical_damage_is_offered"
+    },
+    {
+      "rule": "Offer a new target modifier without reopening earlier attack or damage dice",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_saves.py::test_target_modifier_alone_does_not_reoffer_attack_or_damage"
+    },
+    {
+      "rule": "Apply Elemental Adept's minimum to a replacement spell damage die",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_elemental_adept.py::test_elemental_adept_adjusts_spell_dice_and_ignores_resistance_but_not_immunity"
+    },
+    {
+      "rule": "Give Humans Heroic Inspiration upon completing a Long Rest",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_rest.py::test_resourceful_awards_only_on_completed_long_rest_and_persists"
+    },
+    {
+      "rule": "Resolve excess rest awards before saving the rest",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_rest.py::test_rest_overflow_defers_checkpoint_until_owner_responds"
+    },
+    {
+      "rule": "Allow a rest award after Inspiration is spent on a Hit Die",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_rest.py::test_musician_award_refills_inspiration_spent_during_hit_die_roll"
+    },
+    {
+      "rule": "Keep duplicate rest awards with their recipient",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_rest.py::test_resourceful_and_musician_duplicate_awards_belong_to_recipient"
+    },
+    {
+      "rule": "Offer a level 10 Champion without Inspiration a grant at the start of their turn in combat",
+      "mode": "automated",
+      "status": "Complete",
+      "notes": "SRD p. 49 · A Champion of level 10 or higher can decline this grant. It cannot create an excess award.",
+      "test": "tests/test_inspiration_awards.py::test_champion_can_decline_then_accept_on_own_turn_only"
+    },
+    {
+      "rule": "Prevent a skill promotion feat from granting Expertise twice",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_training.py::test_promoting_feat_cannot_repeat_expertise"
+    },
+    {
+      "rule": "Keep Strength when throwing an inventory javelin",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_training.py::test_javelin_uses_strength_in_both_modes"
+    },
+    {
+      "rule": "Use Dexterity for an inventory shortbow even when Strength is higher",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_d20_training.py::test_inventory_shortbow_uses_dexterity_even_when_strength_is_higher"
+    },
+    {
+      "rule": "Keep save preferences per character across restarts, editable by the owner or DM",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_save_preference.py::test_only_owner_or_dm_can_change_character_save_preference"
+    },
+    {
+      "rule": "Keep a hidden source private during a saving throw decision",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_save_preference.py::test_private_effect_keeps_source_hidden_after_player_decision"
+    },
+    {
+      "rule": "Require a death save roll despite the preference under table ruling 006",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_save_preference.py::test_death_save_still_rolls_and_standalone_failure_spends_nothing"
+    },
+    {
+      "rule": "Accept failure of a damage save before drawing any dice",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_save_state.py::test_damage_save_refusal_never_draws_dice"
+    },
+    {
+      "rule": "Resolve condition and concentration choices before committing damage",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_save_state.py::test_choose_condition_and_concentration_failure_before_damage_commits"
+    },
+    {
+      "rule": "Use half damage rounded down for the concentration DC with limits of 10 and 30",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_save_state.py::test_concentration_dc_limits_and_rounding"
+    },
+    {
+      "rule": "End concentration when incapacitated even without damage",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_save_state.py::test_incapacitation_ends_concentration_without_save"
+    },
+    {
+      "rule": "Let the DM replace or clear a pending ruling",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_circumstance.py::test_dm_can_replace_and_clear_before_a_roll"
+    },
+    {
+      "rule": "Retain a queued ruling through a voluntary failure",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_circumstance.py::test_declining_save_keeps_ruling_until_actual_roll"
+    },
+    {
+      "rule": "Keep a ruling for the next eligible save after automatic failure",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_saves.py::test_automatic_failure_preserves_ruling"
+    },
+    {
+      "rule": "Consume a ruling only once across a spell save and concentration",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_saves.py::test_one_ruling_cannot_modify_both_spell_and_concentration"
+    },
+    {
+      "rule": "Combine advantage sources from a target with those on the original weapon or spell attack",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_circumstance_dice.py::test_targeting_preserves_circumstance_and_original_dice"
+    },
+    {
+      "rule": "Combine contested check conditions with a DM ruling",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_circumstance.py::test_contest_cancels_dm_advantage_against_poison"
+    },
+    {
+      "rule": "Cancel opposing reaction modifiers and prevent an extra same-direction die",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_circumstance.py::test_lucky_combines_with_ruling_without_an_extra_draw"
+    },
+    {
+      "rule": "Let Indomitable replace one chosen d20 and retain the other die and original modifiers",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_circumstance.py::test_indomitable_replaces_only_the_chosen_die"
+    },
+    {
+      "rule": "Combine passive death save Advantage with a DM ruling",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_circumstance_dice.py::test_passive_death_save_advantage_does_not_stack"
+    },
+    {
+      "rule": "Apply Dexterity and initiative conditions together when rolling initiative",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_initiative_circumstance.py::test_initiative_combines_dexterity_and_initiative_sources"
+    },
+    {
+      "rule": "Allow a chosen initiative d20 to be replaced and recalculate the kept die",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_circumstance.py::test_initiative_keep_and_replace_either_die"
+    },
+    {
+      "rule": "Defer initiative history until all participants finish choosing",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_circumstance.py::test_initiative_waits_for_entire_party_to_save"
+    },
+    {
+      "rule": "Reject malformed saved scores while preserving exceptional scores through 30",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_score_limits.py::test_legacy_save_preserves_exceptional_and_missing_scores_but_rejects_corruption"
+    },
+    {
+      "rule": "Accept integer creation rolls through 18 and apply background increases up to 20",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_score_limits.py::test_random_creation_maximum_and_integer_form_inputs"
+    },
+    {
+      "rule": "Apply an explicit score replacement even when it lowers an exceptional score",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_score_limits.py::test_explicit_replacement_can_still_lower_an_exceptional_score"
+    },
+    {
+      "rule": "Use full, capped or no Dexterity for light, medium or heavy armor and count one trained shield",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_armor_choice.py::test_armor_dex_and_one_shield"
+    },
+    {
+      "rule": "Stow the previous shield when wielding a second shield in the opposite hand",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_armor_choice.py::test_equipping_second_shield_stows_first_after_reload"
+    },
+    {
+      "rule": "Use the DM-selected NPC challenge rating on the sheet after saving and reloading",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_armor_choice.py::test_npc_rating_drives_sheet_after_reload"
+    },
+    {
+      "rule": "Apply Expertise once on a passive score and a check with matching tool training",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_proficiency_math.py::test_expertise_applies_once_to_passive_and_combined_check"
+    },
+    {
+      "rule": "Keep the same physical ability for direct attack and damage across current catalog weapon modes",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_catalog_attacks.py::test_catalog_weapon_modes_and_training"
+    },
+    {
+      "rule": "Carry a dagger’s selected melee or thrown mode into pending attack effects after loading equipment",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_catalog_attacks.py::test_saved_authored_dagger_preserves_default_and_validates_choices"
+    },
+    {
+      "rule": "Keep authored training on an unbound custom weapon when renamed",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_catalog_attacks.py::test_custom_weapon_training_is_independent_of_display_name"
+    },
+    {
+      "rule": "Apply an attack-only bonus to hit and a damage bonus to damage independently",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_character_sheet.py::test_attack_damage_save_and_resolution_branches"
+    },
+    {
+      "rule": "Apply multiclass weapon training only from the additional class grants",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_progression.py::test_multiclass_weapon_training_uses_multiclass_grants"
+    },
+    {
+      "rule": "Include the Martial Weapon Training feat when calculating weapon proficiency",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_progression.py::test_martial_weapon_training_changes_catalog_weapon_attack_proficiency"
+    },
+    {
+      "rule": "Apply each supported core casting class’s own ability and total-level proficiency",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_spell_sources.py::test_source_selects_ability_with_total_level_proficiency"
+    },
+    {
+      "rule": "Keep simultaneous rolls for distinct preparations of one spell separate",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_spell_sources.py::test_same_spell_uses_chosen_grant_after_reload_and_keeps_separate_rolls"
+    },
+    {
+      "rule": "Use the selected casting ability to set the DC independently of the target save",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_spell_sources.py::test_source_selects_save_dc_independently_of_target_ability"
+    },
+    {
+      "rule": "Retain a selected spellcasting ability on an ongoing weapon effect after reload",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_spell_sources.py::test_ongoing_weapon_uses_selected_grant_after_restart"
+    },
+    {
+      "rule": "Prevent legacy multiclass spells borrowing a feat grant’s casting ability",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_spell_sources.py::test_untagged_multiclass_cast_cannot_borrow_a_feat_ability"
+    },
+    {
+      "rule": "Choose a free Magic Initiate use or a spell slot without charging both",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_spell_sources.py::test_free_cast_and_class_slots_are_independent_across_reload_and_rest"
+    },
+    {
+      "rule": "Charge one activation for a direct repeated spell across multiple damage rolls",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_spell_sources.py::test_repeat_spell_spends_once_and_exposes_remaining_parts"
+    },
+    {
+      "rule": "Keep paid spell parts after reloading and using a different spell",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_spell_sources.py::test_legacy_repeated_cost_and_implicit_slot_survive_interleaving_and_restart"
+    },
+    {
+      "rule": "Choose Intelligence, Wisdom or Charisma for all spells of a Magic Initiate background grant",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_character_builder.py::test_magic_initiate_ability_is_chosen_for_the_whole_grant"
+    },
+    {
+      "rule": "Use Strength and proficiency for an ordinary damaging Unarmed Strike and deal fixed Bludgeoning damage",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_unarmed_damage.py::test_standard_unarmed_damage_without_dice"
+    },
+    {
+      "rule": "Apply an unarmed critical to HP without doubling fixed damage",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_unarmed_damage.py::test_unarmed_critical_applies_flat_damage_after_reload"
+    },
+    {
+      "rule": "Double bonus dice on fixed strikes and offer only new critical dice for replacement",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_unarmed_damage.py::test_critical_doubles_bonus_damage_dice_on_a_fixed_strike"
+    },
+    {
+      "rule": "Reapply the damage floor when bonus dice change a negative Strength result",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_unarmed_damage.py::test_negative_strength_floor_is_recomputed_for_bonus_dice_and_rerolls"
+    },
+    {
+      "rule": "Preserve an explicitly supplied unarmed ability and damage die",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_unarmed_damage.py::test_explicit_unarmed_attack_keeps_its_own_ability_and_die"
+    },
+    {
+      "rule": "Expand Champion weapon criticals at Fighter levels 3 and 15 and retain fixed modifiers once",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_critical_range.py::test_weapon_range_through_resolution_and_reload",
+      "notes": "Decision 011 records the below-AC ruling."
+    },
+    {
+      "rule": "Include Unarmed Strikes and exclude spell attacks from the expanded range",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_critical_range.py::test_unarmed_and_spell_scope"
+    },
+    {
+      "rule": "Apply expanded range after retaining the final d20 and replacing a die",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_critical_range.py::test_retained_face_and_inspiration"
+    },
+    {
+      "rule": "Recompute ordinary and expanded criticals after Protection changes the retained die",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_server.py::test_protection_removes_critical_damage_when_disadvantage_selects_noncritical_roll"
+    },
+    {
+      "rule": "Convert a hit within 5 feet against Paralyzed or Unconscious targets, including ranged attacks",
+      "mode": "assisted",
+      "status": "Complete",
+      "test": "tests/test_critical_range.py::test_close_range_converts_hits_only",
+      "notes": "DM confirms distance per attack card under decision 011. See tests/e2e/close-hit.spec.ts."
+    },
+    {
+      "rule": "Count two failures for critical damage at zero HP and recheck distance for a preserved attack",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_critical_range.py::test_close_hit_at_zero_and_preserved_card"
+    },
+    {
+      "rule": "Report triggered attack criticals and double mixed attack dice before rerolls",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_inspiration_saves.py::test_triggered_attack_decline_then_replace_one_mixed_damage_die"
+    },
+    {
+      "rule": "Preserve close-hit conversion and critical damage at zero for nested attacks on the selected target",
+      "mode": "assisted",
+      "status": "Complete",
+      "test": "tests/test_critical_range.py::test_nested_damage_at_zero"
+    },
+    {
+      "rule": "Group damage components by attack and count separate hits at zero HP independently",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_critical_range.py::test_damage_components_share_a_hit_but_separate_attacks_do_not"
+    },
+    {
+      "rule": "Turn incoming criticals into ordinary hits while wearing Adamantine Armor",
+      "mode": "unsupported",
+      "status": "Unverified",
+      "notes": "Cross-reference from the critical hit inventory. Requires separate source review and tests."
+    },
+    {
+      "rule": "Surface the Champion movement option after scoring a critical hit",
+      "mode": "unsupported",
+      "status": "Unverified",
+      "notes": "Cross-reference from the critical hit inventory. Requires separate source review and tests."
+    },
+    {
+      "rule": "Exclude critical damage from Undead Fortitude",
+      "mode": "unsupported",
+      "status": "Unverified",
+      "notes": "Cross-reference from the critical hit inventory. Requires separate source review and tests."
+    },
+    {
+      "rule": "Apply Wish rerolls to a prior critical hit",
+      "mode": "unsupported",
+      "status": "Unverified",
+      "notes": "Cross-reference from the critical hit inventory. Requires separate source review and tests."
+    },
+    {
+      "rule": "Check separate non-attack damage sources and interleaved healing within a resolution",
+      "mode": "automated",
+      "status": "Complete",
+      "notes": "Decision 012. Full sequence checks appear in Dying and recovery.",
+      "test": "tests/test_ordered_hp.py::test_recovery_resets_saves_before_next_hit"
+    }
+  ]
+}

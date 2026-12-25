@@ -19,6 +19,8 @@ export function RestControls({ sheets, disabled, onRest }: RestControlsProps) {
   const [selections, setSelections] = useState<RestHitDieSelection[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
+  const eligible = sheets.filter(sheet => sheet.hp.current > 0 && !sheet.conditions.includes("dead"));
+
   const setCount = (sheetId: string, resourceId: ResourceId, count: number) => {
     setSelections((current) => [
       ...current.filter((selection) => selection.sheetId !== sheetId || selection.resourceId !== resourceId),
@@ -30,7 +32,7 @@ export function RestControls({ sheets, disabled, onRest }: RestControlsProps) {
     if (!mode || submitting) return;
     setSubmitting(true);
     try {
-      if (await onRest(mode, mode === "short" ? selections : [])) {
+      if (await onRest(mode, mode === "short" ? selections.filter(s => eligible.some(sheet => sheet.id === s.sheetId)) : [])) {
         setMode(null);
         setSelections([]);
       }
@@ -49,8 +51,17 @@ export function RestControls({ sheets, disabled, onRest }: RestControlsProps) {
             <strong>{mode === "short" ? "Short Rest" : "Long Rest"}</strong>
             <button type="button" aria-label="Close rest panel" title="Close" onClick={() => setMode(null)}>X</button>
           </div>
+          <p>{mode === "short"
+            ? "Confirm 1 hour of light activity or rest. Rolling Initiative, taking damage or casting a spell above level 0 interrupts the rest."
+            : "Confirm at least 16 hours elapsed between the end of the previous Long Rest and the start of this one. Confirm 8 hours of rest, including at least 6 asleep and at most 2 of light activity. Apply any special sleep rules."}</p>
+          {mode === "long" && <details>
+            <summary>Interruptions</summary>
+            Rolling Initiative, damage, a spell above level 0 or 1 hour of walking or other physical exertion interrupts the rest.
+            After at least 1 hour of rest, resolve a Short Rest. If resuming immediately, add 1 hour per interruption.
+          </details>}
+          <small>Only living characters who started with at least 1 HP qualify. The DM tracks time.</small>
           <div className="rest-panel-characters">
-            {sheets.filter((sheet) => sheet.hp.current > 0).map((sheet) => (
+            {eligible.map((sheet) => (
               <div className="rest-panel-character" key={sheet.id}>
                 <div className="rest-panel-character-heading">
                   <span>{sheet.name}</span>
@@ -73,7 +84,7 @@ export function RestControls({ sheets, disabled, onRest }: RestControlsProps) {
           </div>
           <div className="rest-panel-actions">
             <button type="button" onClick={() => setMode(null)}>Cancel</button>
-            <button type="button" disabled={submitting || disabled} onClick={submit}>{submitting ? "Resting..." : "Complete Rest"}</button>
+            <button type="button" disabled={submitting || disabled || !eligible.length} onClick={submit}>{submitting ? "Resting..." : "Complete Rest"}</button>
           </div>
         </div>
       )}

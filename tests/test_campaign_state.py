@@ -125,3 +125,42 @@ def test_hp_correction_rolls_back_if_storage_fails(monkeypatch):
     response = client.post("/api/rooms/unavailable/sheet/player-1/hp?playerKey=dm", json={"current": 0})
     assert response.status_code == 503
     assert not room.events and not room.hit_points
+
+
+def test_restart_preserves_combat_overlays_and_condition_sources():
+    from dnd_board.application.room_state import (
+        ActiveConcentration, ActiveConditionSource, ActiveMaxHitPointIncrease, ActiveMaxHitPointReduction,
+    )
+    from dnd_board.character_sheet import RestType, RollSource, SheetSectionType, SpellId
+    from dnd_board.rules.dying import DeathSaves
+
+    room = server.get_or_create_room("test-campaign")
+    caster, target = "player-1", "player-2"
+    source = RollSource(SheetSectionType.SPELLS, "aid", "effect")
+    room.max_hit_point_increases[caster] = [ActiveMaxHitPointIncrease(5, source, "Aid")]
+    reduction = replace(source, sourceId="harm")
+    room.max_hit_point_reductions[target] = [ActiveMaxHitPointReduction(2, reduction, "Harm", RestType.LONG_REST)]
+    condition = ActiveConditionSource(target, ConditionType.PARALYZED, SpellId.HOLD_PERSON, caster, True)
+    room.active_concentrations[caster] = ActiveConcentration(caster, SpellId.HOLD_PERSON, "Hold Person", [condition])
+    room.exhaustion_levels[target] = 3
+    room.damage_vulnerabilities[target] = [DamageType.COLD]
+    room.hit_points[target] = 0
+    room.death_saves[target] = DeathSaves(1, 2, lastTurn="turn-3")
+    server.save_room_to_disk(room)
+    server.rooms.clear()
+    restored = server.get_or_create_room(room.id)
+    for name in ("max_hit_point_increases", "max_hit_point_reductions", "active_concentrations",
+                 "exhaustion_levels", "damage_vulnerabilities", "death_saves"):
+        assert getattr(restored, name) == getattr(room, name), name
+
+
+@pytest.mark.parametrize("values, expected", [({"secondwind": 0}, 0), ({"secondWind": 1, "secondwind": 0}, 1)])
+def test_recover_previous_migration_without_overwriting_newer_uses(values, expected):
+    room = server.get_or_create_room("test-campaign")
+    room.resource_uses["player-1"] = {**values, "customTracker": 4}
+    server.save_room_to_disk(room)
+    server.rooms.clear()
+    room = server.get_or_create_room("test-campaign")
+    assert room.resource_uses["player-1"] == {"secondWind": expected, "customTracker": 4}
+    sheet = TestClient(server.app).get("/api/rooms/test-campaign/sheet/player-1?playerKey=player-1").json()["sheet"]
+    assert next(r for r in sheet["resources"] if r["id"] == "secondWind")["currentUses"] == expected

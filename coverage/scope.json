@@ -1,0 +1,26 @@
+{
+  "1": {
+    "source": "Decisions 002 and 004 · single-process campaign snapshots, history and NPC visibility",
+    "expected": [
+      "Campaign.SAVE_MIGRATION",
+      "Campaign.SNAPSHOT",
+      "Campaign.RESTART_RECOVERY",
+      "Campaign.EVENT_VISIBILITY",
+      "Campaign.DM_CORRECTIONS"
+    ],
+    "reviewer": "Codex (independent review of phase1 agent work)",
+    "date": "2026-12-20"
+  },
+  "2": {
+    "source": "SRD 5.2.1 · pp. 5–18 and rules glossary",
+    "pending": "Verify action, combat, condition and rest inventories against gameplay. Reconcile abilities, skills, damage types and recovery before freezing scope."
+  },
+  "3": {
+    "source": "2024 Player’s Handbook · chapter 6 and decision 004",
+    "pending": "Enumerate equipment and transaction rules independently of the registered items."
+  },
+  "4": {
+    "source": "2024 Player’s Handbook · chapter 5",
+    "pending": "Reconcile the 75 selections with the publication and extract every benefit, restriction and exception."
+  }
+}

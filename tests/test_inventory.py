@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from dnd_board import server
+from dnd_board.rules.equipment import EquipmentId
 from dnd_board.rules.inventory import STOCK, balance, change, price
 
 ROOM = "/api/rooms/test-campaign"
@@ -24,7 +25,7 @@ def command(client, action, who="dm", status=200, **args):
 
 
 def test_stock_and_change():
-    assert {k.name: price(k, 1) for k in STOCK} == {"DAGGER": 200, "RATIONS": 50, "HEALERS_KIT": 500}
+    assert {k.name: price(k, 1) for k in STOCK if k != EquipmentId.CHIME_OF_OPENING} == {"DAGGER": 200, "RATIONS": 50, "HEALERS_KIT": 500}
     assert balance(change(129)) == 129
     assert vars(change(129)) == dict(gold=1, silver=2, copper=9)
     with pytest.raises(ValueError):
@@ -198,3 +199,24 @@ def test_existing_npc_can_trade_and_fight_under_dm_control(client):
     assert client.post(api, json={"npc": npc.id, "opened": False}).is_success
     server.rooms.clear()
     assert client.get(path + "?playerKey=player-1").json()["sheet"]["tradeOpen"] is False
+
+
+def test_chime_is_grant_only_and_cracks_after_ten_uses(client):
+    npc = merchant(client, "Mira")
+    command(client, "set", quantity=10000000)
+    command(client, "buy", "player-1", 409, item="chimeOfOpening", merchant=npc)
+    command(client, "grant", item="chimeOfOpening")
+    chime = read(client)["equipment"][-1]
+    assert chime["charges"] == 10
+    command(client, "use", "player-1", 409, item=chime["id"], objectName=" ")
+    data = dict(action="use", item=chime["id"], objectName="Vault door")
+    for remaining in range(9, -1, -1):
+        result = client.post(FIRST + "/inventory?playerKey=player-1", json=data)
+        assert result.is_success, result.text
+        assert "Knock on Vault door" in result.json()["summary"]
+        assert read(client)["equipment"][-1]["charges"] == remaining
+    assert "cracked" in result.json()["summary"]
+    server.rooms.clear()
+    assert client.post(FIRST + "/inventory?playerKey=player-1", json=data).status_code == 409
+    command(client, "give", "player-1", item=chime["id"], target="player-2")
+    assert read(client, SECOND)["equipment"][-1]["charges"] == 0

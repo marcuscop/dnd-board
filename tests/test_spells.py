@@ -170,7 +170,7 @@ def test_spell_resource_costs_only_cover_one_cast_control() -> None:
     assert acid_arrow is not None
     assert burning_hands.resourceCosts == (ResourceCost(ResourceId.SPELL_SLOT),)
     assert fire_bolt.resourceCosts == ()
-    assert magic_missile.resourceCosts == ()
+    assert magic_missile.resourceCosts == (ResourceCost(ResourceId.SPELL_SLOT),)
     assert acid_arrow.resourceCosts == ()
 
 
@@ -240,11 +240,25 @@ def test_catalog_spell_effects_round_trip_through_typed_json() -> None:
     assert effect.onSuccess.effect.multiplierDenominator == 2
 
 
+def assert_catalog_effects(spells) -> None:
+    from dnd_board.rules.shared.effects import TurnProtectionRule
+
+    for spell in spells:
+        mechanics = spell.mechanics
+        if spell.id == SpellId.HEROISM:
+            assert mechanics.turnProtection == TurnProtectionRule(
+                immunity=ConditionType.FRIGHTENED, casterTurns=10, extraTargetsPerLevel=1,
+            )
+            assert not mechanics.activatedEffects and not mechanics.interactions
+        else:
+            assert mechanics.activatedEffects or mechanics.interactions, spell.id
+
+
 def test_catalog_spell_effects_capture_representative_2024_mechanics() -> None:
     implemented = [spell for spell in spell_catalog().values() if spell.mechanics is not None]
 
     assert len(implemented) == 156
-    assert all(spell.mechanics.activatedEffects or spell.mechanics.interactions for spell in implemented)
+    assert_catalog_effects(implemented)
     assert all(typed_json_to_value(typed_json_from_value(spell.mechanics), type(spell.mechanics)) == spell.mechanics for spell in implemented)
 
 
@@ -269,7 +283,7 @@ def test_catalog_spell_effects_capture_verified_higher_level_mechanics() -> None
 def test_catalog_spell_effects_capture_additional_level_zero_and_one_mechanics() -> None:
     implemented = [spell for spell in spell_catalog().values() if spell.level <= 1 and spell.mechanics is not None]
     assert implemented
-    assert all(spell.mechanics.activatedEffects or spell.mechanics.interactions for spell in implemented)
+    assert_catalog_effects(implemented)
 
 
 def test_catalog_spell_mechanics_are_cloned() -> None:

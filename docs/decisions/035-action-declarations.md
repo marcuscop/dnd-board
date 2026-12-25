@@ -1,0 +1,20 @@
+# 035 · Player declarations and DM review
+
+Phase 2 · 2026-12-22 · DM choice accepted. Defaults and queue lifetime provisional.
+
+How should a player express intent and select several creatures without coordinates? Keep sheet controls and draggable rolls for improvisation. Offer search and clickable targets in the same workflow. Typed names are optional shortcuts. Both clients use the same server actions. This keeps action costs and responses consistent as the catalog grows.
+
+## Authority
+
+The DM chooses automatic play, review of targeted actions or review of all supported actions. Existing and new campaigns start in automatic mode. The choice applies to future requests. Pending requests keep their review requirement. A required distance or sight ruling on a selected attack still pauses automatic play. Follow [001](001-geography.md) for range, clear paths, origin, area membership, sight and cover.
+
+The owner and DM see the proposal. The DM can decline, or change recipients of a direct weapon or spell roll within the actor's visible set. A player may withdraw. Approval rechecks ownership, turn and the submitted operation through the original handler. It starts ordinary play, including any legal interruption. Only that handler may spend resources. A declined proposal creates no game event.
+
+## Scope and recovery
+
+- Review applies to registered actions in server.ACTION_KINDS. Targeted review includes direct attacks, damage and targeted spell rolls even when left for dragging. It also includes specialized mark, protection, area and unarmed operations. Those keep their own target controls. Decline and resubmit to change those choices.
+- Full review additionally includes ability checks, standalone saves, feature rolls, exchanges, table spells, movement actions, Dodge, bonds and Ready. Responses, ending effects, death saves, free dice, equipment and administration stay direct. Review is a table workflow under the existing player-key trust model.
+- Keep one pending proposal per actor. Expire it on turn change or room restore. Persist only policy and committed gameplay. Revisit queue persistence before asynchronous campaigns. Revisit the automatic default after playtesting. Favorites and recent actions stay in the browser.
+- One accepted area roll serves all selected creatures in order. Pause for each individual save or reaction. If no targets were selected, retain the existing roll workflow. A fixed manual save result cannot stand in for individual saves on this path.
+
+See [source inventory](../../coverage/reviews/declaration-source.md), [regressions](../../tests/test_declarations.py) and [two-browser scenario](../../tests/e2e/action-review.spec.ts). Add new actions to the registry and test their policy, targeting and interrupt behavior when introducing them.

@@ -30,6 +30,7 @@ function RestGrantPromptRow({ prompt, onRespond }: {
         <strong>{prompt.label}</strong>
         <span>{prompt.sourceName} · up to {prompt.maximumTargets} allies</span>
       </div>
+      {prompt.instructions && <small>{prompt.instructions}</small>}
       <div className="rest-grant-targets">
         {prompt.targets.map((target) => (
           <label key={target.sheetId}>
@@ -37,9 +38,12 @@ function RestGrantPromptRow({ prompt, onRespond }: {
               type="checkbox"
               checked={selected.includes(target.sheetId)}
               disabled={!selected.includes(target.sheetId) && selected.length >= prompt.maximumTargets}
-              onChange={(event) => setSelected((current) => event.currentTarget.checked
-                ? [...current, target.sheetId]
-                : current.filter((id) => id !== target.sheetId))}
+              onChange={(event) => {
+                const checked = event.currentTarget.checked;
+                setSelected((current) => checked
+                  ? [...current, target.sheetId]
+                  : current.filter((id) => id !== target.sheetId));
+              }}
             />
             {target.name}
           </label>

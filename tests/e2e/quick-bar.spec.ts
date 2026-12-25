@@ -1,0 +1,38 @@
+import { expect, test } from "@playwright/test";
+
+test("a player declares one Fireball for two creatures from the quick bar", async ({ page }) => {
+  await page.goto("/declare/player=player-1/sheet");
+  await page.getByRole("button", { name: "Quick action for Merlin" }).click();
+  const dialog = page.getByRole("dialog", { name: "Quick action for Merlin" });
+  const search = dialog.getByRole("combobox", { name: "Find an action" });
+  await search.fill("frbll @Grunt 1");
+  await dialog.getByRole("button", { name: "Favorite Fireball" }).click();
+  await search.press("Enter");
+  await expect(dialog.getByLabel("Casting cost")).toHaveValue("3");
+  await expect(dialog.getByRole("button", { name: /Grunt 1/, pressed: true })).toBeVisible();
+  await dialog.getByRole("button", { name: /Grunt 2/ }).click();
+  const response = page.waitForResponse(r => new URL(r.url()).pathname.endsWith("/spells/fireball/rolls/damage"));
+  await dialog.getByRole("button", { name: "Declare action" }).click();
+  const cast = await response;
+  expect(cast.ok()).toBeTruthy();
+  const params = new URL(cast.url()).searchParams;
+  expect(params.get("targets")).toBe(JSON.stringify(["player-2", "player-3"]));
+  expect(params.get("spellSlotLevel")).toBe("3");
+  await expect(dialog).not.toBeVisible();
+  const state = await (await page.request.get("/api/rooms/declare/sheet?playerKey=dm")).json();
+  expect(state.sheets[0].hp.current).toBe(40);
+  expect(state.sheets[1].hp.current).toBeLessThan(100);
+  expect(state.sheets[2].hp.current).toBeLessThan(100);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Quick action for Merlin" })).toBeVisible();
+  await page.keyboard.press("/");
+  await expect(dialog.getByRole("option").first()).toContainText("Fireball");
+  await expect(dialog.getByRole("button", { name: "Favorite Fireball", pressed: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Open Merlin" }).click();
+  const spell = page.locator(".spell-row").filter({ hasText: "Fireball" });
+  await spell.getByRole("button", { name: "Quick action…" }).click();
+  await expect(dialog.getByRole("heading", { name: "Fireball" })).toBeVisible();
+  await expect(dialog.getByLabel("Casting cost")).toHaveValue("3");
+  await expect(dialog.getByLabel("Find a target")).toBeFocused();
+});

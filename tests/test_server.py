@@ -1127,6 +1127,12 @@ def test_dm_resize_visible_to_player_through_websocket() -> None:
         dm.send_json({"type": "set_token_radius", "tokenId": "player-1", "radius": 96})
         dm_resized = dm.receive_json()
         player_resized = player.receive_json()
+        # Resize publishes both a token update and the authoritative room state.
+        # Keep both connections open until the second broadcast reaches each client.
+        for socket in (dm, player):
+            state = socket.receive_json()
+            assert state["type"] == "room_state"
+            assert token_by_id(state, "player-1")["radius"] == 96
 
     assert dm_resized["type"] == "token_updated"
     assert dm_resized["token"]["radius"] == 96
@@ -1513,11 +1519,21 @@ def test_resolved_attack_log_contains_target_condition_roll_breakdown(tmp_path, 
     assert log_entry["resolution"]["roll"]["disadvantageConditionsLabel"] == ["Invisible"]
 
 
+def choose_inspiration(client, response, player="player-1", index=0):
+    assert response.status_code == 200, response.text
+    data = response.json()
+    choice = data["inspiration"]
+    params = {"playerKey": player}
+    if index is not None:
+        params["dieIndex"] = index
+    return client.post(f"/api/rooms/{data['roomId']}/inspiration/{choice['id']}", params=params)
+
+
 @pytest.mark.parametrize(
     ("dice", "expected_attack_die", "expected_damage_die"),
     [([1, 4, 15], 15, 4), ([15, 1, 6], 15, 6)],
 )
-def test_prepared_inspiration_rerolls_one_eligible_die_and_spends_once(
+def test_post_roll_inspiration_rerolls_one_eligible_die_and_spends_once(
     tmp_path, monkeypatch, dice, expected_attack_die, expected_damage_die,
 ) -> None:
     attack = AttackAction("longsword", "Longsword", AbilityType.STRENGTH, 1, DiceType.D8, damageType=DamageType.SLASHING)
@@ -1532,7 +1548,7 @@ def test_prepared_inspiration_rerolls_one_eligible_die_and_spends_once(
                 attacks=[attack],
                 resources=[ResourceTracker(
                     enum_key(ResourceId.HEROIC_INSPIRATION), ResourceId.HEROIC_INSPIRATION.value,
-                    1, 1, TimeEconomy.SPECIAL, "Prepared reroll", ResourceId.HEROIC_INSPIRATION,
+                    1, 1, TimeEconomy.SPECIAL, "Post-roll reroll", ResourceId.HEROIC_INSPIRATION,
                 )],
             ),
         ),
@@ -1547,12 +1563,11 @@ def test_prepared_inspiration_rerolls_one_eligible_die_and_spends_once(
     armed = client.post(
         f"/api/rooms/prepared-inspiration-test/sheet/player-1/resources/{resource_key}/prepare?playerKey=player-1&prepared=true"
     )
-    assert armed.status_code == 200
-    assert armed.json()["preparedProactiveResources"] == {"player-1": resource_key}
-    created = client.post("/api/rooms/prepared-inspiration-test/sheet/player-1/rolls/attack?playerKey=player-1")
+    assert armed.status_code == 400
+    offer = client.post("/api/rooms/prepared-inspiration-test/sheet/player-1/rolls/attack?playerKey=player-1")
+    assert [option["value"] for option in offer.json()["inspiration"]["dice"]] == dice[:2]
+    created = choose_inspiration(client, offer, index=dice.index(1))
     assert created.status_code == 200
-    assert created.json()["roll"]["proactiveResource"] == resource_key
-    assert client.get("/api/rooms/prepared-inspiration-test/sheet?playerKey=player-1").json()["preparedProactiveResources"] == {}
 
     resolved = client.post(
         f"/api/rooms/prepared-inspiration-test/rolls/{created.json()['roll']['id']}/resolve?playerKey=dm&targetSheetId=player-2"
@@ -1568,7 +1583,7 @@ def test_prepared_inspiration_rerolls_one_eligible_die_and_spends_once(
     assert next(item for item in resources if item["resource"] == resource_key)["currentUses"] == 0
 
 
-def test_prepared_inspiration_uses_declared_check_dc_without_prompting(tmp_path, monkeypatch) -> None:
+def test_post_roll_inspiration_uses_declared_check_dc(tmp_path, monkeypatch) -> None:
     write_party_campaign(
         tmp_path,
         "prepared-check-test",
@@ -1578,7 +1593,7 @@ def test_prepared_inspiration_uses_declared_check_dc_without_prompting(tmp_path,
                 classes=[CharacterClassLevel(name=ClassType.ROGUE, level=1)],
                 resources=[ResourceTracker(
                     enum_key(ResourceId.HEROIC_INSPIRATION), ResourceId.HEROIC_INSPIRATION.value,
-                    1, 1, TimeEconomy.SPECIAL, "Prepared reroll", ResourceId.HEROIC_INSPIRATION,
+                    1, 1, TimeEconomy.SPECIAL, "Post-roll reroll", ResourceId.HEROIC_INSPIRATION,
                 )],
             ),
         ),
@@ -1588,10 +1603,10 @@ def test_prepared_inspiration_uses_declared_check_dc_without_prompting(tmp_path,
     monkeypatch.setattr(random, "randint", lambda _minimum, _maximum: next(dice))
     client = TestClient(server.app)
     resource_key = enum_key(ResourceId.HEROIC_INSPIRATION)
-    client.post(f"/api/rooms/prepared-check-test/sheet/player-1/resources/{resource_key}/prepare?playerKey=player-1&prepared=true")
 
     result = client.post("/api/rooms/prepared-check-test/sheet/player-1/rolls/ability-check?playerKey=player-1&ability=strength&difficultyClass=15")
 
+    result = choose_inspiration(client, result)
     assert result.status_code == 200
     assert result.json()["roll"]["dice"] == [18]
     assert result.json()["roll"]["dieReplacements"][0]["original"] == 2
@@ -1599,7 +1614,7 @@ def test_prepared_inspiration_uses_declared_check_dc_without_prompting(tmp_path,
     assert client.get("/api/rooms/prepared-check-test/sheet?playerKey=dm").json()["rollHistory"][-1]["roll"]["dieReplacements"][0]["replacement"] == 18
 
 
-def test_prepared_inspiration_without_check_dc_does_not_spend(tmp_path, monkeypatch) -> None:
+def test_post_roll_inspiration_without_check_dc_does_not_spend(tmp_path, monkeypatch) -> None:
     write_party_campaign(
         tmp_path, "inspired-unknown-dc-test",
         PartyMemberConfig(
@@ -1608,7 +1623,7 @@ def test_prepared_inspiration_without_check_dc_does_not_spend(tmp_path, monkeypa
                 classes=[CharacterClassLevel(name=ClassType.ROGUE, level=1)],
                 resources=[ResourceTracker(
                     enum_key(ResourceId.HEROIC_INSPIRATION), ResourceId.HEROIC_INSPIRATION.value,
-                    1, 1, TimeEconomy.SPECIAL, "Prepared reroll", ResourceId.HEROIC_INSPIRATION,
+                    1, 1, TimeEconomy.SPECIAL, "Post-roll reroll", ResourceId.HEROIC_INSPIRATION,
                 )],
             ),
         ),
@@ -1617,10 +1632,10 @@ def test_prepared_inspiration_without_check_dc_does_not_spend(tmp_path, monkeypa
     monkeypatch.setattr(random, "randint", lambda _minimum, _maximum: 1)
     client = TestClient(server.app)
     resource_key = enum_key(ResourceId.HEROIC_INSPIRATION)
-    client.post(f"/api/rooms/inspired-unknown-dc-test/sheet/player-1/resources/{resource_key}/prepare?playerKey=player-1&prepared=true")
 
     result = client.post("/api/rooms/inspired-unknown-dc-test/sheet/player-1/rolls/ability-check?playerKey=player-1&ability=strength")
 
+    result = choose_inspiration(client, result, index=None)
     assert result.status_code == 200
     assert result.json()["roll"]["dice"] == [1]
     assert result.json()["roll"].get("dieReplacements") is None
@@ -1628,7 +1643,7 @@ def test_prepared_inspiration_without_check_dc_does_not_spend(tmp_path, monkeypa
     assert next(item for item in sheet["resources"] if item["resource"] == resource_key)["currentUses"] == 1
 
 
-def test_prepared_inspiration_rerolls_failed_death_save(tmp_path, monkeypatch) -> None:
+def test_post_roll_inspiration_rerolls_failed_death_save(tmp_path, monkeypatch) -> None:
     write_party_campaign(
         tmp_path, "inspired-death-save-test",
         PartyMemberConfig(
@@ -1637,7 +1652,7 @@ def test_prepared_inspiration_rerolls_failed_death_save(tmp_path, monkeypatch) -
                 classes=[CharacterClassLevel(name=ClassType.FIGHTER, level=1)],
                 resources=[ResourceTracker(
                     enum_key(ResourceId.HEROIC_INSPIRATION), ResourceId.HEROIC_INSPIRATION.value,
-                    1, 1, TimeEconomy.SPECIAL, "Prepared reroll", ResourceId.HEROIC_INSPIRATION,
+                    1, 1, TimeEconomy.SPECIAL, "Post-roll reroll", ResourceId.HEROIC_INSPIRATION,
                 )],
             ),
         ),
@@ -1649,17 +1664,17 @@ def test_prepared_inspiration_rerolls_failed_death_save(tmp_path, monkeypatch) -
     room = server.get_or_create_room("inspired-death-save-test")
     room.hit_points["player-1"] = 0
     resource_key = enum_key(ResourceId.HEROIC_INSPIRATION)
-    client.post(f"/api/rooms/inspired-death-save-test/sheet/player-1/resources/{resource_key}/prepare?playerKey=player-1&prepared=true")
 
     result = client.post("/api/rooms/inspired-death-save-test/sheet/player-1/rolls/death-saving-throw?playerKey=player-1")
 
+    result = choose_inspiration(client, result)
     assert result.status_code == 200
     assert result.json()["roll"]["dice"] == [16]
     assert result.json()["roll"]["dieReplacements"][0]["original"] == 2
     assert result.json()["roll"]["resourcesSpent"][-1]["current"] == 0
 
 
-def test_prepared_inspiration_rerolls_target_owned_spell_save(tmp_path, monkeypatch) -> None:
+def test_post_roll_inspiration_rerolls_target_owned_spell_save(tmp_path, monkeypatch) -> None:
     tasha = wizard_spell_entry(SpellId.TASHA_S_HIDEOUS_LAUGHTER)
     assert tasha is not None
     write_party_campaign(
@@ -1677,7 +1692,7 @@ def test_prepared_inspiration_rerolls_target_owned_spell_save(tmp_path, monkeypa
                 classes=[CharacterClassLevel(name=ClassType.FIGHTER, level=5)],
                 resources=[ResourceTracker(
                     enum_key(ResourceId.HEROIC_INSPIRATION), ResourceId.HEROIC_INSPIRATION.value,
-                    1, 1, TimeEconomy.SPECIAL, "Prepared reroll", ResourceId.HEROIC_INSPIRATION,
+                    1, 1, TimeEconomy.SPECIAL, "Post-roll reroll", ResourceId.HEROIC_INSPIRATION,
                 )],
             ),
         ),
@@ -1687,11 +1702,11 @@ def test_prepared_inspiration_rerolls_target_owned_spell_save(tmp_path, monkeypa
     monkeypatch.setattr(random, "randint", lambda _minimum, _maximum: next(dice))
     client = TestClient(server.app)
     resource_key = enum_key(ResourceId.HEROIC_INSPIRATION)
-    client.post(f"/api/rooms/inspired-spell-save-test/sheet/player-2/resources/{resource_key}/prepare?playerKey=player-2&prepared=true")
 
     effect = client.post("/api/rooms/inspired-spell-save-test/sheet/player-1/spells/tashaSHideousLaughter/rolls/effect?playerKey=player-1")
     resolved = client.post(f"/api/rooms/inspired-spell-save-test/rolls/{effect.json()['roll']['id']}/resolve?playerKey=dm&targetSheetId=player-2")
 
+    resolved = choose_inspiration(client, resolved, "player-2")
     assert resolved.status_code == 200
     resolution = resolved.json()["resolution"]
     assert resolution["responseRolls"][0]["dieReplacements"][0]["replacement"] == 20
@@ -2143,10 +2158,11 @@ def test_counterspell_prompt_can_cancel_spell_resolution(tmp_path, monkeypatch) 
     monkeypatch.setattr("dnd_board.character_sheet.random.randint", lambda minimum, maximum: 4)
     client = TestClient(server.app)
 
-    damage_roll = client.post("/api/rooms/counterspell-interceptor-test/sheet/player-1/spells/fireball/rolls/damage?playerKey=player-1").json()["roll"]
-    prompt_response = client.post(f"/api/rooms/counterspell-interceptor-test/rolls/{damage_roll['id']}/resolve?playerKey=dm&targetSheetId=player-3")
-    prompt = prompt_response.json()["prompt"]
-    final_response = client.post(f"/api/rooms/counterspell-interceptor-test/resolution-prompts/{prompt['id']}/respond?playerKey=dm&use=true")
+    base = "/api/rooms/counterspell-interceptor-test"
+    declared = client.post(base + "/sheet/player-1/spells/fireball/rolls/damage?playerKey=player-1")
+    assert declared.json()["awaitingReaction"]
+    prompt = client.get(base + "/sheet?playerKey=player-2").json()["pendingResolutionPrompts"][0]
+    final_response = client.post(f"{base}/resolution-prompts/{prompt['id']}/respond?playerKey=dm&use=true&choice={prompt['interruptSlots'][0]['id']}")
     target = client.get("/api/rooms/counterspell-interceptor-test/sheet/player-3?playerKey=player-3").json()["sheet"]
 
     assert prompt["label"] == "Counterspell"
@@ -2255,7 +2271,8 @@ def test_protection_fighting_style_can_impose_disadvantage_on_attack_against_all
     assert "misses" in final["outcome"]
 
 
-def test_lucky_can_impose_disadvantage_on_attack_against_owner(tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize("inspired", [False, True])
+def test_lucky_can_impose_disadvantage_on_attack_against_owner(tmp_path, monkeypatch, inspired) -> None:
     longsword = AttackAction(
         id="longsword",
         name="Longsword",
@@ -2289,19 +2306,35 @@ def test_lucky_can_impose_disadvantage_on_attack_against_owner(tmp_path, monkeyp
     monkeypatch.setattr(random, "randint", lambda minimum, maximum: next(rolls, 1))
     client = TestClient(server.app)
 
-    attack_roll = client.post(
+    base = "/api/rooms/lucky-attack-interceptor-test"
+    if inspired:
+        for key in ("player-1", "player-2"):
+            assert client.post(f"{base}/sheet/{key}/resources/heroicInspiration?playerKey=dm&currentUses=1").is_success
+    created = client.post(
         "/api/rooms/lucky-attack-interceptor-test/sheet/player-1/rolls/attack?playerKey=player-1&attackId=longsword"
-    ).json()["roll"]
+    )
+    if inspired:
+        created = choose_inspiration(client, created, index=None)
+    attack_roll = created.json()["roll"]
     prompt = client.post(
         f"/api/rooms/lucky-attack-interceptor-test/rolls/{attack_roll['id']}/resolve?playerKey=dm&targetSheetId=player-2"
     ).json()["prompt"]
-    final = client.post(
+    answer = client.post(
         f"/api/rooms/lucky-attack-interceptor-test/resolution-prompts/{prompt['id']}/respond?playerKey=player-2&use=true"
-    ).json()["resolution"]
+    )
+    if inspired:
+        assert answer.json()["pendingInspiration"] == []
+        pending = client.get(base + "/sheet?playerKey=player-1").json()["pendingInspiration"][0]
+        assert pending["sheetId"] == "player-1"
+        answer = client.post(f"{base}/inspiration/{pending['id']}?playerKey=player-1&dieIndex=1")
+        assert server.rooms["lucky-attack-interceptor-test"].resource_uses["player-1"]["heroicInspiration"] == 0
+    final = answer.json()["resolution"]
     target = client.get(
         "/api/rooms/lucky-attack-interceptor-test/sheet/player-2?playerKey=player-2"
     ).json()["sheet"]
 
+    if inspired:
+        assert next(r for r in target["resources"] if r["id"] == "heroicInspiration")["currentUses"] == 1
     assert prompt["label"] == "Lucky"
     assert prompt["ownerSheetId"] == "player-2"
     assert final["roll"]["dice"] == [15, 1]
@@ -3069,7 +3102,7 @@ def test_martial_feat_interactions_add_damage_on_the_owner_turn(
 
 @pytest.mark.parametrize(
     ("next_action", "target_hp", "attack_roll"),
-    (("hew", 4, 15), ("secondWind", 4, 15), ("hew", 30, 20)),
+    (("hew", 4, 15), ("secondWind", 4, 15), ("hew", 30, 20), ("knockout", 4, 15), ("knockout", 4, 20)),
 )
 def test_great_weapon_master_hew_grants_bound_bonus_attack_until_next_action(
     tmp_path,
@@ -3135,9 +3168,20 @@ def test_great_weapon_master_hew_grants_bound_bonus_attack_until_next_action(
         f"/api/rooms/{room_id}/resolution-prompts/{prompt['id']}/respond?playerKey=player-1&use=false"
     )
 
+    if target_hp == 4:
+        state = client.get(f"/api/rooms/{room_id}/sheet?playerKey=player-1").json()
+        choice, = state["pendingSaveChoices"]
+        assert choice["knockout"]
+        response = client.post(f"/api/rooms/{room_id}/save-choices/{choice['id']}",
+                               params=dict(playerKey="player-1", knockout=next_action == "knockout"))
+        assert response.is_success, response.text
+
     sheet = client.get(
         f"/api/rooms/{room_id}/sheet/player-1?playerKey=player-1"
     ).json()["sheet"]
+    if next_action == "knockout" and attack_roll != 20:
+        assert all(ability["id"] != "hew" for ability in sheet["abilities"])
+        return
     hew = next(ability for ability in sheet["abilities"] if ability["id"] == "hew")
     assert hew["activation"] == "bonusAction"
     assert len(hew["controls"]) == 1
@@ -3694,7 +3738,8 @@ def test_lucky_advantage_can_turn_failed_spell_save_into_success(tmp_path, monke
     assert next(resource for resource in target["resources"] if resource["id"] == "luckPoints")["currentUses"] == 1
 
 
-def test_protection_removes_critical_damage_when_disadvantage_selects_noncritical_roll(tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize("face", [20, 19])
+def test_protection_removes_critical_damage_when_disadvantage_selects_noncritical_roll(tmp_path, monkeypatch, face) -> None:
     longsword = AttackAction(
         id="longsword",
         name="Longsword",
@@ -3711,7 +3756,10 @@ def test_protection_removes_critical_damage_when_disadvantage_selects_noncritica
             name="Attacker",
             maxHp=30,
             abilityScores=AbilityScores(strength=16, dexterity=10, constitution=14, intelligence=10, wisdom=10, charisma=10),
-            sheet=PartyMemberSheet(classes=[CharacterClassLevel(name=ClassType.FIGHTER, level=1)], attacks=[longsword]),
+            sheet=PartyMemberSheet(classes=[CharacterClassLevel(
+                name=ClassType.FIGHTER, level=3 if face == 19 else 1,
+                subclass=FighterSubclassType.CHAMPION if face == 19 else None,
+            )], attacks=[longsword]),
         ),
         PartyMemberConfig(
             id="player-2",
@@ -3732,7 +3780,7 @@ def test_protection_removes_critical_damage_when_disadvantage_selects_noncritica
         ),
     )
     monkeypatch.setattr(server, "CAMPAIGN_DIR", tmp_path)
-    rolls = iter([20, 3, 15])
+    rolls = iter([face, 3, 15])
     monkeypatch.setattr(random, "randint", lambda minimum, maximum: next(rolls))
     client = TestClient(server.app)
 
@@ -3749,7 +3797,7 @@ def test_protection_removes_critical_damage_when_disadvantage_selects_noncritica
         "/api/rooms/protection-critical-test/sheet/player-3?playerKey=player-3"
     ).json()["sheet"]
 
-    assert resolution["roll"]["dice"] == [20, 15]
+    assert resolution["roll"]["dice"] == [face, 15]
     assert resolution["roll"]["criticalHit"] is False
     assert resolution["roll"]["damageComponents"][0]["dice"] == [3]
     assert resolution["roll"]["damageComponents"][0]["total"] == 6
@@ -3878,7 +3926,7 @@ def test_interception_fighting_style_reduces_damage_to_ally(tmp_path, monkeypatc
     assert server.get_or_create_room("interception-interceptor-test").pending_effect_executions == {}
 
 
-def test_prepared_inspiration_rerolls_engine_rolled_damage(tmp_path, monkeypatch) -> None:
+def test_post_roll_inspiration_rerolls_engine_rolled_damage(tmp_path, monkeypatch) -> None:
     write_party_campaign(
         tmp_path,
         "inspired-runtime-damage-test",
@@ -3888,7 +3936,7 @@ def test_prepared_inspiration_rerolls_engine_rolled_damage(tmp_path, monkeypatch
                 classes=[CharacterClassLevel(name=ClassType.WIZARD, level=1)],
                 resources=[ResourceTracker(
                     enum_key(ResourceId.HEROIC_INSPIRATION), ResourceId.HEROIC_INSPIRATION.value,
-                    1, 1, TimeEconomy.SPECIAL, "Prepared reroll", ResourceId.HEROIC_INSPIRATION,
+                    1, 1, TimeEconomy.SPECIAL, "Post-roll reroll", ResourceId.HEROIC_INSPIRATION,
                 )],
             ),
         ),
@@ -3913,7 +3961,6 @@ def test_prepared_inspiration_rerolls_engine_rolled_damage(tmp_path, monkeypatch
         resolution=RollResolutionMode.NONE, label="Trigger", iconUrl=None, dice=[], diceType=DiceType.D20,
         die="", modifier=0, modifierBreakdown=[], total=0, createdAt=50,
         pendingEffect=ApplyEffect(ConditionChangeEffect(ConditionType.PRONE, ConditionOperation.ADD)),
-        proactiveResource=ResourceId.HEROIC_INSPIRATION,
     )
     room.pending_rolls[server.roll_queue_key(trigger)] = trigger
 
@@ -3921,6 +3968,7 @@ def test_prepared_inspiration_rerolls_engine_rolled_damage(tmp_path, monkeypatch
         "/api/rooms/inspired-runtime-damage-test/rolls/inspired-runtime-trigger/resolve?playerKey=dm&targetSheetId=player-2"
     )
 
+    response = choose_inspiration(client, response)
     assert response.status_code == 200
     resolution = response.json()["resolution"]
     assert resolution["targetHp"]["current"] == 15
@@ -4031,9 +4079,14 @@ def test_multiple_reductions_stack_against_one_stable_runtime_damage_roll(tmp_pa
     prompt = client.post(
         "/api/rooms/runtime-damage-interception-test/rolls/condition-trigger/resolve?playerKey=dm&targetSheetId=player-3"
     ).json()["prompt"]
-    second_prompt = client.post(
+    reply = client.post(
         f"/api/rooms/runtime-damage-interception-test/resolution-prompts/{prompt['id']}/respond?playerKey=player-2&use=true"
-    ).json()["prompt"]
+    )
+    assert reply.is_success and "prompt" not in reply.json()
+    second_prompt, = client.get(
+        "/api/rooms/runtime-damage-interception-test/sheet?playerKey=player-3"
+    ).json()["pendingResolutionPrompts"]
+    assert second_prompt["id"] not in reply.text and second_prompt["ownerPlayerKey"] == "player-3"
     resolution = client.post(
         f"/api/rooms/runtime-damage-interception-test/resolution-prompts/{second_prompt['id']}/respond?playerKey=player-3&use=true"
     ).json()["resolution"]
@@ -4109,12 +4162,16 @@ def test_weapon_damage_stacks_each_eligible_interceptor_before_committing(tmp_pa
     ).json()
 
     assert first_prompt["ownerSheetId"] == "player-2"
-    assert "prompt" in second_response
-    assert second_response["prompt"]["ownerSheetId"] == "player-4"
-    assert second_response["prompt"]["effectExecutionId"] == first_prompt["effectExecutionId"]
+    assert second_response["type"] == "sheet_state" and "prompt" not in second_response
+    second_prompt, = client.get(
+        "/api/rooms/multiple-interceptors-test/sheet?playerKey=player-4"
+    ).json()["pendingResolutionPrompts"]
+    assert second_prompt["id"] not in str(second_response)
+    assert second_prompt["ownerSheetId"] == "player-4"
+    assert second_prompt["effectExecutionId"] == first_prompt["effectExecutionId"]
 
     final = client.post(
-        f"/api/rooms/multiple-interceptors-test/resolution-prompts/{second_response['prompt']['id']}/respond?playerKey=player-4&use=true"
+        f"/api/rooms/multiple-interceptors-test/resolution-prompts/{second_prompt['id']}/respond?playerKey=player-4&use=true"
     ).json()["resolution"]
     ally = client.get(
         "/api/rooms/multiple-interceptors-test/sheet/player-3?playerKey=player-3"
@@ -4126,7 +4183,8 @@ def test_weapon_damage_stacks_each_eligible_interceptor_before_committing(tmp_pa
     assert "deals 1 damage" in final["outcome"]
 
 
-def test_paused_effect_execution_does_not_overwrite_newer_participant_state(tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize("direct", [False, True])
+def test_paused_effect_execution_does_not_overwrite_newer_participant_state(tmp_path, monkeypatch, direct) -> None:
     longsword = AttackAction(
         id="longsword",
         name="Longsword",
@@ -4168,18 +4226,38 @@ def test_paused_effect_execution_does_not_overwrite_newer_participant_state(tmp_
     monkeypatch.setattr(random, "randint", lambda minimum, maximum: next(rolls))
     client = TestClient(server.app)
 
-    attack = client.post(
-        "/api/rooms/stale-effect-execution-test/sheet/player-1/rolls/attack?playerKey=player-1&attackId=longsword"
-    ).json()["roll"]
-    prompt = client.post(
-        f"/api/rooms/stale-effect-execution-test/rolls/{attack['id']}/resolve?playerKey=dm&targetSheetId=player-3"
-    ).json()["prompt"]
+    base = "/api/rooms/stale-effect-execution-test"
     room = server.get_or_create_room("stale-effect-execution-test")
+    server.save_room_to_disk(room)
+    params = {"playerKey": "player-1", "attackId": "longsword"}
+    if direct:
+        params["targets"] = '["player-3"]'
+    attack = client.post(f"{base}/sheet/player-1/rolls/attack", params=params).json()["roll"]
+    if not direct:
+        client.post(f"{base}/rolls/{attack['id']}/resolve?playerKey=dm&targetSheetId=player-3").raise_for_status()
+    prompt, = room.pending_resolution_prompts.values()
+    assert (room.selection is not None) == direct
     room.hit_points["player-3"] = 35
+    url = f"{base}/resolution-prompts/{prompt.id}/respond?playerKey=player-2&use=false"
+    notices = []
 
-    response = client.post(
-        f"/api/rooms/stale-effect-execution-test/resolution-prompts/{prompt['id']}/respond?playerKey=player-2&use=false"
-    )
+    async def notify(*args):
+        notices.append(args)
+
+    def fail(*args):
+        raise OSError("disk full")
+
+    before = server.save_path(room.id).read_bytes()
+    monkeypatch.setattr(server, "broadcast", notify)
+    with monkeypatch.context() as patch:
+        patch.setattr(server, "write_room_save", fail)
+        assert client.post(url).status_code == 503
+    assert not notices and server.save_path(room.id).read_bytes() == before
+    assert prompt.id in room.pending_resolution_prompts and prompt.effectExecutionId in room.pending_effect_executions
+    assert (room.selection is not None) == direct
+
+    response = client.post(url)
+    assert room.selection is None
     target = client.get(
         "/api/rooms/stale-effect-execution-test/sheet/player-3?playerKey=player-3"
     ).json()["sheet"]
@@ -4188,6 +4266,8 @@ def test_paused_effect_execution_does_not_overwrite_newer_participant_state(tmp_
     assert "participant state changed" in response.json()["detail"]
     assert target["hp"]["current"] == 35
     assert room.pending_effect_executions == {}
+    assert room.pending_resolution_prompts == {}
+    assert room.casting_notifications is None
 
 
 def test_damage_event_executes_bound_scheduled_and_recurring_children(tmp_path, monkeypatch) -> None:
@@ -5070,7 +5150,7 @@ def test_slow_applies_condition_penalties_and_blocks_reactions(tmp_path, monkeyp
     assert effect_roll["pendingEffect"]["onFailure"]["effect"]["condition"] == "slowed"
     assert applied.status_code == 200
     assert target["conditions"] == ["slowed"]
-    assert target["armorClass"] == 12
+    assert target["armorClass"] == 10
     assert ("Slowed", -2) in [(part["source"], part["value"]) for part in dexterity_save.json()["roll"]["modifierBreakdown"]]
     assert reaction_roll.status_code == 400
     assert reaction_roll.json()["detail"] == "Slowed creatures cannot take Reactions"
@@ -5477,26 +5557,23 @@ def test_heroism_applies_temp_hp_and_blocks_frightened_condition(tmp_path, monke
     client = TestClient(server.app)
 
     temp_response = client.post("/api/rooms/heroism-fear-test/sheet/player-1/spells/heroism/rolls/temporary-hit-points?playerKey=player-1")
-    temp_roll = temp_response.json()["roll"]
-    temp_resolution = client.post(f"/api/rooms/heroism-fear-test/rolls/{temp_roll['id']}/resolve?playerKey=dm&targetSheetId=player-2")
-    heroism_response = client.post("/api/rooms/heroism-fear-test/sheet/player-1/spells/heroism/rolls/effect?playerKey=player-1")
-    heroism_roll = heroism_response.json()["roll"]
-    heroism_resolution = client.post(f"/api/rooms/heroism-fear-test/rolls/{heroism_roll['id']}/resolve?playerKey=dm&targetSheetId=player-2")
+    assert temp_response.status_code == 409
+    heroism_response = client.post(
+        "/api/rooms/heroism-fear-test/sheet/player-1/protection/cast?playerKey=player-1&castKey=heroism&spellSlotLevel=1&confirmed=true",
+        json=["player-2"],
+    )
+    assert heroism_response.is_success, heroism_response.text
     fear_response = client.post("/api/rooms/heroism-fear-test/sheet/player-3/spells/fear/rolls/effect?playerKey=player-3")
     fear_roll = fear_response.json()["roll"]
     fear_resolution = client.post(f"/api/rooms/heroism-fear-test/rolls/{fear_roll['id']}/resolve?playerKey=dm&targetSheetId=player-2")
     target = client.get("/api/rooms/heroism-fear-test/sheet/player-2?playerKey=player-2").json()["sheet"]
 
-    assert temp_response.status_code == 200
-    assert temp_roll["resolution"] == "applyTemporaryHitPoints"
-    assert temp_roll["total"] == 3
-    assert temp_resolution.json()["resolution"]["targetHp"] == {"current": 40, "max": 40, "temporary": 3}
-    assert heroism_response.status_code == 200
-    assert heroism_resolution.status_code == 200
+    assert target["hp"]["temporary"] == 0
+    assert target["protections"] == ["Heroism · Immune to Frightened · 3 temporary HP at turn start"]
     assert fear_response.status_code == 200
     assert fear_resolution.status_code == 200
     assert "resists Frightened" in fear_resolution.json()["resolution"]["outcome"]
-    assert target["conditions"] == ["heroism"]
+    assert target["conditions"] == []
 
 
 def test_lesser_restoration_has_separate_condition_removal_rolls(tmp_path, monkeypatch) -> None:
@@ -6513,7 +6590,7 @@ def test_player_can_choose_feat_for_fighter_ability_score_improvement(tmp_path, 
             id="player-1",
             name="Feat Fighter",
             maxHp=36,
-            abilityScores=AbilityScores(strength=16, dexterity=14, constitution=15, intelligence=10, wisdom=12, charisma=8),
+            abilityScores=AbilityScores(strength=16, dexterity=14, constitution=15, intelligence=10, wisdom=12, charisma=13),
             sheet=PartyMemberSheet(classes=[CharacterClassLevel(name=ClassType.FIGHTER, level=4)]),
         ),
     )
@@ -6559,7 +6636,7 @@ def test_fighter_ability_score_improvement_rejects_duplicate_feat(tmp_path, monk
             id="player-1",
             name="Feat Fighter",
             maxHp=36,
-            abilityScores=AbilityScores(strength=16, dexterity=14, constitution=15, intelligence=10, wisdom=12, charisma=8),
+            abilityScores=AbilityScores(strength=16, dexterity=14, constitution=15, intelligence=10, wisdom=12, charisma=13),
             sheet=PartyMemberSheet(
                 classes=[CharacterClassLevel(name=ClassType.FIGHTER, level=6)],
                 progressionGrants=feat_grants(ClassType.FIGHTER, 4, GeneralFeatType.ACTOR),
@@ -8086,7 +8163,7 @@ def test_pushing_attack_triggers_visible_strength_save_without_condition(tmp_pat
     assert any(response_roll["tokenId"] == "player-2" and response_roll["label"] == "Strength Save" for response_roll in pending)
 
 
-def test_prepared_inspiration_rerolls_losing_contested_check(tmp_path, monkeypatch) -> None:
+def test_post_roll_inspiration_rerolls_losing_contested_check(tmp_path, monkeypatch) -> None:
     write_party_campaign(
         tmp_path, "inspired-contest-test",
         PartyMemberConfig(
@@ -8102,7 +8179,7 @@ def test_prepared_inspiration_rerolls_losing_contested_check(tmp_path, monkeypat
             abilityScores=AbilityScores(strength=10, dexterity=16, constitution=10, intelligence=10, wisdom=10, charisma=10),
             sheet=PartyMemberSheet(resources=[ResourceTracker(
                 enum_key(ResourceId.HEROIC_INSPIRATION), ResourceId.HEROIC_INSPIRATION.value,
-                1, 1, TimeEconomy.SPECIAL, "Prepared reroll", ResourceId.HEROIC_INSPIRATION,
+                1, 1, TimeEconomy.SPECIAL, "Post-roll reroll", ResourceId.HEROIC_INSPIRATION,
             )]),
         ),
     )
@@ -8111,11 +8188,11 @@ def test_prepared_inspiration_rerolls_losing_contested_check(tmp_path, monkeypat
     monkeypatch.setattr(random, "randint", lambda _minimum, _maximum: next(dice))
     client = TestClient(server.app)
     resource_key = enum_key(ResourceId.HEROIC_INSPIRATION)
-    client.post(f"/api/rooms/inspired-contest-test/sheet/player-2/resources/{resource_key}/prepare?playerKey=player-2&prepared=true")
 
     roll = client.post("/api/rooms/inspired-contest-test/sheet/player-1/resources/superiorityDice/rolls/grapplingStrike?playerKey=player-1").json()["roll"]
     resolved = client.post(f"/api/rooms/inspired-contest-test/rolls/{roll['id']}/resolve?playerKey=dm&targetSheetId=player-2")
 
+    resolved = choose_inspiration(client, resolved, "player-2")
     assert resolved.status_code == 200
     resolution = resolved.json()["resolution"]
     assert resolution["responseRolls"][1]["dice"] == [19]
@@ -8360,7 +8437,7 @@ def test_equipment_slot_update_recalculates_fighting_style_armor_class(tmp_path,
 
     assert starting_sheet["armorClass"] == 19
     assert unwield_shield.json()["sheet"]["armorClass"] == 17
-    assert unworn_armor.json()["sheet"]["armorClass"] == 14
+    assert unworn_armor.json()["sheet"]["armorClass"] == 12
 
 
 def test_equipment_slot_update_rejects_missing_item_and_invalid_slots(tmp_path, monkeypatch) -> None:
@@ -8714,7 +8791,8 @@ def test_member_progression_helper_error_and_pruning_paths(monkeypatch) -> None:
         )
     assert max_error.value.detail == "Invalid ability score or no selected score can be increased"
 
-    feat_member = PartyMemberConfig(id="player-1", name="Feat", sheet=PartyMemberSheet(classes=[CharacterClassLevel(name=ClassType.FIGHTER, level=4)]))
+    feat_member = PartyMemberConfig(id="player-1", name="Feat", abilityScores=AbilityScores(14, 12, 14, 10, 10, 13),
+                                    sheet=PartyMemberSheet(classes=[CharacterClassLevel(name=ClassType.FIGHTER, level=4)]))
     with pytest.raises(Exception) as invalid_feat:
         apply_member_progression_rule(
             feat_member,
@@ -8772,7 +8850,7 @@ def test_saved_state_and_asset_parsing_fallbacks(tmp_path, monkeypatch) -> None:
     resources_path.write_text(json.dumps({"tokens": [], "resources": {" Player 1! ": {"Second Wind": "2", "bad": "x"}, "bad": []}}), encoding="utf-8")
     loaded = load_room_save(resources_path)
     assert loaded is not None
-    assert loaded.resource_uses == {"player1": {"secondwind": 2}}
+    assert loaded.resource_uses == {"player1": {"secondWind": 2}}
 
     party_dir = tmp_path / "campaigns" / "party-fallback" / "party"
     party_dir.mkdir(parents=True)

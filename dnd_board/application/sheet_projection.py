@@ -3,17 +3,21 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
+from dnd_board.rules.metamagic import QUICKENED_KEY_PREFIX, quickening_cost
 from dnd_board.character_sheet import (
+    AttackRangeType,
     CharacterSheet,
     DamageType,
     EquipmentSlot,
-    SpellEntry,
+    SpellEntry, SpellId,
+    spell_cast_key,
     enum_key,
     enum_label,
     serialize_dataclass,
     attack_requires_wielded_weapon,
     weapon_attack_is_wielded,
 )
+from dnd_board.rules.shared.condition_effects import critical_on_close_hit
 from dnd_board.rules.shared.character_effects import (
     activated_effect_label,
     activated_effect_node,
@@ -40,8 +44,8 @@ from dnd_board.rules.shared.effects import (
     TemporaryHitPointsEffect,
     SelectWeaponEffect,
 )
-from dnd_board.rules.shared.weapon_effects import eligible_weapon_attacks, weapon_selection_effect
-from dnd_board.rules.shared.resources import ResourceId
+from dnd_board.rules.shared.weapon_effects import blocked_opportunity, eligible_weapon_attacks, weapon_selection_effect
+from dnd_board.rules.shared.resources import ResourceId, allows_slot_instead
 from dnd_board.rules.equipment import valid_equipment_slots
 from dnd_board.rules.inventory import catalog
 
@@ -71,26 +75,46 @@ class EffectActionControl:
     choices: tuple[SpellControlChoice, ...] = ()
     attackId: str | None = None
     damageType: DamageType | None = None
+    attackRange: AttackRangeType | None = None
 
 
 @dataclass(frozen=True)
 class SpellCastOption:
     slotLevel: int
     actions: tuple[EffectActionControl, ...]
+    pactSlot: bool = False
 
 
 @dataclass(frozen=True)
 class SpellControlProjection:
     requiresSpellSlot: bool
+    allowsFreeCast: bool
     actions: tuple[EffectActionControl, ...]
     castOptions: tuple[SpellCastOption, ...] = ()
 
 
 def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
+    from dnd_board.application.reaction_attack import eligible, options
+    from dnd_board.character_sheet import AttackKind
+    from dnd_board.application.held import can_hold
+
+    def reaction_controls(attack, kind, prefix):
+        allowed = eligible(sheet, attack, kind)
+        choices = options(sheet, attack, kind) if allowed else []
+        return {
+            prefix + "Eligible": allowed,
+            prefix + "Options": [{"id": enum_key(option.id), "label": option.label} for option in choices],
+        }
+
     projected = serialize_dataclass(sheet)
+    if projected.pop("knockout", None) is not None:
+        projected["knockoutResting"] = sheet.knockoutResting
+    projected["criticalOnCloseHit"] = critical_on_close_hit(sheet.conditions, sheet.suppressedConditions)
     projected["attacks"] = [
         {
             **serialized,
+            **reaction_controls(attack, AttackKind.OPPORTUNITY, "opportunity"),
+            **reaction_controls(attack, AttackKind.READIED, "ready"),
             "available": weapon_attack_is_wielded(sheet, attack),
             "unavailableReason": (
                 None
@@ -101,6 +125,15 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
         }
         for attack, serialized in zip(sheet.attacks, projected["attacks"])
     ]
+    from dnd_board.application.weapon_bonds import attack_choices, control
+    if bond := control(sheet):
+        projected["weaponBond"] = bond
+        for attack, data in zip(sheet.attacks, projected["attacks"]):
+            options = [{"id": c.key, "label": c.label} for c in attack_choices(sheet, attack)]
+            if options:
+                if attack.activeSpellConditions:
+                    options.extend(data.get("weaponAttackOptions", []))
+                data["weaponAttackOptions"] = options
     projected["stock"] = catalog()
     projected["equipment"] = [
         {
@@ -120,9 +153,30 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
         }
         for ability, serialized in zip(sheet.abilities, projected["abilities"])
     ]
+    from dnd_board.application.table_spells import casting_options
+    from dnd_board.application.exchanges import choices
+    projected["exchanges"] = [
+        {"key": key, "label": label, "activation": enum_key(rule.activation),
+         "temporary": rule.extendUntilLongRest}
+        for key, label, rule, _ in choices(sheet)
+    ]
+    projected["tableCasts"] = [
+        {"key": option.key, "label": option.label, "effect": option.spell.tableEffect.summary,
+         "requirement": option.requirement, "slot": option.slot}
+        for option in casting_options(sheet)
+    ]
     projected["spells"] = [
         {
             **serialized,
+            "castKey": spell_cast_key(sheet, spell),
+            "canHold": can_hold(spell),
+            **({"area": serialize_dataclass(spell.mechanics.sustainedArea)}
+               if spell.mechanics and spell.mechanics.sustainedArea else {}),
+            **({"protection": {"extraTargets": rule.extraTargetsPerLevel, "immunity": enum_label(rule.immunity)}}
+               if spell.mechanics and (rule := spell.mechanics.turnProtection) else {}),
+            **({"quickened": {"key": QUICKENED_KEY_PREFIX + spell_cast_key(sheet, spell),
+                              "resource": enum_key(cost.resource), "amount": cost.amount}}
+               if (cost := quickening_cost(sheet, spell)) else {}),
             "controls": serialize_dataclass(spell_control_projection(sheet, spell)),
         }
         for spell, serialized in zip(sheet.spells, projected["spells"])
@@ -143,29 +197,36 @@ def spell_control_projection(sheet: CharacterSheet, spell: SpellEntry) -> SpellC
     requires_spell_slot = any(cost.resource == ResourceId.SPELL_SLOT for cost in (spell.resourceCosts or ()))
     return SpellControlProjection(
         requiresSpellSlot=requires_spell_slot,
+        allowsFreeCast=allows_slot_instead(spell.resourceId),
         actions=spell_action_controls(sheet, spell, None),
         castOptions=tuple(
-            SpellCastOption(slot_level, spell_action_controls(sheet, spell, slot_level))
-            for slot_level in spell_slot_levels_for_cast(sheet, spell)
+            SpellCastOption(level, spell_action_controls(sheet, spell, level), pact)
+            for level, pact in spell_slot_options(sheet, spell)
         ),
     )
 
 
-def spell_slot_levels_for_cast(sheet: CharacterSheet, spell: SpellEntry) -> tuple[int, ...]:
+def spell_slot_options(sheet: CharacterSheet, spell: SpellEntry) -> tuple[tuple[int, bool], ...]:
     requires_spell_slot = any(cost.resource == ResourceId.SPELL_SLOT for cost in (spell.resourceCosts or ()))
     scales_by_spell_slot = any(
         effect_scales_by_spell_slot(effect)
         for effect in (spell.mechanics.activatedEffects if spell.mechanics is not None else ())
     )
-    if not requires_spell_slot and not scales_by_spell_slot:
+    if not requires_spell_slot and not scales_by_spell_slot and not allows_slot_instead(spell.resourceId):
         return ()
-    return tuple(sorted({
-        resource.spellSlotLevel
-        for resource in sheet.resources
-        if resource.currentUses > 0
-        and resource.spellSlotLevel is not None
-        and resource.spellSlotLevel >= spell.level
-    }))
+    paid = {(part.slotLevel, part.pactSlot) for part in sheet.spellParts
+            if part.castKey == spell_cast_key(sheet, spell) and part.slotLevel}
+    slots = set(paid)
+    for pool in sheet.resources:
+        level = pool.spellSlotLevel
+        if not level or level < spell.level or not pool.currentUses:
+            continue
+        pact = pool.resource == ResourceId.PACT_MAGIC_SLOTS
+        if pact and not (spell.level and (requires_spell_slot or allows_slot_instead(spell.resourceId))):
+            continue
+        slots.add((level, pact))
+    # Preserve the legacy default when both pools are available.
+    return tuple(sorted(slots, key=lambda pair: (pair[1], pair[0])))
 
 
 def spell_action_controls(
@@ -173,7 +234,7 @@ def spell_action_controls(
     spell: SpellEntry,
     spell_slot_level: int | None,
 ) -> tuple[EffectActionControl, ...]:
-    if spell.mechanics is None:
+    if spell.mechanics is None or spell.mechanics.meleeHitSpell or spell.mechanics.sustainedArea or spell.id == SpellId.HUNTER_S_MARK:
         return ()
 
     roots = spell.mechanics.activatedEffects
@@ -217,10 +278,12 @@ def spell_action_controls(
             else 1
         )
         authored_label = activated_effect_label(root, "")
+        attack = first_attack_roll_effect(root)
         controls.append(EffectActionControl(
             kind=ActionControlKind.DAMAGE,
+            attackRange=attack.attack.attackRange if attack else None,
             label=(authored_label or "Instance") if instance_count > 1
-            else (authored_label or "Cast") if first_attack_roll_effect(root) is not None
+            else (authored_label or "Cast") if attack is not None
             else (authored_label or "Damage"),
             effectIndex=effect_index,
             instanceCount=instance_count,
@@ -308,6 +371,8 @@ def _bound_weapon_controls(
         if found is None:
             continue
         _node_id, selection = found
+        if blocked_opportunity(sheet, selection.effect):
+            continue
         kind = (
             ActionControlKind.BOUND_WEAPON_ATTACK
             if first_attack_roll_effect(selection.effect) is not None

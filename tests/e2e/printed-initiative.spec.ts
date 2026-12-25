@@ -1,0 +1,31 @@
+import { expect, test } from "@playwright/test";
+
+test("DM sets, uses and clears a monster's printed initiative", async ({ page, request }, info) => {
+  const id = `/dragon-${info.repeatEachIndex}-${info.retry}`;
+  const created = await request.post("/api/rooms" + id + "/npcs?playerKey=dm", { data: { name: "Dragon" } });
+  const npc = (await created.json()).id;
+  const url = id + "/player=dm/sheet";
+  await page.goto(url);
+  const open = page.getByRole("button", { name: "Open Dragon", exact: true });
+  await open.click();
+  const editor = page.getByText("Set Initiative from a stat block", { exact: true });
+  await editor.click();
+  const save = page.getByRole("button", { name: "Save Initiative" });
+  await page.getByLabel("Initiative modifier", { exact: true }).fill("+12");
+  await expect(save).toBeDisabled();
+  await page.getByLabel("Initiative score", { exact: true }).fill("22");
+  await save.click();
+  const printed = page.getByText("Stat block Initiative +12 (22)", { exact: true });
+  await expect(printed).toBeVisible();
+  await page.goto(url);
+  await page.getByRole("button", { name: "Encounter", exact: true }).click();
+  const setup = page.getByRole("dialog", { name: "Encounter setup" });
+  await setup.getByRole("checkbox", { name: "Dragon", exact: true }).check();
+  await setup.getByRole("button", { name: "Use Scores" }).click();
+  await expect(setup.getByLabel(npc + " initiative", { exact: true })).toHaveValue("22");
+  await setup.getByRole("button", { name: "Close encounter setup" }).click();
+  await open.click();
+  await editor.click();
+  await page.getByRole("button", { name: "Use generated Initiative" }).click();
+  await expect(printed).toHaveCount(0);
+});

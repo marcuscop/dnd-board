@@ -80,7 +80,7 @@ export function CharacterBuilderPanel({
       updateDraft({ background });
       return;
     }
-    setDraft((current) => normalizeCharacterBuilderDraft({ ...current, background }, options));
+    setDraft((current) => normalizeCharacterBuilderDraft({ ...current, background, magicInitiateAbility: undefined }, options));
   };
   const updateClass = (className: string) => {
     if (!options) {
@@ -247,6 +247,14 @@ export function CharacterBuilderPanel({
           {magicInitiateChoices && (
             <div className="builder-spell-choices">
               <div className="builder-subsection-title">Magic Initiate ({magicInitiateChoices.spellList})</div>
+              <label>Magic Initiate casting ability
+                <select value={draft.magicInitiateAbility ?? magicInitiateChoices.defaultAbility}
+                  onChange={event => updateDraft({ magicInitiateAbility: event.currentTarget.value as AbilityType })}>
+                  {magicInitiateChoices.abilities.map(ability => (
+                    <option key={ability} value={ability}>{abilityLabel(ability)}</option>
+                  ))}
+                </select>
+              </label>
               {Array.from({ length: magicInitiateChoices.cantripsKnown }).map((_, index) => (
                 <label key={`magic-initiate-cantrip-${index}`}>
                   Cantrip {index + 1}
@@ -532,6 +540,7 @@ function normalizeCharacterBuilderDraft(draft: CharacterBuilderDraft, options: C
     toolProficiency,
     equipmentChoice,
     magicInitiateSpells,
+    magicInitiateAbility: detail.magicInitiateSpellChoices ? draft.magicInitiateAbility ?? detail.magicInitiateSpellChoices.defaultAbility : undefined,
     originFeatTraining,
     classSkillProficiencies,
     classExpertise,

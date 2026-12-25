@@ -4,7 +4,8 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Iterable
 
-from dnd_board.character_sheet import ActivationTiming, TimeEconomy
+from dnd_board.character_sheet import ActivationTiming, ConditionType, MovementRate, ReadiedAction, SkillType, TimeEconomy
+from dnd_board.rules.shared.tool_types import ToolType
 from dnd_board.rules.shared.resources import (
     RESOURCE_DEFINITIONS,
     ResourceId,
@@ -28,6 +29,7 @@ class EncounterTransitionPhase(Enum):
     END_EFFECTS = "endEffects"
     ADVANCE = "advance"
     START_EFFECTS = "startEffects"
+    START_TRIGGERS = "startTriggers"
     COMPLETE = "complete"
 
 
@@ -70,6 +72,7 @@ class ActivationKey:
     kind: ActivationKind
     sourceId: str
     optionId: str = ""
+    pactSlot: bool = False
 
 
 class AllowanceExpiration(Enum):
@@ -140,12 +143,42 @@ class EncounterParticipant:
 
 
 @dataclass(frozen=True)
+class AttackHelp:
+    id: str
+    target: str
+    allies: tuple[str, ...]
+    startedAt: int
+
+
+@dataclass(frozen=True)
+class CheckHelp:
+    id: str
+    target: str
+    skill: SkillType | None
+    tool: ToolType | None
+    label: str
+
+
+@dataclass(frozen=True)
 class EncounterParticipantState:
     participantId: str
     resources: tuple[ResourceState, ...]
     allowances: tuple[ActionAllowance, ...] = ()
     activeActions: tuple[ActiveActionActivation, ...] = ()
     interactionUsages: tuple[InteractionUsage, ...] = ()
+    levelledCastTurn: str | None = None
+    quickenedTurn: str | None = None
+    dodging: bool = False
+    hitDefense: ConditionType | None = None
+    opportunityBlocked: bool = False
+    # Target IDs live on the source so each caster's next turn is independent.
+    healingBlockedNextTurn: tuple[str, ...] = ()
+    healingBlockedThisTurn: tuple[str, ...] = ()
+    dashes: tuple[MovementRate, ...] = ()
+    disengaged: bool = False
+    attackHelp: tuple[AttackHelp, ...] = ()
+    checkHelp: tuple[CheckHelp, ...] = ()
+    readied: tuple[ReadiedAction, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -159,6 +192,7 @@ class EncounterState:
     participantStates: tuple[EncounterParticipantState, ...] = ()
     transitionBoundary: TurnBoundary | None = None
     transitionPhase: EncounterTransitionPhase | None = None
+    pendingOrder: tuple[EncounterParticipant, ...] | None = None
 
     def __post_init__(self) -> None:
         if not self.participants:
@@ -265,7 +299,10 @@ def authorize_activation(
         ),
         None,
     )
-    if resource_id == ResourceId.ACTION and active_action is not None:
+    if active_action is not None and (
+        resource_id == ResourceId.ACTION
+        or (resource_id == ResourceId.BONUS_ACTION and active_action.key.kind == ActivationKind.SPELL)
+    ):
         return ActivationAuthorization(
             True,
             activeAction=active_action,
@@ -273,9 +310,9 @@ def authorize_activation(
             partId=part_id,
         )
     state = next((entry for entry in participant.resources if entry.resource == resource_id), None)
-    if state is not None and state.current > 0:
-        return ActivationAuthorization(True, resource=resource_id, category=category)
-    allowance = next(
+    # Spend the narrowest compatible turn allowance first so an unrestricted
+    # action remains available for other categories later in the turn.
+    allowance = min(
         (
             entry
             for entry in participant.allowances
@@ -283,8 +320,14 @@ def authorize_activation(
             and entry.amount > 0
             and (not entry.allowedCategories or category in entry.allowedCategories)
         ),
-        None,
+        key=lambda entry: (entry.expires != AllowanceExpiration.TURN_END,
+                           len(entry.allowedCategories) or len(ActionCategory)),
+        default=None,
     )
+    if state is not None and state.current > 0 and (
+        allowance is None or allowance.expires != AllowanceExpiration.TURN_END
+    ):
+        return ActivationAuthorization(True, resource=resource_id, category=category)
     if allowance is not None:
         return ActivationAuthorization(True, resource=resource_id, allowance=allowance, category=category)
     return ActivationAuthorization(False, f"No {resource_id.value} remains")
@@ -342,7 +385,11 @@ def spend_activation(
                 for entry in participant.resources
             ),
         )
-    if authorization.resource == ResourceId.ACTION and activation_instances > 1:
+    if activation_instances > 1 and (
+        authorization.resource == ResourceId.ACTION
+        or (authorization.resource == ResourceId.BONUS_ACTION and activation_key is not None
+            and activation_key.kind == ActivationKind.SPELL)
+    ):
         if activation_key is None:
             raise ValueError("Multipart actions require an activation key")
         updated = replace(
@@ -372,7 +419,10 @@ def transition_encounter(encounter: EncounterState, turn_id: str) -> EncounterSt
                 participant,
                 round_ended=next_round != encounter.round,
             )
-        elif next_round != encounter.round:
+        elif participant.dashes or participant.disengaged:
+            # A readied Dash or Disengage can belong to someone other than the turn owner.
+            participant = replace(participant, dashes=(), disengaged=False)
+        if participant.participantId != outgoing_id and next_round != encounter.round:
             participant = replace(
                 participant,
                 allowances=tuple(
@@ -406,6 +456,9 @@ def participant_state_after_turn_end(
 ) -> EncounterParticipantState:
     return replace(
         participant,
+        dashes=(),
+        disengaged=False,
+        healingBlockedThisTurn=(),
         resources=tuple(
             replace(entry, current=0)
             if entry.resource in {ResourceId.ACTION, ResourceId.BONUS_ACTION}
@@ -429,6 +482,14 @@ def participant_state_after_turn_start(
 ) -> EncounterParticipantState:
     return replace(
         participant,
+        dodging=False,
+        hitDefense=None,
+        opportunityBlocked=False,
+        healingBlockedThisTurn=participant.healingBlockedNextTurn,
+        healingBlockedNextTurn=(),
+        attackHelp=(),
+        checkHelp=(),
+        readied=(),
         resources=tuple(recover_resources(
             participant.resources,
             RESOURCE_DEFINITIONS,
@@ -581,6 +642,28 @@ def participant_state_with_capacities(
         for resource in participant.resources
     )
     return replace(participant, resources=resources)
+
+
+def spell_timing_blocker(encounter: EncounterState | None, actor: str, level: int, quickened: bool) -> str | None:
+    if encounter is None:
+        return None
+    state = participant_state(encounter, actor)
+    if quickened and state.levelledCastTurn == encounter.turnId:
+        return "You already cast a level 1+ spell this turn"
+    if level > 0 and state.quickenedTurn == encounter.turnId:
+        return "Quickened Spell prevents another level 1+ spell this turn"
+    return None
+
+
+def record_spell_cast(encounter: EncounterState | None, actor: str, level: int, quickened: bool) -> EncounterState | None:
+    if encounter is None or (level == 0 and not quickened):
+        return encounter
+    state = participant_state(encounter, actor)
+    return replace_participant_state(encounter, replace(
+        state,
+        levelledCastTurn=encounter.turnId if level > 0 else state.levelledCastTurn,
+        quickenedTurn=encounter.turnId if quickened else state.quickenedTurn,
+    ))
 
 
 def interaction_usage_allowed(

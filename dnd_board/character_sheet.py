@@ -7,11 +7,13 @@ from time import time_ns
 from types import SimpleNamespace, UnionType
 from typing import TYPE_CHECKING, Any, Iterable, Union, get_args, get_origin, get_type_hints
 
-from dnd_board.rules.dying import DeathSaves
+from dnd_board.rules.dying import DeathSaves, DyingResult, Knockout
+from dnd_board.rules.proficiency import ProficiencyAdjustment, adjusted_proficiency
+from dnd_board.rules.shared.tool_types import SELECTABLE_TOOL_TYPES, ToolType
 from dnd_board.rules.shared.resources import RESOURCE_DEFINITIONS, ProactiveRerollPolicy, ResourceCost, ResourceId, ResourceKey, ResourceKind, ResourceRecovery, ResourceState, ResourceUpdate
 
 if TYPE_CHECKING:
-    from dnd_board.rules.shared.effects import AbilityScoreAdjustment, ActiveOngoingEffect, ActiveScheduledEffect, AppliedEffectResult, CalculationType, DiceAmount, EffectNode, EffectNodeId, EffectResolutionInputs, FeatureMechanics, Interaction, ModifierOperation, SpellDamageTrait, WeaponAttackOption
+    from dnd_board.rules.shared.effects import AbilityScoreAdjustment, ActiveOngoingEffect, ActiveScheduledEffect, AppliedEffectResult, CalculationType, DiceAmount, EffectNode, EffectNodeId, EffectResolutionInputs, FeatureMechanics, Interaction, Modifier, ModifierOperation, SpellDamageTrait, WeaponAttackOption
     from dnd_board.rules.shared.character_effects import ResolvedCharacterEffect
     from dnd_board.rules.equipment import EquipmentId
     from dnd_board.rules.progression import ProgressionGrantRecord
@@ -38,6 +40,8 @@ class RollLogEntryType(Enum):
 
 
 class ResolutionInterceptorType(Enum):
+    HIT_DEFENSE = auto()
+    HIT_SPELL = auto()
     EFFECT_CHOICE = auto()
     CANCEL_ACTION = auto()
     REROLL_SAVING_THROW = auto()
@@ -52,6 +56,8 @@ class ResolutionInterceptorType(Enum):
 
 
 class ResolutionInterceptorTrigger(Enum):
+    TARGETED = auto()
+    AFTER_HIT = auto()
     BEFORE_EFFECT_CHOICE = auto()
     BEFORE_SPELL_RESOLVES = auto()
     BEFORE_ATTACK_RESOLVES = auto()
@@ -109,10 +115,24 @@ class D20TestType(Enum):
     ATTACK_ROLL = auto()
     ABILITY_CHECK = auto()
     SAVING_THROW = auto()
+    INITIATIVE = auto()
+
+
+class CircumstanceMode(Enum):
+    ADVANTAGE = auto()
+    DISADVANTAGE = auto()
+
+
+@dataclass(frozen=True)
+class D20Circumstance:
+    test: D20TestType
+    mode: CircumstanceMode
 
 
 class D20DisadvantageSource(Enum):
+    SURPRISE = "Surprise"
     UNTRAINED_ARMOR = "Untrained armor"
+    HEAVY_WEAPON = "Heavy weapon"
 
 
 class UIStringFormatter:
@@ -808,6 +828,7 @@ class SpellTargeting:
     rangeType: SpellRangeType
     distanceFeet: int = 0
     area: SpellArea = SpellNoArea()
+    attackNote: str | None = None
 
     @api_field
     def summary(self) -> str:
@@ -936,6 +957,7 @@ class ConditionDuration(Enum):
 
 
 class RollModifierEffectTarget(Enum):
+    INITIATIVE = auto()
     ABILITY_CHECK = auto()
     ATTACK_ROLL = auto()
     DAMAGE_ROLL = auto()
@@ -1002,6 +1024,7 @@ class EquipmentSlot(Enum):
     OFF_HAND = auto()
     TWO_HANDS = auto()
     ARMOR = auto()
+    HEAD = auto()
 
 
 class ArmorCategory(Enum):
@@ -1020,6 +1043,7 @@ class AttackKind(Enum):
     STANDARD = auto()
     TWO_WEAPON_FIGHTING = auto()
     OPPORTUNITY = auto()
+    READIED = auto()
 
 
 class AttackActionType(Enum):
@@ -1035,6 +1059,40 @@ class DiceType(Enum):
     D10 = 10
     D12 = 12
     D20 = 20
+
+
+class MovementAction(Enum):
+    DASH = "dash"
+    DISENGAGE = "disengage"
+
+
+class SpeedMode(Enum):
+    SPEED = "speed"
+    BURROW = "burrow"
+    CLIMB = "climb"
+    FLY = "fly"
+    SWIM = "swim"
+
+
+@dataclass(frozen=True)
+class MovementRate:
+    mode: SpeedMode
+    feet: int
+
+
+class ReadyResponse(Enum):
+    ATTACK = "attack"
+    MOVE = "move"
+    DODGE = "dodge"
+    DASH = "dash"
+    DISENGAGE = "disengage"
+
+
+@dataclass(frozen=True)
+class ReadiedAction:
+    id: str
+    trigger: str
+    response: ReadyResponse
 
 
 class TimeEconomy(Enum):
@@ -1134,6 +1192,24 @@ CLASS_HIT_DICE: dict[ClassType, int] = {
 }
 
 
+class Invocation(Enum):
+    PACT_OF_THE_BLADE = auto()
+    ELDRITCH_SMITE = auto()
+
+
+class CreatureSize(Enum):
+    TINY = auto()
+    SMALL = auto()
+    MEDIUM = auto()
+    LARGE = auto()
+    HUGE = auto()
+    GARGANTUAN = auto()
+
+
+class MetamagicOption(Enum):
+    QUICKENED_SPELL = "Quickened Spell"
+
+
 class ClassOptionKind(Enum):
     MANEUVER = "maneuver"
     ARCANE_SHOT = "arcaneShot"
@@ -1215,6 +1291,12 @@ class AbilityScores:
     wisdom: int
     charisma: int
 
+    def __post_init__(self) -> None:
+        for field in fields(self):
+            score = getattr(self, field.name)
+            if type(score) is not int or not 1 <= score <= 30:
+                raise ValueError(f"{field.name} must be an integer between 1 and 30")
+
 
 @dataclass
 class HitPoints:
@@ -1246,10 +1328,11 @@ class AttackAction:
     resourceCosts: tuple[ResourceCost, ...] = ()
     weaponAttackOptions: list[WeaponAttackOption] | None = None
     activationInstances: int = 1
+    placeholder: bool = False
 
     @api_field
     def damageDie(self) -> str:
-        return dice_formula(self.damageDiceCount, self.damageDiceType)
+        return damage_die_formula(self)
 
 
 @dataclass
@@ -1280,6 +1363,11 @@ class RollModifierBreakdown:
     source: str
     value: int
     description: str = ""
+    dice: list[int] | None = None
+    diceType: DiceType | None = None
+    subtract: bool | None = None
+    minimumDieResult: int | None = None
+    minimumDamage: int | None = None
 
 
 @dataclass(frozen=True)
@@ -1430,6 +1518,12 @@ class SpellStatus:
     reset: RestType = RestType.NONE
 
 
+@dataclass(frozen=True)
+class TableSpellEffect:
+    summary: str
+    material: str = ""
+
+
 @dataclass
 class SpellEntry:
     id: SpellId
@@ -1447,6 +1541,8 @@ class SpellEntry:
     status: SpellStatus = field(default_factory=SpellStatus)
     mechanics: FeatureMechanics | None = None
     resourceCosts: tuple[ResourceCost, ...] | None = None
+    quickeningCost: ResourceCost | None = None
+    tableEffect: TableSpellEffect | None = None
 
     @api_field
     def castingTimeLabel(self) -> str:
@@ -1499,6 +1595,9 @@ class EquipmentItem:
     armorClassBonus: int = 0
     charges: int | None = None
     inventoryManaged: bool = False
+    magicWeapon: bool = False
+    attunedTo: str | None = None
+    conjuredBy: str | None = None
 
 
 @dataclass
@@ -1507,8 +1606,14 @@ class PartyMemberSheet:
     background: str | None = None
     alignment: str | None = None
     classes: list[CharacterClassLevel] | None = None
+    metamagic: list[MetamagicOption] | None = None
+    invocations: list[Invocation] | None = None
+    pactWeaponId: str | None = None
+    creatureSize: CreatureSize | None = None
+    conditionImmunities: list[ConditionType] | None = None
     armorClass: int | None = None
     speed: int | None = None
+    specialSpeeds: list[MovementRate] = field(default_factory=list)
     proficiencyBonus: int | None = None
     baseSkills: dict[str, ProficiencyLevel] | None = None
     progressionGrants: list[ProgressionGrantRecord] | None = None
@@ -1528,6 +1633,7 @@ class PartyMemberSheet:
     attacks: list[AttackAction] | None = None
     equipment: list[EquipmentItem] | None = None
     purse: Purse | None = None
+    askBeforeSave: bool = False
 
     @property
     def skills(self) -> dict[str, ProficiencyLevel]:
@@ -1561,15 +1667,87 @@ class CharacterClass:
 
 
 @dataclass
+class SustainedArea:
+    castKey: str
+    level: int
+    storm: bool
+    remaining: int
+    startedAt: int
+    strikes: int = 1
+
+
+@dataclass
+class TurnProtection:
+    targets: list[str]
+    immunity: ConditionType
+    temporary: int
+    remaining: int
+    level: int
+    startedAt: int
+
+
+@dataclass
+class HeldSpell:
+    id: str
+    trigger: str
+    preparation: SpellStatus
+    ability: AbilityType
+    level: int
+    limit: int
+    protection: TurnProtection | None = None
+    remaining: int = 1
+    rangeFeet: int = 0
+    darts: bool = False
+    melee: bool = False
+
+
+@dataclass
 class ActiveConcentrationStatus:
     spellId: SpellId
     spellName: str
+    markedTargetId: str | None = None
+    markHours: int | None = None
+    canMoveMark: bool | None = None
+    ritualActionsLeft: int | None = None
+    ritualTurn: str | None = None
+    protection: TurnProtection | None = None
+    area: SustainedArea | None = None
 
 
 @dataclass
 class ActiveConcentrationUpdate:
     sheetId: str
     activeConcentration: ActiveConcentrationStatus | None = None
+
+
+@dataclass(frozen=True)
+class ArmorClassOption:
+    key: str
+    label: str
+    total: int
+
+
+@dataclass(frozen=True)
+class SpellParts:
+    castKey: str
+    effectIndex: int
+    slotLevel: int
+    choiceIndex: int
+    remaining: tuple[int, ...]
+    pactSlot: bool = False
+
+
+@dataclass(frozen=True)
+class Grapple:
+    sourceId: str
+    targetId: str
+    dc: int
+
+
+@dataclass(frozen=True)
+class PrintedInitiative:
+    modifier: int
+    score: int
 
 
 @dataclass
@@ -1610,13 +1788,62 @@ class CharacterSheet:
     damageImmunities: list[DamageType]
     attacks: list[AttackAction]
     equipment: list[EquipmentItem]
+    creatureSize: CreatureSize | None = None
+    conditionImmunities: list[ConditionType] = field(default_factory=list)
+    dodging: bool = False
+    hitDefense: ConditionType | None = None
+    healingBlocked: bool = False
+    opportunityBlocked: bool = False
+    heldSpell: HeldSpell | None = None
+    readied: tuple[ReadiedAction, ...] = ()
+    dashes: tuple[MovementRate, ...] = ()
+    disengaged: bool = False
+    specialSpeeds: list[MovementRate] = field(default_factory=list)
+    protections: list[str] = field(default_factory=list)
+    temporaryOffer: int | None = None
     purse: Purse = field(default_factory=Purse)
     activeConcentration: ActiveConcentrationStatus | None = None
     ongoingEffects: list[ActiveOngoingEffect] = field(default_factory=list)
     suppressedConditions: list[ConditionType] = field(default_factory=list)
     spellDamageTraits: list[SpellDamageTrait] = field(default_factory=list)
     deathSaves: DeathSaves | None = None
+    knockout: Knockout | None = None
     tradeOpen: bool | None = None
+    challengeRating: str | None = None
+    printedInitiative: PrintedInitiative | None = None
+    armorOptions: list[ArmorClassOption] = field(default_factory=list)
+    armorPreference: str | None = None
+    armorBonus: int = 0
+    grapples: list[Grapple] = field(default_factory=list)
+    spellParts: list[SpellParts] = field(default_factory=list)
+    askBeforeSave: bool = False
+    circumstance: D20Circumstance | None = None
+
+    @property
+    def knockoutResting(self) -> bool | None:
+        return self.knockout.resting if self.knockout else None
+
+    @property
+    def trained_tools(self) -> set[ToolType]:
+        # Both builder and progression store proficiency labels on the sheet.
+        labels = {label.strip().casefold().replace("’", "'") for label in self.proficiencies}
+        return {tool for tool in SELECTABLE_TOOL_TYPES if tool.value.casefold() in labels}
+
+    @api_field
+    def bonusMovementActions(self) -> list[MovementAction]:
+        return list(dict.fromkeys(
+            action for feature in self.features if feature.mechanics
+            for action in feature.mechanics.bonusMovementActions
+        ))
+
+    @api_field
+    def checkTools(self) -> list[dict[str, Any]]:
+        from dnd_board.rules.tools import tool_definition, utilize_actions
+
+        trained = self.trained_tools
+        return [dict(id=enum_key(tool), name=tool.value, trained=tool in trained,
+                     ability=tool_definition(tool).ability, tasks=utilize_actions(tool))
+                for tool in SELECTABLE_TOOL_TYPES]
 
 
 @dataclass
@@ -1637,6 +1864,8 @@ class RollPayload:
     modifierBreakdown: list[RollModifierBreakdown]
     total: int
     createdAt: int
+    blockedByDefense: ConditionType | None = None
+    casterOnly: bool = False
     advantageConditions: list[ConditionType] | None = None
     disadvantageConditions: list[ConditionType] | None = None
     disadvantageSources: list[D20DisadvantageSource] | None = None
@@ -1652,13 +1881,57 @@ class RollPayload:
     targetCreatureTypes: list[CreatureType] | None = None
     resourcesSpent: list[ResourceUpdate] | None = None
     boundAttackId: str | None = None
+    # A pending attack can use a different mode from the weapon's sheet default.
+    attackAbility: AbilityType | None = None
+    attackRange: AttackRangeType | None = None
+    attackType: AttackActionType | None = None
+    attackKind: AttackKind | None = None
     pendingEffect: EffectNode | None = None
     effectInputs: EffectResolutionInputs | None = None
     criticalHit: bool | None = None
+    criticalMinimum: int = 20
+    defenderSeesAttacker: bool | None = None
+    withinFiveFeet: bool = False
+    criticalOnHit: bool = False
     d20TestType: D20TestType | None = None
+    circumstance: D20Circumstance | None = None
+    # Retain both sources when they cancel. A later reaction cannot break that tie.
+    d20Advantage: bool | None = None
+    d20Disadvantage: bool | None = None
     proactiveResource: ResourceId | None = None
     testDifficultyClass: int | None = None
     dieReplacements: list[DieReplacement] | None = None
+    firstAidTarget: str | None = None
+    checkSkill: SkillType | None = None
+    checkTool: ToolType | None = None
+    attackHelp: bool = False
+    inspirationAtTarget: bool = False
+    toolAdvantage: bool | None = None
+    automaticSaveFailure: bool | None = None
+    voluntarySaveFailure: bool | None = None
+    areaStrike: int | None = None
+
+    @api_field
+    def containsAttack(self) -> bool:
+        from dnd_board.rules.shared.character_effects import first_attack_roll_effect
+
+        return (self.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS
+                or first_attack_roll_effect(self.pendingEffect) is not None)
+
+    @api_field
+    def testSucceeded(self) -> bool | None:
+        # The final total can change after a reroll or an interrupt. Death saves
+        # and older saves without captured condition state resolve separately.
+        if self.d20TestType == D20TestType.SAVING_THROW:
+            if self.voluntarySaveFailure:
+                return False
+            if self.automaticSaveFailure is None:
+                return None
+            if self.automaticSaveFailure:
+                return False
+        elif self.d20TestType != D20TestType.ABILITY_CHECK:
+            return None
+        return self.total >= self.testDifficultyClass if self.testDifficultyClass is not None else None
 
 
 @dataclass
@@ -1666,6 +1939,7 @@ class CharacterStateUpdate:
     sheetId: str
     tokenId: str
     hp: HitPoints | None = None
+    dyingResult: DyingResult | None = None
     conditions: list[ConditionType] | None = None
     damageResistances: list[DamageType] | None = None
     damageVulnerabilities: list[DamageType] | None = None
@@ -1701,6 +1975,14 @@ class EffectChoicePromptOption:
 
 
 @dataclass
+class InterruptSlot:
+    id: str
+    level: int
+    dc: int
+    pact: bool | None = None
+
+
+@dataclass
 class ResolutionInterceptorPrompt:
     id: str
     interceptorType: ResolutionInterceptorType
@@ -1725,6 +2007,8 @@ class ResolutionInterceptorPrompt:
     effectExecutionId: int | None = None
     continuation: ResolutionPromptContinuation = ResolutionPromptContinuation.RESOLVE_AGAINST_TARGET
     choiceOptions: list[EffectChoicePromptOption] | None = None
+    weaponBenefit: bool = False
+    interruptSlots: list[InterruptSlot] | None = None
 
 
 @dataclass
@@ -1792,16 +2076,27 @@ def build_character_sheet(
     party_member: PartyMember | None,
     current_hp: int | None,
     resource_overrides: dict[str, int],
+    long_rest_capacity: dict[ResourceId, int] | None = None,
     equipment_slot_overrides: dict[str, EquipmentSlot] | None = None,
+    challenge_rating: str | None = None,
+    npc_stat_seed: str | None = None,
+    printed_initiative: PrintedInitiative | None = None,
 ) -> CharacterSheet:
-    ability_scores = party_member.abilityScores if party_member and party_member.abilityScores else generated_ability_scores(token_id)
-    max_hp = party_member.maxHp if party_member and party_member.maxHp is not None else generated_max_hp(token_id, ability_scores)
+    if kind != TokenKind.ASSET:
+        printed_initiative = None
+    seed = npc_stat_seed if kind == TokenKind.ASSET and npc_stat_seed else token_id
+    ability_scores = party_member.abilityScores if party_member and party_member.abilityScores else generated_ability_scores(seed)
+    max_hp = party_member.maxHp if party_member and party_member.maxHp is not None else generated_max_hp(seed, ability_scores)
     dexterity_modifier = ability_modifier(ability_scores.dexterity)
     sheet_config = party_member.sheet if party_member else None
     classes = sheet_config.classes if sheet_config and sheet_config.classes else [CharacterClassLevel(name=ClassType.ADVENTURER if kind == TokenKind.CHARACTER else ClassType.CREATURE, level=1)]
     total_level = sum(character_class.level for character_class in classes) or 1
     primary_class = classes[0]
     proficiency_bonus = sheet_config.proficiencyBonus if sheet_config and sheet_config.proficiencyBonus is not None else proficiency_bonus_for_level(total_level)
+    if challenge_rating is not None and kind == TokenKind.ASSET:
+        from dnd_board.rules.proficiency import proficiency_bonus_for_cr
+
+        proficiency_bonus = proficiency_bonus_for_cr(challenge_rating)
     ability_modifiers = ability_modifier_map(ability_scores)
     skill_proficiencies = sheet_config.skills if sheet_config else {}
     save_proficiencies = set(sheet_config.savingThrowProficiencies if sheet_config and sheet_config.savingThrowProficiencies else default_save_proficiencies(classes))
@@ -1810,8 +2105,9 @@ def build_character_sheet(
     save_proficiencies.update(saving_throw_proficiencies_from_grants(sheet_config.progressionGrants if sheet_config else None))
     configured_spells = hydrated_spell_entries(sheet_config.spells if sheet_config and sheet_config.spells else [])
     configured_spellbook = hydrated_spell_entries(sheet_config.spellbook if sheet_config and sheet_config.spellbook else [])
-    configured_feats = sheet_config.feats if sheet_config and sheet_config.feats else []
-    from dnd_board.rules.feats import effective_armor_training, effective_equipment_proficiencies
+    from dnd_board.rules.feats import effective_armor_training, effective_equipment_proficiencies, hydrated_feat
+
+    configured_feats = [hydrated_feat(feat, sheet_config) for feat in sheet_config.feats or []] if sheet_config else []
 
     proficiencies = effective_equipment_proficiencies(
         classes,
@@ -1822,14 +2118,41 @@ def build_character_sheet(
         ],
     )
     _, shield_trained = effective_armor_training(classes, configured_feats, proficiencies)
-    configured_resources = sheet_config.resources if sheet_config and sheet_config.resources else default_resources(classes, ability_scores, configured_feats, proficiency_bonus)
+    from dnd_board.rules.half_casters import half_caster_grants
+    from dnd_board.rules.metamagic import metamagic_grants
+    from dnd_board.rules.pact_magic import pact_pool
+    from dnd_board.rules.shared.resources import allows_slot_instead
+    from dnd_board.rules.slot_capacity import with_ordinary_slots
+
+    configured_resources = sheet_config.resources if sheet_config and sheet_config.resources else []
+    # Background free casts supplement class resources. Other authored trackers replace their defaults.
+    defaults = []
+    if all(allows_slot_instead(resource.resource) for resource in configured_resources):
+        defaults = default_resources(classes, ability_scores, configured_feats, proficiency_bonus)
+    configured_resources = with_ordinary_slots(classes, configured_resources, defaults, resource_overrides)
+    configured_resources = [r for r in configured_resources if r.resource != ResourceId.PACT_MAGIC_SLOTS]
+    magic_features, magic_resources = metamagic_grants(classes, sheet_config.metamagic if sheet_config else None)
+    configured_spells, half_caster_resources = half_caster_grants(classes, configured_spells)
+    if pact := pact_pool(classes):
+        from dnd_board.rules.pact_magic import invocation_features
+        magic_resources.append(pact)
+        if sheet_config:
+            magic_features.extend(invocation_features(sheet_config, pact))
+    magic_resources.extend(half_caster_resources)
+    existing = {r.resource for r in configured_resources}
+    configured_resources = [*configured_resources, *(r for r in magic_resources if r.resource not in existing)]
+    if long_rest_capacity:
+        configured_resources = [
+            replace(r, maxUses=r.maxUses + long_rest_capacity.get(r.resource, 0))
+            for r in configured_resources
+        ]
     resources = apply_resource_overrides(
         with_heroic_inspiration_resource(with_hit_die_resources(configured_resources, classes), kind),
         resource_overrides,
     )
     subclass_abilities = default_subclass_abilities(classes)
     abilities = [*resource_roll_abilities(resources), *subclass_abilities]
-    features = default_features(classes)
+    features = [*default_features(classes), *magic_features]
     feat_eligibility_sheet = SimpleNamespace(
         savingThrowProficiencies=save_proficiencies,
         race=sheet_config.race if sheet_config and sheet_config.race else "",
@@ -1853,15 +2176,22 @@ def build_character_sheet(
     )
     spells = [*default_spells(classes), *default_spellcasting_spells(classes, configured_spells)]
     if sheet_config:
-        features = [*(sheet_config.traits or []), *features, *(sheet_config.features or []), *(sheet_config.feats or [])]
+        features = [*(sheet_config.traits or []), *features, *(sheet_config.features or []), *configured_feats]
     equipment = apply_equipment_slot_overrides(sheet_config.equipment if sheet_config and sheet_config.equipment else [], equipment_slot_overrides or {})
     purse = sheet_config.purse if sheet_config and sheet_config.purse else Purse()
     armor_class = base_armor_class(sheet_config, equipment, dexterity_modifier, shield_trained=shield_trained)
-    armor_class += default_armor_class_bonus(classes, equipment)
-    armor_class += default_feat_armor_class_bonus(configured_feats, equipment, ability_scores)
+    armor_bonus = default_armor_class_bonus(classes, equipment)
+    armor_bonus += default_feat_armor_class_bonus(configured_feats, equipment, ability_scores)
     attacks = sheet_config.attacks if sheet_config and sheet_config.attacks else default_attacks(kind)
-    from dnd_board.rules.inventory import inventory_attacks
-    attacks = default_feat_attacks(classes, equipment, [*attacks, *inventory_attacks(equipment, ability_scores)], configured_feats)
+    from dnd_board.rules.inventory import sheet_weapon_attacks
+    attacks = default_feat_attacks(classes, equipment, list(sheet_weapon_attacks(attacks, equipment, ability_scores)), configured_feats)
+    if not any(attack.attackType == AttackActionType.UNARMED_STRIKE for attack in attacks):
+        # A zero count represents flat damage. No damage die is rolled, doubled or rerolled.
+        attacks.append(AttackAction(
+            id=enum_key(AttackActionType.UNARMED_STRIKE), name=enum_label(AttackActionType.UNARMED_STRIKE),
+            attackType=AttackActionType.UNARMED_STRIKE, ability=AbilityType.STRENGTH,
+            damageType=DamageType.BLUDGEONING, damageDiceCount=0, damageDiceType=DiceType.D4, damageBonus=1,
+        ))
     attacks = [attack_action_with_default_mechanics(attack) for attack in attacks]
     abilities.extend(default_feat_abilities(classes, configured_feats))
     speed = (sheet_config.speed if sheet_config and sheet_config.speed is not None else 30) + default_feat_speed_bonus(configured_feats)
@@ -1882,9 +2212,16 @@ def build_character_sheet(
         hp=HitPoints(current=clamp_int(current_hp, 0, max_hp) if current_hp is not None else max_hp, max=max_hp, temporary=0),
         abilityScores=ability_scores,
         abilityModifiers=ability_modifiers,
-        armorClass=armor_class,
-        initiativeBonus=dexterity_modifier + default_feat_initiative_bonus(configured_feats, proficiency_bonus),
+        armorClass=armor_class + armor_bonus,
+        armorBonus=armor_bonus,
+        challengeRating=challenge_rating,
+        printedInitiative=printed_initiative,
+        initiativeBonus=(
+            printed_initiative.modifier if printed_initiative is not None
+            else dexterity_modifier + default_feat_initiative_bonus(configured_feats, proficiency_bonus)
+        ),
         speed=speed,
+        specialSpeeds=list(sheet_config.specialSpeeds) if sheet_config else [],
         savingThrows=build_saving_throws(ability_modifiers, save_proficiencies, proficiency_bonus),
         skills=build_skills(ability_modifiers, skill_proficiencies, proficiency_bonus),
         passiveChecks=build_passive_checks(ability_modifiers, skill_proficiencies, proficiency_bonus),
@@ -1897,6 +2234,8 @@ def build_character_sheet(
         proficiencies=proficiencies,
         conditions=sheet_config.conditions if sheet_config and sheet_config.conditions else [],
         exhaustionLevel=1 if sheet_config and sheet_config.conditions and ConditionType.EXHAUSTION in sheet_config.conditions else 0,
+        creatureSize=sheet_config.creatureSize if sheet_config else None,
+        conditionImmunities=(sheet_config.conditionImmunities or []) if sheet_config else [],
         creatureTypes=sheet_config.creatureTypes if sheet_config and sheet_config.creatureTypes else [CreatureType.HUMANOID] if kind == TokenKind.CHARACTER else [],
         damageResistances=sheet_config.damageResistances if sheet_config and sheet_config.damageResistances else [],
         damageVulnerabilities=sheet_config.damageVulnerabilities if sheet_config and sheet_config.damageVulnerabilities else [],
@@ -1905,18 +2244,19 @@ def build_character_sheet(
         equipment=equipment,
         spellDamageTraits=spell_damage_traits_from_grants(sheet_config.progressionGrants if sheet_config else None, classes),
         purse=purse,
+        askBeforeSave=sheet_config.askBeforeSave if sheet_config else False,
     )
     from dnd_board.rules.shared.character_effects import character_allocation_value
     from dnd_board.rules.shared.effects import CalculationType
 
     attack_count = character_allocation_value(sheet, CalculationType.ATTACKS_PER_ACTION)
-    from dnd_board.rules.feats import catalog_weapon_proficiency
 
     sheet.attacks = [replace(
         attack,
         activationInstances=attack_count,
-        proficient=(training if (training := catalog_weapon_proficiency(sheet, attack)) is not None else attack.proficient),
+        proficient=attack_is_proficient(sheet, attack),
     ) for attack in sheet.attacks]
+    refresh_passive_perception(sheet)
     return sheet
 
 
@@ -1942,7 +2282,15 @@ def build_attack_roll_payload(
     advantage_conditions = condition_outgoing_attack_advantage_conditions(sheet)
     disadvantage_conditions = condition_outgoing_attack_disadvantage_conditions(sheet)
     disadvantage_sources = armor_training_disadvantage_sources(sheet, action.ability)
-    dice, die_roll, die = condition_d20_roll(advantage_conditions, disadvantage_conditions, disadvantage_sources)
+    if WeaponProperty.HEAVY in (action.properties or []):
+        score = sheet.abilityScores.strength if action.weaponCategory == WeaponCategory.MELEE else sheet.abilityScores.dexterity
+        if score < 13:
+            disadvantage_sources.append(D20DisadvantageSource.HEAVY_WEAPON)
+    circumstance = matching_circumstance(sheet, D20TestType.ATTACK_ROLL)
+    positive, negative = d20_sources(
+        bool(advantage_conditions), bool(disadvantage_conditions or disadvantage_sources), circumstance,
+    )
+    dice, die_roll, die = resolve_d20_dice(positive, negative)
     created_at = time_ns()
     return RollPayload(
         id=f"roll-{created_at}",
@@ -1951,6 +2299,13 @@ def build_attack_roll_payload(
         roller=roller,
         source=RollSource(section=SheetSectionType.ATTACKS, sourceId=action.id, actionId=enum_key(RollResolutionMode.ATTACK_VS_ARMOR_CLASS)),
         sourceLabel=action.name,
+        attackAbility=action.ability,
+        attackRange=action.attackRange,
+        attackType=action.attackType,
+        criticalMinimum=min((
+            feature.mechanics.weaponAndUnarmedCriticalMinimum for feature in sheet.features
+            if feature.mechanics and feature.mechanics.weaponAndUnarmedCriticalMinimum is not None
+        ), default=20),
         resolution=RollResolutionMode.ATTACK_VS_ARMOR_CLASS,
         label="Attack Roll",
         iconUrl=None,
@@ -1964,6 +2319,9 @@ def build_attack_roll_payload(
         advantageConditions=advantage_conditions or None,
         disadvantageConditions=disadvantage_conditions or None,
         disadvantageSources=disadvantage_sources or None,
+        circumstance=circumstance,
+        d20Advantage=positive,
+        d20Disadvantage=negative,
         sourceConditions=sheet.conditions or None,
         damageType=action.damageType,
         d20TestType=D20TestType.ATTACK_ROLL,
@@ -1996,8 +2354,6 @@ def build_damage_roll_payload(
         action,
         ability_modifier(ability_score),
     ))
-    if action.toHitBonus:
-        modifier_breakdown.append(RollModifierBreakdown(source=f"{action.name} Attack Bonus", value=action.toHitBonus))
     if action.damageBonus:
         modifier_breakdown.append(RollModifierBreakdown(source=f"{action.name} Damage Bonus", value=action.damageBonus))
     modifier_breakdown.extend(active_roll_modifier_breakdown(sheet, RollModifierEffectTarget.DAMAGE_ROLL))
@@ -2018,12 +2374,18 @@ def build_damage_roll_payload(
     modifier += static_bonus
     damage_total = sum(dice) + modifier
     minimum_damage = active_minimum_modifier(sheet, RollModifierEffectTarget.DAMAGE_ROLL)
-    if minimum_damage is not None and damage_total < minimum_damage[1]:
+    # A replacement die can make a previously unnecessary floor apply.
+    if minimum_damage is None and (modifier < 0 or any(part.dice for part in modifier_breakdown)):
+        minimum_damage = ("Minimum damage", 0)
+    if minimum_damage is not None:
         source_label, minimum = minimum_damage
-        floor_bonus = minimum - damage_total
-        modifier_breakdown.append(RollModifierBreakdown(source=source_label, value=floor_bonus, description=f"{source_label} damage can't be reduced below {minimum}."))
+        floor_bonus = max(0, minimum - damage_total)
+        modifier_breakdown.append(RollModifierBreakdown(
+            source=source_label, value=floor_bonus, minimumDamage=minimum,
+            description=f"{source_label} damage can't be reduced below {minimum}.",
+        ))
         modifier += floor_bonus
-        damage_total = minimum
+        damage_total += floor_bonus
     created_at = time_ns()
     return RollPayload(
         id=f"roll-{created_at}",
@@ -2032,12 +2394,15 @@ def build_damage_roll_payload(
         roller=roller,
         source=RollSource(section=SheetSectionType.ATTACKS, sourceId=action.id, actionId=enum_key(RollResolutionMode.APPLY_DAMAGE)),
         sourceLabel=action.name,
+        attackAbility=action.ability,
+        attackRange=action.attackRange,
+        attackType=action.attackType,
         resolution=RollResolutionMode.APPLY_DAMAGE,
         label="Damage Roll",
         iconUrl=None,
         dice=dice,
         diceType=dice_type,
-        die=dice_formula(count, dice_type),
+        die=dice_formula(count, dice_type) if count else "Fixed",
         modifier=modifier,
         modifierBreakdown=modifier_breakdown,
         total=damage_total,
@@ -2077,7 +2442,7 @@ def build_combined_attack_roll_payload(
         modifierBreakdown=damage_roll.modifierBreakdown,
         total=damage_roll.total,
         effectNodeIds=effect_node_ids,
-        kind=DamageComponentKind.WEAPON_DICE,
+        kind=DamageComponentKind.WEAPON_DICE if damage_roll.dice else DamageComponentKind.OTHER,
     )
     return replace(
         attack_roll,
@@ -2127,21 +2492,37 @@ def attack_action_with_default_mechanics(action: AttackAction) -> AttackAction:
     )
 
 
+def attack_is_proficient(sheet: CharacterSheet, action: AttackAction) -> bool:
+    from dnd_board.rules.feats import catalog_weapon_proficiency
+
+    if action.attackType == AttackActionType.UNARMED_STRIKE:
+        return True
+    if attack_equipment_item(sheet, action) and any(
+        f.mechanics and f.mechanics.proficientWeaponId == action.id for f in sheet.features
+    ):
+        return True
+    training = catalog_weapon_proficiency(sheet, action)
+    return action.proficient if training is None else training
+
+
 def effective_attack_action(
     sheet: CharacterSheet,
     action: AttackAction,
     weapon_option: str | None = None,
 ) -> AttackAction:
     from dnd_board.rules.shared.weapon_effects import ongoing_weapon_attack
-    from dnd_board.rules.feats import catalog_weapon_proficiency
 
     result = ongoing_weapon_attack(sheet, action, weapon_option)
-    training = catalog_weapon_proficiency(sheet, result)
-    return replace(result, proficient=training) if training is not None else result
+    return replace(result, proficient=attack_is_proficient(sheet, result))
 
 
 def weapon_attack_is_wielded(sheet: CharacterSheet, action: AttackAction) -> bool:
-    return not attack_requires_wielded_weapon(sheet, action) or attack_equipment_item(sheet, action) is not None
+    if not attack_requires_wielded_weapon(sheet, action):
+        return True
+    item = attack_equipment_item(sheet, action)
+    if not item:
+        return False
+    return WeaponProperty.TWO_HANDED not in (action.properties or []) or item.slot == EquipmentSlot.TWO_HANDS
 
 
 def attack_requires_wielded_weapon(sheet: CharacterSheet, action: AttackAction) -> bool:
@@ -2185,14 +2566,18 @@ def build_spell_attack_roll_payload(sheet: CharacterSheet, roller: str, spell: S
     advantage_conditions = condition_outgoing_attack_advantage_conditions(sheet)
     disadvantage_conditions = condition_outgoing_attack_disadvantage_conditions(sheet)
     disadvantage_sources = armor_training_disadvantage_sources(sheet, casting_ability)
-    dice, die_roll, die = condition_d20_roll(advantage_conditions, disadvantage_conditions, disadvantage_sources)
+    circumstance = matching_circumstance(sheet, D20TestType.ATTACK_ROLL)
+    positive, negative = d20_sources(
+        bool(advantage_conditions), bool(disadvantage_conditions or disadvantage_sources), circumstance,
+    )
+    dice, die_roll, die = resolve_d20_dice(positive, negative)
     created_at = time_ns()
     return RollPayload(
         id=f"roll-{created_at}",
         sheetId=sheet.id,
         tokenId=sheet.tokenId,
         roller=roller,
-        source=RollSource(section=SheetSectionType.SPELLS, sourceId=enum_key(spell.id), actionId=enum_key(RollResolutionMode.ATTACK_VS_ARMOR_CLASS)),
+        source=RollSource(section=SheetSectionType.SPELLS, sourceId=spell_cast_key(sheet, spell), actionId=enum_key(RollResolutionMode.ATTACK_VS_ARMOR_CLASS)),
         sourceLabel=enum_label(spell.name),
         resolution=RollResolutionMode.ATTACK_VS_ARMOR_CLASS,
         label="Spell Attack",
@@ -2207,8 +2592,12 @@ def build_spell_attack_roll_payload(sheet: CharacterSheet, roller: str, spell: S
         advantageConditions=advantage_conditions or None,
         disadvantageConditions=disadvantage_conditions or None,
         disadvantageSources=disadvantage_sources or None,
+        circumstance=circumstance,
+        d20Advantage=positive,
+        d20Disadvantage=negative,
         sourceConditions=sheet.conditions or None,
         damageType=first_spell_damage_type(spell),
+        d20TestType=D20TestType.ATTACK_ROLL,
     )
 
 
@@ -2226,7 +2615,7 @@ def build_spell_damage_roll_payload(
         raise ValueError("Spell has no mechanics")
     from dnd_board.rules.shared.character_effects import build_direct_spell_damage_roll_payload
 
-    return build_direct_spell_damage_roll_payload(
+    roll = build_direct_spell_damage_roll_payload(
         sheet,
         roller,
         spell,
@@ -2236,11 +2625,8 @@ def build_spell_damage_roll_payload(
         damage_save_succeeded,
         choice_index,
     )
-
-
-
-
-
+    roll.blockedByDefense = spell.mechanics.readyDartsBlockedBy
+    return roll
 
 
 def active_spell_damage_roll_modifier_breakdown(sheet: CharacterSheet) -> list[RollModifierBreakdown]:
@@ -2292,7 +2678,9 @@ def build_spell_condition_roll_payload(
         raise ValueError("Spell has no mechanics")
     from dnd_board.rules.shared.character_effects import build_direct_spell_condition_roll_payload
 
-    return build_direct_spell_condition_roll_payload(sheet, roller, spell, effect_index, choice_index)
+    roll = build_direct_spell_condition_roll_payload(sheet, roller, spell, effect_index, choice_index)
+    roll.casterOnly = spell.mechanics.hitDefense is not None
+    return roll
 
 
 
@@ -2354,47 +2742,98 @@ CLASS_SPELLCASTING_ABILITIES: dict[ClassType, AbilityType] = {
 }
 
 
+SPELL_SOURCE_ABILITIES = {
+    SpellSource.ARTIFICER: AbilityType.INTELLIGENCE,
+    SpellSource.ARCANE_TRICKSTER: AbilityType.INTELLIGENCE,
+    SpellSource.ELDRITCH_KNIGHT: AbilityType.INTELLIGENCE,
+    SpellSource.WIZARD: AbilityType.INTELLIGENCE,
+    SpellSource.BARD: AbilityType.CHARISMA,
+    SpellSource.PALADIN: AbilityType.CHARISMA,
+    SpellSource.SORCERER: AbilityType.CHARISMA,
+    SpellSource.WARLOCK: AbilityType.CHARISMA,
+    SpellSource.CLERIC: AbilityType.WISDOM,
+    SpellSource.DRUID: AbilityType.WISDOM,
+    SpellSource.RANGER: AbilityType.WISDOM,
+}
+
+
+def spell_cast_key(sheet: CharacterSheet, spell: SpellEntry) -> str:
+    """Keep legacy IDs for unique preparations. Disambiguate grants on the same sheet."""
+    key = enum_key(spell.id)
+    if sum(candidate.id == spell.id for candidate in sheet.spells) < 2:
+        return key
+    parts = (spell.source, spell.castingAbility, spell.resourceId)
+    return "-".join([key, *(enum_key(part) if part else "none" for part in parts)])
+
+
+def spell_for_cast(sheet: CharacterSheet, key: str) -> SpellEntry | None:
+    return next((entry for entry in [*sheet.spells, *sheet.spellbook]
+                 if spell_cast_key(sheet, entry) == key), None)
+
+
 def spell_casting_ability(sheet: CharacterSheet, spell: SpellEntry) -> AbilityType:
     if spell.castingAbility is not None:
         return spell.castingAbility
-    matching_spell = next((entry for entry in sheet.spells if entry.id == spell.id and entry.castingAbility is not None), None)
-    if matching_spell is not None and matching_spell.castingAbility is not None:
-        return matching_spell.castingAbility
-    matching_spellbook_spell = next((entry for entry in sheet.spellbook if entry.id == spell.id and entry.castingAbility is not None), None)
-    if matching_spellbook_spell is not None and matching_spellbook_spell.castingAbility is not None:
-        return matching_spellbook_spell.castingAbility
-    for character_class in sheet.classes:
-        ability = CLASS_SPELLCASTING_ABILITIES.get(character_class.name)
-        if ability is not None:
-            return ability
-    raise ValueError("Spell casting ability not found")
+    if spell.source in SPELL_SOURCE_ABILITIES:
+        return SPELL_SOURCE_ABILITIES[spell.source]
+    abilities = {
+        entry.castingAbility for entry in [*sheet.spells, *sheet.spellbook]
+        if entry.id == spell.id and entry.castingAbility is not None
+        and entry.source == spell.source
+    }
+    if not abilities and spell.source is None:
+        abilities = {CLASS_SPELLCASTING_ABILITIES[entry.name] for entry in sheet.classes
+                     if entry.name in CLASS_SPELLCASTING_ABILITIES}
+    if len(abilities) == 1:
+        return abilities.pop()
+    raise ValueError("Specify a spellcasting ability for this preparation")
 
 
-
-
-
-
-
-
-def build_ability_check_roll_payload(sheet: CharacterSheet, roller: str, ability: AbilityType) -> RollPayload:
+def build_ability_check_roll_payload(
+    sheet: CharacterSheet, roller: str, ability: AbilityType, skill: SkillType | None = None,
+    tool: ToolType | None = None, *, assisted: bool = False,
+) -> RollPayload:
     ability_score = getattr(sheet.abilityScores, enum_key(ability))
     modifier_breakdown = [RollModifierBreakdown(source=enum_label(ability), value=ability_modifier(ability_score))]
+    label = enum_label(ability)
+    bindings = [enum_label(value) for value in (skill, tool) if value is not None]
+    if bindings:
+        label += f" ({' + '.join(bindings)})"
+    # Use only the selected ability. A second proficiency grants advantage,
+    # while expertise still supplies the single largest proficiency bonus.
+    training = ProficiencyLevel.NONE
+    if skill is not None:
+        training = next((entry.proficiency for entry in sheet.skills if entry.name == enum_key(skill)), training)
+    tool_trained = tool is not None and tool in sheet.trained_tools
+    combined = tool_trained and training != ProficiencyLevel.NONE
+    if tool_trained and not combined:
+        training = ProficiencyLevel.PROFICIENT
+    bonus = skill_proficiency_bonus(training, sheet.proficiencyBonus)
+    if bonus:
+        modifier_breakdown.append(RollModifierBreakdown(source=enum_label(training), value=bonus))
     modifier_breakdown.extend(active_roll_modifier_breakdown(sheet, RollModifierEffectTarget.ABILITY_CHECK, ability))
     modifier_breakdown.extend(exhaustion_d20_modifier_breakdown(sheet))
     advantage_conditions = condition_ability_check_advantage_conditions(sheet, ability)
     disadvantage_conditions = condition_ability_check_disadvantage_conditions(sheet, ability)
-    return build_d20_roll_payload(
+    roll = build_d20_roll_payload(
         sheet=sheet,
         roller=roller,
         source=RollSource(section=SheetSectionType.ABILITY_SCORES, sourceId=enum_key(ability), actionId=enum_key(AbilityRollType.CHECK)),
-        source_label=enum_label(ability),
-        label=f"{enum_label(ability)} Check",
+        source_label=label,
+        label=f"{label} Check",
         modifier_breakdown=modifier_breakdown,
         advantage_conditions=advantage_conditions,
         disadvantage_conditions=disadvantage_conditions,
         ability=ability,
         d20_test_type=D20TestType.ABILITY_CHECK,
+        extra_advantage=combined or assisted,
     )
+    if assisted:
+        roll.label += " · Help"
+    roll.checkSkill = skill
+    roll.checkTool = tool
+    roll.toolAdvantage = combined if tool else None
+    return roll
 
 
 def build_saving_throw_roll_payload(sheet: CharacterSheet, roller: str, ability: AbilityType) -> RollPayload:
@@ -2407,7 +2846,10 @@ def build_saving_throw_roll_payload(sheet: CharacterSheet, roller: str, ability:
         modifier_breakdown = [RollModifierBreakdown(source=enum_label(ability), value=ability_modifier_value)]
         if save.proficient:
             modifier_breakdown.append(RollModifierBreakdown(source="Proficiency", value=sheet.proficiencyBonus))
-    modifier_breakdown.extend(cover_saving_throw_bonus_breakdown(sheet.conditions, ability))
+    dodge = dodge_save_bonus(sheet, ability)
+    if dodge:
+        modifier_breakdown.append(dodge)
+    modifier_breakdown.extend(cover_saving_throw_bonus_breakdown(active_cover_conditions(sheet), ability))
     modifier_breakdown.extend(active_roll_modifier_breakdown(sheet, RollModifierEffectTarget.SAVING_THROW, ability))
     modifier_breakdown.extend(exhaustion_d20_modifier_breakdown(sheet))
     advantage_conditions = condition_saving_throw_advantage_conditions(sheet, ability)
@@ -2415,7 +2857,7 @@ def build_saving_throw_roll_payload(sheet: CharacterSheet, roller: str, ability:
     forced_failure_conditions = condition_saving_throw_forced_failure_conditions(sheet, ability)
     if forced_failure_conditions:
         modifier_breakdown.append(RollModifierBreakdown(source=text_list_label([enum_label(condition) for condition in forced_failure_conditions]), value=0, description=f"Automatically fails {enum_label(ability)} saving throws."))
-    return build_d20_roll_payload(
+    roll = build_d20_roll_payload(
         sheet=sheet,
         roller=roller,
         source=RollSource(section=SheetSectionType.ABILITY_SCORES, sourceId=enum_key(ability), actionId=enum_key(AbilityRollType.SAVE)),
@@ -2425,8 +2867,12 @@ def build_saving_throw_roll_payload(sheet: CharacterSheet, roller: str, ability:
         advantage_conditions=advantage_conditions,
         disadvantage_conditions=disadvantage_conditions,
         ability=ability,
+        extra_advantage=bool(dodge),
+        allow_circumstance=not forced_failure_conditions,
         d20_test_type=D20TestType.SAVING_THROW,
     )
+    roll.automaticSaveFailure = bool(forced_failure_conditions)
+    return roll
 
 
 def build_death_saving_throw_roll_payload(sheet: CharacterSheet, roller: str) -> RollPayload:
@@ -2446,6 +2892,7 @@ def build_death_saving_throw_roll_payload(sheet: CharacterSheet, roller: str) ->
         label="Death Saving Throw",
         modifier_breakdown=breakdown,
         d20_test_type=D20TestType.SAVING_THROW,
+        defer_pair=True,
     )
     return apply_passive_d20_roll_modifiers(sheet, roll, CalculationType.DEATH_SAVING_THROW)
 
@@ -2463,11 +2910,10 @@ def apply_passive_d20_roll_modifiers(
     disadvantage = [(label, modifier) for label, modifier in modifiers if modifier.operation == ModifierOperation.DISADVANTAGE]
     for label, modifier in (*advantage, *disadvantage):
         roll.modifierBreakdown.append(RollModifierBreakdown(source=label, value=0, description=modifier.description))
-    if bool(advantage) == bool(disadvantage):
-        return roll
-    roll.dice.append(random.randint(1, 20))
-    roll.die = "2d20kh1" if advantage else "2d20kl1"
-    roll.total = (max(roll.dice) if advantage else min(roll.dice)) + roll.modifier
+    roll.d20Advantage = bool(roll.d20Advantage or advantage)
+    roll.d20Disadvantage = bool(roll.d20Disadvantage or disadvantage)
+    roll.dice, selected, roll.die = resolve_d20_dice(roll.d20Advantage, roll.d20Disadvantage, roll.dice)
+    roll.total = selected + roll.modifier
     return roll
 
 
@@ -2488,6 +2934,21 @@ DAMAGE_RESISTANCE_CONDITIONS: dict[ConditionType, DamageType] = {
 }
 
 
+def _rolled_modifier(source: str, modifier: Modifier, value: int) -> RollModifierBreakdown:
+    from dnd_board.rules.shared.effects import DiceAmount, ModifierOperation
+
+    amount = modifier.amount
+    subtract = modifier.operation == ModifierOperation.SUBTRACT
+    sign = -1 if subtract else 1
+    if isinstance(amount, DiceAmount):
+        dice = [random.randint(1, amount.diceType.value) for _ in range(amount.diceCount)]
+        return RollModifierBreakdown(
+            source, sign * (sum(dice) + amount.staticBonus), modifier.description,
+            dice=dice, diceType=amount.diceType, subtract=subtract,
+        )
+    return RollModifierBreakdown(source, sign * value, modifier.description)
+
+
 def active_roll_modifier_breakdown(
     sheet: CharacterSheet,
     target: RollModifierEffectTarget,
@@ -2495,13 +2956,14 @@ def active_roll_modifier_breakdown(
 ) -> list[RollModifierBreakdown]:
     from dnd_board.rules.shared.character_effects import active_ongoing_modifiers
     from dnd_board.rules.shared.condition_effects import condition_modifiers
-    from dnd_board.rules.shared.effects import CalculationType, DiceAmount, FixedAmount, ModifierOperation
+    from dnd_board.rules.shared.effects import CalculationType, FixedAmount, ModifierOperation
 
     calculations = {
         RollModifierEffectTarget.ATTACK_ROLL: CalculationType.ATTACK_ROLL,
         RollModifierEffectTarget.DAMAGE_ROLL: CalculationType.DAMAGE_ROLL,
         RollModifierEffectTarget.SAVING_THROW: CalculationType.SAVING_THROW,
         RollModifierEffectTarget.ABILITY_CHECK: CalculationType.ABILITY_CHECK,
+        RollModifierEffectTarget.INITIATIVE: CalculationType.INITIATIVE,
         RollModifierEffectTarget.CONCENTRATION_SAVE: CalculationType.CONCENTRATION_SAVE,
         RollModifierEffectTarget.ARMOR_CLASS: CalculationType.ARMOR_CLASS,
     }
@@ -2517,11 +2979,7 @@ def active_roll_modifier_breakdown(
         if effect.operation not in {ModifierOperation.ADD, ModifierOperation.SUBTRACT}:
             continue
         value = effect.amount.value if isinstance(effect.amount, FixedAmount) else 0
-        if isinstance(effect.amount, DiceAmount):
-            value += effect.amount.staticBonus + sum(random.randint(1, effect.amount.diceType.value) for _ in range(effect.amount.diceCount))
-        if effect.operation == ModifierOperation.SUBTRACT:
-            value = -value
-        modifiers.append(RollModifierBreakdown(source=source_label, value=value, description=effect.description))
+        modifiers.append(_rolled_modifier(source_label, effect, value))
     return modifiers
 
 
@@ -2538,6 +2996,7 @@ def active_minimum_modifier(
         RollModifierEffectTarget.DAMAGE_ROLL: CalculationType.DAMAGE_ROLL,
         RollModifierEffectTarget.SAVING_THROW: CalculationType.SAVING_THROW,
         RollModifierEffectTarget.ABILITY_CHECK: CalculationType.ABILITY_CHECK,
+        RollModifierEffectTarget.INITIATIVE: CalculationType.INITIATIVE,
         RollModifierEffectTarget.CONCENTRATION_SAVE: CalculationType.CONCENTRATION_SAVE,
         RollModifierEffectTarget.ARMOR_CLASS: CalculationType.ARMOR_CLASS,
     }
@@ -2669,6 +3128,21 @@ def condition_armor_class_bonus(conditions: list[ConditionType]) -> int:
     return total
 
 
+def dodge_save_bonus(sheet: CharacterSheet, ability: AbilityType) -> RollModifierBreakdown | None:
+    if sheet.dodging and ability == AbilityType.DEXTERITY:
+        return RollModifierBreakdown("Dodge", 0, "Advantage on Dexterity saves")
+    return None
+
+
+def active_cover_conditions(sheet: CharacterSheet) -> list[ConditionType]:
+    active = [c for c in sheet.conditions if c not in sheet.suppressedConditions]
+    if sheet.hitDefense and sheet.hitDefense not in active and sheet.hitDefense not in sheet.suppressedConditions:
+        active.append(sheet.hitDefense)
+    if ConditionType.THREE_QUARTERS_COVER in active:
+        active = [c for c in active if c != ConditionType.HALF_COVER]
+    return active
+
+
 def cover_saving_throw_bonus_breakdown(conditions: list[ConditionType], ability: AbilityType) -> list[RollModifierBreakdown]:
     if ability != AbilityType.DEXTERITY:
         return []
@@ -2690,30 +3164,38 @@ def condition_adjusted_armor_class(sheet: CharacterSheet) -> int:
     from dnd_board.rules.shared.effects import CalculationType, ModifierOperation
 
     entries = [
-        (enum_label(condition), modifier)
-        for condition, modifier in condition_modifiers(sheet.conditions, CalculationType.ARMOR_CLASS, explicit_suppressions=sheet.suppressedConditions)
+        (enum_key(condition), enum_label(condition), modifier)
+        for condition, modifier in condition_modifiers(active_cover_conditions(sheet), CalculationType.ARMOR_CLASS, explicit_suppressions=sheet.suppressedConditions)
     ] + [
-        (active.sourceLabel, modifier)
+        (f"effect-{active.id.resolutionSeed}-{active.id.effectNodeId.path}", active.sourceLabel, modifier)
         for active, modifier in active_ongoing_modifiers(sheet, CalculationType.ARMOR_CLASS)
     ]
-    armor_class = sheet.armorClass
-    for _condition, entry in entries:
+    bases = {"standard": ("Standard", sheet.armorClass)}
+    minimum = None
+    adjustment = 0
+    for key, label, entry in entries:
         if not static_owner_modifier_applies(sheet, entry.predicates):
             continue
         amount = condition_modifier_amount(sheet, entry.amount)
-        if entry.operation == ModifierOperation.MINIMUM:
-            armor_class = max(armor_class, amount)
+        if entry.operation == ModifierOperation.BASE_FORMULA:
+            bases[key] = (label, amount + sheet.armorBonus)
+        elif entry.operation == ModifierOperation.MINIMUM:
+            minimum = amount if minimum is None else max(minimum, amount)
         elif entry.operation == ModifierOperation.SET:
-            armor_class = amount
-    for _condition, entry in entries:
-        if not static_owner_modifier_applies(sheet, entry.predicates):
-            continue
-        amount = condition_modifier_amount(sheet, entry.amount)
-        if entry.operation == ModifierOperation.ADD:
-            armor_class += amount
+            bases = {"standard": ("Fixed", amount)}
+        elif entry.operation == ModifierOperation.ADD:
+            adjustment += amount
         elif entry.operation == ModifierOperation.SUBTRACT:
-            armor_class -= amount
-    return armor_class
+            adjustment -= amount
+
+    sheet.armorOptions = [
+        ArmorClassOption(key, label, (max(base, minimum) if minimum is not None else base) + adjustment)
+        for key, (label, base) in bases.items()
+    ]
+    if sheet.armorPreference not in bases:
+        sheet.armorPreference = None
+    return next((option.total for option in sheet.armorOptions if option.key == sheet.armorPreference),
+                max(option.total for option in sheet.armorOptions))
 
 
 def static_owner_modifier_applies(sheet: CharacterSheet, predicates: list[object]) -> bool:
@@ -2824,22 +3306,48 @@ def armor_training_disadvantage_sources(
 def equipped_shield_bonus(equipment: list[EquipmentItem], *, shield_trained: bool = True) -> int:
     if not shield_trained:
         return 0
-    return sum(item.armorClassBonus for item in equipment if item.itemType == EquipmentType.SHIELD and item.slot in {EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND})
+    return max((item.armorClassBonus for item in equipment
+                if item.itemType == EquipmentType.SHIELD and item.slot in {EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND}), default=0)
+
+
+def matching_circumstance(sheet: CharacterSheet, test: D20TestType) -> D20Circumstance | None:
+    ruling = sheet.circumstance
+    return ruling if ruling and ruling.test == test else None
+
+
+def d20_sources(
+    positive: bool, negative: bool, circumstance: D20Circumstance | None,
+) -> tuple[bool, bool]:
+    mode = circumstance.mode if circumstance else None
+    return positive or mode == CircumstanceMode.ADVANTAGE, negative or mode == CircumstanceMode.DISADVANTAGE
+
+
+def resolve_d20_dice(
+    positive: bool, negative: bool, existing: list[int] | None = None,
+) -> tuple[list[int], int, str]:
+    dice = [existing[0] if existing else random.randint(1, 20)]
+    if positive == negative:
+        return dice, dice[0], enum_key(DiceType.D20)
+    dice.append(existing[1] if existing and len(existing) > 1 else random.randint(1, 20))
+    if positive:
+        return dice, max(dice), "2d20kh1"
+    return dice, min(dice), "2d20kl1"
 
 
 def condition_d20_roll(
     advantage_conditions: list[ConditionType] | None = None,
     disadvantage_conditions: list[ConditionType] | None = None,
     disadvantage_sources: list[D20DisadvantageSource] | None = None,
+    *,
+    extra_advantage: bool = False,
+    extra_disadvantage: bool = False,
+    circumstance: D20Circumstance | None = None,
 ) -> tuple[list[int], int, str]:
-    has_advantage = bool(advantage_conditions) and not disadvantage_conditions and not disadvantage_sources
-    has_disadvantage = bool(disadvantage_conditions or disadvantage_sources) and not advantage_conditions
-    dice = [random.randint(1, 20)]
-    if has_advantage or has_disadvantage:
-        dice.append(random.randint(1, 20))
-    die_roll = min(dice) if has_disadvantage else max(dice)
-    die = "2d20kl1" if has_disadvantage else "2d20kh1" if has_advantage else enum_key(DiceType.D20)
-    return dice, die_roll, die
+    return resolve_d20_dice(*d20_sources(
+        bool(advantage_conditions) or extra_advantage,
+        bool(disadvantage_conditions or disadvantage_sources) or extra_disadvantage,
+        circumstance,
+    ))
 
 
 def build_d20_roll_payload(
@@ -2854,10 +3362,20 @@ def build_d20_roll_payload(
     disadvantage_conditions: list[ConditionType] | None = None,
     d20_test_type: D20TestType,
     ability: AbilityType | None = None,
+    extra_advantage: bool = False,
+    defer_pair: bool = False,
+    allow_circumstance: bool = True,
 ) -> RollPayload:
     modifier = sum(part.value for part in modifier_breakdown)
     disadvantage_sources = armor_training_disadvantage_sources(sheet, ability)
-    dice, die_roll, die = condition_d20_roll(advantage_conditions, disadvantage_conditions, disadvantage_sources)
+    circumstance = matching_circumstance(sheet, d20_test_type) if allow_circumstance else None
+    positive, negative = d20_sources(
+        bool(advantage_conditions) or extra_advantage,
+        bool(disadvantage_conditions or disadvantage_sources),
+        circumstance,
+    )
+    # Death saves must combine passive sources before drawing a second die.
+    dice, die_roll, die = resolve_d20_dice(False, False) if defer_pair else resolve_d20_dice(positive, negative)
     created_at = time_ns()
     return RollPayload(
         id=f"roll-{created_at}",
@@ -2877,6 +3395,9 @@ def build_d20_roll_payload(
         advantageConditions=advantage_conditions or None,
         disadvantageConditions=disadvantage_conditions or None,
         disadvantageSources=disadvantage_sources or None,
+        circumstance=circumstance,
+        d20Advantage=positive,
+        d20Disadvantage=negative,
         total=die_roll + modifier,
         createdAt=created_at,
         d20TestType=d20_test_type,
@@ -3012,10 +3533,15 @@ def resolve_roll_against_target(
     target: CharacterSheet,
     source: CharacterSheet | None = None,
     effect_resolution: ResolvedCharacterEffect | None = None,
+    *, target_modifiers_applied: bool = False,
 ) -> RollResolution:
+    from dnd_board.rules.shared.character_effects import attack_hits
+
     if effect_resolution is None:
-        roll = attack_roll_with_target_condition_modifiers(roll, target, source)
-        roll = attack_roll_with_critical_damage(roll)
+        if not target_modifiers_applied:
+            roll = attack_roll_with_target_condition_modifiers(roll, target, source)
+        if roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS:
+            roll = attack_roll_with_critical_damage(roll, hit=attack_hits(roll, target.armorClass))
     target_conditions = list(target.conditions)
     adjusted_damage = 0
     damage_blocked_by_creature_type = False
@@ -3034,8 +3560,6 @@ def resolve_roll_against_target(
         target_hp = target.hp
         outcome = f"has no effect; target is not {creature_type_list_label(roll.targetCreatureTypes or [])}"
     elif roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS:
-        from dnd_board.rules.shared.character_effects import attack_hits
-
         outcome = "hits" if attack_hits(roll, target.armorClass) else "misses"
         target_hp = target.hp
     elif roll.resolution == RollResolutionMode.APPLY_DAMAGE:
@@ -3051,9 +3575,11 @@ def resolve_roll_against_target(
             next_hp = max(0, target.hp.current - remaining_damage)
             target_hp = HitPoints(current=next_hp, max=target.hp.max, temporary=next_temporary)
     elif roll.resolution == RollResolutionMode.HEAL_SELF:
-        next_hp = min(target.hp.max, target.hp.current + max(0, roll.total))
+        next_hp = target.hp.current
+        if not target.healingBlocked and ConditionType.DEAD not in target.conditions:
+            next_hp = min(target.hp.max, next_hp + max(0, roll.total))
         target_hp = HitPoints(current=next_hp, max=target.hp.max, temporary=target.hp.temporary)
-        outcome = f"heals {roll.total} hit points"
+        outcome = "healing blocked" if target.healingBlocked else f"heals {next_hp - target.hp.current} hit points"
     elif roll.resolution == RollResolutionMode.APPLY_TEMPORARY_HIT_POINTS:
         rolled_temporary = max(0, roll.total)
         next_temporary = max(target.hp.temporary, rolled_temporary)
@@ -3096,6 +3622,7 @@ def character_effect_sheet_updates(
         is_primary_target = sheet.id == primary_target.id
         changed = (
             state.hitPoints != sheet.hp
+            or state.dyingResult is not None
             or state.conditions != sheet.conditions
             or state.suppressedConditions != sheet.suppressedConditions
             or state.damageResistances != sheet.damageResistances
@@ -3127,6 +3654,7 @@ def character_effect_sheet_updates(
             sheetId=sheet.id,
             tokenId=sheet.tokenId,
             hp=state.hitPoints,
+            dyingResult=state.dyingResult,
             conditions=state.conditions,
             damageResistances=state.damageResistances,
             damageVulnerabilities=state.damageVulnerabilities,
@@ -3143,6 +3671,19 @@ def character_effect_sheet_updates(
     return updates
 
 
+def _grapple_disadvantage(source: CharacterSheet, target: CharacterSheet) -> bool:
+    from dnd_board.rules.shared.condition_effects import condition_ongoing_effects
+
+    # Each hold exempts only its own grappler. An unbound condition remains manual.
+    return any(
+        hold.targetId == source.tokenId and hold.sourceId != target.tokenId
+        for hold in source.grapples
+    ) and any(
+        condition == ConditionType.GRAPPLED
+        for condition, _ in condition_ongoing_effects(source.conditions, source.suppressedConditions)
+    )
+
+
 def attack_roll_with_target_condition_modifiers(
     roll: RollPayload,
     target: CharacterSheet,
@@ -3157,8 +3698,16 @@ def attack_roll_with_target_condition_modifiers(
 
     if roll.resolution != RollResolutionMode.ATTACK_VS_ARMOR_CLASS:
         return roll
+    from dnd_board.rules.shared.condition_effects import critical_on_close_hit
+
+    close_critical = roll.withinFiveFeet and critical_on_close_hit(target.conditions, target.suppressedConditions)
+    if roll.criticalOnHit != close_critical:
+        roll = replace(roll, criticalOnHit=close_critical)
     advantage_conditions = unique_conditions([*(roll.advantageConditions or []), *condition_incoming_attack_advantage_conditions(target)])
-    disadvantage_conditions = unique_conditions([*(roll.disadvantageConditions or []), *condition_incoming_attack_disadvantage_conditions(target)])
+    disadvantages = condition_incoming_attack_disadvantage_conditions(target)
+    if source is not None and _grapple_disadvantage(source, target):
+        disadvantages.append(ConditionType.GRAPPLED)
+    disadvantage_conditions = unique_conditions([*(roll.disadvantageConditions or []), *disadvantages])
     ongoing_entries = [
         (active.sourceLabel, modifier, target)
         for active, modifier in active_ongoing_modifiers(
@@ -3216,7 +3765,8 @@ def attack_roll_with_target_condition_modifiers(
     ]
     if ConditionType.SEE_INVISIBILITY in target.conditions:
         advantage_conditions = [condition for condition in advantage_conditions if condition != ConditionType.INVISIBLE]
-    if roll.sourceConditions and ConditionType.SEE_INVISIBILITY in roll.sourceConditions:
+    if (roll.attackKind == AttackKind.OPPORTUNITY
+            or roll.sourceConditions and ConditionType.SEE_INVISIBILITY in roll.sourceConditions):
         disadvantage_conditions = [condition for condition in disadvantage_conditions if condition != ConditionType.INVISIBLE]
     modifier_breakdown = [
         *roll.modifierBreakdown,
@@ -3227,16 +3777,23 @@ def attack_roll_with_target_condition_modifiers(
             if modifier.operation in {ModifierOperation.ADVANTAGE, ModifierOperation.DISADVANTAGE}
         ],
         *[
-            RollModifierBreakdown(
-                label,
-                _attack_modifier_amount(owner, modifier),
-                modifier.description,
-            )
+            _attack_modifier_amount(owner, label, modifier)
             for owner, label, modifier in passive_entries_with_owner
             if modifier.operation in {ModifierOperation.ADD, ModifierOperation.SUBTRACT}
         ],
     ]
     modifier = sum(part.value for part in modifier_breakdown)
+    # This ruling belongs only to the current attack against this defender.
+    if roll.attackHelp and not any(m.source == "Help" for m in modifier_breakdown):
+        modifier_breakdown.append(RollModifierBreakdown("Help", 0, "Advantage"))
+    sight = roll.defenderSeesAttacker if target.dodging else None
+    if sight is not None:
+        if sight:
+            # Invisible has a sight exception. Blinded independently grants Advantage.
+            advantage_conditions = [c for c in advantage_conditions if c != ConditionType.INVISIBLE]
+        modifier_breakdown.append(RollModifierBreakdown(
+            "Dodge" if sight else "Unseen attacker", 0, "Disadvantage" if sight else "Advantage",
+        ))
     ongoing_advantage = any(
         modifier.operation == ModifierOperation.ADVANTAGE
         for _label, modifier in applicable_ongoing_entries
@@ -3263,20 +3820,23 @@ def attack_roll_with_target_condition_modifiers(
         and not passive_disadvantage
     ):
         return roll
-    dice = list(roll.dice[:1] or [random.randint(1, 20)])
-    has_advantage = (bool(advantage_conditions) or ongoing_advantage or passive_advantage) and not (
-        disadvantage_conditions or roll.disadvantageSources or ongoing_disadvantage or passive_disadvantage
+    # Preserve late reactions when recalculating a targeted attack. Prior
+    # condition flags can drop out when the other party sees through invisibility.
+    retained_advantage = roll.d20Advantage and not (set(roll.advantageConditions or []) - set(advantage_conditions))
+    retained_disadvantage = roll.d20Disadvantage and not (set(roll.disadvantageConditions or []) - set(disadvantage_conditions))
+    positive, negative = d20_sources(
+        roll.attackHelp or sight is False or bool(advantage_conditions or retained_advantage) or ongoing_advantage or passive_advantage,
+        bool(disadvantage_conditions or roll.disadvantageSources or retained_disadvantage)
+        or ongoing_disadvantage or passive_disadvantage or sight is True,
+        roll.circumstance,
     )
-    has_disadvantage = (bool(disadvantage_conditions) or bool(roll.disadvantageSources) or ongoing_disadvantage or passive_disadvantage) and not (
-        advantage_conditions or ongoing_advantage or passive_advantage
-    )
-    if has_advantage or has_disadvantage:
-        dice.append(random.randint(1, 20))
-    die_roll = min(dice) if has_disadvantage else max(dice)
+    dice, die_roll, die = resolve_d20_dice(positive, negative, roll.dice)
     return replace(
         roll,
         dice=dice,
-        die="2d20kl1" if has_disadvantage else "2d20kh1" if has_advantage else enum_key(DiceType.D20),
+        die=die,
+        d20Advantage=positive,
+        d20Disadvantage=negative,
         modifier=modifier,
         modifierBreakdown=modifier_breakdown,
         total=die_roll + modifier,
@@ -3285,39 +3845,63 @@ def attack_roll_with_target_condition_modifiers(
     )
 
 
-def _attack_modifier_amount(sheet: CharacterSheet, modifier: object) -> int:
-    from dnd_board.rules.shared.effects import AmountCalculation, CalculatedAmount, DiceAmount, ModifierOperation
+def _attack_modifier_amount(sheet: CharacterSheet, label: str, modifier: Modifier) -> RollModifierBreakdown:
+    from dnd_board.rules.shared.effects import AmountCalculation, CalculatedAmount
 
-    amount = getattr(modifier, "amount", None)
+    amount = modifier.amount
     value = condition_modifier_amount(sheet, amount)
     if isinstance(amount, CalculatedAmount) and amount.calculation == AmountCalculation.SOURCE_PROFICIENCY_BONUS:
         value = sheet.proficiencyBonus * amount.multiplier
-    elif isinstance(amount, DiceAmount):
-        value = amount.staticBonus + sum(random.randint(1, amount.diceType.value) for _ in range(amount.diceCount))
-    return -value if getattr(modifier, "operation", None) == ModifierOperation.SUBTRACT else value
+    return _rolled_modifier(label, modifier, value)
 
 
-def attack_roll_with_critical_damage(roll: RollPayload) -> RollPayload:
+def reapply_damage_minimum(roll: RollPayload | RollDamageComponent):
+    """Undo the previous floor adjustment before applying it to the new dice."""
+    for index, entry in enumerate(roll.modifierBreakdown):
+        if entry.minimumDamage is None:
+            continue
+        raw_total = roll.total - entry.value
+        adjustment = max(0, entry.minimumDamage - raw_total)
+        parts = list(roll.modifierBreakdown)
+        parts[index] = replace(entry, value=adjustment)
+        return replace(roll, modifierBreakdown=parts, total=raw_total + adjustment,
+                       modifier=roll.modifier - entry.value + adjustment)
+    return roll
+
+
+def attack_roll_with_critical_damage(roll: RollPayload, *, hit: bool = False) -> RollPayload:
     if (
         roll.resolution != RollResolutionMode.ATTACK_VS_ARMOR_CLASS
         or not roll.damageComponents
         or roll.pendingEffect is None
     ):
         return roll
-    from dnd_board.rules.shared.character_effects import resolved_d20
+    from dnd_board.rules.shared.character_effects import attack_scores_critical
 
-    if resolved_d20(roll) != 20:
+    if not attack_scores_critical(roll, hit=hit):
         return roll
     components = []
     amount_inputs = list(roll.effectInputs.amounts) if roll.effectInputs is not None else []
     for component in roll.damageComponents:
         critical_dice = [random.randint(1, component.diceType.value) for _ in component.dice]
+        # Bonus damage may use a different die from the base attack, including
+        # attacks with no base die. Flat adjustments and reductions apply once.
+        extras = []
+        for part in component.modifierBreakdown:
+            if not part.dice or part.diceType is None or part.subtract:
+                continue
+            dice = [random.randint(1, part.diceType.value) for _ in part.dice]
+            extras.append(replace(part, source=f"{part.source} critical", value=sum(dice), dice=dice))
+        bonus = sum(part.value for part in extras)
         critical_component = replace(
             component,
             dice=[*component.dice, *critical_dice],
-            die=dice_formula(len(component.dice) * 2, component.diceType),
-            total=component.total + sum(critical_dice),
+            die=dice_formula(len(component.dice) * 2, component.diceType) if component.dice else component.die,
+            modifier=component.modifier + bonus,
+            modifierBreakdown=[*component.modifierBreakdown, *extras],
+            total=component.total + sum(critical_dice) + bonus,
         )
+        critical_component = reapply_damage_minimum(critical_component)
         components.append(critical_component)
         if component.effectNodeIds:
             from dnd_board.rules.shared.effects import EffectAmountInput
@@ -3340,7 +3924,7 @@ def target_incoming_attack_modifier_breakdown(
 ) -> list[RollModifierBreakdown]:
     from dnd_board.rules.shared.character_effects import CharacterEffectExecutionContext, active_ongoing_modifiers
     from dnd_board.rules.shared.condition_effects import condition_modifiers
-    from dnd_board.rules.shared.effects import AmountCalculation, CalculatedAmount, CalculationType, DiceAmount, EffectNodeId, FixedAmount, ModifierOperation, ModifierScope
+    from dnd_board.rules.shared.effects import AmountCalculation, CalculatedAmount, CalculationType, EffectNodeId, FixedAmount, ModifierOperation, ModifierScope
 
     entries = [
         (enum_label(condition), modifier)
@@ -3370,11 +3954,7 @@ def target_incoming_attack_modifier_breakdown(
             and modifier.amount.calculation == AmountCalculation.SOURCE_PROFICIENCY_BONUS
         ):
             value = target.proficiencyBonus * modifier.amount.multiplier
-        if isinstance(modifier.amount, DiceAmount):
-            value = modifier.amount.staticBonus + sum(random.randint(1, modifier.amount.diceType.value) for _ in range(modifier.amount.diceCount))
-        if modifier.operation == ModifierOperation.SUBTRACT:
-            value = -value
-        breakdown.append(RollModifierBreakdown(source_label, value, modifier.description))
+        breakdown.append(_rolled_modifier(source_label, modifier, value))
     return breakdown
 
 
@@ -3425,7 +4005,7 @@ def creature_type_list_label(creature_types: list[CreatureType]) -> str:
 def condition_immunity_blocks(target: CharacterSheet, condition: ConditionType) -> bool:
     from dnd_board.rules.shared.condition_effects import prevented_conditions
 
-    return condition in prevented_conditions(target.conditions, target.suppressedConditions)
+    return condition in target.conditionImmunities or condition in prevented_conditions(target.conditions, target.suppressedConditions)
 
 
 def spell_damage_trait(source: CharacterSheet | None, damage_type: DamageType | None) -> SpellDamageTrait | None:
@@ -3584,7 +4164,7 @@ def base_armor_class(
     if worn_armor is not None and worn_armor.armorClass > 0:
         armor_class = armor_item_class(worn_armor, dexterity_modifier)
         return armor_class + shield_bonus
-    return 12 + min(3, dexterity_modifier) + shield_bonus
+    return 10 + dexterity_modifier + shield_bonus
 
 
 def armor_item_class(item: EquipmentItem, dexterity_modifier: int) -> int:
@@ -3683,16 +4263,25 @@ def build_saving_throws(ability_modifiers: dict[str, int], proficient_abilities:
 
 
 def build_skills(ability_modifiers: dict[str, int], skill_proficiencies: dict[str, ProficiencyLevel], proficiency_bonus: int) -> list[SkillBonus]:
-    return [
-        SkillBonus(
-            name=skill,
-            ability=ability,
-            proficiency=skill_proficiencies.get(skill, ProficiencyLevel.NONE),
-            modifier=ability_modifiers[enum_key(ability)] + proficiency_multiplier(skill_proficiencies.get(skill, ProficiencyLevel.NONE)) * proficiency_bonus,
-            passive=10 + ability_modifiers[enum_key(ability)] + proficiency_multiplier(skill_proficiencies.get(skill, ProficiencyLevel.NONE)) * proficiency_bonus,
-        )
-        for skill, ability in SKILL_ABILITIES.items()
-    ]
+    skills = []
+    for skill, ability in SKILL_ABILITIES.items():
+        training = skill_proficiencies.get(skill, ProficiencyLevel.NONE)
+        modifier = ability_modifiers[enum_key(ability)] + skill_proficiency_bonus(training, proficiency_bonus)
+        skills.append(SkillBonus(
+            name=skill, ability=ability, proficiency=training,
+            modifier=modifier, passive=10 + modifier,
+        ))
+    return skills
+
+
+def refresh_passive_perception(sheet: CharacterSheet) -> None:
+    """Recompute from training after room conditions and suppressions are known."""
+    key = enum_key(SkillType.PERCEPTION)
+    perception = next(skill for skill in sheet.skills if skill.name == key)
+    advantage = bool(condition_ability_check_advantage_conditions(sheet, AbilityType.WISDOM))
+    disadvantage = bool(condition_ability_check_disadvantage_conditions(sheet, AbilityType.WISDOM))
+    perception.passive = 10 + perception.modifier + 5 * (int(advantage) - int(disadvantage))
+    sheet.passiveChecks[key] = perception.passive
 
 
 def build_passive_checks(ability_modifiers: dict[str, int], skill_proficiencies: dict[str, ProficiencyLevel], proficiency_bonus: int) -> dict[str, int]:
@@ -3701,10 +4290,19 @@ def build_passive_checks(ability_modifiers: dict[str, int], skill_proficiencies:
     return {skill.name: skill.passive for skill in skills if skill.name in passive_skill_keys}
 
 
-def proficiency_multiplier(level: ProficiencyLevel | None) -> int:
+def skill_proficiency_bonus(
+    level: ProficiencyLevel | None, bonus: int, adjustments: Iterable[ProficiencyAdjustment] = (),
+) -> int:
     if level == ProficiencyLevel.EXPERTISE:
-        return 2
-    return 1 if level == ProficiencyLevel.PROFICIENT else 0
+        adjustments = (*adjustments, ProficiencyAdjustment.DOUBLE)
+    return adjusted_proficiency(
+        bonus, proficient=level in (ProficiencyLevel.PROFICIENT, ProficiencyLevel.EXPERTISE),
+        adjustments=adjustments,
+    )
+
+
+def proficiency_multiplier(level: ProficiencyLevel | None) -> int:
+    return skill_proficiency_bonus(level, 1)
 
 
 def default_save_proficiencies(classes: list[CharacterClassLevel]) -> list[AbilityType]:
@@ -3727,6 +4325,7 @@ def default_attacks(kind: TokenKind) -> list[AttackAction]:
     return [
         AttackAction(
             id="main-hand",
+            placeholder=True,
             name="Main Hand" if kind == TokenKind.CHARACTER else "Strike",
             ability=AbilityType.STRENGTH,
             damageDiceCount=1,
@@ -3873,22 +4472,8 @@ def apply_resource_overrides(resources: list[ResourceTracker], overrides: dict[s
 
 def apply_equipment_slot_overrides(equipment: list[EquipmentItem], overrides: dict[str, EquipmentSlot]) -> list[EquipmentItem]:
     return [
-        EquipmentItem(
-            id=item.id,
-            name=item.name,
-            definitionId=item.definitionId,
-            charges=item.charges,
-            inventoryManaged=item.inventoryManaged,
-            equipped=overrides.get(item.id, item.slot) != EquipmentSlot.CARRIED,
-            quantity=item.quantity,
-            weight=item.weight,
-            notes=item.notes,
-            itemType=item.itemType,
-            slot=overrides.get(item.id, item.slot),
-            armorCategory=item.armorCategory,
-            armorClass=item.armorClass,
-            armorClassBonus=item.armorClassBonus,
-        )
+        replace(item, slot=overrides.get(item.id, item.slot),
+                equipped=overrides.get(item.id, item.slot) != EquipmentSlot.CARRIED)
         for item in equipment
     ]
 
@@ -3964,7 +4549,7 @@ def default_spellcasting_spells(classes: list[CharacterClassLevel], spells: list
 
 
 def hydrated_spell_entries(spells: list[SpellEntry]) -> list[SpellEntry]:
-    from dnd_board.rules.spells import spell_entry, spell_resource_costs
+    from dnd_board.rules.spells import direct_repeated_spell, spell_entry, spell_resource_costs
 
     hydrated: list[SpellEntry] = []
     for spell in spells:
@@ -3982,9 +4567,15 @@ def hydrated_spell_entries(spells: list[SpellEntry]) -> list[SpellEntry]:
         hydrated.append(replace(
             hydrated_current,
             resourceCosts=(
-                spell.resourceCosts
-                if spell.resourceCosts is not None
-                else spell_resource_costs(hydrated_current)
+                # Older catalog entries stored empty costs for repeated actions.
+                spell_resource_costs(hydrated_current)
+                if spell.resourceCosts is None or (
+                    not spell.resourceCosts and hydrated_current.mechanics
+                    and (hydrated_current.mechanics.turnProtection or hydrated_current.mechanics.sustainedArea)
+                ) or (
+                    not spell.resourceCosts and spell.source in SPELL_SOURCE_ABILITIES and direct_repeated_spell(hydrated_current)
+                )
+                else spell.resourceCosts
             ),
         ))
     return hydrated
@@ -4175,7 +4766,12 @@ def typed_dataclass_from_json(model_type: type[Any], node: dict[str, Any]) -> An
         if field.name not in raw_fields:
             continue
         raw_value = raw_fields[field.name]
-        converted = typed_json_to_value(raw_value, type_hints.get(field.name, field.type))
+        expected_type = type_hints.get(field.name, field.type)
+        converted = typed_json_to_value(raw_value, expected_type)
+        # Missing scores can be generated. Never regenerate a saved set that failed validation.
+        if non_null_type(expected_type) is AbilityScores and raw_value not in (None, typed_json_from_value(None)):
+            if not isinstance(converted, AbilityScores):
+                raise ValueError(f"Invalid saved {field.name}: expected six integer scores between 1 and 30")
         if converted is not None:
             kwargs[field.name] = converted
 
@@ -4212,7 +4808,7 @@ def typed_primitive_value(type_name: str, value: Any) -> Any:
 
 def typed_json_registry() -> dict[str, type[Any]]:
     from dnd_board.rules.classes.fighter.archetypes import FighterSubclassResourceType, FighterSubclassRollActionType
-    from dnd_board.rules.classes.fighter.base import FighterSubclassType
+    from dnd_board.rules.classes.fighter.base import FighterFeatureType, FighterRollActionType, FighterSubclassType
     from dnd_board.rules.classes.rogue.archetypes import RogueSubclassAbilityType, RogueSubclassAttackType, RogueSubclassResourceType, RogueSubclassRollActionType
     from dnd_board.rules.classes.rogue.base import RogueAbilityType, RogueFeatureType, RogueResourceType, RogueSubclassType
     from dnd_board.rules.classes.wizard.archetypes import WizardSubclassFeatureType, WizardSubclassResourceType
@@ -4226,9 +4822,16 @@ def typed_json_registry() -> dict[str, type[Any]]:
         type_.__name__: type_
         for type_ in [
             AbilityScores,
+            ReadiedAction,
+            ReadyResponse,
+            MovementRate,
+            MovementAction,
+            SpeedMode,
             ActivationTiming,
             AbilityRollType,
             D20TestType,
+            D20Circumstance,
+            CircumstanceMode,
             D20DisadvantageSource,
             AbilityType,
             ArcaneShotType,
@@ -4241,10 +4844,15 @@ def typed_json_registry() -> dict[str, type[Any]]:
             BattleMasterManeuverType,
             BattleMasterResourceType,
             MonsterHunterSuperiorityActionType,
+            FighterFeatureType,
+            FighterRollActionType,
             FighterSubclassResourceType,
             FighterSubclassRollActionType,
             CharacterClassLevel,
             ClassOptionKind,
+            MetamagicOption,
+            Invocation,
+            CreatureSize,
             ClassOptionSelection,
             ClassType,
             CurrencyUnit,
@@ -4302,6 +4910,7 @@ def typed_json_registry() -> dict[str, type[Any]]:
             SpellEffectTarget,
             SpellEffectTrigger,
             SpellEntry,
+            TableSpellEffect,
             SpellId,
             SpellLineArea,
             SpellNoArea,
@@ -4385,7 +4994,13 @@ def roll_log_entry_to_dict(entry: RollLogEntry) -> dict[str, Any]:
 
 
 def resolution_interceptor_prompt_to_dict(prompt: ResolutionInterceptorPrompt) -> dict[str, Any]:
-    return serialize_dataclass(prompt)
+    data = serialize_dataclass(prompt)
+    if prompt.interruptSlots or prompt.interceptorType == ResolutionInterceptorType.HIT_DEFENSE:
+        # Decisions reveal the trigger only. The attacker and damage may still be private.
+        data.pop("responseRolls", None)
+        for key in ("sourceRoll", "pendingRoll"):
+            data[key] = {"id": prompt.sourceRoll.id}
+    return data
 
 
 def serialize_dataclass(value: Any) -> Any:
@@ -4476,6 +5091,8 @@ def enum_value(enum_type: type[Enum], value: Any) -> Any:
 
 
 def damage_die_formula(attack: AttackAction) -> str:
+    if attack.damageDiceCount == 0:
+        return str(attack.damageBonus)
     return dice_formula(attack.damageDiceCount, attack.damageDiceType)
 
 
@@ -4483,8 +5100,20 @@ def dice_formula(count: int, dice_type: DiceType) -> str:
     return f"{count}d{dice_type.value}"
 
 
+def score_integer(value: Any, error: str) -> int:
+    # Form controls can send integer strings. Never truncate decimals or treat a checkbox as a point.
+    if type(value) is int:
+        return value
+    if isinstance(value, str) and value.strip().isdecimal():
+        try:
+            return int(value)
+        except ValueError:
+            pass
+    raise ValueError(error)
+
+
 def clamped_ability_score(value: Any) -> int:
-    score = int(value)
+    score = score_integer(value, "Ability scores must be integers")
     if score < 1 or score > 30:
         raise ValueError("Ability scores must be between 1 and 30")
     return score

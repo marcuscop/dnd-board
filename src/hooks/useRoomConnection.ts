@@ -1,3 +1,4 @@
+import type { ActionPolicy, Proposal } from "../types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 
@@ -10,6 +11,9 @@ import type {
   CharacterSheet,
   EncounterState,
   FogState,
+  SaveChoice,
+  InspirationChoice,
+  InspirationAward,
   PlayerSummary,
   ResolutionInterceptorPrompt,
   RestGrantPrompt,
@@ -50,10 +54,16 @@ export function useRoomConnection({
   const [board, setBoard] = useState<Board>(DEFAULT_BOARD);
   const [boards, setBoards] = useState<Board[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
+  const [lastReview, setLastReview] = useState<string | null>(null);
+  const [actionPolicy, setActionPolicy] = useState<ActionPolicy>("automatic");
+  const [proposals, setProposals] = useState<Proposal[]>([]);
   const [sheets, setSheets] = useState<CharacterSheet[]>([]);
   const [expandedSheetId, setExpandedSheetId] = useState<string | null>(null);
   const [rolls, setRolls] = useState<RollPayload[]>([]);
   const [resolutionPrompts, setResolutionPrompts] = useState<ResolutionInterceptorPrompt[]>([]);
+  const [pendingSaveChoices, setPendingSaveChoices] = useState<SaveChoice[]>([]);
+  const [pendingInspiration, setPendingInspiration] = useState<InspirationChoice[]>([]);
+  const [inspirationAwards, setInspirationAwards] = useState<InspirationAward[]>([]);
   const [restPrompts, setRestPrompts] = useState<RestGrantPrompt[]>([]);
   const [preparedProactiveResources, setPreparedProactiveResources] = useState<Record<string, ResourceId>>({});
   const [rollHistory, setRollHistory] = useState<RollLogEntry[]>([]);
@@ -78,6 +88,7 @@ export function useRoomConnection({
     setConnection("connecting");
 
     socket.addEventListener("open", () => {
+      if (socket !== socketRef.current) return;
       socket.send(JSON.stringify({
         type: "join_room",
         roomId,
@@ -85,8 +96,11 @@ export function useRoomConnection({
         playerKey: requestedPlayerKey
       }));
     });
-    socket.addEventListener("close", () => setConnection("disconnected"));
+    socket.addEventListener("close", () => {
+      if (socket === socketRef.current) setConnection("disconnected");
+    });
     socket.addEventListener("message", (event) => {
+      if (socket !== socketRef.current) return;
       const message = JSON.parse(event.data.toString()) as ServerMessage;
       switch (message.type) {
         case "hello":
@@ -106,6 +120,9 @@ export function useRoomConnection({
           return;
         case "board_updated":
           setBoard(message.board);
+          return;
+        case "initiative_result":
+          window.dispatchEvent(new CustomEvent("initiative_result", { detail: message.initiatives }));
           return;
         case "roll_created":
           setRolls((current) => upsertPendingRoll(current, message.roll));
@@ -148,10 +165,16 @@ export function useRoomConnection({
           });
           return;
         case "sheet_state":
+          setLastReview(message.lastReview ?? null);
+          setActionPolicy(message.actionPolicy ?? "automatic");
+          setProposals(message.proposals ?? []);
           setSheets(message.sheets);
           setRolls(message.pendingRolls);
           setResolutionPrompts(message.pendingResolutionPrompts);
           setRestPrompts(message.pendingRestPrompts);
+          setPendingSaveChoices(message.pendingSaveChoices ?? []);
+          setPendingInspiration(message.pendingInspiration ?? []);
+          setInspirationAwards(message.inspirationAwards ?? []);
           setPreparedProactiveResources(message.preparedProactiveResources ?? {});
           setRollHistory(message.rollHistory);
           return;
@@ -180,10 +203,16 @@ export function useRoomConnection({
       const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/sheet?playerKey=${encodeURIComponent(playerKey)}`);
       if (!response.ok) throw new Error(await response.text());
       const body = (await response.json()) as SheetStateResponse;
+      setLastReview(body.lastReview ?? null);
+      setActionPolicy(body.actionPolicy ?? "automatic");
+      setProposals(body.proposals ?? []);
       setSheets(body.sheets);
       setRolls(body.pendingRolls);
       setResolutionPrompts(body.pendingResolutionPrompts);
       setRestPrompts(body.pendingRestPrompts ?? []);
+      setPendingSaveChoices(body.pendingSaveChoices ?? []);
+      setPendingInspiration(body.pendingInspiration ?? []);
+      setInspirationAwards(body.inspirationAwards ?? []);
       setPreparedProactiveResources(body.preparedProactiveResources ?? {});
       setRollHistory(body.rollHistory);
       setExpandedSheetId((current) => current && body.sheets.some((sheet) => sheet.id === current) ? current : null);
@@ -197,8 +226,10 @@ export function useRoomConnection({
   }, [playerKey, roomId]);
 
   useEffect(() => {
-    if (view !== "sheet") return;
+    // On the board, fetch any outstanding choice on entry. Further updates
+    // arrive by WebSocket, so only the sheet view needs continuous polling.
     void loadSheets();
+    if (view !== "sheet") return;
     const intervalId = window.setInterval(() => void loadSheets(false), SHEET_SYNC_INTERVAL_MS);
     return () => window.clearInterval(intervalId);
   }, [loadSheets, view]);
@@ -239,6 +270,9 @@ export function useRoomConnection({
     players,
     resolutionPrompts,
     restPrompts,
+    pendingSaveChoices,
+    pendingInspiration,
+    inspirationAwards,
     preparedProactiveResources,
     rollHistory,
     rolls,
@@ -248,6 +282,9 @@ export function useRoomConnection({
     setFog,
     setResolutionPrompts,
     setRestPrompts,
+    setPendingSaveChoices,
+    setPendingInspiration,
+    setInspirationAwards,
     setPreparedProactiveResources,
     setRollHistory,
     setRolls,
@@ -255,16 +292,22 @@ export function useRoomConnection({
     setSheetStatus,
     setTokens,
     sheetStatus,
-    sheets,
+    lastReview, actionPolicy, proposals, sheets,
     tokens
   };
 }
 
 export type SheetStateResponse = {
+  lastReview?: string | null;
+  actionPolicy: ActionPolicy;
+  proposals: Proposal[];
   sheets: CharacterSheet[];
   pendingRolls: RollPayload[];
   pendingResolutionPrompts: ResolutionInterceptorPrompt[];
   pendingRestPrompts?: RestGrantPrompt[];
+  pendingSaveChoices?: SaveChoice[];
+  pendingInspiration?: InspirationChoice[];
+  inspirationAwards?: InspirationAward[];
   preparedProactiveResources?: Record<string, ResourceId>;
   rollHistory: RollLogEntry[];
 };
@@ -297,7 +340,9 @@ export function applyResolvedRollToSheetState(sheets: CharacterSheet[], resoluti
       ...sheet,
       ...targetUpdate,
       ...(update?.hp ? { hp: update.hp } : {}),
+      ...(update?.dyingResult ? { deathSaves: update.dyingResult.progress } : {}),
       ...(update?.conditions ? { conditions: update.conditions } : {}),
+      ...(update?.suppressedConditions ? { suppressedConditions: update.suppressedConditions } : {}),
       ...(update?.damageResistances ? { damageResistances: update.damageResistances } : {}),
       ...(update?.damageVulnerabilities ? { damageVulnerabilities: update.damageVulnerabilities } : {}),
       ...(update?.damageImmunities ? { damageImmunities: update.damageImmunities } : {}),

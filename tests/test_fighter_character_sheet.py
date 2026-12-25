@@ -196,11 +196,13 @@ def test_ongoing_allocation_modifier_uses_originating_participant_context() -> N
 def test_fighter_progression_resources_level_1_to_20() -> None:
     cases = {
         1: {"secondWind": 2},
+        2: {"secondWind": 2, "actionSurge": 1},
         4: {"secondWind": 3, "actionSurge": 1},
         9: {"secondWind": 3, "actionSurge": 1, "indomitable": 1},
         10: {"secondWind": 4, "actionSurge": 1, "indomitable": 1},
         12: {"secondWind": 4, "actionSurge": 1, "indomitable": 1},
         13: {"secondWind": 4, "actionSurge": 1, "indomitable": 2},
+        16: {"secondWind": 4, "actionSurge": 1, "indomitable": 2},
         17: {"secondWind": 4, "actionSurge": 2, "indomitable": 3},
         20: {"secondWind": 4, "actionSurge": 2, "indomitable": 3},
     }
@@ -265,7 +267,7 @@ def test_fighting_style_defense_adds_armor_class_and_feature() -> None:
 def test_fighting_style_defense_does_not_apply_without_worn_armor() -> None:
     sheet = fighter_sheet(1, fighting_style=FightingStyleType.DEFENSE)
 
-    assert sheet.armorClass == 13
+    assert sheet.armorClass == 11
 
 
 def test_fighting_style_interception_adds_reactive_feature_mechanics() -> None:
@@ -484,10 +486,13 @@ def test_epic_boon_feat_resources_and_legacy_speed_bonus_are_reflected() -> None
     resources = {resource.id: resource for resource in feat_resources([], feats)}
     abilities = {ability.id: ability for ability in feat_abilities([], feats)}
 
-    assert set(resources) == {"boonOfCombatProwess", "boonOfDimensionalTravel", "boonOfFate", "boonOfRecovery"}
+    assert set(resources) == {"boonOfCombatProwess", "recoverVitality", "boonOfFate", "boonOfRecovery"}
     assert resources["boonOfRecovery"].recoveries == RESOURCE_DEFINITIONS[ResourceId.BOON_OF_RECOVERY].recoveries
     assert resources["boonOfFate"].recoveries == RESOURCE_DEFINITIONS[ResourceId.BOON_OF_FATE].recoveries
-    assert abilities["boonOfDimensionalTravel"].activation == TimeEconomy.ACTION
+    assert abilities["boonOfDimensionalTravel"].activation == TimeEconomy.SPECIAL
+    assert abilities["boonOfDimensionalTravel"].resourceId is None
+    assert resources["recoverVitality"].maxUses == 10
+    assert resources["boonOfRecovery"].maxUses == 1
     assert abilities["boonOfRecovery"].resourceId == ResourceId.BOON_OF_RECOVERY
     assert feat_speed_bonus(feats) == 10
 
@@ -1433,7 +1438,8 @@ def test_fighter_level_progression_exposes_hit_point_and_asi_choices() -> None:
     assert choices["hitPointIncrease"].choiceType.name == "HIT_POINTS"
     assert [option.value for option in choices["hitPointIncrease"].options] == ["fixed", "roll"]
     assert choices["fighterAbilityScoreImprovement"].choiceType.name == "ABILITY_SCORE_IMPROVEMENT"
-    assert "actor" in {option.value for option in choices["fighterAbilityScoreImprovement"].options}
+    assert "actor" not in {option.value for option in choices["fighterAbilityScoreImprovement"].options}
+    assert "athlete" in {option.value for option in choices["fighterAbilityScoreImprovement"].options}
     assert "alert" not in {option.value for option in choices["fighterAbilityScoreImprovement"].options}
     assert "warCaster" not in {option.value for option in choices["fighterAbilityScoreImprovement"].options}
 

@@ -514,7 +514,7 @@ def rogue_expertise_eligible_skill_keys(
     return {
         skill_key
         for skill_key, proficiency in skills.items()
-        if proficiency in {ProficiencyLevel.PROFICIENT, ProficiencyLevel.EXPERTISE}
+        if proficiency == ProficiencyLevel.PROFICIENT
     }
 
 
@@ -540,7 +540,7 @@ def rogue_expertise_selection_valid(
 ) -> bool:
     eligible = rogue_expertise_eligible_skill_keys(skills)
     return (
-        len(selected) == rogue_expertise_selection_count(rogue, skills)
+        len(selected) == len(set(selected)) == rogue_expertise_selection_count(rogue, skills)
         and all(enum_key(skill) in eligible for skill in selected)
     )
 
@@ -550,7 +550,7 @@ def rogue_expertise_selection_issue(
     skills: dict[str, ProficiencyLevel],
     selected: list[SkillType],
 ) -> SkillSelectionIssue | None:
-    if len(selected) != rogue_expertise_selection_count(rogue, skills):
+    if len(selected) != len(set(selected)) or len(selected) != rogue_expertise_selection_count(rogue, skills):
         return SkillSelectionIssue.WRONG_COUNT
     if any(enum_key(skill) not in rogue_expertise_eligible_skill_keys(skills) for skill in selected):
         return SkillSelectionIssue.REQUIRES_PROFICIENCY
@@ -563,6 +563,8 @@ def progression_rule(
     skills: dict[str, ProficiencyLevel],
     progression_grants: list[ProgressionGrantRecord] | None = None,
     grant_source: ProgressionGrantSource | None = None,
+    *,
+    ability_scores: AbilityScores | None = None,
 ) -> ProgressionRule | None:
     if choice_id == ProgressionChoiceId.HIT_POINT_INCREASE:
         target = next_hit_point_progression_target(classes, progression_grants or [])
@@ -598,13 +600,22 @@ def progression_rule(
             for grant in record.grants
             if isinstance(grant, (AbilityScoreGrant, SavingThrowProficiencyGrant))
         }
+        def needs_increase(grant: FeatGrant) -> bool:
+            adjustment = GENERAL_FEATS[grant.feat].abilityScoreAdjustmentChoice
+            if adjustment is None:
+                return False
+            # Keep existing grants when reconciling a character who has reached the cap.
+            if grant_source is not None or ability_scores is None or adjustment.grantsSavingThrowProficiency:
+                return True
+            return any(getattr(ability_scores, enum_key(a)) < adjustment.maximum for a in adjustment.candidates)
+
         feat_entry = next(
             (
                 (record, grant)
                 for record in records
                 for grant in record.grants
                 if isinstance(grant, FeatGrant)
-                and GENERAL_FEATS[grant.feat].abilityScoreAdjustmentChoice is not None
+                and needs_increase(grant)
                 and (required_feat is None or grant.feat == required_feat)
                 and (grant_source is None or grant.characterClass == grant_source.characterClass)
                 and (required_feat_level is None or grant.minimumClassLevel == required_feat_level)
@@ -695,7 +706,12 @@ def progression_rule(
                 skill for skill in candidates
                 if skills.get(enum_key(skill)) == ProficiencyLevel.PROFICIENT
             )
-        elif not skill_choice.promoteExistingProficiency:
+        elif skill_choice.promoteExistingProficiency:
+            candidates = tuple(
+                skill for skill in candidates
+                if skills.get(enum_key(skill)) != ProficiencyLevel.EXPERTISE
+            )
+        else:
             candidates = tuple(
                 skill for skill in candidates
                 if skills.get(enum_key(skill), ProficiencyLevel.NONE) == ProficiencyLevel.NONE
@@ -993,6 +1009,20 @@ def progression_rule(
         candidates = skill_choice.candidates
         if skill_choice.requiresExistingProficiency:
             eligible = rogue_expertise_eligible_skill_keys(skills)
+            # Older parties stored class Expertise directly in baseSkills. Keep
+            # those selections, but never reuse Expertise granted by another rule.
+            other_expertise = {
+                enum_key(grant.skill)
+                for record in progression_grants or []
+                if record.source.rule != choice_id
+                for grant in record.grants
+                if isinstance(grant, SkillProficiencyGrant)
+                and (grant.proficiency == ProficiencyLevel.EXPERTISE or grant.promoteExistingProficiency)
+            }
+            eligible.update(
+                key for key, level in skills.items()
+                if level == ProficiencyLevel.EXPERTISE and key not in other_expertise
+            )
             candidates = tuple(skill for skill in candidates if enum_key(skill) in eligible)
         configured_count = skill_choice.count_at_level(class_level)
         count = min(configured_count, len(candidates)) if class_level >= 1 else 0
@@ -2160,6 +2190,7 @@ def progression_choices(
             classes,
             skill_proficiencies,
             progression_grants,
+            ability_scores=getattr(feat_eligibility_sheet, "abilityScores", None),
         )
         if rule is not None:
             choice = progression_choice_for_rule(
@@ -2367,6 +2398,9 @@ def ability_score_progression_choice(
                 )
                 for ability in choice.adjustment.candidates
                 if ability not in proficient
+                and (choice.adjustment.grantsSavingThrowProficiency
+                     or getattr(feat_eligibility_sheet, "abilityScores", None) is None
+                     or getattr(feat_eligibility_sheet.abilityScores, enum_key(ability)) < choice.adjustment.maximum)
             ],
         )
     return single_choice(

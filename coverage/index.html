@@ -242,6 +242,12 @@
     #campaigns .failed { color: #912a1f; background: #fff1ec }
     #campaigns .passed { color: #12604c; background: #e5f4ed }
     #campaigns .pending { color: #536563; background: #efefea }
+    .result { font-size: .85rem; font-weight: 650; padding: 2px 6px; border-radius: 4px; background: #eeeee9; color: #46534f; display: inline-block; margin: 2px }
+    .Complete { background: #dcf4e6; color: #115638 }
+    .Manual { background: #dbeeff; color: #154979 }
+    .Missing { background: #ffe5df; color: #952916 }
+    .Partial { background: #fff1be; color: #744900 }
+    .Blocked { background: white; border: 1px solid #aaa }
   </style>
   <header>
     <div>
@@ -253,6 +259,7 @@
     </div>
   </header>
   <main>
+    <p id="review-warning" role="status" hidden></p>
     <section id="roadmap" aria-label="Roadmap"></section>
     <section id="campaigns" hidden aria-label="Campaign tests"></section>
     <section id="ledger" hidden>
@@ -261,7 +268,8 @@
         Listed entries have a local definition, enum or class module. Unmatched
         names need review. Phase 2 checklists live under Core rules. Source
         groups reflect catalog metadata. Unverified entries need a publication
-        check.
+        check. Requirement outcomes are provisional until the record is audited.
+        Unverified includes records without a checklist.
       </p>
       <nav>
         <input
@@ -279,7 +287,8 @@
           <option value="">All categories</option></select
         ><select id="status" aria-label="Status">
           <option value="">All statuses</option></select
-        ><button id="clear">Reset</button>
+        ><select id="outcome" aria-label="Requirement outcome"><option value="">All outcomes</option></select>
+        <button id="clear">Reset</button>
       </nav>
       <p id="count" aria-live="polite"></p>
       <section id="list"></section>
@@ -293,6 +302,12 @@
   <script>
     const { rows, phases, campaign } = __DATA__,
       $ = (id) => document.getElementById(id);
+    const stale = rows.filter(r => r.stale);
+    if (stale.length) {
+      $("review-warning").hidden = false;
+      $("review-warning").textContent = "Local changes require renewed review. These records count as In review until verified again. " +
+        stale.map(r => r.name).join(", ");
+    }
     const statuses = ["In review", "Audited", "Unmatched", "Listed"];
     const escapeText = (s) =>
       String(s)
@@ -306,13 +321,18 @@
       ))
         $(id).add(new Option(value, value));
     for (const s of statuses) $("status").add(new Option(s, s));
+    for (const s of ["Complete", "Partial", "Missing", "Manual", "Blocked", "Unverified"])
+      $("outcome").add(new Option(s, s));
+    const badge = (s, suffix = "") => '<span class="result ' + s + '">' + s + suffix + '</span>';
     function renderCampaign() {
       const chapters = [
-        ["Journey", "Continuous run · Chapters 2 and 5–7", "Two preset fighters share one save through shopping, damage, recovery and rest."],
+        ["Journey", "Continuous run · Chapters 1b, 2 and 5–7", "Two preset fighters share one save through feat training, shopping, combat, recovery and rest."],
         ["1", "Assemble the party", "Build characters with species, backgrounds and classes."],
-        ["2", "Visit the merchant", "Trade with Mira, split and give items, then equip and consume gear across reloads."],
+        ["1b", "Train at level four", "Reject an ineligible feat, learn Durable and keep the Constitution increase across a reload."],
+        ["2", "Visit the merchant", "Trade with Mira, share supplies, then practice with the gifted dagger after reloading."],
         ["3", "Question the guard", "Conversations and choices."],
         ["4", "Find the hidden entrance", "Exploration and event triggers."],
+        ["5a", "Escape at the gate", "Choose a Dexterity save, reload the grapple and escape with Athletics."],
         ["5", "The sentries", "Strength check, DM HP correction and club damage between fighters."],
         ["6", "A fallen companion", "Initiative, turn advance, reload and a natural 20 death save."],
         ["6b", "Alternate outcome", "Three failed death saves and death across a reload."],
@@ -334,7 +354,7 @@
         <p>History shows saved DM events from a disposable campaign. Test logs compare expected and observed results.</p></article>` +
         chapters.map(([id, title, scope]) => {
           const r = cases[id];
-          const status = r?.status || (["Journey","2","5","6","6b","7"].includes(id) ? "Awaiting run" : "Planned");
+          const status = r?.status || (["Journey","1b","2","5","6","6b","7"].includes(id) ? "Awaiting run" : "Planned");
           const style = ["failed", "passed"].includes(status) ? status : "pending";
           const steps = (r?.checks || []).map(c => {
             const a = JSON.stringify(c.actual), e = JSON.stringify(c.expected);
@@ -373,7 +393,7 @@
       phases.filter((p) => state(p) === "complete").length +
       " of " +
       phases.length +
-      ' phases complete</strong><p>Phase status tracks delivery tests. Check the ledger for rule audits.</p><div id="track" aria-hidden="true">' +
+      ' phases complete</strong><p>Phase 0 covers tooling. Gameplay phases require source review and tested rules. Campaign runs exercise selected interactions.</p><div id="track" aria-hidden="true">' +
       phases.map((p) => '<i class="' + state(p) + '"></i>').join("") +
       "</div></div>";
     const focusPhase =
@@ -398,8 +418,12 @@
         "</p><ol>" +
         p.tasks.map((t) => "<li>" + escapeText(t) + "</li>").join("") +
         "</ol><p><strong>Exit test</strong> · " +
-        escapeText(p.goal) +
-        "</p>";
+        escapeText(p.goal) + "</p>";
+      if (p.audit.source) {
+        item.innerHTML += "<p><strong>Audit</strong> · " + escapeText(p.audit.source) + "</p>" +
+          Object.entries(p.audit.counts).map(([s,n]) => badge(s, " · " + n)).join("") +
+          "<p>" + (p.audit.problems.map(escapeText).join(" ") || "Source inventory and all tracked records audited.") + "</p>";
+      }
       if (group.length) {
         const link = document.createElement("a");
         link.href = "#ledger";
@@ -421,7 +445,8 @@
       const base = rows.filter(
         (r) =>
           filters.every((id) => !$(id).value || r[id] === $(id).value) &&
-          [r.name, r.source]
+          (!$("outcome").value || (r.requirements || [{}]).some(i => (i.status || "Unverified") === $("outcome").value)) &&
+          [r.name, r.source, r.reference, ...(r.requirements || []).flatMap(i => [i.rule, i.notes])]
             .join(" ")
             .toLowerCase()
             .includes($("query").value.trim().toLowerCase()),
@@ -448,7 +473,8 @@
           .map((r) => {
             const req = r.requirements || [];
             const body = req.length
-              ? escapeText(r.reference) +
+              ? (r.stale ? "Review out of date · " : "") + escapeText(r.reference) +
+                (r.audited ? " · Reviewed by " + escapeText(r.reviewer) + " · " + escapeText(r.date) : "") +
                 " · " +
                 req.filter((i) => i.test).length +
                 " of " +
@@ -458,7 +484,8 @@
                   .map(
                     (i) =>
                       "<li>" +
-                      escapeText(i.rule) +
+                      badge(i.status) + " " + escapeText(i.rule) +
+                      (i.notes ? " · " + escapeText(i.notes) : "") +
                       " · " +
                       escapeText(i.mode) +
                       "<code>" +
@@ -472,6 +499,7 @@
                 : "Mechanical review pending.";
             const link =
               r.url === "https://www.dndbeyond.com/srd" ||
+              r.url === "https://www.dndbeyond.com/sources/dnd/br-2024/equipment" ||
               r.url?.startsWith("https://dnd2024.wikidot.com/")
                 ? ' <a target="_blank" rel="noopener" href="' +
                   encodeURI(r.url) +
@@ -501,10 +529,10 @@
           .join("") || "<p>No matching rules. Try resetting the filters.</p>";
       $("more").hidden = visible.length <= limit;
     }
-    for (const id of ["query", ...filters, "status"])
+    for (const id of ["query", ...filters, "status", "outcome"])
       $(id).oninput = () => render();
     $("clear").onclick = () => {
-      for (const id of ["query", ...filters, "status"]) $(id).value = "";
+      for (const id of ["query", ...filters, "status", "outcome"]) $(id).value = "";
       render();
     };
     $("more").onclick = () => {

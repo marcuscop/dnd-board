@@ -28,14 +28,14 @@ export function Inventory({ sheet, party, roomId, playerKey, isDm, turnId, reloa
   const others = party.filter(other => other.id !== sheet.id);
   const trading = !turnId;
   const validCoins = coins !== "" && Number.isSafeInteger(Number(coins)) && Number(coins) >= 0;
-  async function send(action: string, item?: string, quantity = 1) {
+  async function send(action: string, item?: string, quantity = 1, objectName?: string) {
     setBusy(true);
     setMessage("");
     try {
       const url = `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/inventory?${new URLSearchParams({ playerKey })}`;
       const response = await fetch(url, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, item, quantity, target: action === "give" ? recipient : target, turnId })
+        body: JSON.stringify({ action, item, quantity, objectName, target: action === "give" ? recipient : target, turnId })
       });
       const data = await response.json();
       if (!response.ok) {
@@ -62,7 +62,7 @@ export function Inventory({ sheet, party, roomId, playerKey, isDm, turnId, reloa
       {turnId && <small>Trading resumes after the encounter.</small>}
       {isDm && product && <details><summary>DM · Grant equipment</summary><div>
         <select aria-label="Equipment to grant" value={product.id} onChange={e => setStockId(e.target.value)}>
-          {stock.map(s => <option key={s.id} value={s.id}>{s.name} · {s.price} each</option>)}
+          {stock.map(s => <option key={s.id} value={s.id}>{s.name} · {s.price ? `${s.price} each` : "DM grant only"}</option>)}
         </select>
         {product.use === "consume" && <input type="number" min={1} aria-label="Grant quantity" value={count} onChange={e => setCount(e.target.value)} />}
         <button disabled={amount < 1} onClick={() => send("grant", product.id, amount)}>Grant item</button>
@@ -100,6 +100,17 @@ export function Inventory({ sheet, party, roomId, playerKey, isDm, turnId, reloa
             </>}
           </div>}
           {use === "consume" && <button disabled={!trading} onClick={() => send("use", item.id)}>Eat one</button>}
+          {use === "knock" && (item.charges ? (
+            <form className="handoff" onSubmit={event => {
+              event.preventDefault();
+              const name = new FormData(event.currentTarget).get("objectName");
+              if (typeof name === "string") void send("use", item.id, 1, name);
+            }}>
+              <label>Visible object within 60 feet <input name="objectName" required maxLength={100} placeholder="Vault door" /></label>
+              <button type="submit">Cast Knock (Magic action)</button>
+              <small>Ring audible up to 300 feet. The DM releases one mundane lock, bar or jam, or suppresses Arcane Lock for 10 minutes.</small>
+            </form>
+          ) : <small>Cracked and unusable</small>)}
           {use === "stabilize" && <button disabled={!target || !item.charges} onClick={() => send("use", item.id)}>Stabilize (action)</button>}
         </div>;
       })}

@@ -1,0 +1,113 @@
+# Resume gameplay development
+
+Work on `dev`. Inspect `git status -sb`, `git worktree list` and recent commits first. If another worktree already has `dev`, use that checkout and preserve unrelated edits. Refresh this handoff when the next task changes. The [rules ledger](../coverage/README.md) owns the detailed status.
+
+## Delivery cadence
+
+Run `npm run test:local` after each batch. Once local checks and independent review pass, commit and push to `dev`, verify the remote SHA and continue immediately. Check previous GitHub Actions runs for `dev` when resuming, between batches and periodically during longer work. Follow up on failures by commit. A pending run can carry across sessions. Follow AGENTS.md for delivery and require passing CI and PR checks before merging into `main` at a phase boundary.
+
+## Current work
+
+Phase 2 · [Timed hit restrictions](decisions/045-timed-hits.md). Chill Touch blocks healing through the end of the caster’s next turn. Shocking Grasp blocks Opportunity Attacks until the start of the target’s next turn. Use Quick action for direct casting or Ready and select the victim at release. See [inventory](../coverage/reviews/timed-hit-source.md) frozen at 047cb9d and [review](../coverage/reviews/timed-hit-review.md).
+
+**Provisional assumptions.** Confirm reach and adjudicate simultaneous timing at the table. Track restrictions outside shared initiative manually. A blocked natural 20 on a death save uses the normal success threshold. DM corrections stay available.
+
+Phase 2 · [Melee spell knockout](decisions/044-spell-knockout.md). Shocking Grasp, Chill Touch, Spiritual Weapon and Vampiric Touch support the choice on their initial attacks against public characters. Use Quick action to select the victim, including for a Self spell. See [inventory](../coverage/reviews/spell-knockout-source.md) frozen at fac7d53 and [review](../coverage/reviews/spell-knockout-review.md).
+
+**Provisional assumptions.** Confirm reach and origin at the table, separately from caster proximity for close critical hits. Keep later spell attacks, private creatures and competing replacements open. Unclassified spell attacks stay ineligible until reviewed. A DM can still resolve a delayed card while its caster is knocked out or at zero HP. The card cannot start Concentration in that case.
+
+Phase 2 · [Melee knockout](decisions/043-knockout.md). After a qualifying direct melee weapon or Unarmed Strike hit against a public character, the attacker or DM can leave the target at 1 HP. Use First aid on the quick bar or expanded sheet. See [inventory](../coverage/reviews/knockout-source.md) frozen at 1c2e01e and [review](../coverage/reviews/knockout-review.md).
+
+**Provisional assumptions.** The table confirms downtime and handles dropped items. Rolling Initiative or taking damage interrupts the knockout rest. A later Short Rest alone does not end the interrupted knockout. Actual healing or first aid can. Keep private and NPC targets, mixed effects, competing replacements and exceptional spellcasting open.
+
+Phase 2 · [First aid](decisions/042-first-aid.md). Choose a patient at 0 HP in Quick action or the expanded sheet. Keep History & HP for manual stabilization and elapsed recovery. See the [source inventory](../coverage/reviews/first-aid-source.md) frozen at eaaea02 and [review](../coverage/reviews/first-aid-review.md).
+
+**Provisional assumptions.** Confirm physical access at the table. Player characters can assist another living character even outside initiative. Leave NPC exceptions and the recovery clock open. Never identify a knockout from HP and Unconscious alone.
+
+Phase 2 · [Help with an attack](decisions/041-attack-help.md). Choose the enemy and confirm the helper’s allies on the quick bar or expanded sheet. The DM can update allies before resolution. See [inventory](../coverage/reviews/help-source.md) at ddf4e83 and [review](../coverage/reviews/attack-help-review.md).
+
+**Provisional assumptions.** The table identifies all allies among public participants in initiative. Apply distractions to the first qualifying attack resolved during the window. Exclude cards created before the distraction. Resolve cards in order. Private creatures, exploration and Ready Help remain open.
+
+Phase 2 · [Help with a check](decisions/040-check-help.md). Choose an ally and one trained skill or tool from Quick action or the expanded sheet. The DM can rule assistance impossible before the check. See the [independent inventory](../coverage/reviews/help-source.md) at ddf4e83 and [review](../coverage/reviews/check-help-review.md).
+
+**Provisional assumptions.** Track assistance between public participants in initiative. Confirm ally status and proximity at the table. Use the existing circumstance control for exploration without turns. Leave private participants, Ready Help, special action and equipment exceptions open.
+
+Phase 2 · [Readied Attack](decisions/039-readied-attack.md). Search Ready Attack to declare a trigger, then Use readied Attack to choose the strike and target. The expanded sheet shares both controls. See the [independent inventory](../coverage/reviews/ready-attack-source.md) at d026bda and [review](../coverage/reviews/ready-attack-review.md).
+
+**Provisional assumptions.** Apply 033 for repeated occurrences. Use ordinary attack controls to spend remaining Extra Attack strikes on the actor’s own turn. Off turn, ordinary Attack gives one strike. Keep private creatures, locations, objects, ammunition, weapon handling and feature exceptions open. The table checks situational modifiers.
+
+Phase 2 · [Direct Magic Missile](decisions/038-direct-darts.md). Choose the payment and assign all darts in Quick action or the expanded sheet. Each eligible defender answers once before any damage. DM approval keeps the split fixed. Follow [the source inventory](../coverage/reviews/volley-source.md) at f17233f and [review](../coverage/reviews/volley-review.md).
+
+**Provisional assumptions.** Follow 036 for separate rolls, Concentration and death saves per dart in the current turn controller’s chosen order. Confirm special senses, charm and other defenses at the table. Separate cards retain manual coordination for assignments and defenses. Keep Sanctuary, absorption, area protections, reflection and class exceptions open.
+
+Phase 2 · [Shield](decisions/037-shield.md). In initiative the defender or DM answers after a hit or when targeted by Magic Missile. A successful cast protects until the start of the caster’s next turn and can be dismissed on the sheet. Quick action supports manual triggers. A private defense decision closes the dialog and discards its draft. See [independent inventory](../coverage/reviews/shield-source.md) at 20401a1 and [review](../coverage/reviews/shield-review.md).
+
+**Provisional assumptions.** The table confirms speech, gestures and outside triggers. Resolve manual duration outside initiative. Both direct and readied volleys collect Shield decisions before damage. Declining on one manually submitted card can prompt again on another.
+
+Phase 2 · [Readied projectiles](decisions/036-readied-projectiles.md). Ready Fire Bolt or Magic Missile on the sheet or in Quick action. Search Release to select recipients. The quick bar and sheet share the hold and release handlers. See [independent inventory](../coverage/reviews/projectile-source.md) at 5c1d935 and [review](../coverage/reviews/projectile-review.md).
+
+**Provisional assumptions.** Lock recipients at release. Resolve separate simultaneous dart damage instances in entered order. The current turn’s controller chooses the order at the table. Keep exceptional defenses and object attacks open. See 037 for the Shield response window.
+
+Phase 2 · [Action declarations](decisions/035-action-declarations.md). Press / on the party view or use Quick action on a controlled sheet. The DM changes review under Action settings. Browser examples live in quick-bar.spec.ts and action-review.spec.ts. See [independent review](../coverage/reviews/declaration-review.md).
+
+**Provisional assumptions.** Campaigns default to automatic play. One outstanding proposal per actor expires on turn change or restore. Approval can retarget ordinary attacks and spell rolls. Specialized controls retain their own choices. Review new operations against server.ACTION_KINDS as work continues, including the next Ready batch below.
+
+Phase 2, **Actions and timing**. [Holding spells](decisions/034-held-spells.md) covers Heroism and Cure Wounds through declaration, Counterspell, Concentration, expiration and release. See [the inventory](../coverage/reviews/held-source.md) at b83b0dd and ef2b93b and [review](../coverage/reviews/held-review.md).
+
+**Provisional assumptions.** Require a Magic-eligible action at declaration. Choose targets and begin duration at release. An instantaneous spell replaces prior Concentration only when the hold succeeds. Keep the original healing preparation available. Confirm geometry, components, perception and willingness at the table.
+
+[Ready](decisions/033-ready.md) supports Move, Dodge, Dash and Disengage. See [the independent inventory](../coverage/reviews/ready-source.md) frozen at 59fda56 and [review](../coverage/reviews/ready-review.md).
+
+**Provisional assumption.** Ignore one occurrence without canceling the declaration. Require a new matching occurrence before the next turn. The table judges perception, timing and simultaneous order. The owner and DM see trigger text. Attacks, additional spells and other actions remain open.
+
+[Ordinary Opportunity Attacks](decisions/032-opportunity.md) now resolve directly against the mover through the DM departure check. See [the source inventory](../coverage/reviews/opportunity-source.md) frozen at 8eee2dd and [review](../coverage/reviews/opportunity-review.md).
+
+**Provisional assumption.** Recheck each exit after a prior interrupt in the order chosen by the current turn’s controller. Confirm the attacker’s choice at the table. Keep private creatures, ambiguous monster attacks, forced routes and specific ability exceptions manual. The dashboard shows stale signatures as In review during development. The audit still rejects them.
+
+[Dash and Disengage](decisions/031-movement.md) now spend encounter actions, including Action Surge and Rogue Cunning Action. The DM can check ordinary departures before moving. See the [source inventory](../coverage/reviews/dash-source.md) frozen at 068e802 and [review](../coverage/reviews/dash-review.md).
+
+**Provisional assumption.** Each Dash records the chosen modified speed when paid. Keep mixed-mode costs and distance with the table. Campaigns author special speeds. Keep multiple reaches, simultaneous interrupts, compelled routes, mount and specific ability exceptions open.
+
+[Dodge](decisions/030-dodge.md) now uses encounter actions and the DM’s sight ruling on attack drops. Dexterity saves include Grapple and Call Lightning. See [the source inventory](../coverage/reviews/dodge-source.md) frozen at 3524b02 and [review](../coverage/reviews/dodge-review.md).
+
+**Provisional assumptions.** Require a fresh Dodge after recovery from zero Speed or Incapacitation. Track duration manually outside initiative. Removing a participant ends its Dodge. Same-pair nested attacks share a ruling. Keep changes of target or sight mid-resolution, controlled mount turn boundaries, compelled uses, summons and Patient Defense open.
+
+[Call Lightning](decisions/028-sustained-areas.md) now retains one casting and one storm ruling across later Magic actions. A strike shares a damage card across distinct targets. Releasing concentration stops new strikes. Recheck [the source inventory](../coverage/reviews/lightning-source.md) frozen at 6cde39a against [the review](../coverage/reviews/lightning-review.md).
+
+**Provisional assumptions.** Expire before the caster’s 100th subsequent turn, and track elapsed time manually outside initiative or without a caster in the order. The DM judges the footprint of an existing storm, obstruction and cover relative to the strike point. Unresolved damage cards remain session-only under decision 002.
+
+[Heroism](decisions/027-shared-protection.md) now shares one declaration, payment, interruption window and concentration across recipients. Temporary HP begins on each recipient’s turn. The owner or DM chooses between different positive balances. The [source inventory](../coverage/reviews/heroism-source.md) was frozen at e7f4129. See the [review](../coverage/reviews/heroism-review.md) for fixes and limits.
+
+**Provisional assumptions.** Use the casting modifier at declaration, floor at zero, and prefer the strongest grant then the newest. Expire before the caster’s tenth subsequent turn. Track elapsed time at the table outside initiative and when the caster leaves the order. Resolve an optional Inspiration award before the grant and other triggers afterward until participant-controlled ordering is available. Keep existing manual Heroism markers on old saves. They lack the information needed to reconstruct a shared casting.
+
+[Ordinary slot capacity](decisions/026-slot-capacity.md) now uses a single progression for multiple Spellcasting classes. See the [source inventory](../coverage/reviews/slot-capacity-source.md) frozen at dec233d and [review](../coverage/reviews/slot-capacity-review.md). Tests live in tests/test_slot_capacity.py and tests/e2e/slot-capacity.spec.ts. Keep authored ordinary pools and saved balances intact.
+
+**Provisional assumption.** Round odd Ranger and Paladin contributions up separately. Revisit when a ruling resolves the two-odd-level case. Individual Eldritch Knight and Arcane Trickster progression is preserved. Comparing those tables with the 2024 Player’s Handbook remains blocked by source access.
+
+[Direct payment](decisions/025-direct-cast-payment.md) separates ordinary and Pact slots on direct casts and Hunter’s Mark. Repeated parts keep the pool through reload and retry. Read the [source pass](../coverage/reviews/cast-payment-source.md) frozen at bbd1273 and [review](../coverage/reviews/cast-payment-review.md). See tests/test_cast_payment.py and tests/e2e/cast-payment.spec.ts.
+
+[Weapon bonds](decisions/024-weapon-bonds.md) now support all 28 melee conjurations, touching a uniquely identified party magic weapon, replacing a bond, death and DM-confirmed separation. Direct attacks offer ability and damage choices. Read the [frozen list](../coverage/reviews/blade-source.md) at dd3efb4 and [review](../coverage/reviews/blade-review.md). Tests live in tests/test_weapon_bonds.py and tests/e2e/blade.spec.ts.
+
+The [Pact Magic batch](decisions/023-pact-spending.md) includes independent balances and recovery, conversion, table casting, Counterspell, and Eldritch Smite on an authored bonded weapon. See [first pass](../coverage/reviews/pact-source.md) frozen at 102aecb and [reconciliation and independent review](../coverage/reviews/pact-review.md). Tests live in tests/test_pact_magic.py, tests/test_eldritch_smite.py and tests/e2e/pact.spec.ts.
+
+The earlier [Font](decisions/022-resource-exchanges.md) and [ritual](decisions/021-slotless.md) batches remain part of the same open inventory. Keep decisions 019–020 and the outstanding items in [core.json](../coverage/core.json) in scope.
+
+## Verification · 2026-12-22
+
+Independent checkpoint reviewer **area_checkpoint** cleared the five affected decision 002 records. The Call Lightning review tracked released strikes through concentration replacement, delayed damage and early endings of Invisibility, including single and multiple recipients. Browser coverage now includes 49 flows. The Phase 2 audit still blocks sign-off at 0 of 58. Check the remote tip and CI on resume.
+
+Independent reviewer **hero_review** cleared the shared Heroism paths after the condition cleanup, NPC choice and stale roll fixes. **hero_checkpoint** cleared all five affected decision 002 records after limiting private prompts to the recipient and DM. All 32 Heroism tests and the separate Fear regression passed. TypeScript, the production build, 48 browser flows, 16 dashboard cases and 31 signed audit cases passed. Phase 2 remains open at 0 of 58 tracked records audited. Check the remote tip and CI on resume.
+
+## Casting checkpoint review · 2026-12-22
+
+Independent reviewer **review** checked decisions 002 and 021, the slotless inventory and live casting paths. The first fix missed condition removal in the live party when replacing concentration. The revised snapshot includes the party. Blocked rolls retain their history. All twelve failure cases in tests/test_table_spells.py passed, including replacement, ritual completion, Counterspell, saving throw and Inspiration retries. All 31 signed Phase 1 cases passed before digest renewal.
+
+## Next batch
+
+1. Reconcile the [Flame Blade inventory](../coverage/reviews/flame-blade-source.md) frozen at 1d10e2d with the official SRD, spell-knockout-source.md §13 and the ledger. Separate the initial evocation from the Magic action to attack. Check concentration, reappearance, melee classification, knockout, slot scaling, targeting, timing and interruption. Keep private assets separate until creatures can be distinguished from objects. Follow 035 for inline targeting and review. Keep situational attack modifiers, objects, special defenses and other spell forms open. Keep remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
+2. Keep BL-01, 07–08 and 11–16 open for progression, focus enforcement, weapon transformations, dependent attacks and the broader item rules. Campaign authors currently supply invocation choices, unique equipment IDs, magicWeapon and attunedTo. Separate the mounted Lance exception, Loading and Light follow-ups from the direct attack evidence. Review these against the original source before expanding coverage.
+3. Reconcile the remaining action, combat, condition and rest inventories in both directions. Follow the three-role process, run the linked evidence and both audits. Run campaign verification at the phase boundary. Only open a dev-to-main PR after independent review and phase audit pass.
+
+## Table judgment
+
+Use [spatial adjudication](decisions/001-geography.md) for facts the engine cannot infer. A reminder can explain a constraint without interrupting play. Ask for a ruling when the answer changes a mechanical outcome, such as close hits against an Unconscious target. Track the human judgment separately from the automated consequence. A reminder alone does not establish coverage. Apply the [completion policy](../coverage/README.md#completion-policy) to each requirement.

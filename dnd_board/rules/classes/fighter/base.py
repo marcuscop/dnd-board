@@ -24,6 +24,7 @@ from dnd_board.rules.sources import RuleSource, is_legacy_source, rule_source_la
 from dnd_board.rules.feats import FeatCategory
 from dnd_board.rules.shared.effects import (
     ActionAllowanceEffect,
+    ActivationLimit,
     ApplyEffect,
     AmountCalculation,
     CalculatedAmount,
@@ -42,7 +43,7 @@ from dnd_board.rules.shared.effects import (
     RollOutcome,
     RollOutcomePredicate,
 )
-from dnd_board.rules.encounter import ActionCategory
+from dnd_board.rules.encounter import ActionCategory, UsageScope
 from dnd_board.rules.shared.resources import RESOURCE_DEFINITIONS, ResourceCost, ResourceId
 from dnd_board.rules.shared.progression_definitions import ClassProgressionDefinition, ProgressionChoiceId, ProgressionChoicePresentation, SkillProgressionDefinition
 
@@ -486,7 +487,7 @@ def fighter_resources(classes: list[CharacterClassLevel]) -> list[ResourceTracke
                 currentUses=progression.action_surge_uses,
                 maxUses=progression.action_surge_uses,
                 activation=TimeEconomy.SPECIAL,
-                description="Take one additional non-Magic action on your turn.",
+                description="Once on your turn in an encounter, take one additional action other than Magic.",
                 rollActions=[
                     RollAction(
                         id=FighterRollActionType.ACTION_SURGE,
@@ -496,8 +497,11 @@ def fighter_resources(classes: list[CharacterClassLevel]) -> list[ResourceTracke
                         resolution=RollResolutionMode.APPLY_TO_SELF,
                         activation=TimeEconomy.SPECIAL,
                         activationTiming=ActivationTiming.OWN_TURN,
-                        mechanics=FeatureMechanics(activatedEffects=[
-                            ApplyEffect(ActionAllowanceEffect(
+                        mechanics=FeatureMechanics(
+                            activationLimit=ActivationLimit(
+                                ResourceId.ACTION_SURGE, UsageScope.ONCE_ON_OWN_TURN,
+                            ),
+                            activatedEffects=[ApplyEffect(ActionAllowanceEffect(
                                 resource=ResourceId.ACTION,
                                 amount=1,
                                 sourceResource=ResourceId.ACTION_SURGE,
@@ -507,8 +511,8 @@ def fighter_resources(classes: list[CharacterClassLevel]) -> list[ResourceTracke
                                     ActionCategory.ITEM,
                                     ActionCategory.OTHER,
                                 ),
-                            )),
-                        ]),
+                            ))],
+                        ),
                         resourceCosts=(ResourceCost(ResourceId.ACTION_SURGE),),
                     ),
                 ],

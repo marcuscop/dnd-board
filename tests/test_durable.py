@@ -125,3 +125,33 @@ def test_death_save_advantage_comes_from_definition_mechanics(monkeypatch) -> No
     assert roll.dice == [4, 15]
     assert roll.total == 15
     assert any(part.source == "Test Feature" for part in roll.modifierBreakdown)
+
+
+def test_durable_spends_one_bonus_action_and_one_hit_die(monkeypatch):
+    from fastapi.testclient import TestClient
+    from dnd_board import server
+    from dnd_board.character_sheet import PartyManifest, PartyMemberConfig
+
+    room = server.get_or_create_room("durable-combat")
+    room.party = PartyManifest(members=[
+        PartyMemberConfig(id="player-1", name="Fighter", maxHp=40, abilityScores=AbilityScores(14, 10, 14, 10, 10, 10),
+                          sheet=PartyMemberSheet(classes=[CharacterClassLevel(ClassType.FIGHTER, 4)],
+                                                 feats=[general_feat_feature("durable")])),
+        PartyMemberConfig(id="player-2", name="Companion", maxHp=20),
+    ])
+    room.hit_points["player-1"] = 10
+    server.save_room_to_disk(room)
+    server.rooms.clear()
+    client = TestClient(server.app)
+    base = "/api/rooms/durable-combat"
+    sheet = base + "/sheet/player-1"
+    order = [{"participantId": "player-1", "initiative": 16}, {"participantId": "player-2", "initiative": 9}]
+    turn = client.post(base + "/encounter?playerKey=dm", json=order).json()["encounter"]["turnId"]
+    use = sheet + "/abilities/durable/rolls/hitDieD10?playerKey=player-1&turnId=" + turn
+    monkeypatch.setattr("random.randint", lambda a, b: min(4, b))
+    assert client.post(use).is_success
+    server.rooms.clear()
+    assert client.post(use).status_code == 409
+    after = client.get(sheet + "?playerKey=player-1").json()["sheet"]
+    assert after["hp"]["current"] == 14
+    assert next(r for r in after["resources"] if r["id"] == "hitDieD10")["currentUses"] == 3

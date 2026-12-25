@@ -42,6 +42,13 @@ def tool_definition(tool_type: ToolType) -> ToolDefinition:
     return TOOL_DEFINITIONS[tool_type]
 
 
+def utilize_actions(tool: ToolType) -> tuple[ToolUtilizeAction, ...]:
+    definition = tool_definition(tool)
+    if definition.variantParent and not definition.utilizeActions:
+        return tool_definition(definition.variantParent).utilizeActions
+    return definition.utilizeActions
+
+
 def tool_definitions() -> dict[ToolType, ToolDefinition]:
     return dict(TOOL_DEFINITIONS)
 

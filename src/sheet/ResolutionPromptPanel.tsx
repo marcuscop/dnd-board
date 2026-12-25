@@ -22,13 +22,30 @@ export function ResolutionPromptPanel({ isDm, prompts, onRespond }: ResolutionPr
               <strong>{prompt.label}</strong>
               <span>{prompt.ownerName}{isDm ? " · DM override available" : ""}</span>
               <p>{prompt.description}</p>
+              {!prompt.choiceOptions && prompt.interaction?.activation === "reaction" && (
+                <small>
+                  {prompt.interruptSlots
+                    ? "Uses 1 Reaction. A successful save still costs a slot. You keep the slot if your response is countered or a feature preserves it."
+                    : "Uses 1 Reaction. Declining keeps it available."}
+                </small>
+              )}
             </div>
             <div className="resolution-prompt-actions">
               {prompt.choiceOptions ? prompt.choiceOptions.map((option) => (
                 <button key={option.id} onClick={() => onRespond(prompt, true, option.id)}>{option.label}</button>
               )) : (
                 <>
-                  <button onClick={() => onRespond(prompt, true)}>{prompt.useLabel}</button>
+                  {prompt.interruptSlots ? prompt.interruptSlots.map(slot => (
+                    <button key={slot.id} onClick={() => onRespond(prompt, true, slot.id)}>
+                      {prompt.useLabel} · {slot.pact && "Pact Magic · "}Level {slot.level} · DC {slot.dc}
+                    </button>
+                  )) : prompt.interceptorType === "rerollSavingThrow" && prompt.pendingRoll.dice.length === 2
+                    ? prompt.pendingRoll.dice.map((face, index) => (
+                      <button key={index} onClick={() => onRespond(prompt, true, String(index))}>
+                        Reroll die {index + 1} · {face}
+                      </button>
+                    ))
+                    : <button onClick={() => onRespond(prompt, true)}>{prompt.useLabel}</button>}
                   <button onClick={() => onRespond(prompt, false)}>{prompt.declineLabel}</button>
                 </>
               )}

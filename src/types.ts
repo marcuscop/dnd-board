@@ -21,10 +21,13 @@ export enum RollLogEntryType {
 export enum D20TestType {
   ATTACK_ROLL = "attackRoll",
   ABILITY_CHECK = "abilityCheck",
-  SAVING_THROW = "savingThrow"
+  SAVING_THROW = "savingThrow",
+  INITIATIVE = "initiative"
 }
 
 export enum D20DisadvantageSource {
+  SURPRISE = "surprise",
+  HEAVY_WEAPON = "heavyWeapon",
   UNTRAINED_ARMOR = "untrainedArmor"
 }
 
@@ -97,6 +100,13 @@ export type Asset = {
   avatarUrl: string;
 };
 
+export type InitiativeResult = {
+  participantId: string;
+  die: number;
+  modifier: number;
+  total: number;
+};
+
 export type EncounterParticipant = {
   participantId: string;
   initiative: number;
@@ -111,8 +121,10 @@ export type EncounterState = {
   turnId: string;
   status: "active" | "transitioning";
   transitionBoundary?: "start" | "end" | null;
-  transitionPhase?: "endEffects" | "advance" | "startEffects" | "complete" | null;
+  transitionPhase?: "endEffects" | "advance" | "startEffects" | "startTriggers" | "complete" | null;
   participantStates: {
+    attackHelp: { id: string; target: string; allies: string[] }[];
+    checkHelp: { id: string; target: string; label: string }[];
     participantId: string;
     resources: { resource: ResourceId; current: number; maximum: number }[];
     allowances: {
@@ -132,6 +144,8 @@ export type EncounterState = {
       category: "attack" | "magic" | "feature" | "item" | "other";
       remainingParts: number;
     }[];
+    castLevelledSpell?: boolean;
+    usedQuickenedSpell?: boolean;
     interactionUsages: {
       resource: ResourceId;
       scope: "onceOnOwnTurn" | "onceOnAnyTurn" | "oncePerRound" | "untilNextTurn";
@@ -140,6 +154,11 @@ export type EncounterState = {
     }[];
   }[];
 };
+
+export type AbilityCheckRequest = { skill?: string } & (
+  | { ability: string; difficultyClass?: number; tool?: string; task?: never }
+  | { ability: AbilityType; difficultyClass: number; tool: string; task: number }
+);
 
 export type AbilityType = "strength" | "dexterity" | "constitution" | "intelligence" | "wisdom" | "charisma";
 export type ConditionType =
@@ -269,13 +288,13 @@ export type DiceType = "d4" | "d6" | "d8" | "d10" | "d12" | "d20";
 export type TimeEconomy = "action" | "bonusAction" | "reaction" | "movement" | "passive" | "special";
 export type RestType = "none" | "shortRest" | "longRest";
 export type ProficiencyLevel = "none" | "proficient" | "expertise";
-export type WeaponProperty = "ammunition" | "finesse" | "heavy" | "light" | "thrown" | "twoHanded" | "versatile";
+export type WeaponProperty = "ammunition" | "finesse" | "heavy" | "light" | "reach" | "thrown" | "twoHanded" | "versatile";
 export type AttackRangeType = "melee" | "ranged";
 export type WeaponCategory = "melee" | "ranged";
 export type AttackDamageAbilityModifierMode = "included" | "excluded";
-export type AttackKind = "standard" | "twoWeaponFighting";
+export type AttackKind = "standard" | "twoWeaponFighting" | "opportunity" | "readied";
 export type AttackActionType = "standard" | "unarmedStrike" | "thrownWeapon";
-export type EquipmentSlot = "carried" | "mainHand" | "offHand" | "twoHands" | "armor";
+export type EquipmentSlot = "head" | "carried" | "mainHand" | "offHand" | "twoHands" | "armor";
 export type EquipmentType = "armor" | "gear" | "shield" | "weapon";
 export type ArmorCategory = "light" | "medium" | "heavy";
 export type SpellSchool = "abjuration" | "conjuration" | "divination" | "enchantment" | "evocation" | "illusion" | "necromancy" | "transmutation";
@@ -319,6 +338,7 @@ export type SpellCylinderArea = {
 export type SpellArea = SpellNoArea | SpellRadiusArea | SpellConeArea | SpellCubeArea | SpellLineArea | SpellCylinderArea;
 export type SpellSaveOutcome = "none" | "negates" | "halfDamage" | "partial" | "special";
 export type SpellTargeting = {
+  attackNote?: string;
   rangeType: SpellRangeType;
   rangeTypeLabel: string;
   distanceFeet: number;
@@ -398,12 +418,15 @@ export type EffectNode = {
   };
 };
 export type FeatureMechanics = {
+  readyDartsBlockedBy?: ConditionType;
+  hitDefense?: ConditionType;
   activatedEffects: EffectNode[];
   passiveModifiers: unknown[];
   interactions: unknown[];
 };
 export type ActionControlKind = "attack" | "damage" | "healing" | "temporaryHitPoints" | "effect" | "boundWeaponAttack" | "boundWeaponEffect";
 export type EffectActionControl = {
+  attackRange?: AttackRangeType;
   kind: ActionControlKind;
   label: string;
   effectIndex?: number;
@@ -414,13 +437,19 @@ export type EffectActionControl = {
 };
 export type SpellControlProjection = {
   requiresSpellSlot: boolean;
+  allowsFreeCast: boolean;
   actions: EffectActionControl[];
-  castOptions: { slotLevel: number; actions: EffectActionControl[] }[];
+  castOptions: { slotLevel: number; pactSlot: boolean; actions: EffectActionControl[] }[];
 };
 export type ResourceKind = "spellSlot" | "hitDie" | "featureUse" | "itemCharge" | "ammunition" | "action" | "bonusAction" | "reaction" | "inspiration";
 export type ResourceId =
   | "heroicInspiration"
   | "spellSlot"
+  | "sorceryPoints"
+  | "pactMagicSlots"
+  | "eldritchSmite"
+  | "favoredEnemy"
+  | "paladinsSmite"
   | "hitDieD6"
   | "hitDieD8"
   | "hitDieD10"
@@ -450,6 +479,7 @@ export type ResourceId =
   | "boonOfDimensionalTravel"
   | "boonOfFate"
   | "boonOfRecovery"
+  | "recoverVitality"
   | "magicInitiateFreeCast"
   | "groupRecovery"
   | "knowYourEnemy"
@@ -494,7 +524,7 @@ export type ResourceId =
   | "action"
   | "bonusAction"
   | "reaction";
-export type ResourceRecoveryTrigger = "shortRest" | "longRest" | "turnStarted" | "turnEnded";
+export type ResourceRecoveryTrigger = "initiative" | "shortRest" | "longRest" | "turnStarted" | "turnEnded";
 export type ResourceCost = {
   resource: ResourceId;
   amount: number;
@@ -521,6 +551,10 @@ export type AttackAction = {
   weaponCategoryLabel: string;
   damageAbilityModifier: AttackDamageAbilityModifierMode;
   damageAbilityModifierLabel: string;
+  readyEligible?: boolean;
+  readyOptions?: { id: string; label: string }[];
+  opportunityEligible?: boolean;
+  opportunityOptions?: { id: string; label: string }[];
   attackKind: AttackKind;
   attackKindLabel: string;
   attackType: AttackActionType;
@@ -583,7 +617,33 @@ export type ProgressionChoice = {
   sourceLevel?: number | null;
 };
 
+export type InspirationAward = {
+  turnFeature?: string | null;
+  id: string;
+  sheetId: string;
+  name: string;
+  targets: { sheetId: string; name: string }[];
+};
+
+export type SaveChoice = {
+  knockout?: boolean;
+  abilities?: string[];
+  id: string;
+  sheetId: string;
+  name: string;
+  label: string;
+  dc?: number | null;
+};
+
+export type InspirationChoice = {
+  id: string;
+  sheetId: string;
+  label: string;
+  dice: { sides: number; value: number; label: string }[];
+};
+
 export type RestGrantPrompt = {
+  instructions?: string | null;
   id: string;
   sourceSheetId: string;
   sourceName: string;
@@ -673,6 +733,8 @@ export type CharacterBuilderSpellOption = CharacterBuilderOption & {
 };
 
 export type CharacterBuilderMagicInitiateSpellChoices = {
+  abilities: AbilityType[];
+  defaultAbility: AbilityType;
   spellList: string;
   cantripsKnown: number;
   firstLevelSpellsKnown: number;
@@ -693,6 +755,7 @@ export type CharacterBuilderDraft = {
   toolProficiency?: string;
   equipmentChoice: string;
   magicInitiateSpells: string[];
+  magicInitiateAbility?: AbilityType;
   originFeatTraining: string[];
   classSkillProficiencies: string[];
   classExpertise: string[];
@@ -702,7 +765,28 @@ export type CharacterBuilderDraft = {
   wizardPreparedSpells: string[];
 };
 
+export type Circumstance = {
+  test: D20TestType;
+  mode: "advantage" | "disadvantage";
+};
+
+export type MovementAction = "dash" | "disengage";
+export type MovementRate = { mode: "speed" | "burrow" | "climb" | "fly" | "swim"; feet: number };
+
 export type CharacterSheet = {
+  specialSpeeds: MovementRate[];
+  dashes: MovementRate[];
+  heldSpell?: { melee?: boolean; rangeFeet: number; darts: boolean; id: string; trigger: string; level: number; limit: number; protection?: object | null } | null;
+  readied: { id: string; trigger: string; response: "move" | "dash" | "dodge" | "disengage" | "attack" }[];
+  disengaged: boolean;
+  bonusMovementActions: MovementAction[];
+  weaponBond?: {
+    name: string; description: string; current?: string; weapon?: string;
+    distance: number; minutes: number; forms: { key: string; name: string }[];
+  };
+  exchanges?: {key: string; label: string; activation: string; temporary: boolean}[];
+  tableCasts?: {key: string; label: string; requirement: string; effect: string; slot?: number | null}[];
+  circumstance?: Circumstance;
   id: string;
   tokenId: string;
   kind: TokenKind;
@@ -729,6 +813,9 @@ export type CharacterSheet = {
   background: string;
   alignment: string;
   proficiencyBonus: number;
+  healingBlocked?: boolean;
+  opportunityBlocked?: boolean;
+  knockoutResting?: boolean | null;
   deathSaves?: { successes: number; failures: number; stable: boolean; lastTurn?: string };
   hp: {
     current: number;
@@ -738,8 +825,16 @@ export type CharacterSheet = {
   abilityScores: AbilityScores;
   abilityModifiers: AbilityScores;
   armorClass: number;
+  dodging?: boolean;
+  hitDefense?: ConditionType;
+  criticalOnCloseHit?: boolean;
+  armorOptions?: { key: string; label: string; total: number }[];
+  armorPreference?: string;
+  challengeRating?: string;
   initiativeBonus: number;
+  printedInitiative?: { modifier: number; score: number };
   speed: number;
+  askBeforeSave?: boolean;
   savingThrows: {
     ability: AbilityType;
     proficient: boolean;
@@ -751,6 +846,13 @@ export type CharacterSheet = {
     proficiency: ProficiencyLevel;
     modifier: number;
     passive: number;
+  }[];
+  checkTools: {
+    id: string;
+    name: string;
+    trained: boolean;
+    ability: AbilityType;
+    tasks: { description: string; dc: number }[];
   }[];
   passiveChecks: Record<string, number>;
   pendingChoices: ProgressionChoice[];
@@ -820,8 +922,15 @@ export type CharacterSheet = {
     rollActions?: RollAction[];
     mechanics?: FeatureMechanics;
   }[];
+  grapples?: { sourceId: string; targetId: string; dc: number }[];
+  spellParts: { castKey: string; pactSlot: boolean; effectIndex: number; slotLevel: number; choiceIndex: number; remaining: number[] }[];
   spells: {
     id: string;
+    castKey: string;
+    area?: { placement: string; strike: string; stormDice: number };
+    canHold?: boolean;
+    protection?: { extraTargets: number; immunity: string };
+    quickened?: { key: string; resource: ResourceId; amount: number };
     name: string;
     nameLabel: string;
     source: string;
@@ -878,11 +987,9 @@ export type CharacterSheet = {
   proficiencies: string[];
   conditions: ConditionType[];
   exhaustionLevel: number;
-  activeConcentration?: {
-    spellId: string;
-    spellIdLabel: string;
-    spellName: string;
-  };
+  protections?: string[];
+  temporaryOffer?: number;
+  activeConcentration?: ActiveConcentrationStatus;
   ongoingEffects: ActiveOngoingEffect[];
   suppressedConditions: ConditionType[];
   creatureTypes: CreatureType[];
@@ -895,12 +1002,14 @@ export type CharacterSheet = {
   damageImmunitiesLabel: string[];
   attacks: AttackAction[];
   tradeOpen?: boolean;
-  stock?: { id: string; name: string; price: string; use?: "consume" | "stabilize" | null }[];
+  stock?: { id: string; name: string; price: string | null; use?: "consume" | "stabilize" | "knock" | null }[];
   equipment: {
     id: string;
     definitionId?: string;
     charges?: number;
     inventoryManaged?: boolean;
+    magicWeapon?: boolean;
+    attunedTo?: string;
     name: string;
     equipped: boolean;
     quantity: number;
@@ -935,12 +1044,26 @@ export type ActiveOngoingEffect = {
 };
 
 export type ActiveConcentrationStatus = {
+  area?: { castKey: string; level: number; storm: boolean; remaining: number; startedAt: number; strikes: number };
+  protection?: { targets: string[]; remaining: number; level: number; startedAt: number };
+  ritualActionsLeft?: number;
+  ritualTurn?: string;
+  markedTargetId?: string;
+  markHours?: number;
+  canMoveMark?: boolean;
   spellId: string;
   spellIdLabel: string;
   spellName: string;
 };
 
 export type RollPayload = {
+  areaStrike?: number;
+  circumstance?: Circumstance;
+  checkSkill?: string;
+  checkTool?: string;
+  toolAdvantage?: boolean;
+  voluntarySaveFailure?: boolean;
+  testSucceeded?: boolean;
   id: string;
   sheetId: string;
   tokenId: string;
@@ -1002,6 +1125,7 @@ export type RollPayload = {
     amounts: { effectNodeId: { path: number[] }; amount: number }[];
   };
   criticalHit?: boolean;
+  containsAttack?: boolean;
   d20TestType?: D20TestType;
   proactiveResource?: ResourceId;
   testDifficultyClass?: number;
@@ -1048,6 +1172,7 @@ export type RollResolution = {
     activeConcentration?: ActiveConcentrationStatus;
   }[];
   sheetUpdates?: {
+    dyingResult?: { progress?: CharacterSheet["deathSaves"]; dead: boolean; recovered: boolean };
     sheetId: string;
     tokenId: string;
     hp?: CharacterSheet["hp"];
@@ -1085,7 +1210,8 @@ export type ResolutionInterceptorPrompt = {
   useLabel: string;
   declineLabel: string;
   createdAt: number;
-  interaction: unknown;
+  interaction: { activation?: TimeEconomy };
+  interruptSlots?: { pact?: boolean; id: string; level: number; dc: number }[];
   choiceOptions?: { id: string; label: string }[];
   ignoredInterceptors: string[];
   responseRolls?: RollPayload[];
@@ -1118,14 +1244,27 @@ export type ServerMessage =
   | { type: "token_deleted"; tokenId: string }
   | { type: "fog_updated"; fog: FogState }
   | { type: "board_updated"; board: Board }
+  | { type: "initiative_result"; initiatives: InitiativeResult[] }
   | { type: "roll_created"; roll: RollPayload; logEntry: RollLogEntry }
   | { type: "roll_resolved"; rollId: string; tokenId: string; preserveRoll?: boolean; resolution: RollResolution; logEntry: RollLogEntry }
   | { type: "resolution_prompt_created"; prompt: ResolutionInterceptorPrompt }
   | { type: "resolution_prompt_resolved"; promptId: string }
   | { type: "rest_prompts_updated"; prompts: RestGrantPrompt[] }
   | { type: "proactive_resource_prepared"; sheetId: string; resource: ResourceId | null }
-  | { type: "sheet_state"; sheets: CharacterSheet[]; pendingRolls: RollPayload[]; pendingResolutionPrompts: ResolutionInterceptorPrompt[]; pendingRestPrompts: RestGrantPrompt[]; preparedProactiveResources: Record<string, ResourceId>; rollHistory: RollLogEntry[] }
+  | { type: "sheet_state"; lastReview?: string | null; actionPolicy: ActionPolicy; proposals: Proposal[]; sheets: CharacterSheet[]; pendingRolls: RollPayload[]; pendingResolutionPrompts: ResolutionInterceptorPrompt[]; pendingRestPrompts: RestGrantPrompt[]; pendingSaveChoices: SaveChoice[]; pendingInspiration: InspirationChoice[]; inspirationAwards: InspirationAward[]; preparedProactiveResources: Record<string, ResourceId>; rollHistory: RollLogEntry[] }
   | { type: "roll_blocked"; logEntry: RollLogEntry }
   | { type: "roll_logged"; logEntry: RollLogEntry }
   | { type: "token_lock_denied"; tokenId: string; lockedBy?: string }
   | { type: "player_count"; count: number };
+
+export type ActionPolicy = "automatic" | "approval" | "adjudication";
+export type Proposal = {
+  id: string;
+  actor: string;
+  label: string;
+  mode: "none" | "self" | "single" | "area";
+  targets: string[];
+  intent: string;
+  eligible: string[];
+  attack: boolean;
+};

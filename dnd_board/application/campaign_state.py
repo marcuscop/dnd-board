@@ -2,14 +2,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, fields, is_dataclass
-from enum import Enum
+from enum import Enum, StrEnum
 from functools import cache
 from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 
-from dnd_board.character_sheet import AbilityType, ConditionDuration, ConditionType, DamageType, EquipmentSlot
-from dnd_board.rules.encounter import EncounterState
-from dnd_board.rules.dying import DeathSaves
+from dnd_board.character_sheet import AbilityType, ConditionDuration, ConditionType, DamageType, EquipmentSlot, Grapple
+from dnd_board.rules.encounter import ActiveActionActivation, EncounterState
+from dnd_board.rules.dying import DeathSaves, Knockout
+from dnd_board.rules.shared.resources import ResourceId
 
 
 @dataclass
@@ -30,9 +31,18 @@ class CampaignEvent:
     dmOnly: bool
 
 
+class ActionPolicy(StrEnum):
+    AUTOMATIC = "automatic"
+    ADJUDICATION = "adjudication"
+    APPROVAL = "approval"
+
+
 @dataclass(kw_only=True)
 class CampaignRuntime:
+    knockouts: dict[str, Knockout] = field(default_factory=dict)
+    action_policy: ActionPolicy = ActionPolicy.AUTOMATIC
     merchant_open: bool = False
+    long_rest_capacity: dict[str, dict[ResourceId, int]] = field(default_factory=dict)
     hit_points: dict[str, int] = field(default_factory=dict)
     temporary_hit_points: dict[str, int] = field(default_factory=dict)
     condition_overrides: dict[str, list[ConditionType]] = field(default_factory=dict)
@@ -43,6 +53,8 @@ class CampaignRuntime:
     damage_immunities: dict[str, list[DamageType]] = field(default_factory=dict)
     equipment_slots: dict[str, dict[str, EquipmentSlot]] = field(default_factory=dict)
     encounter: EncounterState | None = None
+    grapples: list[Grapple] = field(default_factory=list)
+    active_casts: dict[str, list[ActiveActionActivation]] = field(default_factory=dict)
     events: list[CampaignEvent] = field(default_factory=list)
     next_token_number: int = 1
     death_saves: dict[str, DeathSaves] = field(default_factory=dict)

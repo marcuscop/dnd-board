@@ -5,6 +5,7 @@ from dataclasses import replace
 from dnd_board.character_sheet import (
     ActivationTiming,
     AttackAction,
+    AttackActionType,
     AttackDamageAbilityModifierMode,
     AttackKind,
     CharacterSheet,
@@ -28,6 +29,7 @@ from dnd_board.character_sheet import (
     enum_label,
     enum_value,
     spell_casting_ability,
+    spell_cast_key,
 )
 from dnd_board.rules.equipment import EquipmentId
 from dnd_board.rules.shared.effects import (
@@ -76,7 +78,6 @@ from dnd_board.rules.shared.effects import (
     ThresholdDiceExpression,
     WeaponAbilityReference,
     WeaponAttackModification,
-    WeaponAttackOption,
     WeaponAttackOptionId,
     WeaponDamageTypeReference,
     WeaponEligibility,
@@ -306,7 +307,7 @@ def apply_weapon_attack_modification(
     modification: WeaponAttackModification,
     source_spell: SpellEntry | None = None,
 ) -> AttackAction:
-    ability = attack.ability
+    ability = modification.fixedAbility or attack.ability
     if modification.ability == WeaponAbilityReference.SOURCE_SPELLCASTING:
         if source_spell is None:
             raise ValueError("Spellcasting weapon modification requires its source spell")
@@ -314,6 +315,12 @@ def apply_weapon_attack_modification(
 
     damage_count = attack.damageDiceCount
     damage_type = attack.damageDiceType
+    if modification.attackType == AttackActionType.THROWN_WEAPON and WeaponProperty.VERSATILE in (attack.properties or []):
+        from dnd_board.rules.equipment import equipment_definition
+        item = attack_equipment_item(sheet, attack)
+        definition = equipment_definition(item.definitionId) if item and item.definitionId else None
+        if definition:
+            damage_type = definition.damageDiceType
     if modification.damageDice is not None:
         replacement = threshold_dice(sheet, modification.damageDice)
         damage_count = replacement.diceCount
@@ -331,6 +338,8 @@ def apply_weapon_attack_modification(
         damageDiceType=damage_type,
         damageType=attack_damage_type,
         attackKind=modification.attackKind or attack.attackKind,
+        attackRange=modification.attackRange or attack.attackRange,
+        attackType=modification.attackType or attack.attackType,
         damageAbilityModifier=modification.damageAbilityModifier or attack.damageAbilityModifier,
         mechanics=None,
     ))
@@ -342,6 +351,13 @@ def ongoing_weapon_attack(
     weapon_option: str | None = None,
 ) -> AttackAction:
     effective = attack
+    option_id = enum_value(WeaponAttackOptionId, weapon_option)
+    # Apply the weapon choice first. Spell options on the projected attack
+    # require their bound source and are resolved in the loop below.
+    for option in attack.weaponAttackOptions or []:
+        if option.id == option_id and option.modification.fixedAbility is not None:
+            effective = apply_weapon_attack_modification(sheet, attack, option.modification)
+            break
     for active in sheet.ongoingEffects:
         bound_weapon = selection_binding(active, SelectionId.WEAPON)
         if bound_weapon != attack.id:
@@ -354,10 +370,11 @@ def ongoing_weapon_attack(
             ),
             None,
         )
+        if source_spell is not None and active.sourceSpellStatus is not None:
+            source_spell = replace(source_spell, status=active.sourceSpellStatus)
         for modification in active.effect.weaponAttackModifications:
             effective = apply_weapon_attack_modification(sheet, effective, modification, source_spell)
         if active.effect.weaponAttackOptions:
-            option_id = enum_value(WeaponAttackOptionId, weapon_option)
             option = next(
                 (
                     option
@@ -376,17 +393,17 @@ def ongoing_weapon_attack(
 
 
 def projected_weapon_attack(sheet: CharacterSheet, attack: AttackAction) -> AttackAction:
-    options: list[WeaponAttackOption] = []
+    options = {option.id: option for option in attack.weaponAttackOptions or []}
     active_spells = list(attack.activeSpellConditions or [])
     for active in sheet.ongoingEffects:
         if selection_binding(active, SelectionId.WEAPON) != attack.id:
             continue
-        options.extend(active.effect.weaponAttackOptions)
+        options.update((option.id, option) for option in active.effect.weaponAttackOptions)
         if active.sourceSpellId is not None and active.sourceSpellId not in active_spells:
             active_spells.append(active.sourceSpellId)
     return replace(
         attack,
-        weaponAttackOptions=options or None,
+        weaponAttackOptions=list(options.values()) or None,
         activeSpellConditions=active_spells or None,
     )
 
@@ -453,12 +470,17 @@ def build_bound_weapon_spell_attack_payload(
         effect_index,
         equipment_instance_id,
         choice_index,
-        source=RollSource(SheetSectionType.SPELLS, enum_key(spell.id), f"weapon-attack-{effect_index}"),
+        source=RollSource(SheetSectionType.SPELLS, spell_cast_key(sheet, spell), f"weapon-attack-{effect_index}"),
         source_label=f"{enum_label(spell.name)}",
         label=enum_label(spell.name),
         source_spell=spell,
         eligibility_label="spell",
     )
+
+
+def blocked_opportunity(sheet: CharacterSheet, effect: EffectNode) -> bool:
+    return bool(sheet.opportunityBlocked and isinstance(effect, AttackRollEffect)
+                and effect.weaponModification and effect.weaponModification.attackKind == AttackKind.OPPORTUNITY)
 
 
 def build_bound_weapon_attack_payload(
@@ -481,6 +503,8 @@ def build_bound_weapon_attack_payload(
     _selected_root, selection_node_id, selection, selected = selected_weapon_effect(authored_root, choice_index)
     if not isinstance(selected, AttackRollEffect) or selected.weaponSelection != selection.selection:
         raise ValueError("Selected effect is not a bound weapon attack")
+    if blocked_opportunity(sheet, selected):
+        raise ValueError("No Opportunity Attacks until the start of your next turn")
     selected_attack = selected_weapon_attack(sheet, equipment_instance_id, selection.eligibility)
     if selected_attack is None:
         raise ValueError(f"Selected weapon is not eligible for this {eligibility_label}")
@@ -592,7 +616,7 @@ def build_bound_weapon_spell_effect_payload(
         sheetId=sheet.id,
         tokenId=sheet.tokenId,
         roller=roller,
-        source=RollSource(SheetSectionType.SPELLS, enum_key(spell.id), f"weapon-effect-{effect_index}"),
+        source=RollSource(SheetSectionType.SPELLS, spell_cast_key(sheet, spell), f"weapon-effect-{effect_index}"),
         sourceLabel=enum_label(spell.name),
         resolution=RollResolutionMode.NONE,
         label=enum_label(spell.name),

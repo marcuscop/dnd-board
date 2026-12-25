@@ -1,16 +1,24 @@
 from __future__ import annotations
 
-import random
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, replace
 from time import time_ns
 from typing import Any
 
+from dnd_board.application.history import record_event
+from dnd_board.application.inspiration import offer_turn_award, single_die
 from dnd_board.application.room_state import Player, Room
-from dnd_board.character_sheet import ActivationTiming, CharacterSheet, RollResolutionMode, TimeEconomy, enum_key
+from dnd_board.character_sheet import (
+    AbilityType, ActivationTiming, CharacterSheet, D20DisadvantageSource, D20TestType, RollModifierBreakdown,
+    RollModifierEffectTarget, RollPayload, RollResolutionMode, TimeEconomy, TokenKind,
+    ability_modifier, active_roll_modifier_breakdown, armor_training_disadvantage_sources, condition_d20_roll,
+    d20_sources, enum_key, exhaustion_d20_modifier_breakdown, matching_circumstance, modifier_conditions,
+)
 from dnd_board.rules.encounter import (
     ActionCategory,
     ActivationKey,
+    ActivationKind,
+    ActiveActionActivation,
     ActivationAuthorization,
     EncounterParticipant,
     EncounterState,
@@ -20,7 +28,6 @@ from dnd_board.rules.encounter import (
     authorize_activation,
     adjust_participant_resource,
     complete_encounter_transition,
-    participant_state_after_turn_start,
     participant_state_at_encounter_start,
     participant_state_with_capacities,
     spend_activation,
@@ -29,16 +36,18 @@ from dnd_board.rules.encounter import (
     transition_encounter,
 )
 from dnd_board.rules.shared.character_effects import character_allocation_value
-from dnd_board.rules.shared.effects import CalculationType, ResolutionEventType, ongoing_effects_after_turn_boundary
+from dnd_board.rules.shared.effects import CalculationType, ModifierOperation, ResolutionEventType, ongoing_effects_after_turn_boundary
 from dnd_board.rules.shared.resources import ResourceId, ResourceRecoveryTrigger, ResourceUpdate
 
 
 @dataclass(frozen=True)
 class EncounterOperations:
     save: Callable[[Room], None]
+    broadcast_sheets: Callable[[Room], Awaitable[None]]
     broadcast_room: Callable[[Room], Awaitable[None]]
     resolve_turn_boundary: Callable[[Room, CharacterSheet, ResolutionEventType], Awaitable[dict[str, Any]]]
     recover_resources: Callable[[Room, CharacterSheet, ResourceRecoveryTrigger], list[ResourceUpdate]]
+    refresh: Callable[[Room, CharacterSheet], CharacterSheet] | None = None
 
 
 class EncounterServiceError(Exception):
@@ -67,6 +76,8 @@ def encounter_to_dict(encounter: EncounterState | None) -> dict[str, Any] | None
         "participantStates": [
             {
                 "participantId": participant.participantId,
+                "attackHelp": [dict(id=h.id, target=h.target, allies=list(h.allies)) for h in participant.attackHelp],
+                "checkHelp": [dict(id=h.id, target=h.target, label=h.label) for h in participant.checkHelp],
                 "resources": [
                     {
                         "resource": enum_key(resource.resource),
@@ -92,12 +103,15 @@ def encounter_to_dict(encounter: EncounterState | None) -> dict[str, Any] | None
                             "kind": action.key.kind.value,
                             "sourceId": action.key.sourceId,
                             "optionId": action.key.optionId,
+                            **({"pactSlot": True} if action.key.pactSlot else {}),
                         },
                         "category": action.category.value,
                         "remainingParts": action.remainingParts,
                     }
                     for action in participant.activeActions
                 ],
+                "castLevelledSpell": participant.levelledCastTurn == encounter.turnId,
+                "usedQuickenedSpell": participant.quickenedTurn == encounter.turnId,
                 "interactionUsages": [
                     {
                         "resource": enum_key(usage.resource),
@@ -113,25 +127,136 @@ def encounter_to_dict(encounter: EncounterState | None) -> dict[str, Any] | None
     }
 
 
+def _initiative_sources(sheet: CharacterSheet, surprised: bool):
+    def sources(operation: ModifierOperation):
+        return [
+            condition
+            for calculation in (CalculationType.ABILITY_CHECK, CalculationType.INITIATIVE)
+            for condition in modifier_conditions(
+                sheet.conditions, calculation, operation, ability=AbilityType.DEXTERITY,
+                explicit_suppressions=sheet.suppressedConditions,
+            )
+        ]
+
+    advantages = sources(ModifierOperation.ADVANTAGE)
+    disadvantages = sources(ModifierOperation.DISADVANTAGE)
+    other_sources = armor_training_disadvantage_sources(sheet, AbilityType.DEXTERITY)
+    if surprised:
+        other_sources.append(D20DisadvantageSource.SURPRISE)
+    return advantages, disadvantages, other_sources
+
+
+def _initiative_roll(sheet: CharacterSheet, surprised: bool) -> RollPayload:
+    advantages, disadvantages, other_sources = _initiative_sources(sheet, surprised)
+    circumstance = matching_circumstance(sheet, D20TestType.INITIATIVE)
+    positive, negative = d20_sources(bool(advantages), bool(disadvantages or other_sources), circumstance)
+    breakdown = [RollModifierBreakdown("Initiative", sheet.initiativeBonus)]
+    breakdown.extend(active_roll_modifier_breakdown(sheet, RollModifierEffectTarget.INITIATIVE, AbilityType.DEXTERITY))
+    breakdown.extend(exhaustion_d20_modifier_breakdown(sheet))
+    dice, kept, die = condition_d20_roll(advantages, disadvantages, other_sources, circumstance=circumstance)
+    return replace(
+        single_die(sheet, "Initiative", 20, kept, sum(part.value for part in breakdown)),
+        dice=dice, die=die, modifierBreakdown=breakdown, d20TestType=D20TestType.INITIATIVE,
+        advantageConditions=advantages or None, disadvantageConditions=disadvantages or None,
+        disadvantageSources=other_sources or None, circumstance=circumstance,
+        d20Advantage=positive, d20Disadvantage=negative,
+    )
+
+
+def _group_initiative_inputs(sheet: CharacterSheet, surprised: bool):
+    """Compare roll inputs before rolling even the first modifier die."""
+    from dnd_board.rules.shared.character_effects import active_ongoing_modifiers
+    from dnd_board.rules.shared.condition_effects import condition_modifiers
+
+    calculation = CalculationType.INITIATIVE
+    dex = AbilityType.DEXTERITY
+    return (
+        sheet.challengeRating, sheet.abilityScores, sheet.creatureTypes, sheet.initiativeBonus, sheet.exhaustionLevel,
+        sheet.printedInitiative, _initiative_sources(sheet, surprised), matching_circumstance(sheet, D20TestType.INITIATIVE),
+        condition_modifiers(sheet.conditions, calculation, ability=dex, explicit_suppressions=sheet.suppressedConditions),
+        [effect for _, effect in active_ongoing_modifiers(sheet, calculation, ability=dex)],
+    )
+
+
+def _initiative_participants(
+    participant_ids: Iterable[str], sheets: Iterable[CharacterSheet], surprised: frozenset[str],
+    groups: dict[str, int],
+) -> list[CharacterSheet]:
+    sheets_by_id = {sheet.id: sheet for sheet in sheets}
+    participants = tuple(participant_ids)
+    if len(set(participants)) != len(participants):
+        raise EncounterServiceError(400, "Duplicate initiative participant")
+    for participant_id in participants:
+        if participant_id not in sheets_by_id:
+            raise EncounterServiceError(404, f"Participant not found: {participant_id}")
+
+    if surprised.difference(participants):
+        raise EncounterServiceError(400, "Surprise requires a selected participant")
+    if set(groups).difference(participants):
+        raise EncounterServiceError(400, "Groups require selected participants")
+    inputs = {}
+    for key, group in groups.items():
+        sheet = sheets_by_id[key]
+        if sheet.kind != TokenKind.ASSET or group < 1:
+            raise EncounterServiceError(400, "Only NPCs can share a numbered Initiative group")
+        values = _group_initiative_inputs(sheet, key in surprised)
+        if inputs.setdefault(group, values) != values:
+            raise EncounterServiceError(400, f"Group {group} has different stats or Initiative modifiers. Split the group or check surprise.")
+    return [sheets_by_id[key] for key in participants]
+
+
+def initiative_scores(
+    participant_ids: Iterable[str], sheets: Iterable[CharacterSheet], *, surprised: frozenset[str] = frozenset(),
+    groups: dict[str, int] | None = None,
+) -> list[dict[str, int | str]]:
+    """Preview fixed scores without rolling dice or consuming next-roll choices."""
+    scores = []
+    for sheet in _initiative_participants(participant_ids, sheets, surprised, groups or {}):
+        advantages, disadvantages, other_sources = _initiative_sources(sheet, sheet.id in surprised)
+        adjustment = 5 * (bool(advantages) - bool(disadvantages or other_sources))
+        printed = sheet.printedInitiative
+        if printed is None:
+            base = 10 + ability_modifier(sheet.abilityScores.dexterity)
+        else:
+            # Preserve the printed score and any subsequent Dexterity change.
+            base = printed.score + (sheet.initiativeBonus - printed.modifier)
+        total = base + adjustment
+        scores.append({"participantId": sheet.id, "total": total})
+    return scores
+
+
 def roll_initiatives(
     participant_ids: Iterable[str],
     sheets: Iterable[CharacterSheet],
+    *,
+    rolls: dict[str, RollPayload] | None = None,
+    surprised: frozenset[str] = frozenset(),
+    groups: dict[str, int] | None = None,
 ) -> list[dict[str, int | str]]:
-    sheets_by_id = {sheet.id: sheet for sheet in sheets}
     results: list[dict[str, int | str]] = []
-    for participant_id in participant_ids:
-        sheet = sheets_by_id.get(participant_id)
-        if sheet is None:
-            raise EncounterServiceError(404, f"Participant not found: {participant_id}")
-        die = random.randint(1, 20)
-        results.append(
-            {
-                "participantId": participant_id,
-                "die": die,
-                "modifier": sheet.initiativeBonus,
-                "total": die + sheet.initiativeBonus,
-            }
-        )
+    shared: dict[int, RollPayload] = {}
+    for sheet in _initiative_participants(participant_ids, sheets, surprised, groups or {}):
+        participant_id = sheet.id
+        group = groups.get(sheet.id) if groups else None
+        if group is None or group not in shared:
+            roll = _initiative_roll(sheet, sheet.id in surprised)
+            if group is not None:
+                shared[group] = roll
+        else:
+            original = shared[group]
+            roll = replace(
+                original, sheetId=sheet.id, tokenId=sheet.tokenId, sourceLabel=sheet.name,
+                source=replace(original.source, sourceId=sheet.id),
+                circumstance=matching_circumstance(sheet, D20TestType.INITIATIVE),
+            )
+        if rolls is not None:
+            rolls[participant_id] = roll
+        results.append({
+            "participantId": participant_id,
+            "die": roll.total - roll.modifier,
+            "modifier": roll.modifier,
+            "total": roll.total,
+        })
     return results
 
 
@@ -143,6 +268,8 @@ async def start_encounter(
     operations: EncounterOperations,
 ) -> EncounterState:
     _require_dm(player)
+    if room.encounter is not None:
+        raise EncounterServiceError(409, "Edit or end the current encounter before starting another")
     ordered = tuple(participants)
     sheets_by_id = {sheet.id: sheet for sheet in sheets}
     valid_participant_ids = set(sheets_by_id)
@@ -152,6 +279,10 @@ async def start_encounter(
         encounter = start_encounter_state(_new_id("encounter"), _new_id("turn"), ordered)
     except ValueError as error:
         raise EncounterServiceError(400, str(error)) from error
+    # Commit initiative recovery when the DM accepts the order, including table rolls.
+    room.active_casts.clear()
+    for entry in ordered:
+        operations.recover_resources(room, sheets_by_id[entry.participantId], ResourceRecoveryTrigger.INITIATIVE)
     room.encounter = replace(
         encounter,
         status=EncounterStatus.TRANSITIONING,
@@ -192,16 +323,47 @@ async def update_encounter_order(
     ids = [participant.participantId for participant in ordered]
     if not ids or len(ids) != len(set(ids)) or any(value not in valid_participant_ids for value in ids):
         raise EncounterServiceError(400, "Encounter participants are invalid")
-    current_id = room.encounter.currentParticipantId
-    current_index = (
-        ids.index(current_id)
-        if current_id in ids
-        else room.encounter.currentIndex % len(ids)
-    )
-    previous_states = {entry.participantId: entry for entry in room.encounter.participantStates}
-    rebuilt = start_encounter_state(room.encounter.encounterId, room.encounter.turnId, ordered)
-    rebuilt = _synchronize_sheet_capacities(rebuilt, sheets_by_id.values())
+    if room.encounter.currentParticipantId not in ids:
+        return await advance_turn(
+            room, player, room.encounter.turnId, sheets_by_id.values(), operations, pending_order=ordered,
+        )
+    room.encounter = _apply_order(room.encounter, ordered, sheets_by_id)
+    operations.save(room)
+    await operations.broadcast_room(room)
+    return room.encounter
+
+
+def _apply_order(
+    prior: EncounterState,
+    ordered: tuple[EncounterParticipant, ...],
+    sheets_by_id: dict[str, CharacterSheet],
+) -> EncounterState:
+    ids = [entry.participantId for entry in ordered]
+    current_id = prior.currentParticipantId
     current_was_removed = current_id not in ids
+    turn_id = prior.turnId
+    if current_was_removed:
+        turn_id = _new_id("turn")
+        # Finish the current turn in the old order before applying the DM's edits.
+        # Keep the outgoing actor just long enough to detect a round boundary.
+        retained = set(ids) | {current_id}
+        queue = tuple(entry for entry in prior.participants if entry.participantId in retained)
+        if len(queue) > 1:
+            filtered = replace(
+                prior,
+                participants=queue,
+                participantStates=tuple(state for state in prior.participantStates if state.participantId in retained),
+                currentIndex=next(i for i, entry in enumerate(queue) if entry.participantId == current_id),
+            )
+            prior = transition_encounter(filtered, turn_id)
+            current_id = prior.currentParticipantId
+        else:
+            # A wholly new roster starts at the DM's first entry in the current round.
+            current_id = ids[0]
+    current_index = ids.index(current_id)
+    previous_states = {entry.participantId: entry for entry in prior.participantStates}
+    rebuilt = start_encounter_state(prior.encounterId, turn_id, ordered)
+    rebuilt = _synchronize_sheet_capacities(rebuilt, sheets_by_id.values())
     states = []
     for entry in rebuilt.participantStates:
         previous = previous_states.get(entry.participantId)
@@ -212,27 +374,27 @@ async def update_encounter_order(
                     sheets_by_id[entry.participantId], sheets_by_id.values()
                 ),
             )
-            states.append(
-                participant_state_after_turn_start(
-                    previous,
-                    round_number=room.encounter.round,
-                )
-                if current_was_removed and entry.participantId == ids[current_index]
-                else previous
-            )
+            states.append(replace(
+                previous,
+                healingBlockedNextTurn=tuple(t for t in previous.healingBlockedNextTurn if t in ids),
+                healingBlockedThisTurn=tuple(t for t in previous.healingBlockedThisTurn if t in ids),
+                checkHelp=tuple(h for h in previous.checkHelp if h.target in ids),
+                attackHelp=tuple(replace(h, allies=tuple(a for a in h.allies if a in ids))
+                                 for h in previous.attackHelp if h.target in ids),
+            ))
         elif entry.participantId == ids[current_index]:
             states.append(participant_state_at_encounter_start(entry, current=True))
         else:
             states.append(participant_state_at_encounter_start(entry, current=False))
-    room.encounter = replace(
+    return replace(
         rebuilt,
         currentIndex=current_index,
-        round=room.encounter.round,
+        round=prior.round,
         participantStates=tuple(states),
         status=(
             EncounterStatus.TRANSITIONING
             if current_was_removed
-            else room.encounter.status
+            else prior.status
         ),
         transitionBoundary=TurnBoundary.START if current_was_removed else None,
         transitionPhase=(
@@ -240,13 +402,8 @@ async def update_encounter_order(
             if current_was_removed
             else None
         ),
-        turnId=_new_id("turn") if current_was_removed else room.encounter.turnId,
+        turnId=turn_id,
     )
-    operations.save(room)
-    await operations.broadcast_room(room)
-    if current_was_removed:
-        return await resume_turn_transition(room, sheets_by_id.values(), operations)
-    return room.encounter
 
 
 async def advance_turn(
@@ -255,6 +412,8 @@ async def advance_turn(
     turn_id: str,
     sheets: Iterable[CharacterSheet],
     operations: EncounterOperations,
+    *,
+    pending_order: tuple[EncounterParticipant, ...] | None = None,
 ) -> EncounterState:
     encounter = room.encounter
     if encounter is None:
@@ -269,16 +428,27 @@ async def advance_turn(
         roll.resolution != RollResolutionMode.NONE or roll.pendingEffect is not None
         for roll in room.pending_rolls.values()
     )
-    if room.pending_resolution_prompts or room.pending_effect_executions or unresolved_rolls:
+    if room.pending_save or room.pending_inspiration or room.pending_resolution_prompts or room.pending_effect_executions or unresolved_rolls:
         raise EncounterServiceError(409, "Finish the pending resolution before ending the turn")
+
+    active = room.active_concentrations.get(encounter.currentParticipantId)
+    missed_ritual = active and active.ritualActionsLeft and active.ritualTurn != turn_id
+    if missed_ritual:
+        # A pending ritual has no applied effects to unwind.
+        del room.active_concentrations[encounter.currentParticipantId]
+        record_event(room, player, encounter.currentParticipantId, "ritual",
+                     f"{active.spellName} failed · missed Magic action")
 
     room.encounter = replace(
         encounter,
         status=EncounterStatus.TRANSITIONING,
         transitionBoundary=TurnBoundary.END,
+        pendingOrder=pending_order,
         transitionPhase=EncounterTransitionPhase.END_EFFECTS,
     )
     operations.save(room)
+    if missed_ritual:
+        await operations.broadcast_sheets(room)
     await operations.broadcast_room(room)
     return await resume_turn_transition(room, sheets_by_id.values(), operations)
 
@@ -293,7 +463,7 @@ async def resume_turn_transition(
         if encounter is None:
             raise EncounterServiceError(409, "No encounter is active")
         return encounter
-    if room.pending_resolution_prompts or room.pending_effect_executions:
+    if room.pending_save or room.inspiration_awards or room.pending_inspiration or room.pending_resolution_prompts or room.pending_effect_executions:
         return encounter
     sheets_by_id = {sheet.id: sheet for sheet in sheets}
 
@@ -304,26 +474,45 @@ async def resume_turn_transition(
         if participant is not None:
             operations.recover_resources(room, participant, ResourceRecoveryTrigger.TURN_ENDED)
             result = await operations.resolve_turn_boundary(room, participant, ResolutionEventType.TURN_ENDED)
-            if "prompt" in result:
+            if "prompt" in result or "inspiration" in result or "saveChoice" in result:
                 return room.encounter
         encounter = room.encounter
 
     if encounter is not None and encounter.transitionPhase == EncounterTransitionPhase.ADVANCE:
         _reconcile_turn_durations(room, encounter.currentParticipantId, TurnBoundary.END)
         encounter = _synchronize_sheet_capacities(encounter, sheets_by_id.values())
-        room.encounter = transition_encounter(encounter, _new_id("turn"))
+        room.encounter = (
+            _apply_order(encounter, encounter.pendingOrder, sheets_by_id)
+            if encounter.pendingOrder is not None
+            else transition_encounter(encounter, _new_id("turn"))
+        )
         operations.save(room)
         await operations.broadcast_room(room)
         encounter = room.encounter
 
     if encounter is not None and encounter.transitionPhase == EncounterTransitionPhase.START_EFFECTS:
+        room.encounter = replace(encounter, transitionPhase=EncounterTransitionPhase.START_TRIGGERS)
+        participant = sheets_by_id.get(encounter.currentParticipantId)
+        if participant is not None and offer_turn_award(room, participant):
+            return room.encounter
+        encounter = room.encounter
+
+    if encounter is not None and encounter.transitionPhase == EncounterTransitionPhase.START_TRIGGERS:
+        from dnd_board.application.protections import start_turn
+
+        participant = sheets_by_id.get(encounter.currentParticipantId)
+        if participant and start_turn(room, participant, encounter.turnId):
+            await operations.broadcast_sheets(room)
+        if room.protection_choice:
+            return encounter
+        if participant and operations.refresh:
+            participant = operations.refresh(room, participant)
         room.encounter = replace(encounter, transitionPhase=EncounterTransitionPhase.COMPLETE)
         operations.save(room)
-        participant = sheets_by_id.get(encounter.currentParticipantId)
         if participant is not None:
             operations.recover_resources(room, participant, ResourceRecoveryTrigger.TURN_STARTED)
             result = await operations.resolve_turn_boundary(room, participant, ResolutionEventType.TURN_STARTED)
-            if "prompt" in result:
+            if "prompt" in result or "inspiration" in result or "saveChoice" in result:
                 return room.encounter
         encounter = room.encounter
 
@@ -343,7 +532,7 @@ async def end_encounter(
     _require_dm(player)
     if room.encounter is None:
         raise EncounterServiceError(409, "No encounter is active")
-    if room.pending_resolution_prompts or room.pending_effect_executions:
+    if room.pending_save or room.pending_inspiration or room.pending_resolution_prompts or room.pending_effect_executions:
         raise EncounterServiceError(409, "Finish the pending resolution before ending the encounter")
     room.encounter = None
     operations.save(room)
@@ -402,6 +591,12 @@ def authorize_action(
             return ActivationAuthorization(False, "Refresh the sheet before acting in this encounter")
         if room.encounter.turnId != turn_id:
             return ActivationAuthorization(False, "That turn has already ended")
+    if room.encounter is None and activation_key is not None:
+        cast = next((part for part in room.active_casts.get(participant_id, []) if part.key == activation_key), None)
+        if cast:
+            if part_id not in cast.remainingPartIds:
+                return ActivationAuthorization(False, "This part of the spell has already been rolled")
+            return ActivationAuthorization(True, activeAction=cast, category=category, partId=part_id)
     return authorize_activation(
         room.encounter,
         participant_id,
@@ -422,9 +617,20 @@ def commit_action_authorization(
     activation_key: ActivationKey | None = None,
     part_id: int | None = None,
 ) -> None:
-    if room.encounter is None or (
-        authorization.resource is None and authorization.activeAction is None
-    ):
+    if room.encounter is None:
+        if activation_instances > 1 and activation_key is not None and activation_key.kind == ActivationKind.SPELL:
+            cast = authorization.activeAction
+            parts = cast.remainingPartIds if cast else range(activation_instances)
+            remaining = tuple(i for i in parts if i != part_id)
+            casts = [entry for entry in room.active_casts.get(participant_id, []) if entry.key != activation_key]
+            if remaining:
+                casts.append(ActiveActionActivation(activation_key, ActionCategory.MAGIC, remaining))
+            if casts:
+                room.active_casts[participant_id] = casts
+            else:
+                room.active_casts.pop(participant_id, None)
+        return
+    if authorization.resource is None and authorization.activeAction is None:
         return
     room.encounter = spend_activation(
         room.encounter,

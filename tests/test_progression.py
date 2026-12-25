@@ -753,7 +753,7 @@ def test_ability_score_progression_can_grant_a_typed_feat() -> None:
         classes,
         {},
         ["feat:actor"],
-        ability_scores=AbilityScores(10, 16, 12, 10, 12, 10),
+        ability_scores=AbilityScores(10, 16, 12, 10, 12, 13),
     )
 
     assert result.grants == (
@@ -1763,3 +1763,19 @@ def test_wizard_progression_choices_ignore_invalid_hidden_cantrip_selections() -
 
     assert cantrip_choice.maximum == 4
     assert cantrip_choice.selected == ["fireBolt"]
+
+
+def test_spell_recall_real_grant_gate_score_and_rollback():
+    member = PartyMemberConfig(
+        id="hero", name="Hero", abilityScores=AbilityScores(10, 14, 14, 29, 12, 10),
+        sheet=PartyMemberSheet(classes=[CharacterClassLevel(ClassType.FIGHTER, 19)]),
+    )
+    with pytest.raises(ProgressionServiceError):
+        apply_member_progression_rule(member, ProgressionChoiceId.FIGHTER_EPIC_BOON, ["boonOfSpellRecall"])
+    member.sheet.classes = [CharacterClassLevel(ClassType.WIZARD, 19)]
+    apply_member_progression_rule(member, ProgressionChoiceId.WIZARD_EPIC_BOON, ["boonOfSpellRecall"])
+    assert member.sheet.feats[0].mechanics.preserveSlotOnMatchingDie.value == 4
+    apply_member_progression_rule(member, ProgressionChoiceId.FEAT_ABILITY_SCORE_INCREASE, ["intelligence"])
+    assert member.abilityScores.intelligence == 30
+    set_member_class_levels(member, [CharacterClassLevel(ClassType.WIZARD, 18)])
+    assert member.abilityScores.intelligence == 29 and not member.sheet.feats

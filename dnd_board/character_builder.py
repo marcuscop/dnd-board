@@ -22,9 +22,11 @@ from dnd_board.character_sheet import (
     SpellSource,
     SpellStatus,
     TimeEconomy,
+    ability_modifier,
     enum_key,
     enum_label,
     enum_value,
+    score_integer,
     serialize_dataclass,
 )
 from dnd_board.rules.backgrounds import (
@@ -100,6 +102,7 @@ class CharacterBuilderPayloadField(Enum):
     TOOL_PROFICIENCY = "toolProficiency"
     EQUIPMENT_CHOICE = "equipmentChoice"
     MAGIC_INITIATE_SPELLS = "magicInitiateSpells"
+    MAGIC_INITIATE_ABILITY = "magicInitiateAbility"
     CLASS_SKILL_PROFICIENCIES = "classSkillProficiencies"
     CLASS_EXPERTISE = "classExpertise"
     FIGHTING_STYLE = "fightingStyle"
@@ -145,6 +148,7 @@ class CharacterBuilderRequest:
     wizard_prepared_spells: tuple[SpellId, ...]
     origin_feat_training: tuple[SkillType | ToolType, ...]
     ability_scores: AbilityScores
+    magic_initiate_ability: AbilityType | None = None
 
 
 def character_builder_options() -> dict[str, Any]:
@@ -181,6 +185,13 @@ def character_builder_request_from_payload(payload: dict[str, Any], *, default_m
     )
     tool_proficiency = selected_tool_from_payload(background, payload_value(payload, CharacterBuilderPayloadField.TOOL_PROFICIENCY))
     equipment_choice = enum_value(BackgroundEquipmentChoice, payload_value(payload, CharacterBuilderPayloadField.EQUIPMENT_CHOICE, enum_key(BackgroundEquipmentChoice.PACKAGE))) or BackgroundEquipmentChoice.PACKAGE
+    ability_choice = payload_value(payload, CharacterBuilderPayloadField.MAGIC_INITIATE_ABILITY)
+    casting_ability = None
+    if magic_initiate_spell_list(background) is not None:
+        casting_ability = (magic_initiate_casting_ability(background) if ability_choice is None
+                           else enum_value(AbilityType, ability_choice))
+        if casting_ability not in MAGIC_INITIATE_ABILITIES:
+            raise ValueError("Choose Intelligence, Wisdom or Charisma for Magic Initiate")
     magic_initiate_spells = magic_initiate_spells_from_payload(background, payload_value(payload, CharacterBuilderPayloadField.MAGIC_INITIATE_SPELLS, ()))
     class_skill_proficiencies = class_skill_proficiencies_from_payload(class_type, payload_value(payload, CharacterBuilderPayloadField.CLASS_SKILL_PROFICIENCIES, ()))
     class_expertise = class_expertise_from_payload(class_type, payload_value(payload, CharacterBuilderPayloadField.CLASS_EXPERTISE, ()), background, class_skill_proficiencies)
@@ -204,6 +215,7 @@ def character_builder_request_from_payload(payload: dict[str, Any], *, default_m
         tool_proficiency=tool_proficiency,
         equipment_choice=equipment_choice,
         magic_initiate_spells=magic_initiate_spells,
+        magic_initiate_ability=casting_ability,
         class_skill_proficiencies=class_skill_proficiencies,
         class_expertise=class_expertise,
         fighting_style=fighting_style,
@@ -430,12 +442,7 @@ def base_ability_scores_from_payload(method: AbilityScoreGenerationMethod, value
         raise ValueError("Assign base scores to all abilities")
     scores: dict[AbilityType, int] = {}
     for ability in AbilityType:
-        raw_score = value.get(enum_key(ability))
-        try:
-            score = int(raw_score)
-        except (TypeError, ValueError):
-            raise ValueError("Assign base scores to all abilities") from None
-        scores[ability] = score
+        scores[ability] = score_integer(value.get(enum_key(ability)), "Assign base scores to all abilities")
     validate_base_ability_scores(method, scores, rolled_value)
     return scores
 
@@ -468,10 +475,7 @@ def validate_point_buy_scores(scores: dict[AbilityType, int]) -> None:
 def validate_random_scores(scores: dict[AbilityType, int], rolled_value: Any) -> None:
     if not isinstance(rolled_value, list):
         raise ValueError("Random scores must include the rolled score pool")
-    try:
-        rolled_scores = [int(score) for score in rolled_value]
-    except (TypeError, ValueError):
-        raise ValueError("Random scores must include valid rolled values") from None
+    rolled_scores = [score_integer(score, "Random scores must include valid rolled values") for score in rolled_value]
     if len(rolled_scores) != len(tuple(AbilityType)) or any(score < RANDOM_SCORE_MINIMUM or score > RANDOM_SCORE_MAXIMUM for score in rolled_scores):
         raise ValueError("Random scores must include six scores from 3 to 18")
     if sorted(scores.values(), reverse=True) != sorted(rolled_scores, reverse=True):
@@ -484,11 +488,7 @@ def background_ability_increases_from_payload(value: Any, background: Background
     allowed = set(background_ability_options(background))
     increases: dict[AbilityType, int] = {}
     for ability in AbilityType:
-        raw_increase = value.get(enum_key(ability), 0)
-        try:
-            increase = int(raw_increase)
-        except (TypeError, ValueError):
-            raise ValueError("Choose valid background ability score increases") from None
+        increase = score_integer(value.get(enum_key(ability), 0), "Choose valid background ability score increases")
         if increase < 0 or increase > BACKGROUND_ABILITY_INCREASE_MAX:
             raise ValueError("Background ability increases must be 0, 1, or 2")
         if increase and ability not in allowed:
@@ -514,6 +514,9 @@ def background_skill_proficiency_types(background: BackgroundType) -> list[Skill
     return skills
 
 
+MAGIC_INITIATE_ABILITIES = (AbilityType.INTELLIGENCE, AbilityType.WISDOM, AbilityType.CHARISMA)
+
+
 def magic_initiate_spell_choices(background: BackgroundType) -> dict[str, Any] | None:
     from dnd_board.rules.spells import spell_entries_for_list
 
@@ -525,6 +528,8 @@ def magic_initiate_spell_choices(background: BackgroundType) -> dict[str, Any] |
     first_level_spells = spell_entries_for_list(spell_list, exact_level=1, source=SpellSource.MAGIC_INITIATE, casting_ability=casting_ability)
     return {
         "spellList": spell_list.value,
+        "abilities": [enum_key(ability) for ability in MAGIC_INITIATE_ABILITIES],
+        "defaultAbility": enum_key(casting_ability),
         "cantripsKnown": 2,
         "firstLevelSpellsKnown": 1,
         "cantrips": serialize_spell_options(cantrips),
@@ -724,13 +729,13 @@ def skill_choices_from_payload(value: list[Any]) -> list[SkillType]:
     return selected
 
 
-def background_spell_entries(background: BackgroundType, selected_spells: tuple[SpellId, ...]) -> list[SpellEntry]:
+def background_spell_entries(background: BackgroundType, selected_spells: tuple[SpellId, ...], casting_ability: AbilityType | None = None) -> list[SpellEntry]:
     from dnd_board.rules.spells import spell_entry_for_list
 
     spell_list = magic_initiate_spell_list(background)
     if spell_list is None:
         return []
-    casting_ability = magic_initiate_casting_ability(background)
+    casting_ability = casting_ability or magic_initiate_casting_ability(background)
     spells = []
     for spell_id in selected_spells:
         spell = spell_entry_for_list(spell_id, spell_list, source=SpellSource.MAGIC_INITIATE, casting_ability=casting_ability)
@@ -751,7 +756,7 @@ def background_spell_entries(background: BackgroundType, selected_spells: tuple[
 
 def builder_spell_entries(request: CharacterBuilderRequest) -> list[SpellEntry]:
     return [
-        *background_spell_entries(request.background, request.magic_initiate_spells),
+        *background_spell_entries(request.background, request.magic_initiate_spells, request.magic_initiate_ability),
         *wizard_spell_entries(request.wizard_cantrips),
         *wizard_spell_entries(request.wizard_prepared_spells),
     ]
@@ -925,10 +930,6 @@ def fixed_hit_point_increases(class_type: ClassType, level: int, ability_scores:
     constitution = ability_modifier(ability_scores.constitution)
     bump = max(1, (hit_die // 2 + 1) + constitution)
     return [bump for _level in range(2, level + 1)]
-
-
-def ability_modifier(score: int) -> int:
-    return (score - 10) // 2
 
 
 def clean_text(value: Any, fallback: str, limit: int) -> str:

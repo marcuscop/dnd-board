@@ -10,9 +10,11 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "check": "tsc -b",
+    "test:local": "bash scripts/test-local.sh",
     "test:e2e": "playwright test",
     "dev:sandbox": "bash scripts/dev-sandbox.sh",
     "test:campaign": "poetry run python -m scripts.run_campaign",
+    "audit": "poetry run python -m scripts.audit",
     "dashboard": "poetry run python -m scripts.dashboard"
   },
   "dependencies": {

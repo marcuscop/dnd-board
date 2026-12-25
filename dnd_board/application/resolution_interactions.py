@@ -8,6 +8,8 @@ from dnd_board.character_sheet import (
     ActivationTiming,
     AbilityType,
     CharacterSheet,
+    ConditionType,
+    InterruptSlot,
     D20TestType,
     ResolutionInterceptorPrompt,
     ResolutionInterceptorTrigger,
@@ -15,7 +17,8 @@ from dnd_board.character_sheet import (
     ResolutionPromptContinuation,
     RollPayload,
     RollResolutionMode,
-    SheetSectionType,
+    SpellEntry,
+    spell_save_dc,
     enum_key,
     enum_label,
     sanitize_identifier,
@@ -26,7 +29,7 @@ from dnd_board.rules.shared.character_effects import (
     added_condition_types,
     first_damage_effect,
 )
-from dnd_board.rules.shared.condition_effects import condition_ongoing_effects
+from dnd_board.rules.shared.condition_effects import activation_blocking_condition, condition_ongoing_effects
 from dnd_board.rules.shared.effects import (
     ApplyEffectOperation,
     AddPendingWeaponDamageDice,
@@ -55,19 +58,22 @@ from dnd_board.rules.shared.effects import (
 )
 from dnd_board.rules.shared.resources import ResourceId
 from dnd_board.rules.shared.weapon_effects import light_weapon_property_mechanics
-from dnd_board.rules.encounter import EncounterState, interaction_usage_allowed
+from dnd_board.rules.encounter import spell_timing_blocker, EncounterState, UsageScope, action_resource, authorize_activation, interaction_usage_allowed
 
 
 @dataclass(frozen=True)
 class SheetInteractionSource:
     label: str
     interaction: Interaction
+    spell: SpellEntry | None = None
 
 
 def resolution_prompt_for_d20_test(
     roll: RollPayload,
     owner: CharacterSheet,
     ignored: set[str] | None = None,
+    *,
+    encounter: EncounterState | None = None,
 ) -> ResolutionInterceptorPrompt | None:
     event_type = {
         D20TestType.ABILITY_CHECK: ResolutionEventType.CHECK_ROLLED,
@@ -80,6 +86,7 @@ def resolution_prompt_for_d20_test(
         owner,
         event_type,
         roll,
+        encounter=encounter,
         source_sheet=owner,
         target=owner,
     ):
@@ -125,6 +132,7 @@ def resolution_prompt_for_effect_event(
             ignored,
             response_rolls,
             event_source,
+            encounter,
         )
     if event.eventType == ResolutionEventType.DAMAGE_PENDING:
         return _damage_prompt(
@@ -145,6 +153,7 @@ def resolution_prompt_for_effect_event(
             ignored,
             response_rolls,
             event_source,
+            encounter,
         )
     if event.eventType == ResolutionEventType.ATTACK_ROLLED:
         return _attack_prompt(
@@ -156,15 +165,7 @@ def resolution_prompt_for_effect_event(
             sheets,
             event_source,
             event.rollOutcome,
-        )
-    if event.eventType == ResolutionEventType.SPELL_DECLARED:
-        return _spell_cancellation_prompt(
-            source_roll,
-            target,
-            ignored,
-            response_rolls,
-            sheets,
-            action_source,
+            encounter,
         )
     if event.eventType in {ResolutionEventType.TURN_STARTED, ResolutionEventType.TURN_ENDED}:
         return _turn_boundary_prompt(
@@ -176,6 +177,7 @@ def resolution_prompt_for_effect_event(
             response_rolls,
             sheets,
             event_source,
+            encounter,
         )
     return None
 
@@ -189,12 +191,14 @@ def _turn_boundary_prompt(
     response_rolls: list[RollPayload],
     sheets: list[CharacterSheet],
     source: CharacterSheet | None,
+    encounter: EncounterState | None,
 ) -> ResolutionInterceptorPrompt | None:
     for owner in sheets:
         for interaction_source in matching_sheet_interactions(
             owner,
             event_type,
             pending_roll,
+            encounter=encounter,
             source_sheet=source,
             target=target,
         ):
@@ -219,44 +223,71 @@ def _turn_boundary_prompt(
     return None
 
 
-def _spell_cancellation_prompt(
+def spell_interrupt_prompt(
     source_roll: RollPayload,
-    target: CharacterSheet,
+    source: CharacterSheet,
     ignored: set[str],
-    response_rolls: list[RollPayload],
     sheets: list[CharacterSheet],
-    source: CharacterSheet | None,
-) -> ResolutionInterceptorPrompt | None:
-    if source_roll.source.section != SheetSectionType.SPELLS:
-        return None
+    encounter: EncounterState | None,
+) -> tuple[ResolutionInterceptorPrompt, SpellEntry] | None:
     for sheet in sheets:
-        if source is not None and sheet.id == source.id:
+        if sheet.id == source.id or sheet.id in ignored:
             continue
         for interaction_source in matching_sheet_interactions(
             sheet,
             ResolutionEventType.SPELL_DECLARED,
             source_roll,
+            encounter=encounter,
             source_sheet=source,
-            target=target,
+            target=source,
         ):
+            spell = interaction_source.spell
+            if spell not in sheet.spells or not interaction_usage_allowed(
+                encounter, sheet.id, ResourceId.SPELL_SLOT, UsageScope.ONCE_ON_ANY_TURN,
+            ):
+                continue
+            if spell_timing_blocker(encounter, sheet.id, spell.level, False):
+                continue
+            slots = sorted({(r.spellSlotLevel, r.resource == ResourceId.PACT_MAGIC_SLOTS) for r in sheet.resources
+                            if r.spellSlotLevel and r.spellSlotLevel >= spell.level and r.currentUses > 0})
+            if not slots:
+                continue
+            if not any(isinstance(op, CancelPendingAction) and op.saveAbility is not None
+                       for op in interaction_source.interaction.operations):
+                continue
+            options = []
+            for prepared in sheet.spells:
+                if prepared.id != spell.id or prepared.mechanics != spell.mechanics:
+                    continue
+                try:
+                    dc = spell_save_dc(sheet, prepared)
+                except ValueError:
+                    continue
+                for level, pact in slots:
+                    prefix = "pact-" if pact else ""
+                    option = InterruptSlot(f"{prefix}{level}-{dc}", level, dc, pact or None)
+                    if option not in options:
+                        options.append(option)
+            if not options:
+                continue
             interceptor_type = interceptor_type_for_interaction(interaction_source.interaction)
             if interceptor_type != ResolutionInterceptorType.CANCEL_ACTION:
                 continue
-            key = resolution_interceptor_key_for(interceptor_type, sheet.id, interaction_source.label)
-            if key in ignored:
-                continue
-            return _prompt(
+            prompt = _prompt(
                 interceptor_type=interceptor_type,
                 trigger=ResolutionInterceptorTrigger.BEFORE_SPELL_RESOLVES,
                 source_roll=source_roll,
                 pending_roll=source_roll,
-                target=target,
+                target=source,
                 owner=sheet,
                 interaction_source=interaction_source,
-                description=f"{source_roll.sourceLabel} is about to resolve against {target.name}.",
+                description=(f"{source.name} is casting a spell. Confirm you can see the caster within "
+                             f"{spell.targeting.distanceFeet} feet, have a clear path and a free hand."),
                 ignored=ignored,
-                response_rolls=response_rolls,
+                response_rolls=[],
             )
+            prompt.interruptSlots = options
+            return prompt, spell
     return None
 
 
@@ -267,6 +298,7 @@ def _condition_prompt(
     ignored: set[str],
     response_rolls: list[RollPayload],
     source: CharacterSheet | None,
+    encounter: EncounterState | None,
 ) -> ResolutionInterceptorPrompt | None:
     if not added_condition_types(pending_roll.pendingEffect):
         return None
@@ -277,6 +309,7 @@ def _condition_prompt(
                 target,
                 ResolutionEventType.CONDITION_PENDING,
                 pending_roll,
+                encounter=encounter,
                 source_sheet=source,
                 target=target,
             )
@@ -316,7 +349,10 @@ def _failed_save_prompt(
     ignored: set[str],
     response_rolls: list[RollPayload],
     source: CharacterSheet | None,
+    encounter: EncounterState | None,
 ) -> ResolutionInterceptorPrompt | None:
+    if pending_roll.voluntarySaveFailure:
+        return None  # No die was rolled for a reroll or replacement.
     saving_throw = _failed_save_ability(pending_roll)
     save_dc = _failed_save_dc(pending_roll)
     if saving_throw is None or save_dc is None:
@@ -325,10 +361,15 @@ def _failed_save_prompt(
         target,
         ResolutionEventType.SAVE_ROLLED,
         pending_roll,
+        encounter=encounter,
         source_sheet=source,
         target=target,
     ):
         interceptor_type = interceptor_type_for_interaction(interaction_source.interaction)
+        if pending_roll.automaticSaveFailure and interceptor_type in (
+            ResolutionInterceptorType.REROLL_SAVING_THROW, ResolutionInterceptorType.MODIFY_ROLL,
+        ):
+            continue
         if interceptor_type is None:
             continue
         key = resolution_interceptor_key_for(interceptor_type, target.id, interaction_source.label)
@@ -359,6 +400,7 @@ def _attack_prompt(
     sheets: list[CharacterSheet],
     source: CharacterSheet | None,
     roll_outcome: RollOutcome | None,
+    encounter: EncounterState | None,
 ) -> ResolutionInterceptorPrompt | None:
     if pending_roll.resolution != RollResolutionMode.ATTACK_VS_ARMOR_CLASS:
         return None
@@ -367,6 +409,7 @@ def _attack_prompt(
             owner,
             ResolutionEventType.ATTACK_ROLLED,
             pending_roll,
+            encounter=encounter,
             source_sheet=source,
             target=target,
             roll_outcome=roll_outcome,
@@ -421,6 +464,7 @@ def _damage_prompt(
                 owner,
                 ResolutionEventType.DAMAGE_PENDING,
                 pending_roll,
+                encounter=encounter,
                 source_sheet=source,
                 target=target,
             )
@@ -525,14 +569,14 @@ def _prompt(
 def sheet_interaction_sources(sheet: CharacterSheet) -> list[SheetInteractionSource]:
     sources: list[SheetInteractionSource] = []
 
-    def add_mechanics(label: str, mechanics) -> None:
+    def add_mechanics(label: str, mechanics, spell=None) -> None:
         if mechanics is not None:
             available = {
                 resource.resource: resource.currentUses
                 for resource in sheet.resources
             }
             sources.extend(
-                SheetInteractionSource(label, interaction)
+                SheetInteractionSource(label, interaction, spell)
                 for interaction in mechanics.interactions
                 if _interaction_resources_available(interaction, available)
             )
@@ -545,7 +589,7 @@ def sheet_interaction_sources(sheet: CharacterSheet) -> list[SheetInteractionSou
             if spell.id in seen_spells:
                 continue
             seen_spells.add(spell.id)
-            add_mechanics(enum_label(spell.name), spell.mechanics)
+            add_mechanics(enum_label(spell.name), spell.mechanics, spell)
     for feature in sheet.features:
         add_mechanics(feature.name, feature.mechanics)
         for action in feature.rollActions or []:
@@ -588,11 +632,36 @@ def _interaction_resources_available(
     return all(available.get(resource, 0) >= amount for resource, amount in required.items())
 
 
+def interaction_blocker(sheet: CharacterSheet, interaction: Interaction) -> ConditionType | None:
+    # A passive effect or a cost-free choice is not an action.
+    if action_resource(interaction.activation) is None:
+        return None
+    return activation_blocking_condition(
+        sheet.conditions, interaction.activation, explicit_suppressions=sheet.suppressedConditions,
+    )
+
+
+def _can_offer_interaction(
+    sheet: CharacterSheet, interaction: Interaction, encounter: EncounterState | None,
+) -> bool:
+    if interaction.decision.decisionType != InteractionDecisionType.PROMPT:
+        return True
+    if interaction_blocker(sheet, interaction) is not None:
+        return False
+    return authorize_activation(
+        encounter, sheet.id, interaction.activation, interaction.actionCategory,
+        timing=interaction.activationTiming, resolution_response=True,
+    ).allowed and interaction_usage_allowed(
+        encounter, sheet.id, interaction.usageResource, interaction.usageScope,
+    )
+
+
 def matching_sheet_interactions(
     sheet: CharacterSheet,
     event_type: ResolutionEventType,
     roll: RollPayload,
     *,
+    encounter: EncounterState | None = None,
     source_sheet: CharacterSheet | None = None,
     target: CharacterSheet | None = None,
     roll_outcome: RollOutcome | None = None,
@@ -601,6 +670,7 @@ def matching_sheet_interactions(
         interaction_source
         for interaction_source in sheet_interaction_sources(sheet)
         if interaction_source.interaction.trigger == event_type
+        and _can_offer_interaction(sheet, interaction_source.interaction, encounter)
         and _interaction_predicates_match(
             interaction_source.interaction,
             sheet,
@@ -628,6 +698,7 @@ def automatic_interaction_effects_for_event(
             owner,
             event.eventType,
             event_roll,
+            encounter=encounter,
             source_sheet=source,
             target=target,
             roll_outcome=event.rollOutcome,

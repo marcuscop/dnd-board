@@ -1,0 +1,367 @@
+{
+  "SAVE_MIGRATION": {
+    "reference": "docs/decisions/002-campaign-state.md · Migration and rollback",
+    "audited": true,
+    "requirements": [
+      {
+        "rule": "Seed an unversioned save from the authored party without rewriting the template",
+        "mode": "automated",
+        "test": "tests/test_campaign_state.py::test_legacy_campaign_correction_restart_and_visibility",
+        "status": "Complete"
+      },
+      {
+        "rule": "Preserve the original bytes once beside the first replacement",
+        "mode": "automated",
+        "test": "tests/test_campaign_state.py::test_legacy_campaign_correction_restart_and_visibility",
+        "status": "Complete"
+      },
+      {
+        "rule": "Keep the old saves directory intact and prefer the migrated campaign path",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_legacy_fallback_and_fresh_process_restart",
+        "status": "Complete"
+      },
+      {
+        "rule": "Keep case-sensitive resource IDs and spent uses through migration and sheet projection",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_legacy_fallback_and_fresh_process_restart",
+        "status": "Complete"
+      },
+      {
+        "rule": "Reject unknown save versions on read and replacement",
+        "mode": "automated",
+        "test": "tests/test_campaign_state.py::test_rejected_save_and_atomic_failure_preserve_last_checkpoint",
+        "status": "Complete"
+      },
+      {
+        "rule": "Retain the previous snapshot and remove temporary files on failed flush",
+        "mode": "automated",
+        "test": "tests/test_campaign_state.py::test_rejected_save_and_atomic_failure_preserve_last_checkpoint",
+        "status": "Complete"
+      },
+      {
+        "rule": "Retain legacy sanitization for malformed resource labels",
+        "mode": "automated",
+        "test": "tests/test_server.py::test_saved_state_and_asset_parsing_fallbacks",
+        "status": "Complete"
+      },
+      {
+        "rule": "Recover previously lowercased tracker IDs and prefer any newer canonical count",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_campaign_state.py::test_recover_previous_migration_without_overwriting_newer_uses"
+      },
+      {
+        "rule": "Use the matching campaign folder for snapshots",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
+      }
+    ],
+    "reviewer": "timed_checkpoint (independent timed hit checkpoint review)",
+    "date": "2026-12-24",
+    "files": [
+      "docs/decisions/002-campaign-state.md",
+      "dnd_board/server.py",
+      "dnd_board/application/campaign_state.py",
+      "dnd_board/application/persistence.py"
+    ],
+    "digest": "04deb42e69b44397510a468dabf90d43683257297d8112f155445d5b8d532b9f"
+  },
+  "SNAPSHOT": {
+    "reference": "docs/decisions/002-campaign-state.md · What persists",
+    "audited": true,
+    "requirements": [
+      {
+        "rule": "Create a live party member without rewriting the authored manifest",
+        "mode": "automated",
+        "test": "tests/test_character_builder.py::test_character_builder_create_endpoint_writes_autosave",
+        "status": "Complete"
+      },
+      {
+        "rule": "Keep live identity and member IDs when the authored name differs",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_live_party_changes_keep_member_id_and_history",
+        "status": "Complete"
+      },
+      {
+        "rule": "Keep progression choices and grants without duplicates",
+        "mode": "automated",
+        "test": "tests/test_core_mechanics.py::test_training",
+        "status": "Complete"
+      },
+      {
+        "rule": "Keep defenses and conditions on the live sheet after reloading",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_live_party_changes_keep_member_id_and_history",
+        "status": "Complete"
+      },
+      {
+        "rule": "Persist temporary HP, resources, equipment slots and condition timing",
+        "mode": "automated",
+        "test": "tests/test_campaign_state.py::test_campaign_runtime_round_trip_and_manual_reload",
+        "status": "Complete"
+      },
+      {
+        "rule": "Retain effect overlays and suppression",
+        "mode": "automated",
+        "test": "tests/test_server.py::test_save_round_trips_suppression_ongoing_and_scheduled_effects",
+        "status": "Complete"
+      },
+      {
+        "rule": "Retain the active encounter and ordered events",
+        "mode": "automated",
+        "test": "tests/test_campaign_state.py::test_live_turn_and_roll_history_survive_restart",
+        "status": "Complete"
+      },
+      {
+        "rule": "Preserve board selection",
+        "mode": "automated",
+        "test": "tests/test_server.py::test_saved_room_state_loads_selected_board",
+        "status": "Complete"
+      },
+      {
+        "rule": "Save drag positions on release and disconnect, clearing locks",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_board_checkpoints_are_silent",
+        "status": "Complete"
+      },
+      {
+        "rule": "Keep dynamic token IDs unique across delete and restart",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_deleted_npc_id_and_audience_are_preserved",
+        "status": "Complete"
+      },
+      {
+        "rule": "Allow only the DM to request a manual save",
+        "mode": "automated",
+        "test": "tests/test_server.py::test_only_dm_can_save_room_state",
+        "status": "Complete"
+      },
+      {
+        "rule": "Deny manual reload by a player",
+        "mode": "automated",
+        "test": "tests/test_server.py::test_non_dm_cannot_load_saved_room_state",
+        "status": "Complete"
+      },
+      {
+        "rule": "Restore a snapshot on DM request",
+        "mode": "automated",
+        "test": "tests/test_campaign_state.py::test_campaign_runtime_round_trip_and_manual_reload",
+        "status": "Complete"
+      },
+      {
+        "rule": "Restore concentration with target, source and prior condition state",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
+      },
+      {
+        "rule": "Restore maximum HP changes, exhaustion, vulnerabilities and death save progress",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
+      }
+    ],
+    "reviewer": "timed_checkpoint (independent timed hit checkpoint review)",
+    "date": "2026-12-24",
+    "files": [
+      "docs/decisions/002-campaign-state.md",
+      "dnd_board/server.py",
+      "dnd_board/application/campaign_state.py",
+      "dnd_board/application/persistence.py"
+    ],
+    "digest": "3ca7c073570f1c7bc56103ff31860b9884d4db7369c1d0c4f3ca43e017eef8bb"
+  },
+  "RESTART_RECOVERY": {
+    "reference": "docs/decisions/002-campaign-state.md · What persists",
+    "audited": true,
+    "requirements": [
+      {
+        "rule": "Recover ordered history, spent resources and HP for two players after a fresh process start",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_legacy_fallback_and_fresh_process_restart",
+        "status": "Complete"
+      },
+      {
+        "rule": "Leave roll cards and short session history behind",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_legacy_fallback_and_fresh_process_restart",
+        "status": "Complete"
+      },
+      {
+        "rule": "Keep the last checkpoint during a rest decision",
+        "mode": "automated",
+        "test": "tests/test_campaign_state.py::test_pending_decision_protects_previous_checkpoint",
+        "status": "Complete"
+      },
+      {
+        "rule": "Defer writes during turn transitions",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_interrupted_transition_or_reaction_resumes_prior_state",
+        "status": "Complete"
+      },
+      {
+        "rule": "Defer writes during effect execution and omit prepared choices",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_interrupted_transition_or_reaction_resumes_prior_state",
+        "status": "Complete"
+      },
+      {
+        "rule": "Defer writes during a pending reaction and resume the last checkpoint",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_reaction_projection_and_restart",
+        "status": "Complete"
+      }
+    ],
+    "reviewer": "timed_checkpoint (independent timed hit checkpoint review)",
+    "date": "2026-12-24",
+    "files": [
+      "docs/decisions/002-campaign-state.md",
+      "dnd_board/server.py",
+      "dnd_board/application/campaign_state.py",
+      "dnd_board/application/persistence.py"
+    ],
+    "digest": "8f38df8cc326c5d09c6c6030f0d8c84966e1235078dc350824ea05d7df5d107f"
+  },
+  "EVENT_VISIBILITY": {
+    "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
+    "audited": true,
+    "requirements": [
+      {
+        "rule": "Show party corrections to both players and keep private asset corrections DM-only",
+        "mode": "automated",
+        "test": "tests/test_campaign_state.py::test_legacy_campaign_correction_restart_and_visibility",
+        "status": "Complete"
+      },
+      {
+        "rule": "Keep private asset rolls out of player session logs and durable history after deletion",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_private_roll_stays_private_after_asset_removed",
+        "status": "Complete"
+      },
+      {
+        "rule": "Keep interactive NPC corrections public after trade closes and the NPC leaves",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_deleted_npc_id_and_audience_are_preserved",
+        "status": "Complete"
+      },
+      {
+        "rule": "Limit rest prompt details to owner and DM",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_dm_correction_bounds_noop_and_pending_rest",
+        "status": "Complete"
+      },
+      {
+        "rule": "Limit reaction prompt details to owner and DM",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_reaction_projection_and_restart",
+        "status": "Complete"
+      },
+      {
+        "rule": "Keep board drags and fog strokes out of gameplay history",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_board_checkpoints_are_silent",
+        "status": "Complete"
+      },
+      {
+        "rule": "Record defense and condition edits in order",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_live_party_changes_keep_member_id_and_history",
+        "status": "Complete"
+      },
+      {
+        "rule": "Record progression choices in history",
+        "mode": "automated",
+        "test": "tests/test_core_mechanics.py::test_training",
+        "status": "Complete"
+      },
+      {
+        "rule": "Record rests in party history",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_rest_history_and_hp_increase",
+        "status": "Complete"
+      },
+      {
+        "rule": "Summarize encounter changes, rolls and resolved outcomes",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_encounter_and_outcome_history",
+        "status": "Complete"
+      },
+      {
+        "rule": "Record creation and resource changes in party history",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_creation_and_resource_history",
+        "status": "Complete"
+      },
+      {
+        "rule": "Filter live private rolls and reaction prompts while broadcasting party rolls",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
+      }
+    ],
+    "reviewer": "timed_checkpoint (independent timed hit checkpoint review)",
+    "date": "2026-12-24",
+    "files": [
+      "docs/decisions/002-campaign-state.md",
+      "dnd_board/server.py",
+      "dnd_board/application/campaign_state.py",
+      "dnd_board/application/persistence.py",
+      "docs/decisions/004-inventory.md",
+      "dnd_board/application/history.py"
+    ],
+    "digest": "e3422178cbce40eb17580627b88be1d48044005b44554444805e7627fd755093"
+  },
+  "DM_CORRECTIONS": {
+    "reference": "docs/decisions/002-campaign-state.md · History and authority",
+    "audited": true,
+    "requirements": [
+      {
+        "rule": "Reject player corrections and negative HP",
+        "mode": "automated",
+        "test": "tests/test_campaign_state.py::test_legacy_campaign_correction_restart_and_visibility",
+        "status": "Complete"
+      },
+      {
+        "rule": "Reject noninteger and over-maximum HP and suppress unchanged corrections",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_dm_correction_bounds_noop_and_pending_rest",
+        "status": "Complete"
+      },
+      {
+        "rule": "Block corrections during a pending decision",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_dm_correction_bounds_noop_and_pending_rest",
+        "status": "Complete"
+      },
+      {
+        "rule": "Increase HP without consuming resources or starting a healing roll",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_rest_history_and_hp_increase",
+        "status": "Complete"
+      },
+      {
+        "rule": "Roll back HP and history on a failed write",
+        "mode": "automated",
+        "test": "tests/test_campaign_state.py::test_hp_correction_rolls_back_if_storage_fails",
+        "status": "Complete"
+      },
+      {
+        "rule": "Restore the prior absence of condition overrides and dying state on failed correction",
+        "mode": "automated",
+        "test": "tests/test_phase1_audit.py::test_failed_correction_leaves_no_condition_override",
+        "status": "Complete"
+      }
+    ],
+    "reviewer": "timed_checkpoint (independent timed hit checkpoint review)",
+    "date": "2026-12-24",
+    "files": [
+      "docs/decisions/002-campaign-state.md",
+      "dnd_board/server.py",
+      "dnd_board/application/campaign_state.py",
+      "dnd_board/application/persistence.py"
+    ],
+    "digest": "ae03f411ccbbf2f030b071fe1f0d59c9a72c1c5c2733cd651ab3c434d8ef2f44"
+  }
+}

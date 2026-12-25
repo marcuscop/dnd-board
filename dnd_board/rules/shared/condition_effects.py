@@ -44,6 +44,7 @@ class ConditionDefinition:
     condition: ConditionType
     ongoingEffect: OngoingEffect
     replacesConditions: tuple[ConditionType, ...] = ()
+    criticalOnCloseHit: bool = False
 
 
 def modifier(
@@ -132,15 +133,16 @@ def define(
     effect: OngoingEffect,
     *,
     replaces: tuple[ConditionType, ...] = (),
+    critical_on_close_hit: bool = False,
 ) -> None:
-    CONDITION_DEFINITIONS[condition] = ConditionDefinition(condition, effect, replaces)
+    CONDITION_DEFINITIONS[condition] = ConditionDefinition(condition, effect, replaces, critical_on_close_hit)
 
 
 for condition, die, calculations, operation in (
     (ConditionType.BANE, DiceType.D4, (CalculationType.ATTACK_ROLL, CalculationType.SAVING_THROW), ModifierOperation.SUBTRACT),
     (ConditionType.BLESSED, DiceType.D4, (CalculationType.ATTACK_ROLL, CalculationType.SAVING_THROW), ModifierOperation.ADD),
     (ConditionType.GUIDANCE, DiceType.D4, (CalculationType.ABILITY_CHECK,), ModifierOperation.ADD),
-    (ConditionType.SYNAPTIC_STATIC, DiceType.D6, (CalculationType.ATTACK_ROLL, CalculationType.ABILITY_CHECK, CalculationType.CONCENTRATION_SAVE), ModifierOperation.SUBTRACT),
+    (ConditionType.SYNAPTIC_STATIC, DiceType.D6, (CalculationType.ATTACK_ROLL, CalculationType.ABILITY_CHECK, CalculationType.INITIATIVE, CalculationType.CONCENTRATION_SAVE), ModifierOperation.SUBTRACT),
 ):
     define(
         condition,
@@ -195,16 +197,20 @@ for condition, ability in (
     define(condition, ongoing(modifier(CalculationType.ABILITY_CHECK, ModifierOperation.ADVANTAGE, abilities=(ability,))))
 
 for condition in (ConditionType.PARALYZED, ConditionType.PETRIFIED, ConditionType.STUNNED, ConditionType.UNCONSCIOUS):
-    define(condition, ongoing(
+    modifiers = [
         modifier(CalculationType.SAVING_THROW, ModifierOperation.FORCE_FAILURE, abilities=(AbilityType.STRENGTH, AbilityType.DEXTERITY)),
-        modifier(CalculationType.SPEED, ModifierOperation.SET, FixedAmount(0)),
         attack_advantage(incoming=True),
+    ]
+    if condition != ConditionType.STUNNED:
+        modifiers.append(modifier(CalculationType.SPEED, ModifierOperation.SET, FixedAmount(0)))
+    petrified = condition == ConditionType.PETRIFIED
+    define(condition, ongoing(
+        *modifiers,
+        defenses=ALL_DAMAGE_RESISTANCES if petrified else (),
+        interactions=(prevent_conditions(ConditionType.POISONED),) if petrified else (),
+        suppressions=(ConditionType.POISONED,) if petrified else (),
     ))
 
-define(
-    ConditionType.PETRIFIED,
-    ongoing(*CONDITION_DEFINITIONS[ConditionType.PETRIFIED].ongoingEffect.modifiers, defenses=ALL_DAMAGE_RESISTANCES),
-)
 
 for condition in (ConditionType.BLINDED,):
     define(condition, ongoing(attack_disadvantage(), attack_advantage(incoming=True)))
@@ -220,6 +226,7 @@ define(ConditionType.RESTRAINED, ongoing(
 for condition in (ConditionType.HEAVILY_OBSCURED, ConditionType.INVISIBLE):
     define(condition, ongoing(attack_advantage(), attack_disadvantage(incoming=True)))
 define(ConditionType.INVISIBLE, ongoing(
+    modifier(CalculationType.INITIATIVE, ModifierOperation.ADVANTAGE),
     attack_advantage(),
     attack_disadvantage(incoming=True),
     endings=(
@@ -264,21 +271,24 @@ define(ConditionType.LONGSTRIDER, ongoing(modifier(CalculationType.SPEED, Modifi
 for condition in (ConditionType.GRAPPLED, ConditionType.DEAD):
     define(condition, ongoing(modifier(CalculationType.SPEED, ModifierOperation.SET, FixedAmount(0))))
 
-for condition in (
-    ConditionType.BANISHED,
-    ConditionType.DEAD,
+incapacitating_conditions = (
     ConditionType.INCAPACITATED,
     ConditionType.PARALYZED,
     ConditionType.PETRIFIED,
     ConditionType.STUNNED,
     ConditionType.UNCONSCIOUS,
-):
+)
+for condition in (*incapacitating_conditions, ConditionType.BANISHED, ConditionType.DEAD):
     current = CONDITION_DEFINITIONS.get(condition)
+    modifiers = list(current.ongoingEffect.modifiers) if current else []
+    if condition in incapacitating_conditions:
+        modifiers.append(modifier(CalculationType.INITIATIVE, ModifierOperation.DISADVANTAGE))
     define(condition, ongoing(
-        *(current.ongoingEffect.modifiers if current else []),
+        *modifiers,
         interactions=(*(current.ongoingEffect.interactions if current else []), block_action()),
         defenses=tuple(current.ongoingEffect.damageDefenses if current else []),
-    ))
+        suppressions=tuple(current.ongoingEffect.suppressedConditions if current else []),
+    ), critical_on_close_hit=condition in (ConditionType.PARALYZED, ConditionType.UNCONSCIOUS))
 
 current_dead = CONDITION_DEFINITIONS[ConditionType.DEAD].ongoingEffect
 define(ConditionType.DEAD, ongoing(
@@ -306,7 +316,7 @@ define(ConditionType.PROTECTION_FROM_POISON, ongoing(
 define(ConditionType.BARKSKIN, ongoing(modifier(CalculationType.ARMOR_CLASS, ModifierOperation.MINIMUM, FixedAmount(17))))
 define(ConditionType.MAGE_ARMOR, ongoing(Modifier(
     calculation=CalculationType.ARMOR_CLASS,
-    operation=ModifierOperation.MINIMUM,
+    operation=ModifierOperation.BASE_FORMULA,
     amount=CombinedAmount([
         FixedAmount(13),
         CalculatedAmount(AmountCalculation.SOURCE_ABILITY_MODIFIER, ability=AbilityType.DEXTERITY),
@@ -341,13 +351,20 @@ def condition_ongoing_effects(
     conditions: list[ConditionType],
     explicit_suppressions: list[ConditionType] | None = None,
 ) -> list[tuple[ConditionType, OngoingEffect]]:
-    suppressed = suppressed_conditions(conditions) | set(explicit_suppressions or [])
+    suppressed = suppressed_conditions(conditions, explicit_suppressions) | set(explicit_suppressions or [])
     return [
         (condition, definition.ongoingEffect)
         for condition in conditions
         if condition not in suppressed
         and (definition := condition_definition(condition)) is not None
     ]
+
+
+def critical_on_close_hit(conditions: list[ConditionType], suppressed: list[ConditionType]) -> bool:
+    return any(
+        CONDITION_DEFINITIONS[condition].criticalOnCloseHit
+        for condition, _ in condition_ongoing_effects(conditions, suppressed)
+    )
 
 
 def condition_modifiers(
@@ -360,7 +377,7 @@ def condition_modifiers(
     pending_conditions: list[ConditionType] | None = None,
 ) -> list[tuple[ConditionType, Modifier]]:
     matches: list[tuple[ConditionType, Modifier]] = []
-    suppressed = suppressed_conditions(conditions) | set(explicit_suppressions or [])
+    suppressed = suppressed_conditions(conditions, explicit_suppressions) | set(explicit_suppressions or [])
     for condition in conditions:
         if condition in suppressed:
             continue
@@ -385,7 +402,7 @@ def prevented_conditions(
     explicit_suppressions: list[ConditionType] | None = None,
 ) -> set[ConditionType]:
     prevented: set[ConditionType] = set()
-    suppressed = suppressed_conditions(conditions) | set(explicit_suppressions or [])
+    suppressed = suppressed_conditions(conditions, explicit_suppressions) | set(explicit_suppressions or [])
     for condition in conditions:
         if condition in suppressed:
             continue
@@ -419,7 +436,7 @@ def preventing_condition(
     prevented_condition: ConditionType,
     explicit_suppressions: list[ConditionType] | None = None,
 ) -> ConditionType | None:
-    suppressed = suppressed_conditions(conditions) | set(explicit_suppressions or [])
+    suppressed = suppressed_conditions(conditions, explicit_suppressions) | set(explicit_suppressions or [])
     for condition in conditions:
         if condition in suppressed:
             continue
@@ -438,7 +455,7 @@ def condition_damage_resistances(
     explicit_suppressions: list[ConditionType] | None = None,
 ) -> list[DamageType]:
     result: list[DamageType] = []
-    suppressed = suppressed_conditions(conditions) | set(explicit_suppressions or [])
+    suppressed = suppressed_conditions(conditions, explicit_suppressions) | set(explicit_suppressions or [])
     for condition in conditions:
         if condition in suppressed:
             continue
@@ -451,9 +468,13 @@ def condition_damage_resistances(
     return result
 
 
-def suppressed_conditions(conditions: list[ConditionType]) -> set[ConditionType]:
+def suppressed_conditions(
+    conditions: list[ConditionType], explicit_suppressions: list[ConditionType] | None = None,
+) -> set[ConditionType]:
     suppressed: set[ConditionType] = set()
     for condition in conditions:
+        if explicit_suppressions and condition in explicit_suppressions:
+            continue
         definition = condition_definition(condition)
         if definition is not None:
             suppressed.update(definition.ongoingEffect.suppressedConditions)
@@ -466,8 +487,9 @@ def activation_blocking_condition(
     components: list[SpellComponent] | None = None,
     *,
     include_random: bool = False,
+    explicit_suppressions: list[ConditionType] | None = None,
 ) -> ConditionType | None:
-    for condition, effect in condition_ongoing_effects(conditions):
+    for condition, effect in condition_ongoing_effects(conditions, explicit_suppressions):
         for interaction in effect.interactions:
             if interaction.trigger != ResolutionEventType.ACTION_DECLARED or not any(isinstance(operation, CancelPendingAction) for operation in interaction.operations):
                 continue

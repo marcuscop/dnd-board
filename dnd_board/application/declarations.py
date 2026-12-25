@@ -1,0 +1,177 @@
+"""Session-only proposals. Only server-registered, already parsed actions can be resumed."""
+from dataclasses import dataclass, field
+from enum import StrEnum
+import json
+from typing import Any, Awaitable, Callable
+from uuid import uuid4
+
+from fastapi import HTTPException
+from pydantic import BaseModel, ConfigDict, StrictBool
+
+from dnd_board.application.action_service import ActionServiceError, find_attack, find_spell
+from dnd_board.application.campaign_state import ActionPolicy
+from dnd_board.character_sheet import CharacterSheet, RollPayload, SpellAreaShape, SpellRangeType, enum_label
+from dnd_board.rules.shared.character_effects import first_attack_roll_effect
+from dnd_board.rules.shared.condition_effects import critical_on_close_hit
+
+
+class Kind(StrEnum):
+    ATTACK = "Attack"
+    DAMAGE = "Damage"
+    VOLLEY = "Cast darts"
+    SPELL = "Cast"
+    SPELL_ATTACK = "Spell attack"
+    CHECK = "Ability check"
+    SAVE = "Saving throw"
+    FEATURE = "Feature"
+    TABLE = "Table spell"
+    AREA = "Sustained area"
+    PROTECTION = "Protection"
+    MARK = "Mark"
+    READY = "Ready"
+    MOVEMENT = "Movement"
+    FIRST_AID = "First aid"
+    HELP = "Help"
+    DODGE = "Dodge"
+    BOND = "Weapon bond"
+    EXCHANGE = "Exchange"
+    UNARMED = "Unarmed strike"
+
+
+class TargetMode(StrEnum):
+    NONE = "none"
+    SELF = "self"
+    SINGLE = "single"
+    AREA = "area"
+
+
+class Ruling(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    targets: list[str] | None = None
+    withinFiveFeet: StrictBool | None = None
+    defenderSeesAttacker: StrictBool | None = None
+
+
+@dataclass
+class Proposal:
+    actor: str
+    owner: str
+    turn: str | None
+    handler: Callable[..., Awaitable]
+    arguments: dict[str, Any]
+    label: str
+    mode: TargetMode
+    targets: list[str]
+    intent: str
+    attack: bool
+    eligible: list[str]
+    id: str = field(default_factory=lambda: uuid4().hex)
+
+    def public(self):
+        return dict(id=self.id, actor=self.actor, label=self.label, mode=self.mode,
+                    targets=self.targets, eligible=self.eligible, intent=self.intent, attack=self.attack)
+
+
+@dataclass
+class Selection:
+    actor: str
+    remaining: list[str]
+    close: bool
+    sees: bool | None
+    roll_id: str | None = None
+    # A readied volley binds one independent roll to each preselected recipient.
+    defenseChecked: set[str] = field(default_factory=set)
+    projectiles: list[tuple[str, RollPayload]] = field(default_factory=list)
+
+
+def turn(room):
+    return room.encounter.turnId if room.encounter else None
+
+
+def describe(kind: Kind, sheet: CharacterSheet, args: dict):
+    mode, attack = TargetMode.NONE, False
+    label = kind.value
+    detail = ""
+    try:
+        if kind in (Kind.ATTACK, Kind.DAMAGE):
+            weapon = find_attack(sheet, args["attackId"])
+            detail, mode, attack = weapon.name, TargetMode.SINGLE, kind == Kind.ATTACK
+        elif "spell_id" in args:
+            spell = find_spell(sheet, args["spell_id"])
+            detail = f"{enum_label(spell.name)} · {spell.targeting.summary}"
+            if spell.targeting.attackNote:
+                detail += f" · {spell.targeting.attackNote}"
+            attack = kind == Kind.SPELL_ATTACK or any(
+                first_attack_roll_effect(root) for root in (spell.mechanics.activatedEffects if spell.mechanics else [])
+            )
+            if spell.targeting.area.shape != SpellAreaShape.NONE and not attack:
+                mode = TargetMode.AREA
+            elif spell.targeting.rangeType == SpellRangeType.SELF and not attack:
+                mode = TargetMode.SELF
+            else:
+                mode = TargetMode.SINGLE
+            if args["spell_id"].lower().startswith("pact-"):
+                detail += " · Pact Magic"
+            if spell.quickeningCost:
+                detail += " · Quickened"
+        else:
+            request = args.get("request")
+            parts = [args.get(k) for k in ("ability", "skill", "tool", "action", "castKey", "key",
+                                            "resource_id", "ability_id", "action_id", "targetSheetId", "mode", "equipmentInstanceId")]
+            if request:
+                if kind == Kind.READY and hasattr(request, "response"):
+                    parts.append(request.response.value)
+                parts.extend(getattr(request, k, None) for k in ("castKey", "trigger", "action", "target"))
+            if kind == Kind.PROTECTION:
+                parts.extend(args["targets"])
+            detail = " · ".join(str(x) if not isinstance(x, list) else ", ".join(map(str, x)) for x in parts if x)
+    except ActionServiceError as exc:
+        raise HTTPException(exc.status_code, exc.detail) from exc
+    pieces = [label, detail, args.get("weaponOption")]
+    if args.get("bonus"):
+        pieces.append("Bonus Action")
+    for key, title in (("effectIndex", "Effect"), ("instanceIndex", "Part"), ("choiceIndex", "Option")):
+        if args.get(key) is not None and (key != "effectIndex" or args[key]):
+            pieces.append(f"{title} {args[key] + 1}")
+    if args.get("spellSlotLevel") is not None:
+        pieces.append(f"Slot {args['spellSlotLevel']}")
+    if args.get("difficultyClass") is not None:
+        pieces.append(f"DC {args['difficultyClass']}")
+    return " · ".join(filter(None, pieces)), mode, attack
+
+
+def parse_targets(raw):
+    if raw is None:
+        return []
+    try:
+        values = json.loads(raw)
+    except ValueError:
+        raise HTTPException(400, "Invalid target list")
+    if not isinstance(values, list) or not all(isinstance(x, str) for x in values):
+        raise HTTPException(400, "Expected a list of target IDs")
+    return values
+
+
+def validate_targets(mode, ids, actor, visible):
+    if len(ids) != len(set(ids)) or any(i not in visible for i in ids):
+        raise HTTPException(400, "Choose distinct visible targets")
+    if ids and (mode == TargetMode.NONE or (mode == TargetMode.SELF and ids != [actor])
+                or (mode != TargetMode.AREA and len(ids) > 1)):
+        raise HTTPException(400, "Invalid number or type of targets")
+
+
+def needs_ruling(attack, target, ruling):
+    if not attack or not target:
+        return False
+    close = critical_on_close_hit(target.conditions, target.suppressedConditions)
+    return ((close and ruling.withinFiveFeet is None)
+            or (target.dodging and ruling.defenderSeesAttacker is None))
+
+
+def needs_review(policy, kind, mode):
+    return policy == ActionPolicy.APPROVAL or (
+        policy == ActionPolicy.ADJUDICATION and (
+            mode in (TargetMode.SINGLE, TargetMode.AREA)
+            or kind in (Kind.VOLLEY, Kind.PROTECTION, Kind.MARK, Kind.AREA, Kind.FIRST_AID, Kind.HELP, Kind.UNARMED)
+        )
+    )

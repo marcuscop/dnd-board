@@ -745,7 +745,7 @@ def test_shared_parsing_and_armor_helpers_cover_edge_cases() -> None:
 
 
 def test_attack_damage_save_and_resolution_branches(monkeypatch) -> None:
-    monkeypatch.setattr("dnd_board.character_sheet.random.randint", lambda minimum, maximum: 10)
+    monkeypatch.setattr("dnd_board.character_sheet.random.randint", lambda minimum, maximum: min(10, maximum))
     sheet = basic_sheet()
     target = basic_sheet()
     target.hp = HitPoints(current=12, max=20, temporary=5)
@@ -769,9 +769,11 @@ def test_attack_damage_save_and_resolution_branches(monkeypatch) -> None:
 
     assert ("Magic Sword Attack Bonus", 1) in [(part.source, part.value) for part in attack_roll.modifierBreakdown]
     assert ("Magic Sword Damage Bonus", 2) in [(part.source, part.value) for part in damage_roll.modifierBreakdown]
+    assert all(part.source != "Magic Sword Attack Bonus" for part in damage_roll.modifierBreakdown)
+    assert damage_roll.total == 13  # d8 + Strength + damage bonus
     assert attack_resolution.outcome == "hits"
-    assert damage_resolution.outcome == "deals 16 damage"
-    assert damage_resolution.targetHp.current == 1
+    assert damage_resolution.outcome == "deals 12 damage after Slashing resistance, Slashing vulnerability"
+    assert damage_resolution.targetHp.current == 5
     assert damage_resolution.targetHp.temporary == 0
 
     unproficient_attack = AttackAction(
@@ -1708,7 +1710,7 @@ def test_ongoing_ability_score_adjustments_rebuild_derived_sheet_values() -> Non
     assert sheet.abilityScores.dexterity == 16
     assert sheet.abilityModifiers[enum_key(AbilityType.DEXTERITY)] == 3
     assert sheet.initiativeBonus == 3
-    assert sheet.armorClass == 15
+    assert sheet.armorClass == 13
     assert next(save for save in sheet.savingThrows if save.ability == AbilityType.DEXTERITY).modifier == 3
     assert next(skill for skill in sheet.skills if skill.name == enum_key(SkillType.STEALTH)).modifier == 3
 

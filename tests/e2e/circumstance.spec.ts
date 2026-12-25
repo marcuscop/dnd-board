@@ -1,0 +1,36 @@
+import { expect, test } from "@playwright/test";
+
+test("DM can replace, clear and grant one matching D20 ruling", async ({ page: dm, context }, info) => {
+  const room = `/circumstance-${info.repeatEachIndex}-${info.retry}`;
+  const player = await context.newPage();
+  await dm.goto(`${room}/player=dm/sheet`);
+  await player.goto(`${room}/player=Marina/sheet`);
+  const title = "DM ruling for next roll";
+  await dm.getByRole("button", { name: "Open Marina" }).click();
+  await dm.getByText(title, { exact: true }).click();
+  const controls = dm.locator("details.circumstance");
+  const type = controls.getByLabel("Next roll type");
+  const advantage = controls.getByRole("button", { name: "Advantage", exact: true });
+  const disadvantage = controls.getByRole("button", { name: "Disadvantage", exact: true });
+  await type.selectOption("attackRoll");
+  await disadvantage.click();
+  await expect(player.getByText("Next attack roll · DM grants Disadvantage")).toBeVisible();
+  await player.getByRole("button", { name: "Open Marina" }).click();
+  await expect(player.getByText(title, { exact: true })).toHaveCount(0);
+  await type.selectOption("savingThrow");
+  await advantage.click();
+  await expect(player.getByText(/Next saving throw .*DM grants Advantage/)).toBeVisible();
+  await controls.getByRole("button", { name: "Clear ruling" }).click();
+  await expect(player.getByText(/DM grants/)).toHaveCount(0);
+  await type.selectOption("abilityCheck");
+  await advantage.click();
+  const pending = player.getByText("Next ability check · DM grants Advantage");
+  await expect(pending).toBeVisible();
+  const check = player.getByRole("button", { name: "Roll Check" }).first();
+  const response = player.waitForResponse(r => r.url().includes("/rolls/ability-check?"));
+  await check.click();
+  expect((await (await response).json()).roll.die).toBe("2d20kh1");
+  await expect(player.locator(".roll-card").filter({ hasText: "DM ruling · Advantage" }).first()).toBeVisible();
+  await expect(pending).toHaveCount(0);
+  await expect(controls.getByRole("button", { name: "Clear ruling" })).toHaveCount(0);
+});

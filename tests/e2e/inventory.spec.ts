@@ -14,6 +14,7 @@ test("buy from an NPC, split a stack and give it to another character", async ({
   await expect(dm.locator('a[href*="flaticon"], a[href*="alphacoders"]')).toHaveCount(0);
   await dm.goto("/merchant-test/player=dm");
   await dm.getByLabel("NPC name").fill("Mira");
+  await dm.getByLabel("Challenge rating").selectOption("5");
   await dm.getByRole("button", { name: "Add NPC" }).click();
   await expect(dm.getByText("Mira", {exact:true})).toBeVisible();
   await dm.goto("/merchant-test/player=dm/sheet");
