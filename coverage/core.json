@@ -3790,8 +3790,92 @@
           "rule": "Offer knockout on melee spell hits that would reduce a creature to 0 HP",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Spell knockout inventory §§1–6, 10–17. Four initial attacks and Flame Blade follow-up strikes against public characters. Keep Arcane Hand, Arcane Sword, Conjure Fey, later actions and delivery exceptions open.",
+          "notes": "Spell knockout inventory §§1–6, 10–17. Four initial attacks, Flame Blade and repeat strikes for Vampiric Touch and Spiritual Weapon against public characters. Keep Arcane Hand, Arcane Sword, Conjure Fey, later actions and delivery exceptions open.",
           "test": "tests/test_spell_knockout.py::test_direct"
+        },
+        {
+          "rule": "Keep the original casting level after a miss and pay the correct action to attack another creature until expiry",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§1–6, 8. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_cast_miss_repeat_and_expiry"
+        },
+        {
+          "rule": "Place Spiritual Weapon without attacking, then move up to 20 feet and optionally attack on a later turn",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§4–5, 11. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_optional_attack_and_move"
+        },
+        {
+          "rule": "Choose the target before each repeat and recheck the DM’s replacement before rolling",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§2, 5, 9. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_retarget_and_decline_stale"
+        },
+        {
+          "rule": "Recheck placement and reject private recipients or expired spells during approval",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§4–6, 8. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_private_and_stale_review"
+        },
+        {
+          "rule": "Reject missing reach confirmation, stale uses, extra targets and attacks after incapacitation",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§1–2, 5, 8. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_controls_and_termination"
+        },
+        {
+          "rule": "Charge one slot for ordinary preparations with legacy empty costs and no additional slots for repeats",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§6. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_empty_costs"
+        },
+        {
+          "rule": "Keep Vampiric Touch healing tied to the strike and reject untyped private targets on repeat",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§1–3, 9. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_combined_only_and_private_target"
+        },
+        {
+          "rule": "Pay Pact Magic and Quickened Spell once and allow a remaining Magic action for Vampiric Touch",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§6–7. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_quickened_and_pact"
+        },
+        {
+          "rule": "Counter the casting of Spiritual Weapon before placement and keep the repeat outside the casting window",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§4, 6. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_interruption"
+        },
+        {
+          "rule": "Offer knockout on qualifying repeat hits and keep Vampiric Touch healing based on damage dealt",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§3, 9, 11. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_knockout"
+        },
+        {
+          "rule": "End repeats on failed saves, rest, replacement or dismissal and prevent late rolls from restoring the spell",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§8, 11. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_concentration"
+        },
+        {
+          "rule": "Adjudicate Spiritual Weapon placement, movement and barriers, caster proximity and exceptional casting features",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "Repeated melee spell inventory §§4–11. Table tracks geometry. Extended and Distant Spell, special grants, dispelling, Prone distance and unseen targets remain open.",
+          "test": "tests/test_spell_knockout.py::test_origin"
         },
         {
           "rule": "Choose the victim of Vampiric Touch inline and apply DM target review before rolling and paying",

@@ -133,6 +133,11 @@ def seed_hit_party(work: Path, campaign: str) -> None:
         second = deepcopy(guard)
         second.id, second.name = "player-3", "Grunt 2"
         party.members.append(second)
+    if campaign == "repeat-weapon":
+        from dnd_board.rules.spells import cleric_spell_entry, SpellId
+        caster = party.members[0].sheet
+        caster.classes = [CharacterClassLevel(ClassType.CLERIC, 5)]
+        caster.spells = [cleric_spell_entry(SpellId.SPIRITUAL_WEAPON)]
     if campaign == "shield":
         from dnd_board.rules.spells import wizard_spell_entry, SpellId
         party.members[0].sheet.classes = [CharacterClassLevel(ClassType.FIGHTER, 1)]
@@ -190,6 +195,7 @@ def main() -> None:
         seed_hit_party(work, "review")
         seed_hit_party(work, "smite")
         seed_hit_party(work, "shield")
+        seed_hit_party(work, "repeat-weapon")
         seed_hit_party(work, "blade")
         seed_hit_party(work, "eldritch")
         seed_multiclass_party(work, "pact")

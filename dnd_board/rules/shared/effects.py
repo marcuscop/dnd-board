@@ -1541,6 +1541,14 @@ class WeaponHitBenefit:
 
 
 @dataclass(frozen=True)
+class RepeatedAttackRule:
+    activation: TimeEconomy
+    casterTurns: int
+    moveFeet: int = 0
+    laterTurnsOnly: bool = False
+
+
+@dataclass(frozen=True)
 class ConjuredWeaponRule:
     casterTurns: int
     requirement: str
@@ -1581,6 +1589,7 @@ class FeatureMechanics:
     hitDefense: ConditionType | None = None
     readyDartsBlockedBy: ConditionType | None = None
     conjuredWeapon: ConjuredWeaponRule | None = None
+    repeatedAttack: RepeatedAttackRule | None = None
     sustainedArea: SustainedAreaRule | None = None
     evadeHalfDamageSave: AbilityType | None = None
     weaponHitBenefit: WeaponHitBenefit | None = None
@@ -2459,6 +2468,7 @@ def effect_model_types() -> list[type[object]]:
         WeaponHitBenefit,
         WeaponBondRule,
         TurnProtectionRule,
+        RepeatedAttackRule,
         ConjuredWeaponRule,
         SustainedAreaRule,
         ResourceExchange,

@@ -19,7 +19,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import assistance, conjured_weapons, defenses, dodge, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
+from dnd_board.application import assistance, repeated_attacks, conjured_weapons, defenses, dodge, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application import declarations, volley
 from dnd_board.application.declarations import Kind
@@ -339,7 +339,7 @@ def gameplay_checkpoint(endpoint):
         starts_hit = (execute is respond_to_resolution_prompt and prompt and
                       (prompt.interceptorType in (ResolutionInterceptorType.HIT_SPELL, ResolutionInterceptorType.HIT_DEFENSE) or room.pending_cast))
         casting = execute in (
-            change_conjured_weapon, change_area, cast_volley, hold_spell, release_spell, cast_protection, end_protection, choose_protection, cast_table_spell, update_mark, roll_sheet_spell_attack, roll_sheet_spell_damage,
+            change_repeated_attack, change_conjured_weapon, change_area, cast_volley, hold_spell, release_spell, cast_protection, end_protection, choose_protection, cast_table_spell, update_mark, roll_sheet_spell_attack, roll_sheet_spell_damage,
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
@@ -940,6 +940,20 @@ async def change_conjured_weapon(room_id: str, sheet_id: str, playerKey: str, ac
     if not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision first")
     return await action_service_response(conjured_weapons.change(
+        room, player, sheet, action, castKey, spellSlotLevel, confirmed, startedAt, revision, turnId, action_operations(),
+    ))
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/repeat/{action}")
+@gameplay_checkpoint
+async def change_repeated_attack(room_id: str, sheet_id: str, playerKey: str, action: repeated_attacks.Action,
+                                 castKey: str | None = None, spellSlotLevel: int | None = None,
+                                 confirmed: bool = False, startedAt: int | None = None, revision: int | None = None,
+                                 turnId: str | None = None, targets: str | None = None, intent: str = ""):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(repeated_attacks.change(
         room, player, sheet, action, castKey, spellSlotLevel, confirmed, startedAt, revision, turnId, action_operations(),
     ))
 
@@ -2745,7 +2759,7 @@ ACTION_KINDS = {
     roll_sheet_spell_temporary_hit_points: Kind.SPELL, roll_sheet_spell_effect: Kind.SPELL,
     roll_sheet_ability_check: Kind.CHECK, roll_sheet_saving_throw: Kind.SAVE,
     roll_sheet_resource_action: Kind.FEATURE, roll_sheet_ability_action: Kind.FEATURE,
-    cast_table_spell: Kind.TABLE, change_area: Kind.AREA, change_conjured_weapon: Kind.CONJURED, cast_protection: Kind.PROTECTION,
+    cast_table_spell: Kind.TABLE, change_area: Kind.AREA, change_conjured_weapon: Kind.CONJURED, change_repeated_attack: Kind.REPEAT, cast_protection: Kind.PROTECTION,
     cast_volley: Kind.VOLLEY, update_mark: Kind.MARK, hold_spell: Kind.READY, ready_action: Kind.READY,
     give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
     exchange_resource: Kind.EXCHANGE, unarmed_action: Kind.UNARMED,
@@ -2764,7 +2778,7 @@ def action_kind(handler, args):
 
 async def prepare_action(room, handler, kind, args, approved):
     raw = args.get("targets") if "intent" in args else None
-    if not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
+    if kind != Kind.REPEAT and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
         return None, None
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
     if kind == Kind.FIRST_AID:
@@ -2808,7 +2822,13 @@ async def prepare_action(room, handler, kind, args, approved):
     if approved and not ids and approved[0].targets:
         raise HTTPException(400, "Choose recipients or decline the action")
     visible = {s.id: s for s in visible_sheets(room, player)}
-    if kind == Kind.CONJURED and attack:
+    if kind == Kind.SPELL and ids:
+        mechanics = declarations.find_spell(actor, args["spell_id"]).mechanics
+        if mechanics and mechanics.repeatedAttack:
+            visible = {key: sheet for key, sheet in visible.items() if public_subject(room, key)}
+    if kind == Kind.REPEAT and args.get("turnId") != declarations.turn(room):
+        raise HTTPException(409, "The turn changed")
+    if kind in (Kind.CONJURED, Kind.REPEAT) and attack:
         if not ids or not args["confirmed"]:
             raise HTTPException(409, "Choose a target and confirm melee reach")
         visible = {key: sheet for key, sheet in visible.items() if public_subject(room, key)}

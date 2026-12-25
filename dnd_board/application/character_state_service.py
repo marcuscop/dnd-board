@@ -298,7 +298,7 @@ def active_concentration_status(
         return None
     return ActiveConcentrationStatus(active.spellId, active.spellName, active.markedTargetId,
                                      active.markHours, active.canMoveMark if active.markedTargetId else None,
-                                     active.ritualActionsLeft, active.ritualTurn, active.protection, active.area, active.conjuredWeapon)
+                                     active.ritualActionsLeft, active.ritualTurn, active.protection, active.area, active.conjuredWeapon, active.repeatedAttack)
 
 
 def protected_mark(sheet: CharacterSheet, active: ActiveConcentration) -> bool:
@@ -1127,7 +1127,7 @@ def _record_active_concentration_conditions(
     persistence: CharacterStatePersistence,
 ) -> None:
     # Sustained areas start at declaration. A delayed strike never restarts one.
-    if roll.areaStrike or roll.conjuredStrike:
+    if roll.areaStrike or roll.conjuredStrike or roll.repeatedAttack is not None:
         return
     spell = concentration_spell_for_roll(source, roll)
     if spell is None or source is None:

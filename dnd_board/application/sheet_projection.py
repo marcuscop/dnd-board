@@ -170,6 +170,8 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
             **serialized,
             "castKey": spell_cast_key(sheet, spell),
             "canHold": can_hold(spell),
+            **({"repeatedAttack": serialize_dataclass(spell.mechanics.repeatedAttack)}
+               if spell.mechanics and spell.mechanics.repeatedAttack else {}),
             **({"conjuredWeapon": serialize_dataclass(spell.mechanics.conjuredWeapon)}
                if spell.mechanics and spell.mechanics.conjuredWeapon else {}),
             **({"area": serialize_dataclass(spell.mechanics.sustainedArea)}
@@ -209,6 +211,8 @@ def spell_control_projection(sheet: CharacterSheet, spell: SpellEntry) -> SpellC
 
 
 def spell_slot_options(sheet: CharacterSheet, spell: SpellEntry) -> tuple[tuple[int, bool], ...]:
+    if spell.mechanics and spell.mechanics.repeatedAttack and spell.resourceId and not allows_slot_instead(spell.resourceId):
+        return ()
     requires_spell_slot = any(cost.resource == ResourceId.SPELL_SLOT for cost in (spell.resourceCosts or ()))
     scales_by_spell_slot = any(
         effect_scales_by_spell_slot(effect)

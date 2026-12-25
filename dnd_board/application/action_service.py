@@ -624,6 +624,8 @@ async def create_spell_attack_action(
 ) -> dict[str, Any]:
     spell = find_spell(sheet, spell_id)
     validate_spell_slot_level(sheet, spell, spell_slot_level)
+    if spell.mechanics and spell.mechanics.repeatedAttack:
+        raise ActionServiceError(409, "Use the combined melee spell attack")
     if spell.mechanics is None or not any(
         first_attack_roll_effect(effect) is not None
         for effect in spell.mechanics.activatedEffects
@@ -711,6 +713,9 @@ async def create_spell_damage_action(
 ) -> dict[str, Any]:
     spell = find_spell(sheet, spell_id)
     validate_spell_slot_level(sheet, spell, spell_slot_level)
+    recurring = spell.mechanics and spell.mechanics.repeatedAttack
+    if recurring and spell.resourceId and spell_slot_level is not None and not allows_slot_instead(spell.resourceId):
+        raise ActionServiceError(409, "This preparation cannot use a slot")
     activation_instances = _spell_effect_instance_count(
         sheet, spell, effect_index, spell_slot_level, choice_index
     )
@@ -750,6 +755,9 @@ async def create_spell_damage_action(
         )
     except ValueError as error:
         raise ActionServiceError(404, str(error)) from error
+    if recurring:
+        from dnd_board.application.repeated_attacks import cast
+        return await cast(room, player, sheet, spell, spell_slot_level, turn_id, operations, payload)
     return await _declare_spell(
         room,
         sheet,
@@ -782,6 +790,8 @@ async def create_spell_simple_action(
 ) -> dict[str, Any]:
     spell = find_spell(sheet, spell_id)
     validate_spell_slot_level(sheet, spell, spell_slot_level)
+    if spell.mechanics and spell.mechanics.repeatedAttack:
+        raise ActionServiceError(409, "Use the combined melee spell attack")
     labels = {
         SpellRollType.HEALING: "Spell Healing",
         SpellRollType.TEMPORARY_HIT_POINTS: "Temporary Hit Points",
@@ -1626,7 +1636,8 @@ def clear_conditions_after_outgoing_roll(
     roll: RollPayload,
     operations: ActionOperations,
 ) -> bool:
-    is_spell = not roll.conjuredStrike and roll.source.section == SheetSectionType.SPELLS and (not roll.areaStrike or roll.areaStrike == 1)
+    is_spell = (not roll.conjuredStrike and not roll.repeatedAttack
+                and roll.source.section == SheetSectionType.SPELLS and (not roll.areaStrike or roll.areaStrike == 1))
     is_attack = (
         roll.source.actionId == enum_key(RollResolutionMode.ATTACK_VS_ARMOR_CLASS)
         or roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS
@@ -1898,7 +1909,8 @@ async def replace_concentration(room: Room, sheet: CharacterSheet, operations: A
     # A retained or unassigned card cannot re-establish the prior concentration later.
     # An already released strike can finish damaging its remaining recipients.
     stale = [key for key, roll in room.pending_rolls.items()
-             if roll.tokenId == sheet.tokenId and not roll.areaStrike and concentration_spell_for_roll(sheet, roll)]
+             if roll.tokenId == sheet.tokenId and not roll.areaStrike
+             and roll.repeatedAttack is None and concentration_spell_for_roll(sheet, roll)]
     for key in stale:
         del room.pending_rolls[key]
     replacing = sheet.id in room.active_concentrations

@@ -1,3 +1,4 @@
+import { RepeatedAttack } from "./RepeatedAttack";
 import type { ResolvedCard } from "./sheetUtils";
 import { CardTargets, RegisterTargets, type CardSelection } from "./Targets";
 import { ConjuredWeapon, missingPreparation } from "./ConjuredWeapon";
@@ -2011,11 +2012,15 @@ function SheetSpellList({
   const [quickened, setQuickened] = useState<string>();
   const [selectedSpellSlots, setSelectedSpellSlots] = useState<Record<string, string>>({});
   const [selectedSpellChoices, setSelectedSpellChoices] = useState<Record<string, number>>({});
-  if (!missingPreparation(sheet) && !sheet.tableCasts?.length && !sheet.activeConcentration?.ritualActionsLeft && sheet.spells.length === 0 && sheet.spellbook.length === 0) return null;
+  const repeated = sheet.activeConcentration?.repeatedAttack;
+  if (!repeated && !missingPreparation(sheet) && !sheet.tableCasts?.length && !sheet.activeConcentration?.ritualActionsLeft && sheet.spells.length === 0 && sheet.spellbook.length === 0) return null;
 
   return (
     <section className="sheet-panel">
       <h2>Spells</h2>
+      {repeated && <RepeatedAttack {...markContext} sheet={sheet} review={markContext.targetedReview}
+        disabled={markContext.disabled || markContext.pendingProposal}
+        key={[markContext.turnId, repeated.startedAt, repeated.revision].join("/")} />}
       {missingPreparation(sheet) && <ConjuredWeapon {...markContext} sheet={sheet} />}
       <TableCasting key={sheet.id} {...markContext} sheet={sheet} slotUsed={slotCastUsed} quickened={usedQuickened} />
       {sheet.spells.length > 0 && <div className="spell-list">
@@ -2121,6 +2126,10 @@ function SheetSpellList({
                         key={sheet.id + spell.castKey + prefix + selectedSlotLevel + markContext.turnId}
                         {...markContext} sheet={sheet} name={spell.nameLabel} castKey={prefix + spell.castKey}
                         slot={selectedSlotLevel} protection={!!spell.protection} canCast={spellCanRoll} />}
+                      {!!spell.repeatedAttack?.moveFeet && <RepeatedAttack {...markContext} sheet={sheet}
+                        key={[castingKey, selectedSlotLevel, markContext.turnId].join("/")}
+                        placement={{ castKey: castingKey, slot: selectedSlotLevel }} review={markContext.targetedReview}
+                        disabled={markContext.disabled || markContext.pendingProposal || !spellCanRoll} />}
                       {spell.conjuredWeapon && <ConjuredWeapon {...markContext} sheet={sheet} spell={spell}
                         key={[castingKey, selectedSlotLevel, markContext.turnId, sheet.activeConcentration?.conjuredWeapon?.startedAt,
                           sheet.activeConcentration?.conjuredWeapon?.revision].join("/")}

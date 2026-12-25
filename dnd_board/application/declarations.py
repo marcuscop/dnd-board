@@ -26,6 +26,7 @@ class Kind(StrEnum):
     FEATURE = "Feature"
     TABLE = "Table spell"
     AREA = "Sustained area"
+    REPEAT = "Sustained melee spell"
     CONJURED = "Conjured weapon"
     PROTECTION = "Protection"
     MARK = "Mark"
@@ -97,6 +98,31 @@ def describe(kind: Kind, sheet: CharacterSheet, args: dict):
         if kind in (Kind.ATTACK, Kind.DAMAGE):
             weapon = find_attack(sheet, args["attackId"])
             detail, mode, attack = weapon.name, TargetMode.SINGLE, kind == Kind.ATTACK
+        elif kind == Kind.REPEAT:
+            if not args["confirmed"]:
+                raise HTTPException(409, "Confirm placement or reach")
+            if args["action"] == "place":
+                spell = find_spell(sheet, args.get("castKey") or "")
+                if not spell.mechanics or not spell.mechanics.repeatedAttack or not spell.mechanics.repeatedAttack.moveFeet:
+                    raise HTTPException(409, "Choose a spell that can be placed")
+                detail = f"Place {enum_label(spell.name)} within 60 feet · Bonus Action · no attack"
+                if args["castKey"].strip().lower().startswith("pact-"):
+                    detail += " · Pact Magic"
+            else:
+                active = sheet.activeConcentration
+                state = active.repeatedAttack if active else None
+                if not state or (args["startedAt"], args["revision"]) != (state.startedAt, state.revision):
+                    raise HTTPException(409, "Check the active spell")
+                if args["action"] == "move" and not state.moveFeet:
+                    raise HTTPException(409, "This spell cannot move")
+                detail = f"{active.spellName} · level {state.level}"
+                if state.moveFeet:
+                    detail += " · Bonus Action · move up to 20 feet"
+                    detail += " · target within 5 feet of the force" if args["action"] == "strike" else " · no attack"
+                else:
+                    detail += " · Magic action · target within reach"
+                if args["action"] == "strike":
+                    mode, attack = TargetMode.SINGLE, True
         elif kind == Kind.CONJURED:
             if args["action"] == "cast":
                 spell = find_spell(sheet, args.get("castKey") or "", conjured=True)
@@ -185,6 +211,6 @@ def needs_review(policy, kind, mode):
     return policy == ActionPolicy.APPROVAL or (
         policy == ActionPolicy.ADJUDICATION and (
             mode in (TargetMode.SINGLE, TargetMode.AREA)
-            or kind in (Kind.VOLLEY, Kind.PROTECTION, Kind.MARK, Kind.AREA, Kind.FIRST_AID, Kind.HELP, Kind.UNARMED)
+            or kind in (Kind.REPEAT, Kind.VOLLEY, Kind.PROTECTION, Kind.MARK, Kind.AREA, Kind.FIRST_AID, Kind.HELP, Kind.UNARMED)
         )
     )

@@ -58,15 +58,15 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent conjured weapon checkpoint review)",
-    "date": "2026-12-24",
+    "reviewer": "flame_checkpoint (independent repeated spell checkpoint review)",
+    "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "667ace175f4e5841d5090792bfb717070bbf3a71427116b76ef8ae215e197a8b"
+    "digest": "70718053791397ebff8f502c81f7a94e0ceb8f95a4ec65bd2faf93bc5e365c42"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,15 +163,15 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent conjured weapon checkpoint review)",
-    "date": "2026-12-24",
+    "reviewer": "flame_checkpoint (independent repeated spell checkpoint review)",
+    "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "6aa4a4b334f736778fcc92e52c07051196844e4889d553c8c8900f626a8dc4f6"
+    "digest": "5201d71ececf364b6f56381ad02fa1f8e45528ef01567a6237ed55b612f9199e"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,15 +214,15 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent conjured weapon checkpoint review)",
-    "date": "2026-12-24",
+    "reviewer": "flame_checkpoint (independent repeated spell checkpoint review)",
+    "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "7a49568e234b817a08d14cfe0085eabfab1f5cef66268949a5c564e6912ee21e"
+    "digest": "f790657d48f49122c3f7ceaaaa4d70aae01d2c7ff509dfada98b9ccb5210d3e7"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,8 +301,8 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent conjured weapon checkpoint review)",
-    "date": "2026-12-24",
+    "reviewer": "flame_checkpoint (independent repeated spell checkpoint review)",
+    "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "e63776f4fa16a21f6f41cb43c9c798a0d7e1589aa53ee61d6e0b3a1590675cb7"
+    "digest": "2b42d7dd88eef4234cb4d606f30a790f5585e8b0896c974858e46e2f3270b51d"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,14 +354,14 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent conjured weapon checkpoint review)",
-    "date": "2026-12-24",
+    "reviewer": "flame_checkpoint (independent repeated spell checkpoint review)",
+    "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "b523a5dc743b0f17cb3d995a472aee4282743813e0fa84b492979217d57ad9a2"
+    "digest": "ba41bc5e0405204fd546fffe56fff7894fe1315deabb963b7ac86d6594eb49b4"
   }
 }

@@ -1,3 +1,4 @@
+import { RepeatedAttack } from "./RepeatedAttack";
 import { createPortal } from "react-dom";
 import { compact, Targets } from "./Targets";
 import { ConjuredWeapon, missingPreparation } from "./ConjuredWeapon";
@@ -66,6 +67,10 @@ function actions(sheet: CharacterSheet, turnId?: string): Action[] {
         detail: "Reaction · Choose attack and target", terms: "release attack react" });
     }
   }
+  const ongoing = sheet.activeConcentration;
+  if (ongoing?.repeatedAttack) list.push({ id: "repeat/" + ongoing.repeatedAttack.castKey,
+    name: "Repeat " + ongoing.spellName, terms: "attack move strike end concentration",
+    detail: (ongoing.repeatedAttack.moveFeet ? "Bonus Action" : "Magic action") + " · No new slot" });
   if (missingPreparation(sheet)) list.push({ id: "dismiss", name: "End " + sheet.activeConcentration?.spellName,
     detail: "Original preparation missing", terms: "let go release concentration" });
   if (sheet.heldSpell) list.push({ id: "release", release: true,
@@ -83,6 +88,8 @@ function actions(sheet: CharacterSheet, turnId?: string): Action[] {
       id: "ready/" + spell.castKey, name: "Ready " + spell.nameLabel, ready: spell,
       detail: spell.sourceLabel + " · Cast now, choose targets on release", terms: "hold spell"
     });
+    if (!!spell.repeatedAttack?.moveFeet) list.push({ id: "place/" + spell.castKey, spell,
+      name: "Place Spiritual Weapon", terms: "cast skip attack", detail: "Bonus Action · No attack · " + spell.sourceLabel });
     const weapon = sheet.activeConcentration?.conjuredWeapon;
     const wielding = weapon?.castKey === spell.castKey;
     const live = spell.conjuredWeapon || spell.controls.actions.length || spell.controls.castOptions.some(o => o.actions.length);
@@ -335,8 +342,11 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       : selected?.readyAttack && props.encounter
       ? <ReadyControl key={selected.id + props.turnId} {...props} encounter={props.encounter} quick={selected.readyAttack}
           review={playerKey !== "dm" && props.policy === "approval"} done={remember} />
+      : selected?.id.startsWith("repeat/") ? <RepeatedAttack {...props} mentions={mentions} done={remember}
+          review={playerKey !== "dm" && props.policy !== "automatic"}
+          key={[props.turnId, sheet.activeConcentration?.repeatedAttack?.startedAt, sheet.activeConcentration?.repeatedAttack?.revision].join("/")} />
       : selected?.id === "dismiss" ? <ConjuredWeapon {...props} done={remember} />
-      : selected?.spell?.conjuredWeapon ? <QuickWeapon key={selected.id + props.turnId} {...props}
+      : selected?.spell && (selected.spell.conjuredWeapon || selected.id.startsWith("place/")) ? <QuickWeapon key={selected.id + props.turnId} {...props}
           spell={selected.spell} mentions={mentions} done={remember} />
       : selected?.ready ? <QuickHold key={selected.id + props.turnId} {...props} spell={selected.ready} done={remember} />
       : selected?.release ? <ReleaseSpell key={sheet.heldSpell?.id + ":" + props.turnId} {...props} done={remember}
@@ -632,7 +642,8 @@ function QuickWeapon(props: Props & { spell: Spell; mentions: string[]; done: ()
   const [cost, select] = useState(allowsFreeCast || !castOptions.length ? "" : slotKey(castOptions[0]));
   const payment = castOptions.find(p => slotKey(p) === cost);
   const state = sheet.activeConcentration?.conjuredWeapon;
-  const active = state?.castKey === spell.castKey;
+  const placing = !!spell.repeatedAttack?.moveFeet;
+  const active = !placing && state?.castKey === spell.castKey;
   const free = !spell.resourceId || sheet.resources.some(r => r.resource === spell.resourceId && r.currentUses > 0);
   const available = cost ? !!payment : !requiresSpellSlot && free;
   return <>
@@ -645,8 +656,11 @@ function QuickWeapon(props: Props & { spell: Spell; mentions: string[]; done: ()
       </select>
     </label>}
     {!active && !available && <small>No casting resources available.</small>}
+    {placing ? <RepeatedAttack {...props} key={cost} disabled={props.disabled || !available}
+      placement={{ castKey: castingKey(spell, payment, false), slot: payment?.slotLevel }}
+      review={playerKey !== "dm" && policy !== "automatic"} /> :
     <ConjuredWeapon key={[cost, state?.startedAt, state?.revision].join("/")} {...props}
       review={playerKey !== "dm" && policy !== "automatic"} reviewCast={playerKey !== "dm" && policy === "approval"}
-      canCast={available} slot={payment?.slotLevel} castKey={(payment?.pactSlot ? "pact-" : "") + spell.castKey} />
+      canCast={available} slot={payment?.slotLevel} castKey={(payment?.pactSlot ? "pact-" : "") + spell.castKey} />}
   </>;
 }
