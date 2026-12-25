@@ -714,6 +714,8 @@ async def create_spell_damage_action(
     spell = find_spell(sheet, spell_id)
     validate_spell_slot_level(sheet, spell, spell_slot_level)
     recurring = spell.mechanics and spell.mechanics.repeatedAttack
+    if recurring and recurring.opening:
+        raise ActionServiceError(409, "Confirm placement and choose a target in Quick action")
     if recurring and spell.resourceId and spell_slot_level is not None and not allows_slot_instead(spell.resourceId):
         raise ActionServiceError(409, "This preparation cannot use a slot")
     activation_instances = _spell_effect_instance_count(

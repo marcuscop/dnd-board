@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent repeated spell checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Arcane Sword and Conjure Fey checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "70718053791397ebff8f502c81f7a94e0ceb8f95a4ec65bd2faf93bc5e365c42"
+    "digest": "38b614771bca6b842fdebdf4c9b69900877f8765d6445f81ce9a402a5995323f"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent repeated spell checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Arcane Sword and Conjure Fey checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "5201d71ececf364b6f56381ad02fa1f8e45528ef01567a6237ed55b612f9199e"
+    "digest": "480328aa11034165c4f2bdbc9a0af52ad55fd6b081f5ef6b7e41f007a415e7c2"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent repeated spell checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Arcane Sword and Conjure Fey checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "f790657d48f49122c3f7ceaaaa4d70aae01d2c7ff509dfada98b9ccb5210d3e7"
+    "digest": "08896cc9870808e0002473bafc759e11437ed3993190b08dea7f732b4ff0a62b"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent repeated spell checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Arcane Sword and Conjure Fey checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "2b42d7dd88eef4234cb4d606f30a790f5585e8b0896c974858e46e2f3270b51d"
+    "digest": "252504bad63c022271754721a4f14800a3ac91fbca0f996261610830feb7cfca"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent repeated spell checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Arcane Sword and Conjure Fey checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "ba41bc5e0405204fd546fffe56fff7894fe1315deabb963b7ac86d6594eb49b4"
+    "digest": "ae01af29ba91a39652093ffa9335c908b451df4f33189f7815d8abf3b5167367"
   }
 }

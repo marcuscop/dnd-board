@@ -12,7 +12,7 @@ from dnd_board.character_sheet import (
     AbilityType, ActivationTiming, CharacterSheet, D20DisadvantageSource, D20TestType, RollModifierBreakdown,
     RollModifierEffectTarget, RollPayload, RollResolutionMode, TimeEconomy, TokenKind,
     ability_modifier, active_roll_modifier_breakdown, armor_training_disadvantage_sources, condition_d20_roll,
-    d20_sources, enum_key, exhaustion_d20_modifier_breakdown, matching_circumstance, modifier_conditions,
+    d20_sources, enum_key, exhaustion_d20_modifier_breakdown, fear_roll_conditions, matching_circumstance, modifier_conditions,
 )
 from dnd_board.rules.encounter import (
     ActionCategory,
@@ -133,7 +133,7 @@ def _initiative_sources(sheet: CharacterSheet, surprised: bool):
             condition
             for calculation in (CalculationType.ABILITY_CHECK, CalculationType.INITIATIVE)
             for condition in modifier_conditions(
-                sheet.conditions, calculation, operation, ability=AbilityType.DEXTERITY,
+                fear_roll_conditions(sheet), calculation, operation, ability=AbilityType.DEXTERITY,
                 explicit_suppressions=sheet.suppressedConditions,
             )
         ]

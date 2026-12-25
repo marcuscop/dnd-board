@@ -69,7 +69,7 @@ function actions(sheet: CharacterSheet, turnId?: string): Action[] {
   }
   const ongoing = sheet.activeConcentration;
   if (ongoing?.repeatedAttack) list.push({ id: "repeat/" + ongoing.repeatedAttack.castKey,
-    name: "Repeat " + ongoing.spellName, terms: "attack move strike end concentration",
+    name: "Repeat " + ongoing.spellName, terms: "attack move strike end concentration" + (ongoing.spellId === "mordenkainenSSword" ? " Repeat Arcane Sword" : ""),
     detail: (ongoing.repeatedAttack.moveFeet ? "Bonus Action" : "Magic action") + " · No new slot" });
   if (missingPreparation(sheet)) list.push({ id: "dismiss", name: "End " + sheet.activeConcentration?.spellName,
     detail: "Original preparation missing", terms: "let go release concentration" });
@@ -88,15 +88,15 @@ function actions(sheet: CharacterSheet, turnId?: string): Action[] {
       id: "ready/" + spell.castKey, name: "Ready " + spell.nameLabel, ready: spell,
       detail: spell.sourceLabel + " · Cast now, choose targets on release", terms: "hold spell"
     });
-    if (!!spell.repeatedAttack?.moveFeet) list.push({ id: "place/" + spell.castKey, spell,
-      name: "Place Spiritual Weapon", terms: "cast skip attack", detail: "Bonus Action · No attack · " + spell.sourceLabel });
+    if (spell.repeatedAttack?.optionalOpening) list.push({ id: "place/" + spell.castKey, spell,
+      name: "Place " + spell.nameLabel, terms: "cast skip attack", detail: spell.castingTimeLabel + " · No attack · " + spell.sourceLabel });
     const weapon = sheet.activeConcentration?.conjuredWeapon;
     const wielding = weapon?.castKey === spell.castKey;
     const live = spell.conjuredWeapon || spell.controls.actions.length || spell.controls.castOptions.some(o => o.actions.length);
     list.push({ id: "spell/" + spell.castKey, name: spell.nameLabel, spell,
       detail: wielding ? (weapon.present ? "Strike · Magic action" : "Evoke again · Bonus Action")
         : [spell.level ? "Level " + spell.level : "Cantrip", spell.sourceLabel, spell.castingTimeLabel].filter(Boolean).join(" · "),
-      terms: "spell cast " + spell.nameLabel + " " + spell.schoolLabel
+      terms: (spell.id === "mordenkainenSSword" ? "Arcane Sword " : "") + "spell cast " + spell.nameLabel + " " + spell.schoolLabel
         + (wielding ? " strike release let go evoke end concentration" : spell.conjuredWeapon ? " evoke" : ""),
       reason: spell.conjuredWeapon ? undefined : !live ? "Use sheet" : spell.controls.requiresSpellSlot && !hasSlots ? "No slots"
         : source && !source.currentUses && !(hasSlots && spell.controls.allowsFreeCast) ? "No uses left" : undefined });
@@ -413,6 +413,9 @@ function composerRequest(entry: Action, payment: Payment | undefined, effect: nu
   const action = (payment?.actions ?? spell.controls.actions)[effect];
   if (!action) return { path: undefined, params: {} };
   const casts = castingKey(spell, payment, quicken);
+  if (spell.repeatedAttack?.opening) return {
+    path: "repeat/open", params: { castKey: casts, spellSlotLevel: payment?.slotLevel, confirmed: true }
+  };
   const endpoint = {
     temporaryHitPoints: "temporary-hit-points", boundWeaponAttack: "weapon-attack", boundWeaponEffect: "effect",
     attack: "attack", damage: "damage", healing: "healing", effect: "effect",
@@ -478,12 +481,15 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     return hasTargets && (multi || matches.length <= 1) ? [...new Set(matches)] : [];
   });
 
+  const remote = !!spell?.repeatedAttack?.opening;
+  const [confirmedTarget, confirmTarget] = useState("");
   const [manual, setManual] = useState(false);
   const canAllocate = spell?.mechanics?.readyDartsBlockedBy && button?.kind === "damage" && !parts.length;
   const volley = canAllocate && !manual;
   const { path, params } = composerRequest(entry, payment, effect, choiceIndex, part, quicken, weapon, dc);
   const review = playerKey !== "dm" && (props.policy === "approval" || (props.policy === "adjudication" && hasTargets));
   const invalid = entry.reason ||
+    (remote && (!targets.length || targets[0] !== confirmedTarget || props.loadingTurn) && "Choose a creature and confirm placement") ||
     (disabled && "Finish the pending decision before declaring another action") ||
     (spell && !payment && (spell.controls.requiresSpellSlot || (free && (cost !== "0" || !spellResource?.currentUses))) && "Choose an available payment") ||
     (parts.length && !paidCosts.has(cost) && "Finish the paid cast first") ||
@@ -535,7 +541,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
         {props.onOpenSheet ? "Open sheet" : "Return to sheet"}
       </button>
     </> : <>
-      <fieldset disabled={busy || disabled}>
+      <fieldset disabled={busy || disabled || (remote && props.loadingTurn)}>
         {entry.check && <label>Difficulty class (optional)
           <input type="number" inputMode="numeric" placeholder="No DC" value={dc} min={0}
             data-initial onChange={e => setDc(e.target.value)} />
@@ -587,13 +593,19 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
         </label>}
         {!volley && hasTargets && <small>Check range, clear path, required sight and cover at the table.
           {multi && " Describe the origin and include everyone affected, even allies."}</small>}
-        {!volley && hasTargets && <Targets multi={multi} creatures={creatures} ids={targets} pick={pick} mentions={mentions} />}
+        {remote && props.loadingTurn && <small role="status">Loading the current turn…</small>}
+        {!volley && hasTargets && !(remote && props.loadingTurn) && <Targets multi={multi} creatures={creatures} ids={targets} pick={ids => { pick(ids); confirmTarget(""); }} mentions={mentions} />}
+        {remote && <label><input type="checkbox" disabled={!targets.length}
+          checked={!!confirmedTarget && confirmedTarget === targets[0]}
+          onChange={e => confirmTarget(e.target.checked ? targets[0] : "")} />
+          I confirm the components, placement and target within 5 feet.
+        </label>}
         {!volley && review && <label>Intent (optional)
           <input data-initial={!hasTargets && !entry.check ? "" : undefined} value={intent} onChange={e => setIntent(e.target.value)} maxLength={160}
             placeholder="Describe what you want to do…" />
         </label>}
       </fieldset>
-      {!volley && hasTargets && !targets.length && <small>Leave targets empty for the DM to assign the roll.</small>}
+      {!volley && !remote && hasTargets && !targets.length && <small>Leave targets empty for the DM to assign the roll.</small>}
       {review && <small>The DM will review your declaration before it resolves.</small>}
       {(invalid || error) && <small role="alert">{invalid || error}</small>}
       {volley ? <DartVolley key={[spell.castKey, cost, quicken, turnId, button.instanceCount].join("/")}
@@ -657,7 +669,7 @@ function QuickWeapon(props: Props & { spell: Spell; mentions: string[]; done: ()
     </label>}
     {!active && !available && <small>No casting resources available.</small>}
     {placing ? <RepeatedAttack {...props} key={cost} disabled={props.disabled || !available}
-      placement={{ castKey: castingKey(spell, payment, false), slot: payment?.slotLevel }}
+      placement={{ spell, castKey: castingKey(spell, payment, false), slot: payment?.slotLevel }}
       review={playerKey !== "dm" && policy !== "automatic"} /> :
     <ConjuredWeapon key={[cost, state?.startedAt, state?.revision].join("/")} {...props}
       review={playerKey !== "dm" && policy !== "automatic"} reviewCast={playerKey !== "dm" && policy === "approval"}

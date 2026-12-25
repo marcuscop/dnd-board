@@ -50,3 +50,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [045 · Restrictions from instantaneous hits](045-timed-hits.md) — Phase 2, provisional
 - [046 · Conjured melee spell attacks](046-conjured-weapons.md) — Phase 2, provisional
 - [047 · Repeated melee spell attacks](047-repeated-attacks.md) — Phase 2, provisional
+- [048 · Arcane Sword and Conjure Fey](048-remote-spell-attacks.md) — Phase 2, provisional

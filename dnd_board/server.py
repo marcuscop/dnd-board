@@ -343,7 +343,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action)
+        starts_action = casting or execute is set_fey_sight or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
@@ -942,6 +942,37 @@ async def change_conjured_weapon(room_id: str, sheet_id: str, playerKey: str, ac
     return await action_service_response(conjured_weapons.change(
         room, player, sheet, action, castKey, spellSlotLevel, confirmed, startedAt, revision, turnId, action_operations(),
     ))
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/fey-sight")
+@gameplay_checkpoint
+async def set_fey_sight(room_id: str, sheet_id: str, playerKey: str, targetSheetId: str,
+                        startedAt: int, revision: int, visible: bool, expire: bool = False):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can adjudicate sight")
+    active = room.active_concentrations.get(sheet.id)
+    state = active.repeatedAttack if active else None
+    if (not checkpoint_ready(room) or not state or (state.startedAt, state.revision) != (startedAt, revision)
+            or targetSheetId not in state.feyFear):
+        raise HTTPException(409, "Check the current fear effect")
+    victim = get_visible_sheet(room, player, targetSheetId)
+    if not victim:
+        raise HTTPException(404, "Target sheet not found")
+    victims = dict(state.feyFear)
+    if expire:
+        if room.encounter and any(p.participantId == sheet.id for p in room.encounter.participants):
+            raise HTTPException(409, "Fear expires on the caster’s next turn")
+        del victims[targetSheetId]
+        ruling = "fear expired outside initiative"
+    else:
+        victims[targetSheetId] = visible
+        ruling = "at least one source in sight" if visible else "both sources out of sight"
+    active.repeatedAttack = replace(state, feyFear=victims, revision=state.revision + 1)
+    subject = sheet.id if public_subject(room, targetSheetId) else targetSheetId
+    record_event(room, player, subject, "spell", f"{sheet.name} · Conjure Fey · {victim.name} · {ruling}")
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"visible": victims.get(targetSheetId)}
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/repeat/{action}")
@@ -2974,6 +3005,10 @@ def visible_sheets(room: Room, player: Player) -> list[CharacterSheet]:
         if can_view_sheet(player, token)
     ]
     for sheet in sheets:
+        if not is_dm(player) and sheet.activeConcentration and sheet.activeConcentration.repeatedAttack:
+            state = sheet.activeConcentration.repeatedAttack
+            sheet.activeConcentration = replace(sheet.activeConcentration, repeatedAttack=replace(
+                state, feyFear={k: v for k, v in state.feyFear.items() if public_subject(room, k)}))
         if not can_control_sheet_roll(player, sheet):
             sheet.readied = ()
         elif active := room.active_concentrations.get(sheet.id):
@@ -3072,6 +3107,8 @@ def token_to_sheet(
             *explicit,
             *(condition for condition in sheet.conditions if condition in derived_suppressions),
         ]))
+        if ConditionType.FRIGHTENED not in derived_suppressions and ConditionType.FRIGHTENED not in explicit:
+            hit_restrictions.project_fear(room, sheet)
         sheet.ongoingEffects = list(room.ongoing_effects.get(token.id, []))
         sheet.exhaustionLevel = room.exhaustion_levels.get(token.id, sheet.exhaustionLevel)
         sheet.conditions = conditions_for_exhaustion_level(sheet.conditions, sheet.exhaustionLevel)

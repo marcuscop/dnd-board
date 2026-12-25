@@ -101,11 +101,17 @@ def describe(kind: Kind, sheet: CharacterSheet, args: dict):
         elif kind == Kind.REPEAT:
             if not args["confirmed"]:
                 raise HTTPException(409, "Confirm placement or reach")
-            if args["action"] == "place":
+            if args["action"] in ("place", "open"):
                 spell = find_spell(sheet, args.get("castKey") or "")
-                if not spell.mechanics or not spell.mechanics.repeatedAttack or not spell.mechanics.repeatedAttack.moveFeet:
-                    raise HTTPException(409, "Choose a spell that can be placed")
-                detail = f"Place {enum_label(spell.name)} within 60 feet · Bonus Action · no attack"
+                rule = spell.mechanics and spell.mechanics.repeatedAttack
+                attack = args["action"] == "open"
+                if not rule or not (rule.opening if attack else rule.optionalOpening):
+                    raise HTTPException(409, "Choose a valid opening for this spell")
+                placement = rule.opening or "Place the force within 60 feet."
+                detail = f"{enum_label(spell.name)} · {enum_label(spell.castingTime)} · {placement}"
+                detail += " Target within 5 feet." if attack else " · no attack"
+                if attack:
+                    mode = TargetMode.SINGLE
                 if args["castKey"].strip().lower().startswith("pact-"):
                     detail += " · Pact Magic"
             else:
@@ -113,10 +119,12 @@ def describe(kind: Kind, sheet: CharacterSheet, args: dict):
                 state = active.repeatedAttack if active else None
                 if not state or (args["startedAt"], args["revision"]) != (state.startedAt, state.revision):
                     raise HTTPException(409, "Check the active spell")
-                if args["action"] == "move" and not state.moveFeet:
+                if args["action"] == "move" and (not state.moveFeet or state.relocation):
                     raise HTTPException(409, "This spell cannot move")
                 detail = f"{active.spellName} · level {state.level}"
-                if state.moveFeet:
+                if state.relocation:
+                    detail += f" · Bonus Action · {state.relocation} Target within 5 feet."
+                elif state.moveFeet:
                     detail += " · Bonus Action · move up to 20 feet"
                     detail += " · target within 5 feet of the force" if args["action"] == "strike" else " · no attack"
                 else:

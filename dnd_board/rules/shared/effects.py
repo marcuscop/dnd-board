@@ -364,6 +364,7 @@ class SavingThrow:
 
 class HitRestriction(Enum):
     NO_HEALING_UNTIL_SOURCE_TURN_END = auto()
+    FEAR_OF_CASTER_AND_FEY = auto()
     NO_OPPORTUNITY_UNTIL_TARGET_TURN_START = auto()
 
 
@@ -1546,6 +1547,9 @@ class RepeatedAttackRule:
     casterTurns: int
     moveFeet: int = 0
     laterTurnsOnly: bool = False
+    optionalOpening: bool = False
+    opening: str = ""
+    relocation: str = ""
 
 
 @dataclass(frozen=True)

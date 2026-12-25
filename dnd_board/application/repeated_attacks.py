@@ -20,6 +20,7 @@ from dnd_board.rules.shared.resources import allows_slot_instead
 
 
 class Action(StrEnum):
+    OPEN = "open"
     PLACE = "place"
     MOVE = "move"
     STRIKE = "strike"
@@ -34,10 +35,12 @@ async def publish(room, player, sheet, operations, label):
 
 
 async def cast(room: Room, player: Player, sheet: CharacterSheet, spell: SpellEntry, slot: int | None,
-               turn: str | None, operations: ActionOperations, attack: RollPayload | None = None):
+               turn: str | None, operations: ActionOperations, attack: RollPayload | None = None, *, opening: bool = False):
     label = enum_label(spell.name)
     try:
         ability = spell_casting_ability(sheet, spell)
+        if opening:
+            attack = build_spell_damage_roll_payload(sheet, player.player_key, spell, spell_slot_level=slot)
     except ValueError as exc:
         raise ActionServiceError(409, str(exc)) from exc
 
@@ -49,7 +52,7 @@ async def cast(room: Room, player: Player, sheet: CharacterSheet, spell: SpellEn
         rule = spell.mechanics.repeatedAttack
         state = RepeatedAttack(spell_cast_key(sheet, spell), replace(spell.status), ability,
                                slot or spell.level, time_ns() // 1000, room.encounter.turnId if room.encounter else None,
-                               rule.casterTurns, rule.moveFeet)
+                               rule.casterTurns, rule.moveFeet, relocation=rule.relocation)
         room.active_concentrations[sheet.id] = ActiveConcentration(sheet.id, spell.id, label, [], repeatedAttack=state)
         if not attack:
             return await publish(room, player, sheet, operations, f"Placed {label} without attacking")
@@ -65,11 +68,15 @@ async def cast(room: Room, player: Player, sheet: CharacterSheet, spell: SpellEn
 async def change(room: Room, player: Player, sheet: CharacterSheet, action: Action,
                  key: str | None, slot: int | None, confirmed: bool, started: int | None,
                  revision: int | None, turn: str | None, operations: ActionOperations):
-    if action == Action.PLACE:
+    if action in (Action.PLACE, Action.OPEN):
         spell = find_spell(sheet, key or "")
         rule = spell.mechanics and spell.mechanics.repeatedAttack
-        if not rule or not rule.moveFeet or not confirmed or started is not None or revision is not None:
-            raise ActionServiceError(409, "Confirm Spiritual Weapon placement within 60 feet")
+        if not rule or not confirmed or started is not None or revision is not None:
+            raise ActionServiceError(409, "Confirm placement")
+        if action == Action.PLACE and not rule.optionalOpening:
+            raise ActionServiceError(409, "This spell requires an opening attack")
+        if action == Action.OPEN and (not rule.opening or not room.selection):
+            raise ActionServiceError(409, "Choose a creature and confirm reach")
         if slot is None and not spell.resourceId:
             raise ActionServiceError(409, "Choose a slot")
         if slot is not None and spell.resourceId and not allows_slot_instead(spell.resourceId):
@@ -78,7 +85,7 @@ async def change(room: Room, player: Player, sheet: CharacterSheet, action: Acti
         await assert_activation_allowed(room, sheet, player, spell.castingTime, enum_label(spell.name),
                                         "Place", operations, ActionCategory.MAGIC, turn)
         await assert_spell_cast_allowed(room, sheet, player, spell, operations, slot)
-        return await cast(room, player, sheet, spell, slot, turn, operations)
+        return await cast(room, player, sheet, spell, slot, turn, operations, opening=action == Action.OPEN)
 
     active = room.active_concentrations.get(sheet.id)
     state = active.repeatedAttack if active else None
@@ -88,7 +95,7 @@ async def change(room: Room, player: Player, sheet: CharacterSheet, action: Acti
         del room.active_concentrations[sheet.id]
         return await publish(room, player, sheet, operations, f"Ended {active.spellName}")
 
-    if not confirmed or (action == Action.MOVE and not state.moveFeet):
+    if not confirmed or (action == Action.MOVE and (not state.moveFeet or state.relocation)):
         raise ActionServiceError(409, "Confirm reach and any movement")
     if action == Action.STRIKE and not room.selection:
         raise ActionServiceError(409, "Choose a creature")

@@ -257,7 +257,10 @@ def assert_catalog_effects(spells) -> None:
 def test_catalog_spell_effects_capture_representative_2024_mechanics() -> None:
     implemented = [spell for spell in spell_catalog().values() if spell.mechanics is not None]
 
-    assert len(implemented) == 156
+    assert len(implemented) == 158
+    assert {SpellId.MORDENKAINEN_S_SWORD, SpellId.CONJURE_FEY} <= {
+        spell.id for spell in implemented if spell.mechanics.repeatedAttack
+    }
     assert_catalog_effects(implemented)
     assert all(typed_json_to_value(typed_json_from_value(spell.mechanics), type(spell.mechanics)) == spell.mechanics for spell in implemented)
 

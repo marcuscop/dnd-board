@@ -3790,8 +3790,78 @@
           "rule": "Offer knockout on melee spell hits that would reduce a creature to 0 HP",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Spell knockout inventory §§1–6, 10–17. Four initial attacks, Flame Blade and repeat strikes for Vampiric Touch and Spiritual Weapon against public characters. Keep Arcane Hand, Arcane Sword, Conjure Fey, later actions and delivery exceptions open.",
+          "notes": "Spell knockout inventory §§1–6, 10–17. Four initial attacks, Flame Blade and repeat strikes for Vampiric Touch and Spiritual Weapon against public characters. Arcane Sword and Conjure Fey now cover public creature attacks. Keep Arcane Hand, other forms and delivery exceptions open.",
           "test": "tests/test_spell_knockout.py::test_direct"
+        },
+        {
+          "rule": "Require a confirmed Arcane Sword opening attack and allow Conjure Fey placement without striking",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Arcane attacks inventory. SRD pp. 110, 118. Reject missing targets, confirmation, insufficient slots and unchecked damage requests. Decision 048.",
+          "test": "tests/test_arcane_attacks.py::test_opening_choices"
+        },
+        {
+          "rule": "Repeat on a later Bonus Action for the original slot and caster modifier without another payment",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane attacks inventory. SRD pp. 110, 118. Confirm relocation and one creature within 5 feet. Cover critical dice, Fey scaling and fixed sword dice. Decision 048.",
+          "test": "tests/test_arcane_attacks.py::test_remote"
+        },
+        {
+          "rule": "Interrupt each opening before creating the manifestation or applying its hit",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane attacks inventory. SRD pp. 110, 118, 120. Counterspell on the casting. Decision 048.",
+          "test": "tests/test_arcane_attacks.py::test_counterspell"
+        },
+        {
+          "rule": "Retarget the opening attack in DM review and offer knockout before zero HP",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Arcane attacks inventory. SRD pp. 17, 110, 118. Include failed saves to disk and retry. Decision 048.",
+          "test": "tests/test_arcane_attacks.py::test_knockout_review"
+        },
+        {
+          "rule": "Keep Fey fear on a hit despite Psychic immunity and offer knockout on repeat attacks of either spell",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane attacks inventory. SRD pp. 17, 110, 118. Force or Psychic immunity prevents damage. Decision 048.",
+          "test": "tests/test_arcane_attacks.py::test_damage_immunity_and_repeat_knockout"
+        },
+        {
+          "rule": "Apply Fey fear to attacks and ability checks while either source is in sight and expire it at the caster’s turn start",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Arcane attacks inventory. SRD pp. 118, 182. DM sets combined sight. Include Initiative, passive Perception, saves and a failed correction. Decision 048.",
+          "test": "tests/test_arcane_attacks.py::test_fear"
+        },
+        {
+          "rule": "Prevent Fey fear on a miss or immunity and end it with the spell without removing separate fear",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane attacks inventory. SRD pp. 118, 179, 182. Independent expiry on early termination is provisional. Decision 048.",
+          "test": "tests/test_arcane_attacks.py::test_fear_exceptions"
+        },
+        {
+          "rule": "Suspend Fey fear during Heroism or Calm Emotions and let the DM expire it outside initiative",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Arcane attacks inventory. SRD pp. 118, 140, 182. Decisions 027 and 048.",
+          "test": "tests/test_arcane_attacks.py::test_suppression_and_manual_expiry"
+        },
+        {
+          "rule": "Reject ambiguous legacy spellcasting abilities before rolling the opening attack",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane attacks inventory. SRD pp. 106, 118. Decision 048.",
+          "test": "tests/test_arcane_attacks.py::test_ambiguous_legacy"
+        },
+        {
+          "rule": "Check placement, weapon component, obstacles, relocation and movement relative to both fear sources",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "Arcane attacks inventory. SRD pp. 14–15, 105–106, 110, 118, 182, 190. DM confirms geometry and the miniature. Private targets, objects, locations, blocked teleportation, automatic movement limits, the out-of-initiative spell clock, Ready, Sanctuary, Prone distance, Dispel Magic and exceptional senses remain open. The DM can expire fear separately. Decision 048.",
+          "test": "tests/test_arcane_attacks.py::test_opening_choices"
         },
         {
           "rule": "Keep the original casting level after a miss and pay the correct action to attack another creature until expiry",

@@ -1,0 +1,13 @@
+# 048 · Arcane Sword and Conjure Fey
+
+Phase 2 · Provisional · 2026-12-25 · [SRD 5.2.1 inventory](../../coverage/reviews/arcane-attacks-source.md)
+
+How should a player declare an attack from an effect at another location? Keep the caster as attacker and use [001](001-geography.md) for placement and [047](047-repeated-attacks.md) for casting, Concentration, payment, and time. Neither effect takes a turn or consumes the caster’s movement. Use the existing Mordenkainen’s Sword preparation for Arcane Sword.
+
+Choose a public creature in Quick action and confirm the components, placement and 5-foot reach. The sheet links to that same declaration. An unassigned roll cannot establish these requirements. The sword needs a reusable miniature worth at least 250 GP and starts within 90 feet. Its opening attack is mandatory. Conjure Fey places a Medium spirit of the caster’s chosen appearance in a visible unoccupied space within 60 feet. It can skip its opening attack. The DM checks the component, clear path, visibility, actual position and cover at the table. Recheck reach when changing targets in review. Use the caster’s distance to decide close hits.
+
+The later Bonus Action couples relocation with an attack. Unlike Spiritual Weapon, neither gets a separate move-only control. The sword can move zero to 30 feet to a visible spot. Teleport the Fey to a different visible unoccupied space within 30 feet of its prior space. Requiring a different space follows the teleportation rule. There is no continuing casting range limit.
+
+A Fey hit frightens the victim of both caster and spirit even on zero damage or knockout, unless prevented. Check each source independently before willingly approaching it. Assume at least one source is in sight until the DM changes this on the caster’s repeat control. Either source suffices for Disadvantage on attacks and ability checks. Track each casting separately so removing it leaves unrelated fear intact. End this fear at the start of the caster’s next turn or on earlier spell termination. The hit has its own deadline but the spirit ceases to exist on loss of Concentration. When the caster has no initiative turn, the DM can expire fear independently on the repeat control. Immunity and suppression suspend existing fear without changing its deadline. The ten and hundred turn clocks follow 047.
+
+See [API tests](../../tests/test_arcane_attacks.py) and [browser flow](../../tests/e2e/arcane-attacks.spec.ts). Revisit with object and location targets, unusual movement and blocked teleportation, independent effect durations, priced component enforcement and source-aware conditions. The general knockout and rest rulings in [043](043-knockout.md) remain in force.

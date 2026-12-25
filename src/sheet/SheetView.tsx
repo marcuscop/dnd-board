@@ -182,7 +182,7 @@ const DAMAGE_TYPE_OPTIONS: DamageType[] = [
   "thunder"
 ];
 
-type SheetContext = MarkContext & { loadingTurn: boolean; readyReview: boolean; targetedReview: boolean; pendingProposal: boolean };
+type SheetContext = MarkContext & { encounter: EncounterState | null; loadingTurn: boolean; readyReview: boolean; targetedReview: boolean; pendingProposal: boolean };
 
 export type SheetViewProps = {
   onUpdateSheetLevel: (sheet: CharacterSheet, delta: 1 | -1) => void;
@@ -451,7 +451,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
             <CircumstanceControl key={"CircumstanceControl-" + expandedSheet.id} sheet={expandedSheet} playerKey={playerKey}
               roomId={roomId} disabled={pendingDecision} reload={onReloadSheets} />
           ) : <QueuedRuling ruling={expandedSheet.circumstance} />}
-          markContext={{ roomId, playerKey, sheets, loadingTurn: connection === "connecting", readyReview: !isDm && actionPolicy === "approval",
+          markContext={{ roomId, playerKey, sheets, encounter, loadingTurn: connection === "connecting", readyReview: !isDm && actionPolicy === "approval",
             targetedReview: !isDm && actionPolicy !== "automatic",
             pendingProposal: proposals.some(p => p.actor === expandedSheet.id), turnId: encounter?.turnId, reload: onReloadSheets,
             disabled: pendingDecision || !canRollSheet(expandedSheet, playerKey, isDm) }}
@@ -814,6 +814,10 @@ function SheetCard({
         </p>
         {sheet.disengaged && <span className="condition-pill">Disengaged</span>}
         {sheet.dodging && <span className="condition-pill">Dodging</span>}
+        {Object.keys(sheet.feyFearSources ?? {}).length > 0 && <span className="condition-pill">
+          Frightened of caster and Fey · Cannot willingly approach either
+          {Object.values(sheet.feyFearSources ?? {}).some(Boolean) ? " · Disadvantage on checks and attacks" : " · Both out of sight"}
+        </span>}
         {sheet.healingBlocked && <span className="condition-pill">Cannot regain HP</span>}
         {sheet.opportunityBlocked && <span className="condition-pill">No Opportunity Attacks until next turn</span>}
         {sheet.hitDefense && <span className="condition-pill">{cleanName(sheet.hitDefense)}</span>}
@@ -2126,9 +2130,9 @@ function SheetSpellList({
                         key={sheet.id + spell.castKey + prefix + selectedSlotLevel + markContext.turnId}
                         {...markContext} sheet={sheet} name={spell.nameLabel} castKey={prefix + spell.castKey}
                         slot={selectedSlotLevel} protection={!!spell.protection} canCast={spellCanRoll} />}
-                      {!!spell.repeatedAttack?.moveFeet && <RepeatedAttack {...markContext} sheet={sheet}
+                      {spell.repeatedAttack?.optionalOpening && <RepeatedAttack {...markContext} sheet={sheet}
                         key={[castingKey, selectedSlotLevel, markContext.turnId].join("/")}
-                        placement={{ castKey: castingKey, slot: selectedSlotLevel }} review={markContext.targetedReview}
+                        placement={{ spell, castKey: castingKey, slot: selectedSlotLevel }} review={markContext.targetedReview}
                         disabled={markContext.disabled || markContext.pendingProposal || !spellCanRoll} />}
                       {spell.conjuredWeapon && <ConjuredWeapon {...markContext} sheet={sheet} spell={spell}
                         key={[castingKey, selectedSlotLevel, markContext.turnId, sheet.activeConcentration?.conjuredWeapon?.startedAt,
@@ -2174,7 +2178,7 @@ function SheetSpellList({
                             {action.kind === "attack" && (
                               <button disabled={!spellCanRoll} onClick={() => onRollSpellAttack(sheet, castKey(), selectedSlotLevel)}>{action.label}</button>
                             )}
-                            {action.kind === "damage" && Array.from({ length: action.instanceCount }, (_value, instanceIndex) => (
+                            {action.kind === "damage" && !spell.repeatedAttack?.opening && Array.from({ length: action.instanceCount }, (_value, instanceIndex) => (
                               <button
                                 disabled={(!!dart && markContext.pendingProposal) || (paid ? !canRoll || !paid.remaining.includes(instanceIndex) : !spellCanRoll)}
                                 key={instanceIndex}

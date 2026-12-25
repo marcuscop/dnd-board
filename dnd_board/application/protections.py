@@ -90,6 +90,8 @@ def start_turn(room: Room, sheet: CharacterSheet, turn: str) -> bool:
     active = room.active_concentrations.get(sheet.id)
     changed = False
     if active and (effect := active.timed):
+        if active.repeatedAttack:
+            active.repeatedAttack.feyFear.clear()
         effect.remaining -= 1
         if effect.remaining <= 0:
             del room.active_concentrations[sheet.id]

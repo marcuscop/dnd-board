@@ -1689,6 +1689,9 @@ class RepeatedAttack:
     remaining: int
     moveFeet: int
     revision: int = 0
+    relocation: str = ""
+    # Map each victim to whether either source is in line of sight.
+    feyFear: dict[str, bool] = field(default_factory=dict)
 
 
 @dataclass
@@ -1821,6 +1824,7 @@ class CharacterSheet:
     hitDefense: ConditionType | None = None
     healingBlocked: bool = False
     opportunityBlocked: bool = False
+    feyFearSources: dict[str, bool] = field(default_factory=dict)
     heldSpell: HeldSpell | None = None
     readied: tuple[ReadiedAction, ...] = ()
     dashes: tuple[MovementRate, ...] = ()
@@ -3096,9 +3100,16 @@ def condition_outgoing_attack_advantage_conditions(sheet: CharacterSheet) -> lis
     return modifier_conditions(sheet.conditions, CalculationType.ATTACK_ROLL, ModifierOperation.ADVANTAGE, explicit_suppressions=sheet.suppressedConditions)
 
 
+def fear_roll_conditions(sheet: CharacterSheet) -> list[ConditionType]:
+    # Keep timed fear out of permanent condition edits and unrelated fear sources.
+    if any(sheet.feyFearSources.values()):
+        return unique_conditions([*sheet.conditions, ConditionType.FRIGHTENED])
+    return sheet.conditions
+
+
 def condition_outgoing_attack_disadvantage_conditions(sheet: CharacterSheet) -> list[ConditionType]:
     from dnd_board.rules.shared.effects import CalculationType, ModifierOperation
-    return modifier_conditions(sheet.conditions, CalculationType.ATTACK_ROLL, ModifierOperation.DISADVANTAGE, explicit_suppressions=sheet.suppressedConditions)
+    return modifier_conditions(fear_roll_conditions(sheet), CalculationType.ATTACK_ROLL, ModifierOperation.DISADVANTAGE, explicit_suppressions=sheet.suppressedConditions)
 
 
 def condition_incoming_attack_advantage_conditions(sheet: CharacterSheet) -> list[ConditionType]:
@@ -3113,7 +3124,7 @@ def condition_incoming_attack_disadvantage_conditions(sheet: CharacterSheet) -> 
 
 def condition_ability_check_disadvantage_conditions(sheet: CharacterSheet, ability: AbilityType) -> list[ConditionType]:
     from dnd_board.rules.shared.effects import CalculationType, ModifierOperation
-    return modifier_conditions(sheet.conditions, CalculationType.ABILITY_CHECK, ModifierOperation.DISADVANTAGE, ability=ability, explicit_suppressions=sheet.suppressedConditions)
+    return modifier_conditions(fear_roll_conditions(sheet), CalculationType.ABILITY_CHECK, ModifierOperation.DISADVANTAGE, ability=ability, explicit_suppressions=sheet.suppressedConditions)
 
 
 def condition_ability_check_advantage_conditions(sheet: CharacterSheet, ability: AbilityType) -> list[ConditionType]:
