@@ -1,3 +1,4 @@
+import { FallControl } from "./FallControl";
 import { RepeatedAttack } from "./RepeatedAttack";
 import type { ResolvedCard } from "./sheetUtils";
 import { CardTargets, RegisterTargets, type CardSelection } from "./Targets";
@@ -1525,6 +1526,11 @@ function FullSheet({
         </div>
       </div>
       {circumstance}
+      {canRoll && <details>
+        <summary>Resolve fall{sheet.flightLoss && " · if flying, check hover (" + sheet.flightLoss + ")"}</summary>
+        <FallControl key={sheet.id + markContext.turnId} {...markContext} sheet={sheet} review={markContext.readyReview}
+          disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />
+      </details>}
       {canRoll && <FirstAid key={`aid-${sheet.id}-${encounter?.turnId}`} {...markContext} sheet={sheet}
         encounter={encounter} review={markContext.targetedReview} />}
       {canRoll && sheet.pendingChoices.length > 0 && (

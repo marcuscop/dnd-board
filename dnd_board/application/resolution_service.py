@@ -219,7 +219,7 @@ async def resolve_turn_boundary_event(
 _Outcome = TypeVar("_Outcome")
 
 
-async def _run_resolution(
+async def run_resolution(
     room: Room,
     flow: Generator[NestedRoll | SaveRequest, RollPayload | bool, _Outcome],
     publish: Callable[[_Outcome], Awaitable[dict[str, Any]]],
@@ -260,7 +260,7 @@ async def resolve_pending_roll(
         operations,
         declaration_event_type=declaration_event_type,
     )
-    return await _run_resolution(
+    return await run_resolution(
         room, flow, lambda result: _publish_resolution(room, roll, preserve_roll, result, operations),
     )
 
@@ -515,7 +515,7 @@ async def _respond_to_d20_test_prompt(
             raise ResolutionServiceError(409, "A D20 Test interaction cannot cancel the roll")
         return await publish(roll)
 
-    return await _run_resolution(room, apply_resolution_interceptor(prompt, owner, owner), applied)
+    return await run_resolution(room, apply_resolution_interceptor(prompt, owner, owner), applied)
 
 
 async def _finish_d20_prompt(room, prompt, owner, roll, operations):
@@ -1777,7 +1777,7 @@ async def _publish_prompt_result(
     operations: ResolutionOperations,
 ) -> dict[str, Any]:
     if isinstance(resolution_or_prompt, Generator):
-        return await _run_resolution(
+        return await run_resolution(
             room, resolution_or_prompt, lambda result: _publish_prompt_result(room, answered_prompt, result, operations),
         )
     if isinstance(resolution_or_prompt, ResolutionInterceptorPrompt):

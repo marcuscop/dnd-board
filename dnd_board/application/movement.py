@@ -11,6 +11,7 @@ from dnd_board.character_sheet import (
     RollPayload, ability_modifier, thief_jumper, AbilityType, CharacterSheet, ConditionType, MovementAction, MovementRate, SkillType, SpeedMode, SpellId, TimeEconomy,
     condition_adjusted_speed_for_exhaustion, condition_immunity_blocks,
 )
+from dnd_board.rules.shared.condition_effects import incapacitating_conditions
 from dnd_board.rules.encounter import ActionCategory, EncounterParticipantState, EncounterState, EncounterStatus, participant_state, replace_participant_state
 
 
@@ -36,6 +37,16 @@ def project(sheet: CharacterSheet, encounter: EncounterState | None) -> None:
         sheet.movementSpent = state.movementSpent
         sheet.dashes = state.dashes
         sheet.disengaged = state.disengaged
+
+
+def project_flight(sheet: CharacterSheet) -> None:
+    active = set(sheet.conditions) - set(sheet.suppressedConditions)
+    if active.intersection(incapacitating_conditions):
+        sheet.flightLoss = "Incapacitated"
+    elif ConditionType.PRONE in active:
+        sheet.flightLoss = "Prone"
+    elif any(rate.mode == SpeedMode.FLY and not rate.feet for rate in sheet.specialSpeeds):
+        sheet.flightLoss = "Fly Speed 0"
 
 
 def departure_provokes(sheet: CharacterSheet, departure: Departure, visible: bool, leaves: bool) -> bool:

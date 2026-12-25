@@ -19,7 +19,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
+from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application import declarations, volley
 from dnd_board.application.declarations import Kind
@@ -255,7 +255,7 @@ async def guard_pending_roll(connection: HTTPConnection):
             raise HTTPException(409, "Finish the pending decision first")
         if room:
             landing = next((p for p in room.pending_resolution_prompts.values()
-                            if p.sourceRoll.jumpLandingSpent is not None), None)
+                            if p.sourceRoll.jumpLandingSpent is not None or p.sourceRoll.fallFeet is not None), None)
             if landing and (connection.scope["endpoint"] != respond_to_resolution_prompt
                             or connection.path_params.get("prompt_id") != landing.id):
                 raise HTTPException(409, "Finish the landing check first")
@@ -348,7 +348,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (set_fey_sight, adjust_hand, update_sheet_level) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in (set_fey_sight, adjust_hand, update_sheet_level, resolve_fall) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
@@ -1316,6 +1316,18 @@ async def take_movement_action(room_id: str, sheet_id: str, playerKey: str, turn
         raise HTTPException(409, "Finish the pending decision first")
     return await action_service_response(movement.take(
         room, player, sheet, turnId, action, bonus, mode, action_operations(),
+    ))
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/fall")
+@gameplay_checkpoint
+async def resolve_fall(room_id: str, sheet_id: str, playerKey: str, feet: int, entry: falling.Entry,
+                       turnId: str | None = None, flying: bool = False, hover: bool = False):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room) or turnId != declarations.turn(room):
+        raise HTTPException(409, "Finish pending choices and check the current turn")
+    return await action_service_response(falling.resolve(
+        room, player, sheet, turnId, feet, entry, flying, hover, action_operations(),
     ))
 
 
@@ -2860,7 +2872,7 @@ ACTION_KINDS = {
     roll_sheet_resource_action: Kind.FEATURE, roll_sheet_ability_action: Kind.FEATURE,
     cast_table_spell: Kind.TABLE, change_area: Kind.AREA, change_conjured_weapon: Kind.CONJURED, change_repeated_attack: Kind.REPEAT, cast_protection: Kind.PROTECTION,
     cast_volley: Kind.VOLLEY, update_mark: Kind.MARK, hold_spell: Kind.READY, ready_action: Kind.READY,
-    give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, travel: Kind.MOVEMENT, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
+    give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, resolve_fall: Kind.MOVEMENT, travel: Kind.MOVEMENT, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
     exchange_resource: Kind.EXCHANGE, unarmed_action: Kind.UNARMED,
 }
 
@@ -2881,7 +2893,15 @@ async def prepare_action(room, handler, kind, args, approved):
     if kind != Kind.REPEAT and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
         return None, None
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
-    if handler is travel:
+    if handler is resolve_fall:
+        if args["turnId"] != declarations.turn(room):
+            raise HTTPException(409, "Check the current turn")
+        try:
+            label = falling.plan(actor, args["feet"], args["entry"], args["flying"], args["hover"], room.encounter)
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
+        mode, attack, intent = declarations.TargetMode.NONE, False, ""
+    elif handler is travel:
         try:
             label, _ = movement.plan(room, player, actor, args["turnId"], args["step"], args["spent"],
                                      args["feet"], args["mode"], args["difficult"], args["drag"], args["checkOnly"],
@@ -3244,6 +3264,8 @@ def token_to_sheet(
     if room:
         arcane_hand.project(room, sheet)
         sheet.cannotStand = movement.laughter_blocks_standing(room, sheet.id)
+    movement.project_flight(sheet)
+    sheet.entryConditionAllowsReaction = falling.condition_allows_entry(sheet)
     if room and sheet.id in ready.actors(room.encounter):
         sheet.readied = ready.declarations(room, sheet.id)
     from dnd_board.rules.shared.weapon_effects import projected_weapon_attack

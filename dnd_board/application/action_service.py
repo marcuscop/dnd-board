@@ -1253,11 +1253,49 @@ def commit_death_save(room: Room, roll: RollPayload, operations: ActionOperation
     roll.label = f"Death Saving Throw · {outcome}"
 
 
+async def publish_self_resolution(room, payload, resolution, operations):
+    if resolution.concentrationUpdates:
+        operations.save(room)
+    resolution_data = roll_resolution_to_dict(resolution)
+    log_entry = append_roll_log_entry(
+        room,
+        RollLogEntry(
+            id=f"log-{resolution.id}",
+            entryType=RollLogEntryType.ROLL_RESOLVED,
+            createdAt=resolution.createdAt,
+            roll=payload,
+            resolution=resolution,
+        ),
+        operations.history_limit,
+    )
+    operations.save(room)
+    await operations.broadcast(
+        room,
+        {
+            "type": "roll_resolved",
+            "rollId": payload.id,
+            "tokenId": payload.tokenId,
+            "resolution": resolution_data,
+            "logEntry": roll_log_entry_to_dict(log_entry),
+        },
+    )
+    return {
+        "roomId": room.id,
+        "roll": roll_payload_to_dict(payload),
+        "resolution": resolution_data,
+        "logEntry": roll_log_entry_to_dict(log_entry),
+    }
+
+
 async def store_roll(
     room: Room,
     payload: RollPayload,
     operations: ActionOperations,
 ) -> dict[str, Any]:
+    if payload.fallFeet is not None:
+        from dnd_board.application.falling import impact
+        sheet = next(s for s in operations.all_sheets(room) if s.id == payload.sheetId)
+        return await impact(room, sheet, payload.fallFeet, f"Fall {payload.fallFeet} ft · liquid", operations, payload)
     if payload.jumpLandingSpent is not None:
         from dnd_board.application.movement import land
         land(room, payload, operations)
@@ -1300,37 +1338,7 @@ async def store_roll(
             operations.all_sheets(room),
             operations.state_persistence,
         )
-        if resolution.concentrationUpdates:
-            operations.save(room)
-        resolution_data = roll_resolution_to_dict(resolution)
-        log_entry = append_roll_log_entry(
-            room,
-            RollLogEntry(
-                id=f"log-{resolution.id}",
-                entryType=RollLogEntryType.ROLL_RESOLVED,
-                createdAt=resolution.createdAt,
-                roll=payload,
-                resolution=resolution,
-            ),
-            operations.history_limit,
-        )
-        operations.save(room)
-        await operations.broadcast(
-            room,
-            {
-                "type": "roll_resolved",
-                "rollId": payload.id,
-                "tokenId": payload.tokenId,
-                "resolution": resolution_data,
-                "logEntry": roll_log_entry_to_dict(log_entry),
-            },
-        )
-        return {
-            "roomId": room.id,
-            "roll": roll_payload_to_dict(payload),
-            "resolution": resolution_data,
-            "logEntry": roll_log_entry_to_dict(log_entry),
-        }
+        return await publish_self_resolution(room, payload, resolution, operations)
 
     if room.selection and room.selection.actor == payload.sheetId and room.selection.roll_id is None:
         room.selection.roll_id = payload.id

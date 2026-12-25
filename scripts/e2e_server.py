@@ -219,6 +219,7 @@ def main() -> None:
         seed_hit_party(work, "prone")
         seed_hit_party(work, "thief-climb")
         seed_hit_party(work, "thief-jump")
+        seed_hit_party(work, "fall")
         seed_hit_party(work, "jump")
         seed_hit_party(work, "climb")
         seed_hit_party(work, "crawl")

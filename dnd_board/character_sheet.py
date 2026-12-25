@@ -1851,6 +1851,8 @@ class CharacterSheet:
     disengaged: bool = False
     movementSpent: int = 0
     cannotStand: bool = False
+    flightLoss: str | None = None
+    entryConditionAllowsReaction: bool = False
     specialSpeeds: list[MovementRate] = field(default_factory=list)
     protections: list[str] = field(default_factory=list)
     temporaryOffer: int | None = None
@@ -1958,6 +1960,7 @@ class RollPayload:
     proactiveResource: ResourceId | None = None
     testDifficultyClass: int | None = None
     dieReplacements: list[DieReplacement] | None = None
+    fallFeet: int | None = None
     jumpLandingSpent: int | None = None
     firstAidTarget: str | None = None
     checkSkill: SkillType | None = None

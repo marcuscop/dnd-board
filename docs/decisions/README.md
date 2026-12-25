@@ -56,3 +56,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [051 · Prone and spending movement](051-prone-movement.md) — Phase 2, provisional
 - [052 · Climbing and swimming](052-climb-swim.md) — Phase 2, provisional
 - [053 · Ordinary jumps](053-jumping.md) — Phase 2, provisional
+- [054 · Falling and flight loss](054-falling.md) — Phase 2, provisional

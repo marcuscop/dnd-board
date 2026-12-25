@@ -3301,26 +3301,30 @@
         {
           "rule": "Fall when flying and Prone, Incapacitated or reduced to zero Fly Speed unless hovering",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 16–18, 182–183. Table confirms flight and hover. Check current triggers once per landing. Decision 054.",
+          "test": "tests/test_falling.py::test_flight"
         },
         {
           "rule": "Apply 1d6 Bludgeoning per full 10 feet fallen up to 20d6",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 16–18, 182–183. Cap at twenty dice. Resolve against the falling creature. Decision 054.",
+          "test": "tests/test_falling.py::test_damage"
         },
         {
           "rule": "Apply Prone on landing if fall damage was taken",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 16–18, 182–183. Count temporary HP and honor immunity. See test_mitigation for reduction to zero. Decision 054.",
+          "test": "tests/test_falling.py::test_prone"
         },
         {
           "rule": "Offer a Reaction for DC 15 Athletics or Acrobatics to halve damage when falling into liquid",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 16–18, 182–183. Resolve the kept check before defenses. See test_resume for decisions and retry. Decision 054.",
+          "test": "tests/test_falling.py::test_liquid"
         },
         {
           "rule": "Require a willing mount with suitable anatomy at least one size larger within 5 feet",
@@ -4485,13 +4489,17 @@
         },
         {
           "rule": "Resolve falling on Incapacitation, Prone or zero Fly Speed unless hovering",
-          "mode": "unsupported",
-          "status": "Unverified"
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 16–18, 182–183. Shared flight-loss check on declared landings. Table confirms hover and altitude. Decision 054.",
+          "test": "tests/test_falling.py::test_flight"
         },
         {
           "rule": "Apply Prone on landing after fall damage",
-          "mode": "unsupported",
-          "status": "Unverified"
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 16–18, 182–183. Shared landing rule including temporary HP, immunity and zero HP. Decision 054.",
+          "test": "tests/test_falling.py::test_prone"
         }
       ]
     },

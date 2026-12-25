@@ -1,3 +1,4 @@
+import { FallControl } from "./FallControl";
 import { steps, TravelControl, type Step } from "./TravelControl";
 import { HandChoice, type HandMode } from "./ArcaneHand";
 import { RepeatedAttack } from "./RepeatedAttack";
@@ -57,7 +58,8 @@ const encode = encodeURIComponent;
 const slotKey = (p: Pick<Payment, "slotLevel" | "pactSlot">) => (p.pactSlot ? "pact-" : "") + p.slotLevel;
 
 function actions(sheet: CharacterSheet, turnId?: string, current?: string): Action[] {
-  const list: Action[] = [];
+  const list: Action[] = [{ id: "fall", name: "Resolve fall", terms: "falling flight flying landing water hover",
+    detail: sheet.flightLoss ? sheet.flightLoss + " · check hover if flying" : "Distance and landing damage" }];
   if (turnId) {
     if (current === sheet.id) {
       for (const { step, name } of steps(sheet)) list.push({
@@ -351,7 +353,10 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       <strong>{sheet.name}</strong>
       <button type="button" aria-label="Close quick actions" onClick={close}>✕</button>
     </header>}
-    {selected?.id === "first-aid"
+    {selected?.id === "fall"
+      ? <FallControl key={selected.id + props.turnId} {...props} review={playerKey !== "dm" && props.policy === "approval"}
+          disabled={props.disabled || props.loadingTurn} done={remember} />
+      : selected?.id === "first-aid"
       ? <FirstAid key={selected.id + props.turnId} {...props} review={playerKey !== "dm" && props.policy !== "automatic"} done={remember} />
       : (selected?.id === "help-check" || selected?.id === "help-attack") && props.encounter
       ? <HelpControl attack={selected.id === "help-attack"} key={selected.id + props.turnId} {...props} encounter={props.encounter}
