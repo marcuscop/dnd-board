@@ -194,14 +194,14 @@ def test_weapon_chosen_on_trigger(monkeypatch):
     assert roll["attackKind"] == "readied"
 
 
-@pytest.mark.parametrize("ruling", ["dodge", "paralyzed"])
+@pytest.mark.parametrize("ruling", ["dodge", "paralyzed", "prone"])
 def test_dm_ruling(monkeypatch, ruling):
     plan = prepare()
     if ruling == "dodge":
         assert client.post(SECOND + "/dodge?playerKey=dm&turnId=" + turn()).is_success
         assert not strike(plan, key="dm").is_success
     else:
-        assert condition("paralyzed", actor=2).is_success
+        assert condition(ruling, actor=2).is_success
     assert not strike(plan, defenderSeesAttacker=True).is_success and left(ResourceId.REACTION) == 1
     monkeypatch.setattr("random.randint", lambda a, b: 14 if b == 20 else 2)
     response = strike(plan, key="dm", defenderSeesAttacker=True)
@@ -209,6 +209,8 @@ def test_dm_ruling(monkeypatch, ruling):
     resolution = response.json()["resolution"]
     if ruling == "dodge":
         assert resolution["roll"]["d20Disadvantage"]
+    elif ruling == "prone":
+        assert resolution["roll"]["d20Advantage"] and not resolution["roll"]["criticalHit"]
     else:
         assert resolution["targetHp"]["current"] == 23
 

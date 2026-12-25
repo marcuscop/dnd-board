@@ -115,7 +115,7 @@ function ProjectileRelease(props: Context & { held: NonNullable<CharacterSheet["
   const [ignored, ignore] = useState(false);
   const creatures = sheets.filter(s => s.kind === TokenKind.CHARACTER || s.tradeOpen != null);
   const target = !held.darts && creatures.find(s => s.id === choices[0]);
-  const needsDM = target && (target.dodging || target.criticalOnCloseHit) && props.playerKey !== "dm";
+  const needsDM = target && (target.dodging || target.attackNeedsDistance) && props.playerKey !== "dm";
   const assign = (ids: string[]) => { setChoices(ids); confirm(false); ignore(false); };
   useCardAssignments(creatures, choices, assign, busy || props.disabled || !canReact);
   return <fieldset disabled={busy || props.disabled}>
@@ -142,7 +142,7 @@ function ProjectileRelease(props: Context & { held: NonNullable<CharacterSheet["
         {held.darts && <button type="button" disabled={!choices[0]}
           onClick={() => assign(choices.map(() => choices[0]))}>All darts to first target</button>}
         {needsDM ? <p>Ask the DM to release this attack and rule on distance or sight.</p> : <>
-          {target && target.criticalOnCloseHit && <label>Within 5 feet?
+          {target && target.attackNeedsDistance && <label>Within 5 feet?
             <select key={target.id + "-close"} name="close" required defaultValue="" onChange={() => confirm(false)}>
               <option value="" disabled>Choose</option><option value="yes">Yes</option><option value="no">No</option>
             </select></label>}

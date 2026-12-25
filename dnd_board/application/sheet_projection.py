@@ -15,6 +15,7 @@ from dnd_board.character_sheet import (
     enum_label,
     serialize_dataclass,
     attack_requires_wielded_weapon,
+    attack_needs_distance,
     weapon_attack_is_wielded,
 )
 from dnd_board.rules.shared.condition_effects import critical_on_close_hit
@@ -109,6 +110,7 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
     projected = serialize_dataclass(sheet)
     if projected.pop("knockout", None) is not None:
         projected["knockoutResting"] = sheet.knockoutResting
+    projected["attackNeedsDistance"] = attack_needs_distance(sheet)
     projected["criticalOnCloseHit"] = critical_on_close_hit(sheet.conditions, sheet.suppressedConditions)
     projected["attacks"] = [
         {

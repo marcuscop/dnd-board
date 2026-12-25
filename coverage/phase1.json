@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Arcane Hand checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Prone distance checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "a03c06199c87b3cc70d97fe000ca9fa49d2c0b31b78aaa6984f31a5f1ac6730d"
+    "digest": "3b00f86b6557c3a80bb71f97f3da20a2b24d5c328bd716dc7b0477117be759c5"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Arcane Hand checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Prone distance checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "4136c8db75647ede71b985519f7f7e7e568392eb692f7f24afbc68e6ffa70585"
+    "digest": "c12c206d53fe4b0ded352ff27fad1575afd9f4fdcfbbc9a7ea2f19db2692043d"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Arcane Hand checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Prone distance checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "101e4c7b52dcbb31bee632d1f3f2c942d81083bff5520c0df90a295a43d9e053"
+    "digest": "f79f7f51eae8d6e893e132886e138e504f6d87275052660cd026ec291072f19f"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Arcane Hand checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Prone distance checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "707120482a6a843cbd8261173cf3e9ec9edd9acef0a750153318a3ba8d850702"
+    "digest": "3f5abfaf46544ea5d252231c49e45ca87f54ec60e54879b91a1da3048d1886d6"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Arcane Hand checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Prone distance checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "a0b2889317fd159832368acc8693a71f1e44c612567fc62f2f76d3605ad8a911"
+    "digest": "9351e0adafc5dd0b4be7ce493ae3c132db2d60c5fa9d552f33d5fae7b7a40eaa"
   }
 }

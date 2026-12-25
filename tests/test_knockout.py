@@ -157,7 +157,8 @@ def test_denials(monkeypatch, path):
         roll = client.post(url + "?playerKey=player-1&attackId=club").json()["roll"]
         if path == "ranged":
             next(iter(room().pending_rolls.values())).attackRange = AttackRangeType.RANGED
-        assert client.post(BASE + "/rolls/" + roll["id"] + "/resolve?playerKey=dm&targetSheetId=" + B).is_success
+        url = BASE + "/rolls/" + roll["id"] + "/resolve?playerKey=dm&targetSheetId=" + B
+        assert client.post(url + ("&withinFiveFeet=true" if path == "zero" else "")).is_success
         assert room().hit_points[B] == 0
     else:
         assert hit().is_success

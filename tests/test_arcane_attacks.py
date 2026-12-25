@@ -223,3 +223,16 @@ def test_ambiguous_legacy(monkeypatch, party):
     monkeypatch.setattr("random.randint", lambda *_: pytest.fail("ambiguous roll"))
     assert opening(FEY).status_code == 409
     assert slots(7) == before and not state()
+
+
+@pytest.mark.parametrize("close", [False, True])
+def test_caster_distance(monkeypatch, party, close):
+    prepare(SWORD)
+    assert condition("prone", actor=2).is_success
+    proposal = opening(SWORD).json()["proposal"]
+    approve = BASE + "/proposals/" + proposal["id"] + "/approve?playerKey=dm"
+    assert client.post(approve, json={}).status_code == 409 and not state()
+    faces = iter([1, 15])
+    monkeypatch.setattr("random.randint", lambda a, b: next(faces) if b == 20 else 1)
+    assert client.post(approve, json={"withinFiveFeet": close}).is_success
+    assert (room().hit_points.get(B, 30) < 30) == close

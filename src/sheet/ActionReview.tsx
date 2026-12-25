@@ -63,7 +63,7 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
   const [sees, setSees] = useState("");
   const find = (id: string) => sheets.find(s => s.id === id);
   const target = find(targets[0]);
-  const distance = p.attack && target?.criticalOnCloseHit;
+  const distance = p.attack && target?.attackNeedsDistance;
   const sight = p.attack && target?.dodging;
   const editable = p.mode === "single" || p.mode === "area";
   return <article aria-label="Pending action">
@@ -79,6 +79,8 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
           select(targets.includes(s.id) ? targets.filter(t => t !== s.id) : p.mode === "area" ? [...targets, s.id] : [s.id]);
           setClose(""); setSees("");
         }}>{s.name}</button>)}</div>}
+      {distance && <small>Measure from the attacker, including the caster of a remote spell.
+        Prone grants Advantage within 5 feet and Disadvantage farther away.</small>}
       {distance && <label>Within five feet? <select value={close} onChange={e => setClose(e.target.value)}>
         <option value="">Choose</option><option>Yes</option><option>No</option>
       </select></label>}

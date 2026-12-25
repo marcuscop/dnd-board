@@ -1,0 +1,13 @@
+# Prone and incoming attack distance · 2026-12-25
+
+Reconcile the [source scope](prone-source.md) frozen in 82717bc with [decision 050](../../docs/decisions/050-prone-distance.md) and the [condition ledger](../conditions.json).
+
+- [Distance and cancellation](../../tests/test_prone_distance.py). Check both sides of the 5-foot threshold on melee and ranged cards. Reuse a preserved card, deny a missing answer, remove Prone and resolve normally. Count Unconscious as Prone unless protected. Check opposing Prone sources, Dodge, independent Advantage, suppression and immunity. Keep the existing [outgoing condition tests](../../tests/test_condition_inventory.py).
+- [Quick actions](../../tests/e2e/prone.spec.ts). Choose a card, require a DM ruling, clear the choice on target changes, and check approval. The API also covers automatic policy, a replacement target, failed writes and retry. Keep attack geometry separate from attack type. The caster’s distance controls [Arcane Sword](../../tests/test_arcane_attacks.py).
+- [Reactions](../../tests/test_ready_attack.py). Check distance when the attack happens. Include a held Fire Bolt and a departing mover still within [Glaive reach](../../tests/test_opportunity.py). Exclude saves and automatic hits.
+- [Critical hits](../../tests/test_critical_range.py). At range the Unconscious source of Advantage and Prone source of Disadvantage cancel. Update the scripted faces for independent attacks and confirm both the retained dice and death save failures. Pass explicit distance for the zero HP [knockout denial](../../tests/test_knockout.py).
+- Scope left open includes general Prone persistence after waking, movement, acquisition from other sources, changed participants during chained effects, sight, range legality and independent nearby enemy penalties. The board supports manual circumstances. The Prone record and Phase 2 remain open.
+
+On 2026-12-25 flame_checkpoint cleared the five affected Phase 1 records after 31 signed tests, 15 Prone cases, seven interaction checks and four additional probes. Checked privacy, restart with pending approval, preservation across failed writes, changed targets, history and single payment on held spell retry.
+
+On 2026-12-25 flame_review cleared the linked evidence after adjusting two distant attack fixtures. The critical range, knockout and dashboard rerun passed all 73 cases. An independent nested spell attack probe rejected missing distance and restored the pending attack on write failure. A single retry retained the higher die and committed once. The final review confirmed the restored close-hit reminder and all 21 condition inventory cases, including close and distant attacks on Unconscious defenders. All 77 Chromium flows passed on the rebuilt client.

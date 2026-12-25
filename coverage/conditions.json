@@ -448,8 +448,52 @@
       },
       {
         "rule": "Apply Advantage to incoming attacks within 5 feet and Disadvantage beyond",
-        "mode": "unsupported",
-        "status": "Unverified"
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_prone_distance.py::test_drop",
+        "notes": "DM confirms attacker distance per target for melee and ranged drops, including preserved cards. Decision 050."
+      },
+      {
+        "rule": "Combine Prone with other modifiers and honor suppression and immunity",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_prone_distance.py::test_spell_interactions",
+        "notes": "SRD pp. 7–8, 181, 186, 191. Include the attacker’s own Prone, Dodge and Unconscious. Keep independent visibility and ranged penalties separate. Decision 050."
+      },
+      {
+        "rule": "Require a fresh ruling for a selected Prone creature including DM substitutions",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_prone_distance.py::test_review",
+        "notes": "Revalidate approval before spending resources. Include failed-write retry. Decision 050."
+      },
+      {
+        "rule": "Measure from the caster for remote melee spell attacks",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_arcane_attacks.py::test_caster_distance",
+        "notes": "A target within 5 feet of the spell effect may be farther from its caster. Decision 050."
+      },
+      {
+        "rule": "Use the distance at release for a held spell attack",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_prone_distance.py::test_held_spell",
+        "notes": "Require a DM ruling before releasing Fire Bolt. Decision 050."
+      },
+      {
+        "rule": "Require DM adjudication of a readied attack against a Prone creature",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_ready_attack.py::test_dm_ruling",
+        "notes": "Retain the Reaction on refusal. Decision 050."
+      },
+      {
+        "rule": "Use the distance before departure for an Opportunity Attack with Reach",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_opportunity.py::test_reach",
+        "notes": "A Glaive strike beyond 5 feet still has Disadvantage. Decision 050."
       },
       {
         "rule": "Require crawling or standing before other ordinary movement",
@@ -607,8 +651,10 @@
       },
       {
         "rule": "Apply Prone and retain it on waking",
-        "mode": "unsupported",
-        "status": "Unverified"
+        "mode": "automated",
+        "status": "Partial",
+        "test": "tests/test_knockout.py::test_exits",
+        "notes": "Knockout persists as Prone after waking. Other active Unconscious targets count as Prone for incoming attacks unless protected. General waking persistence remains open. Decisions 043 and 050."
       },
       {
         "rule": "Drop held items",

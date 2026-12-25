@@ -3756,6 +3756,23 @@ def _grapple_disadvantage(source: CharacterSheet, target: CharacterSheet) -> boo
     )
 
 
+def prone_for_attacks(target: CharacterSheet) -> bool:
+    # Unconscious also imposes Prone, even on old sheets with only Unconscious recorded.
+    if ConditionType.PRONE in target.suppressedConditions or ConditionType.PRONE in target.conditionImmunities:
+        return False
+    return ConditionType.PRONE in target.conditions or (
+        ConditionType.UNCONSCIOUS in target.conditions
+        and ConditionType.UNCONSCIOUS not in target.suppressedConditions
+        and ConditionType.UNCONSCIOUS not in target.conditionImmunities
+    )
+
+
+def attack_needs_distance(target: CharacterSheet) -> bool:
+    from dnd_board.rules.shared.condition_effects import critical_on_close_hit
+
+    return prone_for_attacks(target) or critical_on_close_hit(target.conditions, target.suppressedConditions)
+
+
 def attack_roll_with_target_condition_modifiers(
     roll: RollPayload,
     target: CharacterSheet,
@@ -3777,6 +3794,11 @@ def attack_roll_with_target_condition_modifiers(
         roll = replace(roll, criticalOnHit=close_critical)
     advantage_conditions = unique_conditions([*(roll.advantageConditions or []), *condition_incoming_attack_advantage_conditions(target)])
     disadvantages = condition_incoming_attack_disadvantage_conditions(target)
+    if prone_for_attacks(target):
+        if roll.withinFiveFeet:
+            advantage_conditions = unique_conditions([*advantage_conditions, ConditionType.PRONE])
+        else:
+            disadvantages.append(ConditionType.PRONE)
     if source is not None and _grapple_disadvantage(source, target):
         disadvantages.append(ConditionType.GRAPPLED)
     disadvantage_conditions = unique_conditions([*(roll.disadvantageConditions or []), *disadvantages])

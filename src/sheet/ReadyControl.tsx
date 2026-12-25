@@ -143,9 +143,9 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
   const attacks = sheet.attacks.filter(a => a.readyEligible);
   const weapon = attacks.find(a => "attack-" + a.id === choice);
   const control = ["grapple", "prone", "push"].includes(choice) ? choice : undefined;
-  const needsDm = playerKey !== "dm" && weapon && (target?.dodging || target?.criticalOnCloseHit);
+  const needsDm = playerKey !== "dm" && weapon && (target?.dodging || target?.attackNeedsDistance);
   const checkDistance = weapon && (weapon.attackRange === "ranged" || weapon.attackType === "thrownWeapon" ||
-    weapon.properties?.includes("reach") || weapon.properties?.includes("thrown") || target?.criticalOnCloseHit);
+    weapon.properties?.includes("reach") || weapon.properties?.includes("thrown") || target?.attackNeedsDistance);
 
   return <form onReset={() => { setTarget(""); setChoice(""); setOption(""); ignore(); }} onSubmit={event => {
     event.preventDefault();
@@ -173,7 +173,7 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
         <option value="push">Shove away · 5 ft</option>
       </select></label>
       {needsDm ? <p>Ask the DM to resolve this attack from your sheet and confirm distance or sight.</p>
-        : target && (weapon || control) && <div key={[target.id, choice, target.dodging, target.criticalOnCloseHit].join("/")}>
+        : target && (weapon || control) && <div key={[target.id, choice, target.dodging, target.attackNeedsDistance].join("/")}>
           {weapon?.readyOptions?.length ? <label>Weapon option <select name="weaponOption" onChange={e => setOption(e.target.value)}>
             {weapon.readyOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select></label> : null}

@@ -211,6 +211,7 @@ def main() -> None:
         seed_hit_party(work, "review")
         seed_hit_party(work, "smite")
         seed_hit_party(work, "shield")
+        seed_hit_party(work, "prone")
         seed_hit_party(work, "arcane-hand")
         seed_hit_party(work, "remote-sword")
         seed_hit_party(work, "remote-fey")

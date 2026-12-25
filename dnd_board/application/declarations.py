@@ -11,9 +11,8 @@ from pydantic import BaseModel, ConfigDict, StrictBool
 from dnd_board.application import arcane_hand
 from dnd_board.application.action_service import ActionServiceError, find_attack, find_spell
 from dnd_board.application.campaign_state import ActionPolicy
-from dnd_board.character_sheet import CharacterSheet, RollPayload, SpellId, SpellAreaShape, SpellRangeType, enum_label
+from dnd_board.character_sheet import CharacterSheet, RollPayload, SpellId, SpellAreaShape, SpellRangeType, attack_needs_distance, enum_label
 from dnd_board.rules.shared.character_effects import first_attack_roll_effect
-from dnd_board.rules.shared.condition_effects import critical_on_close_hit
 
 
 class Kind(StrEnum):
@@ -231,7 +230,7 @@ def validate_targets(mode, ids, actor, visible):
 def needs_ruling(attack, target, ruling):
     if not attack or not target:
         return False
-    close = critical_on_close_hit(target.conditions, target.suppressedConditions)
+    close = attack_needs_distance(target)
     return ((close and ruling.withinFiveFeet is None)
             or (target.dodging and ruling.defenderSeesAttacker is None))
 

@@ -829,6 +829,7 @@ export type CharacterSheet = {
   dodging?: boolean;
   hitDefense?: ConditionType;
   criticalOnCloseHit?: boolean;
+  attackNeedsDistance?: boolean;
   armorOptions?: { key: string; label: string; total: number }[];
   armorPreference?: string;
   challengeRating?: string;

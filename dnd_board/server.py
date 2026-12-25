@@ -2283,7 +2283,7 @@ async def update_sheet_damage_defense(room_id: str, sheet_id: str, defense: str,
 @app.post("/api/rooms/{room_id}/rolls/{roll_id}/resolve")
 @gameplay_checkpoint
 async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId: str,
-                       preserveRoll: bool = False, withinFiveFeet: bool = False,
+                       preserveRoll: bool = False, withinFiveFeet: bool | None = None,
                        defenderSeesAttacker: bool | None = None) -> dict[str, Any]:
     sanitized_room_id = sanitize_room_id(room_id)
     room = get_or_create_room(sanitized_room_id)
@@ -2306,10 +2306,14 @@ async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId
         targets.add(target.id)
 
     if roll.containsAttack:
+        from dnd_board.character_sheet import prone_for_attacks
+
         # A preserved card can be applied to another target at a different distance.
+        if withinFiveFeet is None and prone_for_attacks(target):
+            raise HTTPException(409, "Confirm whether the attacker is within 5 feet of the Prone target")
         if target.dodging and defenderSeesAttacker is None:
             raise HTTPException(409, "Confirm whether the dodging defender can see the attacker")
-        roll = replace(roll, withinFiveFeet=withinFiveFeet,
+        roll = replace(roll, withinFiveFeet=bool(withinFiveFeet),
                        defenderSeesAttacker=defenderSeesAttacker if target.dodging else None)
     try:
         return await resolve_pending_roll(room, roll, target, preserveRoll, resolution_operations())

@@ -20,11 +20,10 @@ from dnd_board.application.resolution_service import ResolutionOperations, resol
 from dnd_board.application.room_state import ActiveConcentration, Player, Room
 from dnd_board.character_sheet import (
     CharacterSheet, ConditionType, HeldSpell, SpellComponent, SpellDurationUnit, SpellEntry,
-    SpellRangeType, TimeEconomy, TurnProtection, ability_modifier, build_spell_healing_roll_payload,
+    SpellRangeType, TimeEconomy, TurnProtection, ability_modifier, attack_needs_distance, build_spell_healing_roll_payload,
     build_spell_damage_roll_payload, enum_key, enum_label, spell_casting_ability,
 )
 from dnd_board.rules.encounter import ActionCategory, EncounterStatus
-from dnd_board.rules.shared.condition_effects import critical_on_close_hit
 from dnd_board.rules.shared.effects import ApplyEffect, HealingEffect
 from dnd_board.rules.shared.resources import allows_slot_instead
 
@@ -197,7 +196,7 @@ def bind_projectiles(sheet, player, spell, plan, request, recipients):
         return bind_darts(sheet, player, spell, plan.level, recipients)
     target = recipients[0]
     close, sees = request.withinFiveFeet, request.defenderSeesAttacker
-    needs_close = critical_on_close_hit(target.conditions, target.suppressedConditions)
+    needs_close = attack_needs_distance(target)
     if ((needs_close or target.dodging) and player.player_key != "dm"
             or needs_close and close is None or target.dodging and sees is None):
         raise ActionServiceError(409, "Ask the DM to release with distance and sight confirmed")

@@ -117,7 +117,8 @@ def test_close_hit_at_zero_and_preserved_card(monkeypatch):
     url = f"{BASE}/rolls/{roll['id']}/resolve?targetSheetId=player-2&playerKey=dm"
     assert client.post(url + "&preserveRoll=true&withinFiveFeet=true").json()["resolution"]["roll"]["criticalHit"]
     assert client.get(BASE + "/sheet/player-2?playerKey=dm").json()["sheet"]["deathSaves"]["failures"] == 2
-    assert not client.post(url).json()["resolution"]["roll"]["criticalHit"]
+    assert client.post(url).status_code == 409
+    assert not client.post(url + "&withinFiveFeet=false").json()["resolution"]["roll"]["criticalHit"]
     server.rooms.clear()
     assert "dead" in client.get(BASE + "/sheet/player-2?playerKey=dm").json()["sheet"]["conditions"]
 
@@ -171,12 +172,13 @@ def test_damage_components_share_a_hit_but_separate_attacks_do_not(monkeypatch, 
         pendingEffect=SequenceEffect([attack(fire), attack(cold)]) if two_attacks else attack(fire, cold),
     )
     server.rooms["critical-range"].pending_rolls[server.roll_queue_key(trigger)] = trigger
-    faces = iter([20, 20, 15, 15] if start_hp == 0 else [20, 15, 14])
+    # At range, Prone cancels Unconscious Advantage on each attack.
+    faces = iter([20, 15, 14] if close else [20, 15])
     monkeypatch.setattr("random.randint", lambda a, b: next(faces) if b == 20 else 3)
     result = client.post(f"{BASE}/rolls/{trigger.id}/resolve?targetSheetId=player-2&playerKey=dm&withinFiveFeet={close}").json()["resolution"]
     assert [r["criticalHit"] for r in result["responseRolls"]] == ([True, close] if two_attacks else [True])
-    if start_hp:
-        assert result["responseRolls"][1]["dice"] == [15, 14]
+    if two_attacks:
+        assert result["responseRolls"][1]["dice"] == ([15, 14] if close else [15])
     server.rooms.clear()
     target = client.get(BASE + "/sheet/player-2?playerKey=dm").json()["sheet"]
     if failures is None:

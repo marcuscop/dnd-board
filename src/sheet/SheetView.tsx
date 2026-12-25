@@ -290,7 +290,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
       setDropTargetSheetId(null);
       const roll = rolls.find((candidate) => candidate.id === rollId);
       if (!isDm || !isTargetableRoll(roll)) return;
-      const askDistance = !!target.criticalOnCloseHit || roll?.resolution !== RollResolutionMode.ATTACK_VS_ARMOR_CLASS;
+      const askDistance = !!target.attackNeedsDistance || roll?.resolution !== RollResolutionMode.ATTACK_VS_ARMOR_CLASS;
       if (withinFiveFeet === undefined && roll?.containsAttack && (target.dodging || askDistance)) {
         setDistanceChoice({ rollId, target, preserveRoll, askDistance });
         distanceDialog.current?.showModal();
@@ -414,7 +414,8 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
           <button onClick={() => distanceDialog.current?.close()}>Cancel</button>
         </> : <>
           <h2 id="attack-distance-title">Is the attacker within 5 feet of {distanceChoice?.target.name}?</h2>
-          <p>The attack still has to hit. Within 5 feet, hits against a Paralyzed or Unconscious target become critical hits.</p>
+          <p>Against a Prone target, attacks have Advantage within 5 feet and Disadvantage farther away.
+            The attack still has to hit. Hits against a Paralyzed or Unconscious target become critical within 5 feet.</p>
           <div className="roll-action-buttons">
             <button onClick={() => chooseDistance(true)}>Within 5 feet</button>
             <button onClick={() => chooseDistance(false)}>Farther away</button>
