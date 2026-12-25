@@ -53,3 +53,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [048 · Arcane Sword and Conjure Fey](048-remote-spell-attacks.md) — Phase 2, provisional
 - [049 · Arcane Hand](049-arcane-hand.md) — Phase 2, provisional
 - [050 · Prone and incoming attacks](050-prone-distance.md) — Phase 2, provisional
+- [051 · Prone and spending movement](051-prone-movement.md) — Phase 2, provisional

@@ -497,18 +497,87 @@
       },
       {
         "rule": "Require crawling or standing before other ordinary movement",
-        "mode": "unsupported",
-        "status": "Unverified"
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "SRD pp. 14, 179–182, 186, 188. Ordinary voluntary movement only. See separate readied Move response. Decision 051.",
+        "test": "tests/test_prone_movement.py::test_budget"
       },
       {
         "rule": "Spend half Speed rounded down to stand and end Prone, prohibited at zero Speed",
-        "mode": "unsupported",
-        "status": "Unverified"
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "SRD pp. 14, 179–182, 186, 188. Use modified Speed before Dash. Reject other movement modes while Prone. Decision 051.",
+        "test": "tests/test_prone_movement.py::test_speed"
       },
       {
         "rule": "Charge one additional foot per foot crawling, two extra in Difficult Terrain",
-        "mode": "unsupported",
-        "status": "Unverified"
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "SRD pp. 14, 179–182, 186, 188. Apply one terrain surcharge and an independent dragging surcharge if applicable. Decision 051.",
+        "test": "tests/test_prone_movement.py::test_crawl"
+      },
+      {
+        "rule": "Prevent voluntary drop, stand and crawl at zero Speed despite a prior Dash",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "SRD pp. 14, 140, 179–189. Ordinary encounter movement. Decision 051.",
+        "test": "tests/test_prone_movement.py::test_zero"
+      },
+      {
+        "rule": "Allow voluntary movement while Incapacitated or Stunned with positive Speed",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "SRD pp. 14, 140, 179–189. Ordinary encounter movement. Decision 051.",
+        "test": "tests/test_prone_movement.py::test_not_an_action"
+      },
+      {
+        "rule": "Reject voluntary Prone when immune",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "SRD pp. 14, 140, 179–189. Ordinary encounter movement. Decision 051.",
+        "test": "tests/test_prone_movement.py::test_immunity"
+      },
+      {
+        "rule": "Prevent standing during tracked Hideous Laughter",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "SRD pp. 14, 140, 179–189. Ordinary encounter movement. Decision 051.",
+        "test": "tests/test_prone_movement.py::test_live_laughter"
+      },
+      {
+        "rule": "Restrict readied movement to crawling while Prone and check current Speed",
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "SRD pp. 14, 140, 179–189. Ordinary encounter movement. Decision 051.",
+        "test": "tests/test_prone_movement.py::test_ready"
+      },
+      {
+        "rule": "Clear spent movement without standing at turn end, removal or encounter end",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "SRD pp. 14, 140, 179–189. Ordinary encounter movement. Decision 051.",
+        "test": "tests/test_prone_movement.py::test_cleanup"
+      },
+      {
+        "rule": "Recheck movement cost before approval and reject stale spending",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "SRD pp. 14, 140, 179–189. Ordinary encounter movement. Decision 051.",
+        "test": "tests/test_prone_movement.py::test_approval"
+      },
+      {
+        "rule": "Allow DM corrections to spent movement independently of posture",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "SRD pp. 14, 140, 179–189. Ordinary encounter movement. Decision 051.",
+        "test": "tests/test_prone_movement.py::test_correction"
+      },
+      {
+        "rule": "Preserve movement spent when the DM corrects Prone",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "SRD pp. 14, 140, 179–189. Ordinary encounter movement. Decision 051.",
+        "test": "tests/test_prone_movement.py::test_manual_checkpoint"
       }
     ]
   },

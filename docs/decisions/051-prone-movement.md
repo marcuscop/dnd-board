@@ -1,0 +1,11 @@
+# 051 · Prone and spending movement
+
+Provisional 2026-12-25. See the [movement source inventory](../../coverage/reviews/crawl-source.md), [001](001-geography.md), [031](031-movement.md) and [035](035-action-declarations.md).
+
+Extend 031 with an optional movement tracker during initiative. Enter completed segments in whole feet on the current participant’s turn. Players use Drop Prone and Stand Up in place of the direct Prone toggle for participants. The DM can still correct Prone or the spent total separately. Outside initiative keep manual conditions. Targeted review skips movement because it has no recipient. Full review checks the submitted costs again before approval. Travel never moves a token or requires a map.
+
+Speed must be positive to drop, stand or crawl. Dropping costs nothing even with no movement remaining. Stand for half current Speed rounded down. Crawl for two feet per foot. A standing creature can also crawl without changing posture. While Prone, ordinary movement is restricted to crawling or standing. Check actual terrain once and apply dragging separately when applicable. The table rules on waived costs, sizes, features, legal paths, flight, obstacles, fear and unusual movement. Resolve any departures before recording the segment. Split at interruptions and recheck the mover. A separate readied Move uses its own allowance under decision 033. While Prone it grants a crawl with ground Speed, with the table checking costs.
+
+Keep a single total spent on the turn across speed changes. Subtract the full costs already paid, including standing and extra costs, so switching speeds cannot refund them. Add all existing Dash grants at their original value to the chosen speed, even when switching. This is a provisional interpretation of mixed speeds and grants. A zero rate still bars using that mode. Reducing Speed never undoes prior travel. Clear spent movement at turn end, removal or encounter end. Older saves start at zero spent. Active Prone persists across turns.
+
+Block ordinary standing during tracked Hideous Laughter. Special permissions such as Power Word Heal stay with the DM. Keep automatic movement from effects, uncontrolled falls, space conflicts, persistence after general Unconscious recovery, and special forms open.

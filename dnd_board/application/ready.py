@@ -90,7 +90,12 @@ async def take(room: Room, player: Player, sheet: CharacterSheet, turn: str, req
             if plan.response == ReadyResponse.MOVE:
                 if not rate.feet:
                     raise ActionServiceError(409, "Cannot move at zero Speed")
-                outcome = f"Move up to {rate.feet} ft ({rate.mode.value}). Check departures before moving."
+                if movement.is_prone(sheet):
+                    if rate.mode != SpeedMode.SPEED:
+                        raise ActionServiceError(409, "Crawl using ground Speed while Prone")
+                    outcome = f"Crawl up to {rate.feet // 2} ft on ordinary ground. Check costs and departures."
+                else:
+                    outcome = f"Move up to {rate.feet} ft ({rate.mode.value}). Check departures before moving."
             else:
                 state, outcome = movement.apply(state, MovementAction(plan.response.value), rate)
         outcome = f"Reaction · {plan.response.value} · {outcome}"

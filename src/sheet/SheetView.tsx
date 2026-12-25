@@ -909,13 +909,14 @@ function pendingChoiceSummary(sheet: CharacterSheet): string {
 }
 
 function ConditionPanel({
-  canRoll,
+  trackProne, canRoll,
   sheet,
   onUpdateCondition,
   onUpdateExhaustion
 }: {
   canRoll: boolean;
   sheet: CharacterSheet;
+  trackProne: boolean;
   onUpdateCondition: (sheet: CharacterSheet, condition: ConditionType, active: boolean) => void;
   onUpdateExhaustion: (sheet: CharacterSheet, level: number) => void;
 }) {
@@ -940,7 +941,8 @@ function ConditionPanel({
           return (
             <button
               className={active ? "active" : ""}
-              disabled={!canRoll}
+              disabled={!canRoll || (trackProne && condition === "prone")}
+              title={trackProne && condition === "prone" ? "Use Drop Prone or Stand Up on your turn" : undefined}
               key={condition}
               onClick={() => onUpdateCondition(sheet, condition, !active)}
               type="button"
@@ -1548,7 +1550,9 @@ function FullSheet({
               review={markContext.readyReview} pendingProposal={markContext.pendingProposal} />
           )}
           {encounterParticipant && (canRoll || sheet.disengaged || sheet.dashes.length > 0) && (
-            <MovementControl key={sheet.id + encounter.turnId} {...markContext} sheet={sheet} isDm={isDm} participants={encounter.participantStates}
+            <MovementControl current={canRoll && encounter.status === "active" && encounter.currentParticipantId === sheet.id}
+              review={markContext.readyReview} key={sheet.id + encounter.turnId} {...markContext}
+              disabled={markContext.disabled || (!isDm && markContext.pendingProposal)} sheet={sheet} isDm={isDm} participants={encounter.participantStates}
               actionAvailable={canAct} bonusAvailable={canRoll && encounter.currentParticipantId === sheet.id &&
                 encounter.status === "active" && (bonusActionBudget?.current ?? 0) > 0} />
           )}
@@ -1773,7 +1777,7 @@ function FullSheet({
           </div>
         </section>
 
-        <ConditionPanel canRoll={canRoll} sheet={sheet} onUpdateCondition={onUpdateCondition} onUpdateExhaustion={onUpdateExhaustion} />
+        <ConditionPanel trackProne={!isDm && !!encounterParticipant} canRoll={canRoll} sheet={sheet} onUpdateCondition={onUpdateCondition} onUpdateExhaustion={onUpdateExhaustion} />
         {sheet.ongoingEffects.length > 0 && (
           <section className="sheet-panel">
             <h2>Active Effects</h2>

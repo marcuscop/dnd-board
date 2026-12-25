@@ -343,7 +343,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (set_fey_sight, adjust_hand) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action)
+        starts_action = casting or execute in (set_fey_sight, adjust_hand) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
@@ -367,6 +367,8 @@ def gameplay_checkpoint(endpoint):
                         affected.add(r.sheetId)
                         protected = protected or bool(r.pendingEffect or r.containsAttack or r.areaStrike
                                                       or r.casterOnly or r.blockedByDefense)
+            if execute is update_sheet_condition and enum_value(ConditionType, kwargs.get("condition")) == ConditionType.PRONE:
+                protected = True
             starts_action = protected or bool(room.party and any(
                 m.sheet and m.sheet.pactWeaponId and normalize_party_member_id(m.id, f"player-{i}") in affected
                 for i, m in enumerate(room.party.members, 1)
@@ -397,7 +399,7 @@ def gameplay_checkpoint(endpoint):
             except HTTPException as error:
                 from dnd_board.character_sheet import RollLogEntryType
                 # Pre-declaration denials produce a blocked roll, which belongs in history.
-                blocked = ((casting or execute in (roll_sheet_attack, roll_sheet_damage, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action))
+                blocked = ((casting or execute in (roll_sheet_attack, roll_sheet_damage, change_weapon_bond, take_dodge, take_movement_action, travel, opportunity_attack, ready_action))
                            and room.roll_history
                            and room.roll_history[-1].entryType == RollLogEntryType.ROLL_BLOCKED
                            and room.roll_history[-1] not in before["roll_history"])
@@ -1312,6 +1314,19 @@ async def take_movement_action(room_id: str, sheet_id: str, playerKey: str, turn
     ))
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/travel")
+@gameplay_checkpoint
+async def travel(room_id: str, sheet_id: str, playerKey: str, turnId: str, step: movement.Step,
+                 spent: int, feet: int = 0, mode: movement.SpeedMode = movement.SpeedMode.SPEED,
+                 difficult: bool = False, drag: bool = False):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(movement.travel(
+        room, player, sheet, turnId, step, spent, feet, mode, difficult, drag, action_operations(),
+    ))
+
+
 @app.get("/api/rooms/{room_id}/sheet/{sheet_id}/departure")
 async def check_departure(room_id: str, sheet_id: str, playerKey: str, turnId: str,
                           departure: movement.Departure, visible: bool, leaves: bool):
@@ -2196,6 +2211,9 @@ async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, pl
     if condition_type == ConditionType.EXHAUSTION:
         return await _update_exhaustion(room_id, sheet_id, playerKey, 1 if active else 0)
 
+    if (condition_type == ConditionType.PRONE and not is_dm(player) and room.encounter
+            and any(p.participantId == sheet.id for p in room.encounter.participantStates)):
+        raise HTTPException(409, "Use Drop Prone or Stand Up on your turn, or ask the DM to correct Prone")
     if condition_type == ConditionType.GRAPPLED and not active:
         arcane_hand.end_invalid_holds(room, sheet.id)
     updated_sheet_id = update_condition_state(
@@ -2831,7 +2849,7 @@ ACTION_KINDS = {
     roll_sheet_resource_action: Kind.FEATURE, roll_sheet_ability_action: Kind.FEATURE,
     cast_table_spell: Kind.TABLE, change_area: Kind.AREA, change_conjured_weapon: Kind.CONJURED, change_repeated_attack: Kind.REPEAT, cast_protection: Kind.PROTECTION,
     cast_volley: Kind.VOLLEY, update_mark: Kind.MARK, hold_spell: Kind.READY, ready_action: Kind.READY,
-    give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
+    give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, travel: Kind.MOVEMENT, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
     exchange_resource: Kind.EXCHANGE, unarmed_action: Kind.UNARMED,
 }
 
@@ -2852,7 +2870,14 @@ async def prepare_action(room, handler, kind, args, approved):
     if kind != Kind.REPEAT and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
         return None, None
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
-    if kind == Kind.FIRST_AID:
+    if handler is travel:
+        try:
+            label, _ = movement.plan(room, player, actor, args["turnId"], args["step"], args["spent"],
+                                     args["feet"], args["mode"], args["difficult"], args["drag"])
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
+        mode, attack, intent = declarations.TargetMode.NONE, False, ""
+    elif kind == Kind.FIRST_AID:
         if args.get("turnId") != declarations.turn(room):
             raise HTTPException(409, "Check the current turn before proposing first aid")
         patient = first_aid_target(room, player, actor, args["targetSheetId"], args["confirmed"])
@@ -3205,6 +3230,7 @@ def token_to_sheet(
     movement.project(sheet, room.encounter if room else None)
     if room:
         arcane_hand.project(room, sheet)
+        sheet.cannotStand = movement.laughter_blocks_standing(room, sheet.id)
     if room and sheet.id in ready.actors(room.encounter):
         sheet.readied = ready.declarations(room, sheet.id)
     from dnd_board.rules.shared.weapon_effects import projected_weapon_attack

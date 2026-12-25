@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Prone distance checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Prone movement checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "3b00f86b6557c3a80bb71f97f3da20a2b24d5c328bd716dc7b0477117be759c5"
+    "digest": "f823d677d43ee12ee96c133f3f91ecf8ccadbac92822a93cfb6718baf60f7cdf"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Prone distance checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Prone movement checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "c12c206d53fe4b0ded352ff27fad1575afd9f4fdcfbbc9a7ea2f19db2692043d"
+    "digest": "bce507410f6b39b2d7d0b2a6de0271f103bc661d40d8052582f534a3ec0adeba"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Prone distance checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Prone movement checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "f79f7f51eae8d6e893e132886e138e504f6d87275052660cd026ec291072f19f"
+    "digest": "13198a0bd2a7688800d2e99e88f7378ae367c9208588ad75ae9dbda82d447903"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Prone distance checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Prone movement checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "3f5abfaf46544ea5d252231c49e45ca87f54ec60e54879b91a1da3048d1886d6"
+    "digest": "de24b8e66a858705c3eb3dba304115d0eca9cab50f19aa0244f5e610db8200c7"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Prone distance checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Prone movement checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "9351e0adafc5dd0b4be7ce493ae3c132db2d60c5fa9d552f33d5fae7b7a40eaa"
+    "digest": "a0d474249e4649af2d850bc5fc4b841b4db30f9401363d1523ccf752a6345038"
   }
 }

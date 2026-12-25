@@ -1849,6 +1849,8 @@ class CharacterSheet:
     readied: tuple[ReadiedAction, ...] = ()
     dashes: tuple[MovementRate, ...] = ()
     disengaged: bool = False
+    movementSpent: int = 0
+    cannotStand: bool = False
     specialSpeeds: list[MovementRate] = field(default_factory=list)
     protections: list[str] = field(default_factory=list)
     temporaryOffer: int | None = None

@@ -8,7 +8,11 @@ Run `npm run test:local` after each batch. Once local checks and independent rev
 
 ## Current work
 
-Phase 2 · [Prone and incoming attacks](decisions/050-prone-distance.md). See the [inventory](../coverage/reviews/prone-source.md) and [review](../coverage/reviews/prone-review.md). The DM confirms distance for a selected Prone defender before approval or a card drop. Recheck after retargeting and on release of a readied attack. Check the latest dev CI run by SHA on resume.
+Phase 2 · [Prone and spending movement](decisions/051-prone-movement.md). See the [inventory](../coverage/reviews/crawl-source.md) and [review](../coverage/reviews/crawl-review.md). On the current participant’s turn use Move, Crawl, Drop Prone or Stand Up on the quick bar or sheet. The DM corrects movement spent on the sheet and posture through Conditions. Keep manual condition control outside initiative. Check the latest dev run by SHA.
+
+**Provisional assumptions.** Carry all movement costs across mode switches and add each Dash grant at its original amount. Keep the route, cost exceptions, departure timing and completion of readied travel at the table. Record segments after resolving interruptions. Track voluntary travel independently of token positions.
+
+Phase 2 · [Prone and incoming attacks](decisions/050-prone-distance.md). See the [inventory](../coverage/reviews/prone-source.md) and [review](../coverage/reviews/prone-review.md). The DM confirms distance for a selected Prone defender before approval or a card drop. Recheck after retargeting and on release of a readied attack. Check the e0485e4 CI result on resume.
 
 **Provisional assumptions.** Use the caster’s distance for remote spell attacks. Count Unconscious as Prone for incoming attacks unless protected. Keep general persistence after waking, independent visibility and ranged threat decisions, and changing participants in chained effects open.
 
@@ -126,7 +130,7 @@ Independent reviewer **review** checked decisions 002 and 021, the slotless inve
 
 ## Next batch
 
-1. Start with the [frozen movement inventory](../coverage/reviews/crawl-source.md). Reconcile voluntary Prone, standing and crawling with 001, existing Dash and movement controls, zero Speed, mixed speeds, extra costs and spent movement. Preserve the DM’s role in mapless play. Keep private assets separate until creatures can be distinguished from objects. Follow 035 for inline targeting and review. Keep situational attack modifiers, objects, special defenses and other spell forms open. Keep remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
+1. Start with the [climbing and swimming inventory](../coverage/reviews/climb-source.md). Reconcile movement costs, special speeds, checks and exceptions against 001, 031 and 051. Preserve DM adjudication. Keep private assets separate until creatures can be distinguished from objects. Follow 035 for inline targeting and review. Keep situational attack modifiers, objects, special defenses and other spell forms open. Keep remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
 2. Keep BL-01, 07–08 and 11–16 open for progression, focus enforcement, weapon transformations, dependent attacks and the broader item rules. Campaign authors currently supply invocation choices, unique equipment IDs, magicWeapon and attunedTo. Separate the mounted Lance exception, Loading and Light follow-ups from the direct attack evidence. Review these against the original source before expanding coverage.
 3. Reconcile the remaining action, combat, condition and rest inventories in both directions. Follow the three-role process, run the linked evidence and both audits. Run campaign verification at the phase boundary. Only open a dev-to-main PR after independent review and phase audit pass.
 

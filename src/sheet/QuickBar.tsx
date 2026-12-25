@@ -1,3 +1,4 @@
+import { steps, TravelControl, type Step } from "./TravelControl";
 import { HandChoice, type HandMode } from "./ArcaneHand";
 import { RepeatedAttack } from "./RepeatedAttack";
 import { createPortal } from "react-dom";
@@ -42,6 +43,7 @@ type Action = {
   reason?: string;
   spell?: Spell;
   ready?: Spell;
+  step?: Step;
   readyAttack?: "declare" | "respond";
   release?: boolean;
   attack?: CharacterSheet["attacks"][number];
@@ -54,9 +56,15 @@ type Action = {
 const encode = encodeURIComponent;
 const slotKey = (p: Pick<Payment, "slotLevel" | "pactSlot">) => (p.pactSlot ? "pact-" : "") + p.slotLevel;
 
-function actions(sheet: CharacterSheet, turnId?: string): Action[] {
+function actions(sheet: CharacterSheet, turnId?: string, current?: string): Action[] {
   const list: Action[] = [];
   if (turnId) {
+    if (current === sheet.id) {
+      for (const { step, name } of steps(sheet)) list.push({
+        id: "travel/" + step, step, name, terms: "movement " + (step === "stand" ? "prone rise" : step === "move" ? "walk" : ""),
+        detail: "No action · " + sheet.movementSpent + " ft spent"
+      });
+    }
     list.push({ id: "help-attack", name: "Help with an attack", terms: "distract enemy advantage allies",
       detail: "Action · Distract an enemy within 5 feet" });
     list.push({ id: "help-check", name: "Help with a check", terms: "assist skill tool ally advantage",
@@ -269,7 +277,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
   const [cursor, setCursor] = useState(0);
   const [active, choose] = useState(request.attackId ? "attack/" + request.attackId
     : request.castKey ? "spell/" + request.castKey : "");
-  const catalog = useMemo(() => actions(sheet, props.turnId), [sheet, props.turnId]);
+  const catalog = useMemo(() => actions(sheet, props.turnId, props.encounter?.currentParticipantId), [sheet, props.turnId, props.encounter?.currentParticipantId]);
   const [text, ...mentions] = query.split("@");
   const term = compact(text);
   const results = catalog.map(entry => ({ entry, rank: score(entry, term) }))
@@ -348,6 +356,10 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       : (selected?.id === "help-check" || selected?.id === "help-attack") && props.encounter
       ? <HelpControl attack={selected.id === "help-attack"} key={selected.id + props.turnId} {...props} encounter={props.encounter}
           review={playerKey !== "dm" && props.policy !== "automatic"} done={remember} />
+      : selected?.step && props.encounter
+      ? <TravelControl {...props} key={selected.id + props.turnId} initial={selected.step}
+          disabled={props.disabled || props.loadingTurn || props.encounter.status !== "active"}
+          review={playerKey !== "dm" && props.policy === "approval"} done={remember} />
       : selected?.readyAttack && props.encounter
       ? <ReadyControl key={selected.id + props.turnId} {...props} encounter={props.encounter} quick={selected.readyAttack}
           review={playerKey !== "dm" && props.policy === "approval"} done={remember} />

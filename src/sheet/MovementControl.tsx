@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { apiUrl, postJson } from "../api/client";
+import { TravelControl } from "./TravelControl";
 import { OpportunityAttack } from "./OpportunityAttack";
 import type { CharacterSheet, EncounterState, MovementAction, MovementRate } from "../types";
 import type { MarkContext } from "./MarkControl";
 
 type Props = MarkContext & {
   sheet: CharacterSheet;
+  current: boolean;
+  review: boolean;
   actionAvailable: boolean;
   bonusAvailable: boolean;
   isDm: boolean;
@@ -64,7 +67,7 @@ function DepartureCheck({ path, turnId, playerKey, sheet, sheets, participants, 
   );
 }
 
-export function MovementControl({ roomId, playerKey, turnId, sheet, sheets, participants, disabled, reload, actionAvailable, bonusAvailable, isDm }: Props) {
+export function MovementControl({ current, review, roomId, playerKey, turnId, sheet, sheets, participants, disabled, reload, actionAvailable, bonusAvailable, isDm }: Props) {
   const path = `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}`;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -102,7 +105,9 @@ export function MovementControl({ roomId, playerKey, turnId, sheet, sheets, part
         ))}
       </div>
       <small>Dash adds {chosen.feet} ft of movement this turn. Disengage prevents movement from provoking Opportunity Attacks until turn end.
-        Track distance and terrain at the table. Subtract distance already moved when switching speeds. Zero Speed still prevents movement.</small>
+        The DM judges the route and terrain. Zero Speed still prevents movement.</small>
+      {current && <TravelControl key={sheet.movementSpent + "/" + sheet.conditions.includes("prone")}
+        {...{ roomId, playerKey, turnId, sheet, sheets, disabled, reload, review }} />}
       {error && <p role="alert">Could not take that action. Check the turn, conditions and available actions.</p>}
       {isDm && <DepartureCheck key={String(sheet.disengaged)} path={path} playerKey={playerKey} turnId={turnId}
         sheet={sheet} sheets={sheets} participants={participants} reload={reload} />}

@@ -179,6 +179,7 @@ class EncounterParticipantState:
     attackHelp: tuple[AttackHelp, ...] = ()
     checkHelp: tuple[CheckHelp, ...] = ()
     readied: tuple[ReadiedAction, ...] = ()
+    movementSpent: int = 0
 
 
 @dataclass(frozen=True)
@@ -458,6 +459,7 @@ def participant_state_after_turn_end(
         participant,
         dashes=(),
         disengaged=False,
+        movementSpent=0,
         healingBlockedThisTurn=(),
         resources=tuple(
             replace(entry, current=0)

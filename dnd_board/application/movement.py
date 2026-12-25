@@ -3,13 +3,15 @@ from dataclasses import replace
 from enum import StrEnum
 
 from dnd_board.application.action_service import ActionOperations, ActionServiceError, assert_activation_allowed
+from dnd_board.application.character_state_service import update_condition_state
 from dnd_board.application.encounter_service import commit_action_authorization
 from dnd_board.application.history import record_event
 from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
-    CharacterSheet, MovementAction, MovementRate, SpeedMode, TimeEconomy, condition_adjusted_speed_for_exhaustion,
+    CharacterSheet, ConditionType, MovementAction, MovementRate, SpeedMode, SpellId, TimeEconomy,
+    condition_adjusted_speed_for_exhaustion, condition_immunity_blocks,
 )
-from dnd_board.rules.encounter import ActionCategory, EncounterParticipantState, EncounterState, participant_state, replace_participant_state
+from dnd_board.rules.encounter import ActionCategory, EncounterParticipantState, EncounterState, EncounterStatus, participant_state, replace_participant_state
 
 
 class Departure(StrEnum):
@@ -19,7 +21,7 @@ class Departure(StrEnum):
 
 
 def actors(encounter: EncounterState | None) -> set[str]:
-    return {p.participantId for p in encounter.participantStates if p.dashes or p.disengaged} if encounter else set()
+    return {p.participantId for p in encounter.participantStates if p.dashes or p.disengaged or p.movementSpent} if encounter else set()
 
 
 def project(sheet: CharacterSheet, encounter: EncounterState | None) -> None:
@@ -31,6 +33,7 @@ def project(sheet: CharacterSheet, encounter: EncounterState | None) -> None:
     ]
     if sheet.id in actors(encounter):
         state = participant_state(encounter, sheet.id)
+        sheet.movementSpent = state.movementSpent
         sheet.dashes = state.dashes
         sheet.disengaged = state.disengaged
 
@@ -81,3 +84,82 @@ def apply(state: EncounterParticipantState, action: MovementAction, rate: Moveme
         state = replace(state, disengaged=True)
         outcome = "movement no longer provokes Opportunity Attacks this turn"
     return state, outcome
+
+
+class Step(StrEnum):
+    DROP = "drop"
+    STAND = "stand"
+    CRAWL = "crawl"
+    MOVE = "move"
+    CORRECT = "correct"
+
+
+def is_prone(sheet: CharacterSheet) -> bool:
+    return ConditionType.PRONE in sheet.conditions and ConditionType.PRONE not in sheet.suppressedConditions
+
+
+def laughter_blocks_standing(room: Room, actor: str) -> bool:
+    return any(active.spellId == SpellId.TASHA_S_HIDEOUS_LAUGHTER and any(
+        source.targetSheetId == actor and source.condition == ConditionType.PRONE
+        for source in active.conditionSources
+    ) for active in room.active_concentrations.values())
+
+
+def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Step, spent: int,
+         feet: int, mode: SpeedMode, difficult: bool, drag: bool) -> tuple[str, int]:
+    encounter = room.encounter
+    if (not encounter or encounter.status != EncounterStatus.ACTIVE or encounter.turnId != turn
+            or encounter.currentParticipantId != sheet.id or spent != sheet.movementSpent):
+        raise ActionServiceError(409, "Check the current turn and movement spent")
+    moving = step in (Step.MOVE, Step.CRAWL)
+    if (feet < 0 or (moving and not feet) or (not moving and (difficult or drag))
+            or (step in (Step.DROP, Step.STAND) and feet)
+            or (step != Step.MOVE and mode != SpeedMode.SPEED)):
+        raise ActionServiceError(400, "Check distance, mode and travel costs")
+    if step == Step.CORRECT:
+        if player.player_key != "dm":
+            raise ActionServiceError(403, "Only the DM can correct movement")
+        return f"Movement spent corrected from {spent} to {feet} ft", feet
+    rate = current_rate(sheet, mode)
+    if not rate.feet or ConditionType.DEAD in sheet.conditions:
+        raise ActionServiceError(409, "This creature cannot move with that speed")
+    prone = is_prone(sheet)
+    if step == Step.DROP:
+        if (ConditionType.PRONE in sheet.conditions or ConditionType.PRONE in sheet.suppressedConditions
+                or condition_immunity_blocks(sheet, ConditionType.PRONE)):
+            raise ActionServiceError(409, "Cannot take Prone")
+        return "Drop Prone · free", spent
+    if step == Step.STAND:
+        if not prone or sheet.cannotStand:
+            raise ActionServiceError(409, "Cannot stand now")
+        cost = rate.feet // 2
+        label = "Stand Up"
+    else:
+        if prone and step != Step.CRAWL:
+            raise ActionServiceError(409, "Crawl or stand first")
+        cost = feet * (1 + (step == Step.CRAWL) + difficult + drag)
+        label = "Crawl" if step == Step.CRAWL else "Move"
+        label += f" {feet} ft ({mode.value})"
+        if difficult:
+            label += " · Difficult Terrain"
+        if drag:
+            label += " · dragging"
+    allowance = rate.feet + sum(grant.feet for grant in sheet.dashes)
+    if spent + cost > allowance:
+        raise ActionServiceError(409, "Not enough movement left")
+    return f"{label} · spend {cost} ft · {allowance - spent - cost} ft left", spent + cost
+
+
+async def travel(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Step, spent: int,
+                 feet: int, mode: SpeedMode, difficult: bool, drag: bool, operations: ActionOperations):
+    label, total = plan(room, player, sheet, turn, step, spent, feet, mode, difficult, drag)
+    if step == Step.CORRECT and total == spent:
+        return {"movementSpent": spent, "unchanged": True}
+    state = participant_state(room.encounter, sheet.id)
+    room.encounter = replace_participant_state(room.encounter, replace(state, movementSpent=total))
+    if step in (Step.DROP, Step.STAND):
+        update_condition_state(room, sheet, ConditionType.PRONE, step == Step.DROP, operations.state_persistence)
+    record_event(room, player, sheet.id, "movement", f"{sheet.name} · {label}")
+    await operations.broadcast_room(room)
+    await operations.broadcast_sheets(room)
+    return {"movementSpent": total, "outcome": label}

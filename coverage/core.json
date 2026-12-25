@@ -3096,15 +3096,17 @@
         },
         {
           "rule": "Split movement before and after an action, Bonus Action or Reaction and between attacks",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "mode": "automated",
+          "status": "Partial",
+          "notes": "SRD pp. 14, 179–182, 186, 188. Record separate segments between attacks and around actions. Keep exceptional movement and reaction timing open. Decision 051.",
+          "test": "tests/test_prone_movement.py::test_split_attacks"
         },
         {
           "rule": "When changing movement modes subtract distance already traveled from the new Speed",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "mode": "automated",
+          "status": "Partial",
+          "notes": "SRD pp. 14, 179–182, 186, 188. Subtract earlier costs across authored modes. Mixed Dash grants and unusual movement remain provisional. Decision 051.",
+          "test": "tests/test_prone_movement.py::test_single_and_mixed_cost"
         },
         {
           "rule": "Propagate Speed adjustments to other speeds unless specifically excluded",
@@ -3116,8 +3118,9 @@
         {
           "rule": "Charge one extra foot per foot of Difficult Terrain regardless of overlapping causes",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 179–182, 186, 188. One terrain toggle per recorded segment. Table checks exceptions. Decision 051.",
+          "test": "tests/test_prone_movement.py::test_single_and_mixed_cost"
         },
         {
           "rule": "Charge one extra foot per foot climbed or swum unless using the matching special speed",
@@ -3128,8 +3131,9 @@
         {
           "rule": "Charge one extra foot per foot crawled and combine with Difficult Terrain",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 179–182, 186, 188. Check dragging independently and resolve departures before recording a segment. Decision 051.",
+          "test": "tests/test_prone_movement.py::test_crawl"
         },
         {
           "rule": "Offer DC 15 Athletics at DM discretion for difficult climbing or rough water",
@@ -3169,15 +3173,17 @@
         },
         {
           "rule": "Drop Prone for free on one’s turn only with positive Speed",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 14, 179–182, 186, 188. Positive Speed required even with Dash. No action or movement payment. Decision 051.",
+          "test": "tests/test_prone_movement.py::test_budget"
         },
         {
           "rule": "Require crawling while Prone or spend half Speed rounded down to stand, disallow standing with zero Speed",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 14, 179–182, 186, 188. Speed 25 costs 12 feet to stand. Switching speeds does not refund spent movement. Decision 051.",
+          "test": "tests/test_prone_movement.py::test_speed"
         },
         {
           "rule": "Deduct jump distance from movement and halve standing jumps without the required 10-foot approach",

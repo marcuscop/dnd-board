@@ -100,6 +100,7 @@ export function ReadyControl(props: Props) {
         const blocked = disabled || busy || !canReact;
         if (plan.response === "attack") return <AttackResponse key={plan.id} {...props} plan={plan}
           disabled={blocked} submit={submit} ignore={ignore} />;
+        const crawl = plan.response === "move" && sheet.conditions.includes("prone") && !sheet.suppressedConditions.includes("prone");
         return <form key={plan.id} onSubmit={event => {
           event.preventDefault();
           const form = event.currentTarget;
@@ -107,15 +108,17 @@ export function ReadyControl(props: Props) {
           void submit({ id: plan.id, finished: data.has("finished"), mode: data.get("mode") }, form);
         }} onReset={ignore}>
           <fieldset className="roll-action-buttons" disabled={blocked}>
-            <legend>{responses[plan.response]} when {plan.trigger} · expires at your next turn</legend>
-            {(plan.response === "move" || plan.response === "dash") &&
+            <legend>{crawl ? "Crawl" : responses[plan.response]} when {plan.trigger} · expires at your next turn</legend>
+            {crawl && <small>Up to {Math.floor(sheet.speed / 2)} ft on ordinary ground or {Math.floor(sheet.speed / 3)} ft in Difficult Terrain.
+              Apply any dragging cost separately.</small>}
+            {!crawl && (plan.response === "move" || plan.response === "dash") &&
               <label>Response speed <select name="mode">
                 <option value="speed">Speed · {sheet.speed} ft</option>
                 {sheet.specialSpeeds.map(rate => <option key={rate.mode} value={rate.mode}>{rate.mode} · {rate.feet} ft</option>)}
               </select></label>}
             {plan.response === "move" && <small>Check Opportunity Attacks before leaving reach. Track distance and terrain at the table.</small>}
             <label><input type="checkbox" required name="finished" /> This trigger just finished.</label>
-            <button>Spend Reaction</button>
+            <button disabled={crawl && sheet.speed <= 0}>Spend Reaction</button>
             <button type="reset">Ignore this occurrence</button>
           </fieldset>
         </form>;
