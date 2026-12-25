@@ -15,7 +15,7 @@ export function rollMatchesSourceAction(roll: RollPayload, section: SheetSection
   return rollMatchesSource(roll, section, sourceId) && roll.source.actionId === actionId;
 }
 
-export type ResolvedCard = { id: string; roll: RollPayload; targets: string[] };
+export type ResolvedCard = { id: string; roll: RollPayload; targets: string[]; hitPointsLost?: number };
 
 export function cardResolvedRolls(sheet: CharacterSheet, rollHistory: RollLogEntry[], clearedCardRollIds: Set<string>, pending: RollPayload[]) {
   // Shift-drag keeps the original live. Group area results under the shared
@@ -38,7 +38,7 @@ export function cardResolvedRolls(sheet: CharacterSheet, rollHistory: RollLogEnt
       card.targets.unshift(resolution.targetName);
       card.roll = roll;
     } else if (cards.size < 2) {
-      cards.set(key, { id, roll: resolution.roll, targets: [resolution.targetName] });
+      cards.set(key, { id, roll: resolution.roll, targets: [resolution.targetName], hitPointsLost: resolution.hitPointsLost });
     }
   }
   return [...cards.values()];

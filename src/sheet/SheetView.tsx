@@ -853,6 +853,7 @@ function SheetCard({
                 key={entry.id}
                 roll={entry.roll}
                 targets={entry.targets}
+                hitPointsLost={entry.hitPointsLost}
                 roller={sheet}
                 draggable={false}
                 compact

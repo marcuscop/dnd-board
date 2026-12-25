@@ -154,6 +154,8 @@ def apply_roll_result_flow(
     voluntary_concentration = False
     active = room.active_concentrations.get(target.id)
     damage_taken = _hit_point_damage_taken(target.hp, resolution.targetHp)
+    if resolution.roll.attackHit is not None:
+        resolution.hitPointsLost = damage_taken
     # Healing later in the same sequence cannot restore lost Concentration.
     interrupted_concentration = effect_resolution is not None and any(
         p.sheet.id == target.id and p.state.interruptedConcentration

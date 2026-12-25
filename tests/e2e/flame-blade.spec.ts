@@ -56,5 +56,16 @@ test("evoke on Self and choose a melee target only for the Magic action", async 
   await expect(attack.getByRole("img", { name: "Attack" })).toBeVisible();
   await expect(attack).not.toHaveClass(/draggable/);
   await expect(attack).toContainText("Guard");
-  await expect(attack.locator(".roll-calculation")).toContainText("Damage rolled");
+  const state = await (await request.get(base + "/sheet?playerKey=player-1")).json();
+  const resolution = state.rollHistory.findLast((entry: { resolution?: {targetSheetId:string} }) =>
+    entry.resolution?.targetSheetId === "player-2").resolution;
+  const { attackHit, criticalHit } = resolution.roll;
+  expect(typeof attackHit).toBe("boolean");
+  await expect(attack.getByText(attackHit ? criticalHit ? "Critical hit" : "Hit" : "Miss", { exact: true })).toBeVisible();
+  await expect(attack.locator(".die-badge")).toHaveCount(attackHit ? 2 : 1);
+  await expect(attack.getByRole("img", { name: "Damage" })).toHaveCount(attackHit ? 1 : 0);
+  if (attackHit) {
+    await expect(attack.locator(".attack-damage")).toContainText("Fire damage");
+    await expect(attack.locator(".hp-lost")).toContainText(resolution.hitPointsLost + " HP lost");
+  }
 });

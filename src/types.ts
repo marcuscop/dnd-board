@@ -1127,6 +1127,8 @@ export type RollPayload = {
     amounts: { effectNodeId: { path: number[] }; amount: number }[];
   };
   criticalHit?: boolean;
+  attackHit?: boolean;
+  resolvedDamageIndices?: number[];
   containsAttack?: boolean;
   d20TestType?: D20TestType;
   proactiveResource?: ResourceId;
@@ -1154,6 +1156,7 @@ export type RollDamageComponent = {
 };
 
 export type RollResolution = {
+  hitPointsLost?: number;
   id: string;
   roll: RollPayload;
   targetSheetId: string;

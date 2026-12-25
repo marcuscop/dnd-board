@@ -49,6 +49,10 @@ def test_weapon_range_through_resolution_and_reload(monkeypatch, level, champion
     monkeypatch.setattr("random.randint", lambda a, b: face if b == 20 else 4)
     roll = client.post(BASE + "/sheet/player-1/rolls/attack?attackId=axe&playerKey=player-1").json()["roll"]
     result = client.post(f"{BASE}/rolls/{roll['id']}/resolve?targetSheetId=player-2&playerKey=dm").json()["resolution"]
+    assert "attackHit" not in roll or roll["attackHit"] is None
+    # Against AC 40 only critical hits connect in this fixture.
+    assert result["roll"]["attackHit"] is critical
+    assert result["hitPointsLost"] == (11 if critical else 0)
     assert result["roll"]["criticalHit"] is critical
     assert result["roll"]["damageComponents"][0]["dice"] == ([4, 4] if critical else [4])
     server.rooms.clear()
@@ -179,3 +183,21 @@ def test_damage_components_share_a_hit_but_separate_attacks_do_not(monkeypatch, 
         assert "dead" in target["conditions"]
     else:
         assert target["deathSaves"]["failures"] == failures
+
+
+@pytest.mark.parametrize("face,save,used", [(1, 1, [1]), (1, 20, []), (15, 1, [0, 1]), (15, 20, [0])])
+def test_damage_display_follows_executed_attack_and_save_branches(monkeypatch, face, save, used):
+    from dnd_board.character_sheet import build_spell_damage_roll_payload
+
+    source = fighters(3, False, ac=10)
+    faces = iter([face, save])
+    monkeypatch.setattr("random.randint", lambda a, b: next(faces) if b == 20 else 2)
+    roll = build_spell_damage_roll_payload(source, source.owner, wizard_spell_entry(SpellId.ICE_KNIFE),
+                                           effect_index=0, spell_slot_level=1)
+    server.rooms["critical-range"].pending_rolls[server.roll_queue_key(roll)] = roll
+    result = TestClient(server.app).post(
+        f"{BASE}/rolls/{roll.id}/resolve?targetSheetId=player-2&playerKey=dm"
+    ).json()["resolution"]
+    assert result["roll"]["attackHit"] is (face == 15)
+    assert result["roll"]["resolvedDamageIndices"] == used
+    assert result["hitPointsLost"] == sum(result["roll"]["damageComponents"][i]["total"] for i in used)

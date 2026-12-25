@@ -2209,3 +2209,14 @@ canvas.is-dragging,
 .roll-decision .resolution-prompt-card { grid-template-columns: minmax(0, 1fr); }
 .roll-decision .resolution-prompt-actions { flex-wrap: wrap; }
 .roll-decision button { white-space: normal; }
+
+.attack-damage {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid #d89c465c;
+  padding-top: 6px;
+}
+.roll-card .hp-lost { grid-column: 1 / -1; color: #ffe7ba; font-size: .82rem; }
