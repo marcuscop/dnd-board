@@ -25,7 +25,7 @@ body {
   min-width: 320px;
   min-height: 100vh;
   /* Wyvern’s Dawn by Greg Rutkowski, https://wall.alphacoders.com/big.php?i=865662 */
-  background: linear-gradient(#100d0b55, #100d0b88), url("../backgrounds/wyverns-dawn.png") center / cover fixed;
+  background: linear-gradient(#100d0b55, #100d0b88), url("./assets/backgrounds/wyverns-dawn.png") center / cover fixed;
 }
 
 html,

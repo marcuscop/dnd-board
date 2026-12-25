@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 
 
 BASE_URL = "https://www.dndbeyond.com/monsters"
-DEFAULT_OUTPUT_PATH = Path("shared/dndbeyond_monster_names.json")
+DEFAULT_OUTPUT_PATH = Path("scripts/assets/data/dndbeyond_monster_names.json")
 DEFAULT_FIRST_PAGE = 1
 DEFAULT_LAST_PAGE = 179
 DEFAULT_DELAY_SECONDS = 0.2

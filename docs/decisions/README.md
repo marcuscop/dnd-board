@@ -38,3 +38,15 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [033 · Ready](033-ready.md) — Phase 2, trigger handling provisional
 - [034 · Ready a spell](034-held-spells.md) — Phase 2, timing provisional
 - [035 · Player declarations and DM review](035-action-declarations.md) — Phase 2, defaults and queue lifetime provisional
+- [036 · Readied attacks and darts](036-readied-projectiles.md) — Phase 2, provisional
+- [037 · Shield on hits and targeting](037-shield.md) — Phase 2, provisional
+- [038 · Declare a direct volley](038-direct-darts.md) — Phase 2, provisional
+- [039 · Readied Attack](039-readied-attack.md) — Phase 2
+- [040 · Help with a check](040-check-help.md) — Phase 2, provisional
+- [041 · Help with an attack](041-attack-help.md) — Phase 2, provisional
+- [042 · First aid at zero HP](042-first-aid.md) — Phase 2
+- [043 · Melee knockout](043-knockout.md) — Phase 2, provisional
+- [044 · Melee spell attacks and knockout](044-spell-knockout.md) — Phase 2, provisional
+- [045 · Restrictions from instantaneous hits](045-timed-hits.md) — Phase 2, provisional
+- [046 · Conjured melee spell attacks](046-conjured-weapons.md) — Phase 2, provisional
+- [047 · Repeated melee spell attacks](047-repeated-attacks.md) — Phase 2, provisional

@@ -6,16 +6,16 @@ import sys
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from utils import generate_flux_monster_test as flux
+from scripts.assets import generate_flux_monster_test as flux
 
 
-DEFAULT_NAMES_PATH = Path("shared/dndbeyond_monster_names.json")
+DEFAULT_NAMES_PATH = Path("scripts/assets/data/dndbeyond_monster_names.json")
 DEFAULT_OUTPUT_DIR = Path("shared/assets")
-DEFAULT_FAILURES_PATH = Path("shared/assets/generated/flux_failures.json")
-DEFAULT_PENDING_PATH = Path("shared/assets/generated/flux_pending.jsonl")
-DEFAULT_MODERATED_PATH = Path("shared/assets/request-moderated.json")
+DEFAULT_FAILURES_PATH = Path(".asset-generation/flux_failures.json")
+DEFAULT_PENDING_PATH = Path(".asset-generation/flux_pending.jsonl")
+DEFAULT_MODERATED_PATH = Path(".asset-generation/request-moderated.json")
 DEFAULT_LIMIT = 50
 DEFAULT_START = 0
 

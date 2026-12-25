@@ -9,7 +9,7 @@ from diffusers import Flux2KleinPipeline
 
 DEFAULT_MODEL = "black-forest-labs/FLUX.2-klein-4B"
 DEFAULT_PROMPT = "siren (dungeons and dragons monster, dark fantasy art, substantial design, isolated on white background, detailed watercolor vignette)"
-DEFAULT_OUTPUT = Path("flux-klein.png")
+DEFAULT_OUTPUT = Path(".asset-generation/flux-klein.png")
 DEFAULT_SIZE = 512
 
 

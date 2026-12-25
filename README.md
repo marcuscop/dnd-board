@@ -2,7 +2,7 @@
 
 A small web-based shared battle map. The FastAPI backend owns realtime room state and token locks; the React/Vite frontend renders the board, sidebar, fog, and tokens.
 
-![DnD Board demo](demo.gif)
+![DnD Board demo](docs/assets/demo.gif)
 
 ## Local Dev
 
@@ -181,31 +181,31 @@ poetry install --with imagegen
 Generate one monster image with the BFL API:
 
 ```sh
-poetry run python utils/generate_flux_monster_test.py --monster "Goblin"
+poetry run python scripts/assets/generate_flux_monster_test.py --monster "Goblin"
 ```
 
-Generate a batch from `shared/dndbeyond_monster_names.json`:
+Generate a batch from `scripts/assets/data/dndbeyond_monster_names.json`:
 
 ```sh
-poetry run python utils/generate_flux_monsters_batch.py --start 0 --limit 50
+poetry run python scripts/assets/generate_flux_monsters_batch.py --start 0 --limit 50
 ```
 
-The script skips existing files in `shared/assets/`. Moderated requests are written to:
+The script skips existing files in `shared/assets/`. Keep generation logs in the ignored `.asset-generation/` directory because the server exposes all of `shared/`. Failures go to `flux_failures.json` and moderated requests go to
 
 ```text
-shared/assets/request-moderated.json
+.asset-generation/request-moderated.json
 ```
 
 Timed-out tasks are written to:
 
 ```text
-shared/assets/generated/flux_pending.jsonl
+.asset-generation/flux_pending.jsonl
 ```
 
 Debug polling:
 
 ```sh
-poetry run python utils/generate_flux_monsters_batch.py --debug-polls --debug-every 10 --timeout 60
+poetry run python scripts/assets/generate_flux_monsters_batch.py --debug-polls --debug-every 10 --timeout 60
 ```
 
 ## Static Assets And Git LFS
@@ -222,7 +222,7 @@ When ready to commit image assets:
 
 ```sh
 git add .gitattributes
-git add shared campaigns backgrounds
+git add shared/assets src/assets/backgrounds docs/assets
 git lfs status
 ```
 
