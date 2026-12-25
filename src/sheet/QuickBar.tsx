@@ -61,7 +61,7 @@ function actions(sheet: CharacterSheet, turnId?: string, current?: string): Acti
   if (turnId) {
     if (current === sheet.id) {
       for (const { step, name } of steps(sheet)) list.push({
-        id: "travel/" + step, step, name, terms: "movement " + (step === "stand" ? "prone rise" : step === "move" ? "walk" : ""),
+        id: "travel/" + step, step, name, terms: "movement " + (step === "stand" ? "prone rise" : step === "move" ? "walk" : step === "climb" ? "climbing athletics" : step === "swim" ? "swimming athletics" : ""),
         detail: "No action · " + sheet.movementSpent + " ft spent"
       });
     }

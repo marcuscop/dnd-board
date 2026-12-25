@@ -226,13 +226,14 @@ def test_ambiguous_legacy(monkeypatch, party):
 
 
 @pytest.mark.parametrize("close", [False, True])
-def test_caster_distance(monkeypatch, party, close):
-    prepare(SWORD)
+@pytest.mark.parametrize("spell", [SWORD, FEY])
+def test_caster_distance(monkeypatch, party, close, spell):
+    prepare(spell)
     assert condition("prone", actor=2).is_success
-    proposal = opening(SWORD).json()["proposal"]
+    proposal = opening(spell).json()["proposal"]
     approve = BASE + "/proposals/" + proposal["id"] + "/approve?playerKey=dm"
     assert client.post(approve, json={}).status_code == 409 and not state()
-    faces = iter([1, 15])
+    faces = iter([1, 15] if close else [15, 1])
     monkeypatch.setattr("random.randint", lambda a, b: next(faces) if b == 20 else 1)
     assert client.post(approve, json={"withinFiveFeet": close}).is_success
     assert (room().hit_points.get(B, 30) < 30) == close

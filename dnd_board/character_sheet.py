@@ -2256,6 +2256,10 @@ def build_character_sheet(
     abilities.extend(default_feat_abilities(classes, configured_feats))
     speed = (sheet_config.speed if sheet_config and sheet_config.speed is not None else 30) + default_feat_speed_bonus(configured_feats)
 
+    speed, special_speeds = class_movement_rates(
+        classes, equipment, speed, sheet_config.specialSpeeds if sheet_config else [],
+    )
+
     sheet = CharacterSheet(
         id=token_id,
         tokenId=token_id,
@@ -2281,7 +2285,7 @@ def build_character_sheet(
             else dexterity_modifier + default_feat_initiative_bonus(configured_feats, proficiency_bonus)
         ),
         speed=speed,
-        specialSpeeds=list(sheet_config.specialSpeeds) if sheet_config else [],
+        specialSpeeds=special_speeds,
         savingThrows=build_saving_throws(ability_modifiers, save_proficiencies, proficiency_bonus),
         skills=build_skills(ability_modifiers, skill_proficiencies, proficiency_bonus),
         passiveChecks=build_passive_checks(ability_modifiers, skill_proficiencies, proficiency_bonus),
@@ -3350,6 +3354,24 @@ def condition_adjusted_speed_for_exhaustion(
     if any(entry.operation == ModifierOperation.SET and isinstance(entry.amount, FixedAmount) and entry.amount.value == 0 for _condition, entry in entries):
         adjusted = 0
     return adjusted
+
+
+def class_movement_rates(classes: list[CharacterClassLevel], equipment: list[EquipmentItem], speed: int,
+                         authored: list[MovementRate]) -> tuple[int, list[MovementRate]]:
+    from dnd_board.rules.classes.rogue.base import RogueSubclassType
+
+    # SRD pp. 59, 64. Heavy armor affects only Roving's increase to walking Speed.
+    roving = any(c.name == ClassType.RANGER and c.level >= 6 for c in classes)
+    thief = any(c.name == ClassType.ROGUE and c.subclass == RogueSubclassType.THIEF and c.level >= 3 for c in classes)
+    armor = worn_armor(equipment)
+    if roving and (armor is None or armor.armorCategory != ArmorCategory.HEAVY):
+        speed += 10
+    rates = {r.mode: r.feet for r in authored}
+    if roving or thief:
+        rates[SpeedMode.CLIMB] = max(speed, rates.get(SpeedMode.CLIMB, 0))
+    if roving:
+        rates[SpeedMode.SWIM] = max(speed, rates.get(SpeedMode.SWIM, 0))
+    return speed, [MovementRate(mode, feet) for mode, feet in rates.items()]
 
 
 def worn_armor(equipment: list[EquipmentItem]) -> EquipmentItem | None:

@@ -1318,12 +1318,12 @@ async def take_movement_action(room_id: str, sheet_id: str, playerKey: str, turn
 @gameplay_checkpoint
 async def travel(room_id: str, sheet_id: str, playerKey: str, turnId: str, step: movement.Step,
                  spent: int, feet: int = 0, mode: movement.SpeedMode = movement.SpeedMode.SPEED,
-                 difficult: bool = False, drag: bool = False):
+                 difficult: bool = False, drag: bool = False, checkOnly: bool = False):
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
     if not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision first")
     return await action_service_response(movement.travel(
-        room, player, sheet, turnId, step, spent, feet, mode, difficult, drag, action_operations(),
+        room, player, sheet, turnId, step, spent, feet, mode, difficult, drag, checkOnly, action_operations(),
     ))
 
 
@@ -2873,7 +2873,7 @@ async def prepare_action(room, handler, kind, args, approved):
     if handler is travel:
         try:
             label, _ = movement.plan(room, player, actor, args["turnId"], args["step"], args["spent"],
-                                     args["feet"], args["mode"], args["difficult"], args["drag"])
+                                     args["feet"], args["mode"], args["difficult"], args["drag"], args["checkOnly"])
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
         mode, attack, intent = declarations.TargetMode.NONE, False, ""

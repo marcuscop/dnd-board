@@ -133,6 +133,11 @@ def seed_hit_party(work: Path, campaign: str) -> None:
         second = deepcopy(guard)
         second.id, second.name = "player-3", "Grunt 2"
         party.members.append(second)
+    if campaign == "thief-climb":
+        from dnd_board.rules.classes.rogue.base import RogueSubclassType
+        party.members[0].sheet.classes = [CharacterClassLevel(ClassType.ROGUE, 3, subclass=RogueSubclassType.THIEF)]
+    if campaign == "climb":
+        party.members[0].sheet.classes = [CharacterClassLevel(ClassType.RANGER, 6)]
     if campaign == "arcane-hand":
         from dnd_board.rules.spells import wizard_spell_entry, SpellId
         caster = party.members[0].sheet
@@ -212,6 +217,8 @@ def main() -> None:
         seed_hit_party(work, "smite")
         seed_hit_party(work, "shield")
         seed_hit_party(work, "prone")
+        seed_hit_party(work, "thief-climb")
+        seed_hit_party(work, "climb")
         seed_hit_party(work, "crawl")
         seed_hit_party(work, "travel-review")
         seed_hit_party(work, "arcane-hand")

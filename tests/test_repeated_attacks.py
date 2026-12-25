@@ -286,3 +286,16 @@ def test_private_and_stale_review(monkeypatch, party):
     assert client.post(approve, json={"targets": ["secret"]}).status_code == 400
     assert state().revision == 0 and use("end").is_success
     assert client.post(approve, json={}).status_code == 409
+
+
+@pytest.mark.parametrize("close", [False, True])
+def test_prone_weapon_repeat(monkeypatch, party, close):
+    prepare_spell(WEAPON)
+    assert use("place").is_success and condition("prone", actor=2).is_success
+    proposal = use().json()["proposal"]
+    approve = BASE + "/proposals/" + proposal["id"] + "/approve?playerKey=dm"
+    assert client.post(approve, json={}).status_code == 409 and state().revision == 0
+    faces = iter([1, 15] if close else [15, 1])
+    monkeypatch.setattr("random.randint", lambda a, b: next(faces) if b == 20 else 1)
+    assert client.post(approve, json={"withinFiveFeet": close}).is_success
+    assert (room().hit_points.get(B, 30) < 30) == close

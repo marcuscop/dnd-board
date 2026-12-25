@@ -3125,8 +3125,37 @@
         {
           "rule": "Charge one extra foot per foot climbed or swum unless using the matching special speed",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "status": "Complete",
+          "notes": "SRD pp. 179, 181, 189. Choose a speed and confirm terrain and dragging separately. Decision 052.",
+          "test": "tests/test_climb_swim.py::test_cost"
+        },
+        {
+          "rule": "Allow climbing and swimming without special speeds and reject ordinary travel while Prone",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 14, 186. Check remaining movement before recording travel. Decision 052.",
+          "test": "tests/test_climb_swim.py::test_ordinary_and_denials"
+        },
+        {
+          "rule": "Apply prior travel and Dash when switching to a matching Climb or Swim Speed",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 180, 188. Reject mismatched speeds and travel at zero Speed. Mixed costs follow 051. Decision 052.",
+          "test": "tests/test_climb_swim.py::test_switch"
+        },
+        {
+          "rule": "Grant Ranger Roving speeds from level 6 and withhold the Speed increase in Heavy armor",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD p. 59. Apply temporary changes after class benefits. Decision 052.",
+          "test": "tests/test_climb_swim.py::test_roving"
+        },
+        {
+          "rule": "Grant Thief Second-Story Work Climb Speed at level 3",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD p. 64. Retain a higher authored rate. Jumping remains separate. Decision 052.",
+          "test": "tests/test_climb_swim.py::test_thief"
         },
         {
           "rule": "Charge one extra foot per foot crawled and combine with Difficult Terrain",
@@ -3138,8 +3167,36 @@
         {
           "rule": "Offer DC 15 Athletics at DM discretion for difficult climbing or rough water",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "status": "Complete",
+          "notes": "SRD pp. 9, 179, 189. A DC 15 Strength check using Athletics can precede a segment. The DM determines consequences. Decision 052.",
+          "test": "tests/test_climb_swim.py::test_athletics"
+        },
+        {
+          "rule": "Separate DM review of traversal checks from movement and revalidate posture",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 14, 179, 186, 189. Approval of a check records no travel. Decision 052.",
+          "test": "tests/test_climb_swim.py::test_review"
+        },
+        {
+          "rule": "Consume applicable Athletics Help on a traversal check and preserve it on movement alone",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 182–183. Use the shared skill check. Decision 052.",
+          "test": "tests/test_climb_swim.py::test_help"
+        },
+        {
+          "rule": "Resolve Heroic Inspiration before recording further movement",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD p. 183. Retry a failed checkpoint without committing distance. Decision 052.",
+          "test": "tests/test_climb_swim.py::test_inspiration"
+        },
+        {
+          "rule": "Reconcile exceptional climbing and swimming permission, cost waivers and checks",
+          "mode": "assisted",
+          "status": "Missing",
+          "notes": "See climb-source.md for magical grants, gear, special checks and exceptions. Authored rates are supported. Keep these source-specific rules open. Decision 052."
         },
         {
           "rule": "Retain space guidance by size from four Tiny creatures per square to Gargantuan occupying at least 4×4",
@@ -3957,7 +4014,7 @@
           "rule": "Check placement, weapon component, obstacles, relocation and movement relative to both fear sources",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Arcane attacks inventory. SRD pp. 14–15, 105–106, 110, 118, 182, 190. DM confirms geometry and the miniature. Private targets, objects, locations, blocked teleportation, automatic movement limits, the out-of-initiative spell clock, Ready, Sanctuary, Prone distance, Dispel Magic and exceptional senses remain open. The DM can expire fear separately. Decision 048.",
+          "notes": "Arcane attacks inventory. SRD pp. 14–15, 105–106, 110, 118, 182, 190. DM confirms geometry and the miniature. Private targets, objects, locations, blocked teleportation, automatic movement limits, the out-of-initiative spell clock, Ready, Sanctuary, Dispel Magic and exceptional senses remain open. The DM can expire fear separately. Use caster distance against Prone targets under decision 050.",
           "test": "tests/test_arcane_attacks.py::test_opening_choices"
         },
         {
@@ -4041,7 +4098,7 @@
           "rule": "Adjudicate Spiritual Weapon placement, movement and barriers, caster proximity and exceptional casting features",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Repeated melee spell inventory §§4–11. Table tracks geometry. Extended and Distant Spell, special grants, dispelling, Prone distance and unseen targets remain open.",
+          "notes": "Repeated melee spell inventory §§4–11. Table tracks geometry. Use caster distance against Prone targets under decision 050. Extended and Distant Spell, special grants, dispelling and unseen targets remain open.",
           "test": "tests/test_spell_knockout.py::test_origin"
         },
         {

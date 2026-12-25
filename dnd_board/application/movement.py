@@ -2,13 +2,13 @@
 from dataclasses import replace
 from enum import StrEnum
 
-from dnd_board.application.action_service import ActionOperations, ActionServiceError, assert_activation_allowed
+from dnd_board.application.action_service import ActionOperations, ActionServiceError, assert_activation_allowed, assisted_check, finish_test
 from dnd_board.application.character_state_service import update_condition_state
 from dnd_board.application.encounter_service import commit_action_authorization
 from dnd_board.application.history import record_event
 from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
-    CharacterSheet, ConditionType, MovementAction, MovementRate, SpeedMode, SpellId, TimeEconomy,
+    AbilityType, CharacterSheet, ConditionType, MovementAction, MovementRate, SkillType, SpeedMode, SpellId, TimeEconomy,
     condition_adjusted_speed_for_exhaustion, condition_immunity_blocks,
 )
 from dnd_board.rules.encounter import ActionCategory, EncounterParticipantState, EncounterState, EncounterStatus, participant_state, replace_participant_state
@@ -90,6 +90,8 @@ class Step(StrEnum):
     DROP = "drop"
     STAND = "stand"
     CRAWL = "crawl"
+    CLIMB = "climb"
+    SWIM = "swim"
     MOVE = "move"
     CORRECT = "correct"
 
@@ -106,15 +108,20 @@ def laughter_blocks_standing(room: Room, actor: str) -> bool:
 
 
 def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Step, spent: int,
-         feet: int, mode: SpeedMode, difficult: bool, drag: bool) -> tuple[str, int]:
+         feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool) -> tuple[str, int]:
     encounter = room.encounter
     if (not encounter or encounter.status != EncounterStatus.ACTIVE or encounter.turnId != turn
             or encounter.currentParticipantId != sheet.id or spent != sheet.movementSpent):
         raise ActionServiceError(409, "Check the current turn and movement spent")
-    moving = step in (Step.MOVE, Step.CRAWL)
+    # Older clients submit a matching special speed through Move.
+    if step == Step.MOVE and mode in (SpeedMode.CLIMB, SpeedMode.SWIM):
+        step = Step(mode.value)
+    traversal = step in (Step.CLIMB, Step.SWIM)
+    moving = traversal or step in (Step.MOVE, Step.CRAWL)
     if (feet < 0 or (moving and not feet) or (not moving and (difficult or drag))
             or (step in (Step.DROP, Step.STAND) and feet)
-            or (step != Step.MOVE and mode != SpeedMode.SPEED)):
+            or (check_only and not traversal)
+            or (step != Step.MOVE and mode != SpeedMode.SPEED and mode.value != step.value)):
         raise ActionServiceError(400, "Check distance, mode and travel costs")
     if step == Step.CORRECT:
         if player.player_key != "dm":
@@ -137,8 +144,9 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
     else:
         if prone and step != Step.CRAWL:
             raise ActionServiceError(409, "Crawl or stand first")
-        cost = feet * (1 + (step == Step.CRAWL) + difficult + drag)
-        label = "Crawl" if step == Step.CRAWL else "Move"
+        surcharge = step == Step.CRAWL or (traversal and mode == SpeedMode.SPEED)
+        cost = feet * (1 + surcharge + difficult + drag)
+        label = step.value.capitalize()
         label += f" {feet} ft ({mode.value})"
         if difficult:
             label += " · Difficult Terrain"
@@ -147,12 +155,19 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
     allowance = rate.feet + sum(grant.feet for grant in sheet.dashes)
     if spent + cost > allowance:
         raise ActionServiceError(409, "Not enough movement left")
+    if check_only:
+        return f"{label} · DC 15 Strength (Athletics) check only", spent
     return f"{label} · spend {cost} ft · {allowance - spent - cost} ft left", spent + cost
 
 
 async def travel(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Step, spent: int,
-                 feet: int, mode: SpeedMode, difficult: bool, drag: bool, operations: ActionOperations):
-    label, total = plan(room, player, sheet, turn, step, spent, feet, mode, difficult, drag)
+                 feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, operations: ActionOperations):
+    label, total = plan(room, player, sheet, turn, step, spent, feet, mode, difficult, drag, check_only)
+    if check_only:
+        roll = assisted_check(room, sheet, player.player_key, AbilityType.STRENGTH, SkillType.ATHLETICS)
+        roll.label = f"{label} · {roll.label}"
+        roll.testDifficultyClass = 15
+        return await finish_test(room, sheet, roll, operations)
     if step == Step.CORRECT and total == spent:
         return {"movementSpent": spent, "unchanged": True}
     state = participant_state(room.encounter, sheet.id)
