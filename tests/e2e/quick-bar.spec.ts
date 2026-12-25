@@ -2,17 +2,24 @@ import { expect, test } from "@playwright/test";
 
 test("a player declares one Fireball for two creatures from the quick bar", async ({ page }) => {
   await page.goto("/declare/player=player-1/sheet");
-  await page.getByRole("button", { name: "Quick action for Merlin" }).click();
+  await page.getByLabel("Search actions for Merlin").fill("frbll");
   const dialog = page.getByRole("dialog", { name: "Quick action for Merlin" });
   const search = dialog.getByRole("combobox", { name: "Find an action" });
+  await expect(dialog.getByRole("option").first()).toContainText("Fireball");
   await search.fill("frbll @Grunt 1");
   await dialog.getByRole("button", { name: "Favorite Fireball" }).click();
   await search.press("Enter");
   await expect(dialog.getByLabel("Casting cost")).toHaveValue("3");
   await expect(dialog.getByRole("button", { name: /Grunt 1/, pressed: true })).toBeVisible();
-  await dialog.getByRole("button", { name: /Grunt 2/ }).click();
+  const second = page.getByRole("button", { name: "Target Grunt 2" });
+  await second.click();
+  await expect(second).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".sheet-card[data-selected]")).toHaveCount(2);
+  await second.click();
+  await expect(page.locator(".sheet-card[data-selected]")).toHaveCount(1);
+  await second.click();
   const response = page.waitForResponse(r => new URL(r.url()).pathname.endsWith("/spells/fireball/rolls/damage"));
-  await dialog.getByRole("button", { name: "Declare action" }).click();
+  await dialog.getByRole("button", { name: "Confirm action" }).click();
   const cast = await response;
   expect(cast.ok()).toBeTruthy();
   const params = new URL(cast.url()).searchParams;
@@ -30,6 +37,9 @@ test("a player declares one Fireball for two creatures from the quick bar", asyn
   await expect(dialog.getByRole("button", { name: "Favorite Fireball", pressed: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Open Merlin" }).click();
+  await page.keyboard.press("/");
+  await expect(dialog.getByLabel("Find an action")).toBeVisible();
+  await page.keyboard.press("Escape");
   const spell = page.locator(".spell-row").filter({ hasText: "Fireball" });
   await spell.getByRole("button", { name: "Quick action…" }).click();
   await expect(dialog.getByRole("heading", { name: "Fireball" })).toBeVisible();

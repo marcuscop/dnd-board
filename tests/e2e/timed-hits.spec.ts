@@ -25,7 +25,8 @@ test("ready a touch attack and choose the creature inline on release", async ({ 
   const release = dialog.getByRole("button", { name: /Release Shocking Grasp/ });
   await dialog.getByLabel("Attack target").selectOption("player-2");
   await dialog.getByLabel(/The trigger just finished/).check();
-  await dialog.getByLabel("Attack target").selectOption("player-3");
+  await page.locator('[data-roll-drop-sheet-id="player-3"] .sheet-portrait').click();
+  await expect(dialog.getByLabel("Attack target")).toHaveValue("player-3");
   await expect(release).toBeDisabled();
   await dialog.getByLabel(/The trigger just finished/).check();
   const sent = page.waitForRequest(r => r.url().includes("/release"));

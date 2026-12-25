@@ -11,10 +11,10 @@ test("DM correction reaches another player and remains after reload", async ({ b
   const field = dm.getByRole("spinbutton", { name: /Marina/ });
   await field.fill("1");
   await dm.getByRole("button", { name: "Correct HP" }).click();
-  await expect(dm.getByRole("dialog")).toContainText("→ 1");
+  await expect(dm.getByRole("dialog", { name: "Campaign history" })).toContainText("→ 1");
   await player.reload();
   await player.getByRole("button", { name: "Campaign history" }).click();
-  await expect(player.getByRole("dialog")).toContainText("Marina · HP");
+  await expect(player.getByRole("dialog", { name: "Campaign history" })).toContainText("Marina · HP");
   await expect(player.getByRole("button", { name: "Correct HP" })).toHaveCount(0);
   await player.close();
   await dm.close();
@@ -29,7 +29,7 @@ test("DM can confirm first aid and restore a stable character", async ({ page })
   await hp.fill("0");
   await page.getByRole("button", { name: "Correct HP" }).click();
   await page.getByRole("button", { name: "Stabilize" }).click();
-  await expect(page.getByRole("dialog")).toContainText("Stable ·");
+  await expect(page.getByRole("dialog", { name: "Campaign history" })).toContainText("Stable ·");
   await page.reload();
   await page.getByRole("button", { name: "Open Marina" }).click();
   const row = page.locator(".saving-throw-row").filter({ hasText: "Death Save" });
@@ -38,5 +38,5 @@ test("DM can confirm first aid and restore a stable character", async ({ page })
   await history.click();
   await hp.fill("1");
   await page.getByRole("button", { name: "Correct HP" }).click();
-  await expect(page.getByRole("dialog")).toContainText("HP 0 → 1");
+  await expect(page.getByRole("dialog", { name: "Campaign history" })).toContainText("HP 0 → 1");
 });

@@ -4,6 +4,7 @@ import type { ActionPolicy, CharacterSheet, Proposal } from "../types";
 import "./ActionReview.css";
 
 type Props = {
+  settings?: boolean;
   roomId: string;
   playerKey: string;
   isDm: boolean;
@@ -20,7 +21,7 @@ const labels = {
   approval: "Review all supported actions"
 };
 
-export function ActionReview({ roomId, playerKey, isDm, sheets, lastReview, policy, proposals, reload }: Props) {
+export function ActionReview({ settings, roomId, playerKey, isDm, sheets, lastReview, policy, proposals, reload }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function send(path: string, body?: unknown, policy?: string) {
@@ -36,17 +37,16 @@ export function ActionReview({ roomId, playerKey, isDm, sheets, lastReview, poli
       setBusy(false);
     }
   }
-  if (!lastReview && !isDm && policy === "automatic" && !proposals.length && !error) return null;
+  if (!settings && !lastReview && (isDm || policy === "automatic") && !proposals.length && !error) return null;
   return <section className="action-review" aria-label="Action review">
-    {isDm ? <details>
-      <summary>Action settings · {labels[policy]}</summary>
+    {settings && isDm ? <>
       <label>Player action review <select disabled={busy} value={policy}
         onChange={e => send("action-policy", undefined, e.target.value)}>
         {Object.entries(labels).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
       </select></label>
       <p>Applies to new player declarations, including sheet attacks and spells. All supported actions also includes checks and saves.
         Reactions, inventory, free dice and DM actions stay direct. Distance and sight may still require a ruling.</p>
-    </details> : <small>DM settings · {labels[policy]}</small>}
+    </> : !isDm && <small>DM settings · {labels[policy]}</small>}
     {lastReview && <div role="status">Last review · {lastReview}</div>}
     {proposals.map(p => <Review key={p.id} proposal={p} sheets={sheets} dm={isDm} busy={busy}
       decide={(decision, body) => send("proposals/" + p.id + "/" + decision, body)} />)}

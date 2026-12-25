@@ -1,3 +1,4 @@
+import { useCardTargets } from "./Targets";
 import { useState } from "react";
 import { postJson } from "../api/client";
 import { TokenKind, type CharacterSheet, type EncounterState } from "../types";
@@ -26,6 +27,10 @@ export function ReadyControl(props: Props) {
   const { roomId, playerKey, turnId, sheet, disabled, reload, quick, encounter, pendingProposal, review } = props;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [trigger, selectTrigger] = useState("");
+  const plans = sheet.readied.filter(plan => !quick || plan.response === "attack");
+  const chooseTrigger = quick === "respond" && plans.length > 1;
+  const selected = plans.some(p => p.id === trigger) ? trigger : "";
   const canDeclare = !pendingProposal && canTakeAction(encounter, sheet.id);
   const canReact = encounter.status === "active" && encounter.participantStates.find(p => p.participantId === sheet.id)
     ?.resources.some(r => r.resource === "reaction" && r.current > 0);
@@ -84,7 +89,13 @@ export function ReadyControl(props: Props) {
         </details>}
       {quick === "declare" && declaration}
       {quick === "respond" && !canReact && <small>No Reaction available.</small>}
-      {quick !== "declare" && sheet.readied.filter(plan => !quick || plan.response === "attack").map(plan => {
+      {chooseTrigger && <label>Readied trigger
+        <select value={selected} onChange={e => selectTrigger(e.target.value)} disabled={busy}>
+          <option value="">Choose a trigger before targeting</option>
+          {plans.map((p, i) => <option value={p.id} key={p.id}>{i + 1} · {p.trigger}</option>)}
+        </select>
+      </label>}
+      {quick !== "declare" && plans.filter(plan => !chooseTrigger || plan.id === selected).map(plan => {
         const ignore = () => setMessage("Ignored this occurrence. You can react to a new occurrence before your next turn.");
         const blocked = disabled || busy || !canReact;
         if (plan.response === "attack") return <AttackResponse key={plan.id} {...props} plan={plan}
@@ -124,6 +135,10 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
   const [option, setOption] = useState("");
   const targets = sheets.filter(s => s.id !== sheet.id && (s.kind === TokenKind.CHARACTER || s.tradeOpen != null)
     && encounter.participantStates.some(p => p.participantId === s.id));
+  useCardTargets(disabled ? [] : targets, [targetId], id => {
+    setTarget(id === targetId ? "" : id);
+    setOption("");
+  });
   const target = targets.find(s => s.id === targetId);
   const attacks = sheet.attacks.filter(a => a.readyEligible);
   const weapon = attacks.find(a => "attack-" + a.id === choice);

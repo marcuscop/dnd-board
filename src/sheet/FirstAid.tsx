@@ -1,3 +1,4 @@
+import { useCardTargets } from "./Targets";
 import { useState } from "react";
 import { postJson } from "../api/client";
 import { TokenKind, type CharacterSheet, type EncounterState, type RollPayload } from "../types";
@@ -16,7 +17,7 @@ type Props = MarkContext & {
 export function FirstAid({ sheet, sheets, roomId, playerKey, turnId, disabled, loadingTurn, pendingProposal, encounter, review, reload, done }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  if (sheet.kind !== TokenKind.CHARACTER) return null;
+  const [patient, setPatient] = useState("");
   const patients = sheets.filter(s => s.id !== sheet.id && s.kind === TokenKind.CHARACTER &&
     (s.hp.current === 0 || s.knockoutResting != null) && s.hp.max > 0 && !s.conditions.includes("dead") && !s.deathSaves?.stable);
   const reason = loadingTurn ? "Waiting for the current turn…" :
@@ -24,6 +25,9 @@ export function FirstAid({ sheet, sheets, roomId, playerKey, turnId, disabled, l
     !patients.length ? "No other character needs first aid." :
     encounter && !canTakeAction(encounter, sheet.id) ? "Requires an action on your turn." :
     pendingProposal ? "An action is awaiting review." : "";
+
+  useCardTargets(disabled || busy || reason ? [] : patients, [patient], id => setPatient(id === patient ? "" : id));
+  if (sheet.kind !== TokenKind.CHARACTER) return null;
 
   async function submit(data: FormData) {
     setBusy(true);
@@ -48,15 +52,16 @@ export function FirstAid({ sheet, sheets, roomId, playerKey, turnId, disabled, l
     event.preventDefault();
     void submit(new FormData(event.currentTarget));
     event.currentTarget.reset();
+    setPatient("");
   }}>
     <p>Help action · DC 10 Wisdom (Medicine). No training or kit required. Success stabilizes a patient at 0 HP without waking them, or ends a knockout at positive HP.</p>
     {reason && <small>{reason}</small>}
     <fieldset className="roll-action-buttons" disabled={disabled || busy || !!reason}>
-      <label>Patient <select name="patient" data-initial required defaultValue="">
+      <label>Patient <select name="patient" data-initial required value={patient} onChange={e => setPatient(e.target.value)}>
         <option value="">Choose a patient</option>
         {patients.map(s => <option key={s.id} value={s.id}>{s.name}{s.hp.current > 0 && " · Knocked out"}</option>)}
       </select></label>
-      <label><input type="checkbox" name="confirmed" required /> I can reach this patient to give first aid.</label>
+      <label><input key={patient} type="checkbox" name="confirmed" required /> I can reach this patient to give first aid.</label>
       <button type="submit">{review ? "Send to DM" : "Spend action and roll Medicine"}</button>
     </fieldset>
   </form>;

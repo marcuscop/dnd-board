@@ -26,7 +26,8 @@ test("the attacker decides a lethal hit and can select the knocked-out patient i
   const dialog = page.getByRole("dialog", { name: "Quick action for Scout" });
   await dialog.getByLabel("Find an action").fill("wake");
   await dialog.getByRole("option", { name: /First aid/ }).click();
-  await dialog.getByRole("combobox", { name: "Patient" }).selectOption({ label: "Marina · Knocked out" });
+  await page.getByRole("button", { name: "Target Marina" }).click();
+  await expect(dialog.getByRole("combobox", { name: "Patient" })).toHaveValue("player-2");
   await dialog.getByLabel(/reach this patient/).check();
   await expect(dialog.getByRole("button", { name: "Spend action and roll Medicine" })).toBeEnabled();
 });

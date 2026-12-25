@@ -16,7 +16,8 @@ test("choose an ally and tool inline, review Help, and rule on proximity before 
   await expect(dialog.getByRole("option", { name: /Help with a check/ })).toHaveAttribute("aria-selected", "true");
   await dialog.getByLabel("Find an action").press("Enter");
   await expect(dialog.getByRole("heading", { name: "Help with a check" })).toBeVisible();
-  await dialog.getByRole("combobox", { name: "Ally", exact: true }).selectOption("player-2");
+  await player.locator('[data-roll-drop-sheet-id="player-2"] .sheet-portrait').click();
+  await expect(dialog.getByRole("combobox", { name: "Ally", exact: true })).toHaveValue("player-2");
   await dialog.getByRole("combobox", { name: "Proficiency", exact: true }).selectOption("tool/thievesTools");
   await dialog.getByLabel(/near enough/).check();
   await dialog.getByRole("button", { name: "Send to DM" }).click();

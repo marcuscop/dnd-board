@@ -1,5 +1,42 @@
-import { useId, useState } from "react";
+import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CharacterSheet } from "../types";
+
+export type CardSelection = {
+  ids: string[];
+  eligible: string[];
+  toggle: (id: string) => void;
+};
+export const CardTargets = createContext<CardSelection | undefined>(undefined);
+export const RegisterTargets = createContext<((selection?: CardSelection) => void) | undefined>(undefined);
+
+export function useCardTargets(creatures: CharacterSheet[], ids: string[], toggle: (id: string) => void, active = true) {
+  const register = useContext(RegisterTargets);
+  const latest = useRef(toggle);
+  useLayoutEffect(() => { latest.current = toggle; });
+  // Sheet broadcasts can replace the objects without changing target identity.
+  const eligible = JSON.stringify(creatures.map(c => c.id));
+  const selected = JSON.stringify(ids);
+  useLayoutEffect(() => {
+    if (!register || !active) return;
+    register({ ids: JSON.parse(selected), eligible: JSON.parse(eligible), toggle: id => latest.current(id) });
+    return () => register(undefined);
+  }, [register, eligible, selected, active]);
+
+  return register;
+}
+
+// Fill one projectile at a time. A further click can undo the last matching assignment.
+export function useCardAssignments(creatures: CharacterSheet[], ids: string[], assign: (ids: string[]) => void, disabled: boolean) {
+  useCardTargets(disabled ? [] : creatures, ids, id => {
+    const next = [...ids];
+    const available = next.indexOf("");
+    if (available >= 0) next[available] = id;
+    else if (next.length === 1) next[0] = next[0] === id ? "" : id;
+    else if (next.includes(id)) next[next.lastIndexOf(id)] = "";
+    else next[next.length - 1] = id;
+    assign(next);
+  });
+}
 
 export function compact(text: string) {
   return text.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
@@ -24,9 +61,15 @@ export function Targets({ multi, creatures, ids, pick, mentions }: {
     setCursor(undefined);
   }
 
+  const input = useRef<HTMLInputElement>(null);
+  const register = useCardTargets(creatures, ids, id => {
+    if (!input.current?.matches(":disabled")) toggle(id);
+  });
+
   return <div className="quick-targets">
+    {register && <small>Click a character card or choose below. Click again to remove a target.</small>}
     <strong>{multi ? "Affected creatures" : "Target"}</strong>
-    <input data-initial autoComplete="off" value={query} aria-label="Find a target" placeholder="@ Name or click below"
+    <input ref={input} data-initial autoComplete="off" value={query} aria-label="Find a target" placeholder="@ Name or click below"
       onChange={e => { search(e.target.value); setCursor(undefined); }}
       onKeyDown={e => {
         if (e.nativeEvent.isComposing) return;

@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { compact, Targets } from "./Targets";
 import { ConjuredWeapon, missingPreparation } from "./ConjuredWeapon";
 import { FirstAid } from "./FirstAid";
@@ -13,6 +14,8 @@ import { cleanName, formatSigned, shortAbilityName } from "./sheetUtils";
 import "./QuickBar.css";
 
 type Props = {
+  inline?: boolean;
+  dock?: HTMLElement | null;
   roomId: string;
   playerKey: string;
   sheet: CharacterSheet;
@@ -174,6 +177,7 @@ function writeList(key: string, value: string[]) {
 }
 
 type OpenRequest = {
+  query?: string;
   sheetId: string;
   attackId?: string;
   weaponOption?: string;
@@ -193,18 +197,19 @@ export function QuickBar(props: Props) {
   useEffect(() => {
     const onOpen = (event: Event) => {
       const detail = (event as CustomEvent<OpenRequest>).detail;
-      if (detail?.sheetId === sheet.id) open(detail);
+      if (detail?.sheetId === sheet.id && !disabled) open(detail);
+      else open(undefined);
     };
     const shortcut = (event: KeyboardEvent) => {
       if (disabled || event.defaultPrevented || event.key !== "/" || event.altKey || event.metaKey || event.ctrlKey ||
-          document.querySelector("dialog[open]") ||
+          document.querySelector("dialog[open]:not(.sheet-popup)") ||
           (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]"))) return;
       const buttons = [...document.querySelectorAll<HTMLButtonElement>(".quick-launch:not(:disabled)")];
       const currentCard = event.target instanceof Element && event.target.closest(".sheet-card");
       const preferred = currentCard && currentCard.querySelector(".quick-launch:not(:disabled)");
       if ((preferred || buttons[0]) === launcher.current) {
         event.preventDefault();
-        open({ sheetId: sheet.id });
+        openQuickAction({ sheetId: sheet.id });
       }
     };
     window.addEventListener("quick-action", onOpen);
@@ -216,13 +221,22 @@ export function QuickBar(props: Props) {
   }, [sheet.id, disabled]);
 
   return <>
-    <button type="button" className="quick-launch" ref={launcher} disabled={disabled}
-      aria-label={"Quick action for " + sheet.name} aria-haspopup="dialog" onClick={() => open({ sheetId: sheet.id })}>
+    {!request && props.inline && <input className="card-search" type="search" autoComplete="off"
+      aria-label={"Search actions for " + sheet.name} placeholder="Quick action…" disabled={disabled}
+      onKeyDown={event => {
+        if (event.key === "ArrowDown" || event.key === "Enter") {
+          event.preventDefault();
+          openQuickAction({ sheetId: sheet.id });
+        }
+      }}
+      onChange={event => openQuickAction({ sheetId: sheet.id, query: event.currentTarget.value })} />}
+    {!request && <button type="button" className="quick-launch" ref={launcher} disabled={disabled}
+      aria-label={"Quick action for " + sheet.name} aria-haspopup="dialog" onClick={() => openQuickAction({ sheetId: sheet.id })}>
       <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true">
         <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
       </svg>
-      Quick action <kbd>/</kbd>
-    </button>
+      {!props.inline && "Quick action"} <kbd>/</kbd>
+    </button>}
     {request && <Palette {...props} request={request} close={() => open(undefined)} />}
   </>;
 }
@@ -234,7 +248,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
   const listId = useId();
   const [pinned, setPinned] = useState(() => readList(key + "pins"));
   const [recent] = useState(() => readList(key + "recent"));
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(request.query ?? "");
   const [cursor, setCursor] = useState(0);
   const [active, choose] = useState(request.attackId ? "attack/" + request.attackId
     : request.castKey ? "spell/" + request.castKey : "");
@@ -249,7 +263,17 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
   const focused = Math.min(cursor, results.length - 1);
   const selected = catalog.find(x => x.id === active);
 
-  useEffect(() => { dialog.current?.showModal(); }, []);
+  useEffect(() => {
+    if (!props.inline) {
+      dialog.current?.showModal();
+      return;
+    }
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector("dialog:modal")) close();
+    };
+    window.addEventListener("keydown", cancel);
+    return () => window.removeEventListener("keydown", cancel);
+  }, [props.inline, close]);
   useEffect(() => {
     dialog.current?.querySelector<HTMLElement>("[data-initial]")?.focus();
   }, [active]);
@@ -261,7 +285,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
     if (selected && !selected.release) writeList(key + "recent", [...recent.filter(id => id !== selected.id).slice(-5), selected.id]);
     close();
   }
-  return <dialog className="quick-dialog" ref={dialog} aria-label={"Quick action for " + sheet.name}
+  const palette = <dialog open={props.inline || undefined} className="quick-dialog" ref={dialog} aria-label={"Quick action for " + sheet.name}
     onCancel={close} onClick={event => event.stopPropagation()}>
     <header>
       {active && <button type="button" onClick={() => choose("")}>← Back</button>}
@@ -322,6 +346,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
         </div>
       </>}
   </dialog>;
+  return active && props.inline && props.dock ? createPortal(palette, props.dock) : palette;
 }
 
 function castingKey(spell: Spell, payment: Payment | undefined, quicken: boolean) {
@@ -525,7 +550,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
         castKey={castingKey(spell, payment, quicken)}
         review={review} disabled={disabled || !!invalid} />
       : <button type="submit" disabled={busy || disabled || !!invalid || !path} className="quick-submit">
-        {busy ? "Sending…" : review ? "Send to DM" : "Declare action"}
+        {busy ? "Sending…" : review ? "Send to DM" : props.inline && targets.length ? "Confirm action · " + targets.length + (targets.length === 1 ? " target" : " targets") : "Declare action"}
       </button>}
     </>}
   </Container>;

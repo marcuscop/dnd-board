@@ -24,7 +24,7 @@ test("a selected defender can answer Shield while browsing quick actions and dis
     await dialog.getByRole("combobox").fill("Blade");
     await dialog.getByRole("combobox").press("Enter");
     await dialog.getByRole("button", { name: "Guard" }).click();
-    await dialog.getByRole("button", { name: "Declare action" }).click();
+    await dialog.getByRole("button", { name: "Confirm action" }).click();
     await expect(dialog).not.toBeVisible();
     const state = await (await request.get(base + "/sheet?playerKey=player-2")).json();
     if (state.pendingResolutionPrompts.length) break;

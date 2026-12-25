@@ -1,3 +1,4 @@
+import { useCardTargets, useCardAssignments } from "./Targets";
 import { useState } from "react";
 import { postJson } from "../api/client";
 import { TokenKind, type CharacterSheet } from "../types";
@@ -58,10 +59,23 @@ export function ReleaseSpell(props: Context & { canReact: boolean }) {
   const { sheet, sheets, canReact } = props;
   const { busy, submit, error } = useCasting(props);
   const [ignored, ignore] = useState(false);
-  const [count, setCount] = useState(0);
+  const [invalid, setInvalid] = useState(0);
   const [confirmed, confirm] = useState(false);
   const held = sheet.heldSpell;
+  const [selected, select] = useState<string[]>([]);
+  const creatures = sheets.filter(s => s.kind === TokenKind.CHARACTER || s.tradeOpen != null);
+  const touch = held && !held.rangeFeet && !held.melee;
+  const count = selected.length + invalid;
+  function toggle(id: string) {
+    if (!touch) return;
+    const next = selected.includes(id) ? selected.filter(s => s !== id) : [...(held.limit === 1 ? [] : selected), id];
+    select(next);
+    confirm(false);
+    ignore(false);
+  }
+  useCardTargets(canReact && !busy && !props.disabled ? creatures : [], selected, toggle, !!touch);
   if (!held) return null;
+  const stale = selected.some(id => !creatures.some(c => c.id === id));
   const { id, trigger, limit, level, protection } = held;
   const name = sheet.activeConcentration?.spellName;
   if (held.rangeFeet || held.melee) return <ProjectileRelease key={id} {...props} held={held} />;
@@ -73,21 +87,17 @@ export function ReleaseSpell(props: Context & { canReact: boolean }) {
       const data = new FormData(event.currentTarget);
       void submit("release", { id, confirmed: data.has("confirmed"), targets: data.getAll("targets"),
         invalid: Number(data.get("invalid")) });
-    }} onReset={() => { setCount(0); confirm(false); ignore(true); }}
-      onChange={event => {
-        ignore(false);
-        const data = new FormData(event.currentTarget);
-        setCount(data.getAll("targets").length + Number(data.get("invalid")));
-        if (event.target.name !== "confirmed") confirm(false);
-      }}>
+    }} onReset={() => { select([]); setInvalid(0); confirm(false); ignore(true); }}>
       <fieldset disabled={!canReact}>
-        {sheets.filter(s => s.kind === TokenKind.CHARACTER || s.tradeOpen != null).map(s =>
-          <label key={s.id}><input name="targets" type="checkbox" value={s.id} /> {s.name}</label>)}
-        <label>Invalid targets ruled by the DM <input name="invalid" type="number" min={0} max={limit} defaultValue={0} /></label>
+        {creatures.map(s =>
+          <label key={s.id}><input name="targets" type="checkbox" value={s.id} checked={selected.includes(s.id)} onChange={() => toggle(s.id)} /> {s.name}</label>)}
+        <label>Invalid targets ruled by the DM <input name="invalid" type="number" min={0} max={limit} defaultValue={0}
+          onChange={e => { setInvalid(Number(e.target.value)); confirm(false); ignore(false); }} /></label>
         <label><input required name="confirmed" type="checkbox" checked={confirmed} onChange={e => confirm(e.target.checked)} /> The trigger just finished.
           Each target is {protection ? "willing and " : ""}within touch with a clear path.</label>
         <small>{count} of {limit} selected, including invalid targets.</small>
-        <button disabled={!confirmed || count < 1 || count > limit}>Release {name} · Reaction</button>
+        {stale && <small role="alert">A target left. Reset the trigger and choose again.</small>}
+        <button disabled={stale || !confirmed || count < 1 || count > limit}>Release {name} · Reaction</button>
         <button type="reset">Ignore this trigger</button>
       </fieldset>
       {ignored && <p role="status">Still holding for a new occurrence.</p>}
@@ -107,6 +117,7 @@ function ProjectileRelease(props: Context & { held: NonNullable<CharacterSheet["
   const target = !held.darts && creatures.find(s => s.id === choices[0]);
   const needsDM = target && (target.dodging || target.criticalOnCloseHit) && props.playerKey !== "dm";
   const assign = (ids: string[]) => { setChoices(ids); confirm(false); ignore(false); };
+  useCardAssignments(creatures, choices, assign, busy || props.disabled || !canReact);
   return <fieldset disabled={busy || props.disabled}>
     <legend>Holding {sheet.activeConcentration?.spellName} · {held.level ? "Level " + held.level : "Cantrip"}</legend>
     <p>React immediately after “{held.trigger}” finishes, before your next turn.</p>

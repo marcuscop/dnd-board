@@ -19,5 +19,5 @@ test("a player chooses a legal feat and keeps its increase after reload", async 
   await expect(page.locator(".feature-list")).toContainText("Athlete");
   await expect(ability).toHaveCount(0);
   await page.getByRole("button", {name: "Campaign history"}).click();
-  await expect(page.getByRole("dialog")).toContainText("Athlete Ability Score Increase · Dexterity");
+  await expect(page.getByRole("dialog", { name: "Campaign history" })).toContainText("Athlete Ability Score Increase · Dexterity");
 });

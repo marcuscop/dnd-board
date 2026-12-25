@@ -260,7 +260,7 @@ export function useSheetActions(options: SheetActionOptions) {
     try {
       applySheetState(await postJson<SheetStateResponse>(`/api/rooms/${encodeURIComponent(roomId)}/characters`, { playerKey }, draft));
       setSheetStatus("idle");
-    } catch (error) { fail(error); }
+    } catch (error) { fail(error); throw error; }
   }, [applySheetState, fail, playerKey, roomId, setSheetStatus]);
 
   return {

@@ -8,6 +8,8 @@ Run `npm run test:local` after each batch. Once local checks and independent rev
 
 ## Current work
 
+Phase 2 · [Sheet overview](decisions/035-action-declarations.md#sheet-overview--2026-12-25). Search on a card, click eligible cards and confirm beside the roster. Use Settings for action policy, character creation and levels. The character sheet opens in a dialog. On 2026-12-25 flame_review cleared the UI changes after fixes for failed creation, shortcuts, disabled controls, multiple Ready triggers, missing targets and nested dialogs. No new rules or persistence contracts.
+
 Phase 2 · [Flame Blade](decisions/046-conjured-weapons.md). Evoke the blade as a Bonus Action. Choose a public creature inline for each Magic action. Let go and evoke again under the same Concentration. See [inventory](../coverage/reviews/flame-blade-source.md) frozen at 1d10e2d and [review](../coverage/reviews/flame-blade-review.md).
 
 **Provisional assumptions.** Reserve one hand while the blade is present. End the effect at the 100th subsequent caster turn start or on a completed rest. The table tracks time outside initiative, components, illumination, reach, cover, visibility and underwater circumstances. A changed preparation can block further use while leaving release and dismissal available.

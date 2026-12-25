@@ -1,3 +1,4 @@
+import { useCardTargets } from "./Targets";
 import { useState } from "react";
 import { postJson } from "../api/client";
 import { TokenKind, type CharacterSheet, type EncounterState } from "../types";
@@ -15,6 +16,7 @@ type Props = MarkContext & {
 };
 
 export function HelpControl({ attack, sheet, sheets, encounter, roomId, playerKey, disabled, reload, review, pendingProposal, done }: Props) {
+  const [ally, setAlly] = useState("");
   const [enemy, setEnemy] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -27,6 +29,11 @@ export function HelpControl({ attack, sheet, sheets, encounter, roomId, playerKe
     pendingProposal ? "An action is awaiting review." : !allies.length ? "No other public participants." : "";
   const reason = blocked || (!skills.length && !tools.length ? "No skill or tool proficiencies." : "");
   const name = (id: string) => sheets.find(s => s.id === id)?.name ?? id;
+
+  const chosen = attack ? enemy : ally;
+  useCardTargets(disabled || busy || (attack ? blocked : reason) ? [] : allies, [chosen], id => {
+    (attack ? setEnemy : setAlly)(id === chosen ? "" : id);
+  });
 
   async function send(helper: string, path: string, data?: object) {
     setBusy(true);
@@ -47,6 +54,7 @@ export function HelpControl({ attack, sheet, sheets, encounter, roomId, playerKe
   const form = <form onSubmit={event => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    setAlly("");
     const [kind, id] = String(data.get("training")).split("/");
     void send(sheet.id, "", { target: data.get("target"), [kind]: id, confirmed: data.has("confirmed") });
     event.currentTarget.reset();
@@ -54,7 +62,7 @@ export function HelpControl({ attack, sheet, sheets, encounter, roomId, playerKe
     <p>Give Advantage on the ally’s next matching check before your next turn. The DM decides whether you can assist at check time.</p>
     {reason && <small>{reason}</small>}
     <fieldset className="roll-action-buttons" disabled={disabled || busy || !!reason}>
-      <label>Ally <select required name="target" defaultValue="">
+      <label>Ally <select required name="target" value={ally} onChange={e => setAlly(e.target.value)}>
         <option value="">Choose an ally</option>
         {allies.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select></label>
@@ -63,7 +71,7 @@ export function HelpControl({ attack, sheet, sheets, encounter, roomId, playerKe
         {skills.map(s => <option key={s.name} value={"skill/" + s.name}>{cleanName(s.name)}</option>)}
         {tools.map(t => <option key={t.id} value={"tool/" + t.id}>{t.name}</option>)}
       </select></label>
-      <label><input type="checkbox" name="confirmed" required /> This ally is near enough for verbal or physical assistance.</label>
+      <label><input key={ally} type="checkbox" name="confirmed" required /> This ally is near enough for verbal or physical assistance.</label>
       <button type="submit">{review ? "Send to DM" : "Spend action to Help"}</button>
     </fieldset>
   </form>;

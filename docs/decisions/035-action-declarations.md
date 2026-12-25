@@ -18,3 +18,9 @@ The owner and DM see the proposal. The DM can decline, or change recipients of a
 - One accepted area roll serves all selected creatures in order. Pause for each individual save or reaction. If no targets were selected, retain the existing roll workflow. A fixed manual save result cannot stand in for individual saves on this path.
 
 See [source inventory](../../coverage/reviews/declaration-source.md), [regressions](../../tests/test_declarations.py) and [two-browser scenario](../../tests/e2e/action-review.spec.ts). Add new actions to the registry and test their policy, targeting and interrupt behavior when introducing them.
+
+## Sheet overview · 2026-12-25
+
+Type on a character card to filter actions. Keep the action beside the cards on wide screens and below them on narrow screens. The card highlight and the action’s target controls reflect the same choice. Clicking a target never submits a declaration. Confirm separately in the action panel. Allocate repeated projectiles in order and retain the per-projectile selectors for corrections. The expanded sheet stays in a dialog with its own quick action picker.
+
+Put policy, creation and level adjustments in Settings. Keep live proposals and rulings visible outside Settings. Players see trade controls only while the NPC has trading open. The DM retains access to reopen trading. These controls use the existing authorization, visibility and resolution rules.
