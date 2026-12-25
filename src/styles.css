@@ -2113,6 +2113,23 @@ canvas.is-dragging,
 .activity-toolbar .activity-tabs { margin: 0; }
 .roll-log-row { line-height: 1.45; overflow-wrap: anywhere; }
 .roll-log-row time { white-space: nowrap; }
+.encounter-end-turn {
+  flex: none;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #94d5ff;
+  background: radial-gradient(circle at 45% 25%, #2177ca, #10478e 80%);
+  color: white;
+  font-size: 14px;
+  box-shadow: inset 0 1px 4px #ffffff40, 0 3px 8px #0006;
+}
+.encounter-end-turn:hover { background: #176ec4; }
+.encounter-end-turn:disabled { cursor: default; opacity: .65; }
+.encounter-end-turn[aria-busy="true"] { cursor: wait; opacity: 1; font-size: 22px; letter-spacing: 2px; }
+.encounter-end { color: #ffac95; border-color: #c46c53; }
+.encounter-end:hover { background: #6b241c; }
 .encounter-launch { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; }
 .refresh-history {
   display: grid;

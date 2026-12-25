@@ -34,6 +34,7 @@ test("DM settles a tie and corrects an action budget across reload", async ({ pa
   await setup.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.locator(".encounter-queue .current")).toContainText(name);
   const edit = page.getByRole("button", { name: "Edit Encounter" });
+  await expect(edit.locator("svg")).toBeVisible();
   await edit.click();
   const action = setup.locator(".encounter-budgets > div").first().locator(".encounter-budget").filter({ hasText: /^action/ });
   await action.getByRole("button", { name: "-", exact: true }).click();
@@ -42,4 +43,27 @@ test("DM settles a tie and corrects an action budget across reload", async ({ pa
   await edit.click();
   await expect(action).toContainText("0/1");
   await expect(page.locator(".encounter-queue .current")).toContainText(name);
+  await setup.getByRole("button", { name: "Close encounter setup" }).click();
+  const turn = page.getByRole("button", { name: "End Turn", exact: true });
+  const end = page.getByRole("button", { name: "End Encounter" });
+  await expect(end.locator("svg")).toBeVisible();
+  await expect(turn).toHaveCSS("border-radius", "50%");
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/encounter/advance?*", async route => {
+    await gate;
+    await route.fulfill({ status: 409, body: "Turn unchanged" });
+  }, { times: 1 });
+  await turn.click();
+  await expect(turn).toHaveText("...");
+  await expect(turn).toBeDisabled();
+  await expect(end).toBeDisabled();
+  release();
+  await expect(page.locator(".encounter-error")).toHaveText("Turn unchanged");
+  await expect(turn).toHaveText("End Turn");
+  await turn.click();
+  await expect(page.locator(".encounter-queue .current")).not.toContainText(name);
+  await expect(turn).toHaveText("End Turn");
+  await end.click();
+  await expect(encounter).toBeVisible();
 });

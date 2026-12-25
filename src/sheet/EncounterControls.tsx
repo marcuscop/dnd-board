@@ -17,9 +17,21 @@ type EncounterControlsProps = {
   onEncounterChange: (encounter: EncounterState | null) => void;
 };
 
+function Hourglass() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 2h14M5 22h14M6.5 2v4Q6.5 9 12 12Q17.5 15 17.5 18v4M17.5 2v4Q17.5 9 12 12Q6.5 15 6.5 18v4"/>
+      <path d="M9 6h6l-3 3ZM8 20l4-3 4 3Z" fill="currentColor" stroke="none"/>
+    </svg>
+  );
+}
+
 export function EncounterControls({ dock, encounter, isDm, inspirationPending, playerKey, roomId, sheets, tokens, onEncounterChange }: EncounterControlsProps) {
   const [setupOpen, setSetupOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"initiative" | "save" | "advance" | "budget" | "end" | null>(null);
+  const busy = pending !== null;
+  const advancing = pending === "advance";
   const [error, setError] = useState<string | null>(null);
   const [groups, setGroups] = useState<Record<string, number>>({});
   const [surprised, setSurprised] = useState<string[]>([]);
@@ -109,7 +121,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
 
   const requestInitiative = async (fixed: boolean) => {
     if (!participants.length) return;
-    setBusy(true);
+    setPending("initiative");
     setError(null);
     try {
       const ids = participants.map((p) => p.participantId);
@@ -130,13 +142,13 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to calculate initiative");
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   };
 
   const saveEncounter = async () => {
     if (!participants.length) return;
-    setBusy(true);
+    setPending("save");
     setError(null);
     try {
       const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter?playerKey=${encodeURIComponent(playerKey)}`, {
@@ -151,13 +163,13 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to save encounter");
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   };
 
   const advance = async () => {
     if (!encounter) return;
-    setBusy(true);
+    setPending("advance");
     setError(null);
     try {
       const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter/advance?playerKey=${encodeURIComponent(playerKey)}&turnId=${encodeURIComponent(encounter.turnId)}`, { method: "POST" });
@@ -167,12 +179,12 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to advance turn");
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   };
 
   const adjustBudget = async (participantId: string, resource: ResourceId, current: number) => {
-    setBusy(true);
+    setPending("budget");
     setError(null);
     try {
       const response = await fetch(
@@ -185,12 +197,12 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to adjust encounter resource");
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   };
 
   const end = async () => {
-    setBusy(true);
+    setPending("end");
     setError(null);
     try {
       const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter?playerKey=${encodeURIComponent(playerKey)}`, { method: "DELETE" });
@@ -200,7 +212,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to end encounter");
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   };
 
@@ -222,18 +234,24 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
               );
             })}
           </ol>
-          {canEndTurn && <button disabled={busy || encounter.status !== "active"} onClick={advance}>End Turn</button>}
+          {canEndTurn && <button className="encounter-end-turn" aria-label="End Turn" aria-busy={advancing}
+            disabled={busy || encounter.status !== "active"} onClick={advance}>
+            {advancing ? "..." : "End Turn"}
+          </button>}
         </div>
       )}
       {isDm && <button className="encounter-launch" aria-label={setupLabel} title={setupLabel}
         aria-haspopup="dialog" disabled={busy || inspirationPending} onClick={openSetup}>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M5 2h14M5 22h14M6.5 2v4Q6.5 9 12 12Q17.5 15 17.5 18v4M17.5 2v4Q17.5 9 12 12Q6.5 15 6.5 18v4"/>
-          <path d="M9 6h6l-3 3ZM8 20l4-3 4 3Z" fill="currentColor" stroke="none"/>
-        </svg>
+        {encounter ? (
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5 18C5 10 11 3 22 2c-.4 4-1.6 7-3.5 9L14 12l2.5 1C13.5 16 10 17.5 5 18Z"/>
+            <path d="M2 22Q8 14 16 8"/>
+          </svg>
+        ) : <Hourglass />}
       </button>}
-      {isDm && encounter && <button className="danger-button" disabled={busy} onClick={end}>End Encounter</button>}
+      {isDm && encounter && <button className="encounter-launch encounter-end" aria-label="End Encounter"
+        title="End Encounter" disabled={busy} onClick={end}><Hourglass /></button>}
       {error && !setupOpen && <div className="encounter-error" role="alert">{error}</div>}
       {picking && dock && createPortal(
         <div className="encounter-setup" role="dialog" aria-label="Encounter setup">
