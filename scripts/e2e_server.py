@@ -138,11 +138,11 @@ def seed_hit_party(work: Path, campaign: str) -> None:
         party.members[0].sheet.classes = [CharacterClassLevel(ClassType.FIGHTER, 1)]
         party.members[1].sheet.classes = [CharacterClassLevel(ClassType.WIZARD, 5)]
         party.members[1].sheet.spells = [wizard_spell_entry(SpellId.SHIELD)]
-    if campaign == "lightning":
+    if campaign in ("lightning", "flame-blade"):
         from dnd_board.rules.spells import druid_spell_entry, SpellId
         config = party.members[0].sheet
         config.classes = [CharacterClassLevel(ClassType.DRUID, 7)]
-        config.spells = [druid_spell_entry(SpellId.CALL_LIGHTNING)]
+        config.spells = [druid_spell_entry(SpellId.CALL_LIGHTNING if campaign == "lightning" else SpellId.FLAME_BLADE)]
     if campaign in ("heroism", "held"):
         from dnd_board.rules.spells import bard_spell_entry, SpellId
         for member in party.members:
@@ -198,6 +198,7 @@ def main() -> None:
         seed_hit_party(work, "heroism")
         seed_hit_party(work, "held")
         seed_hit_party(work, "lightning")
+        seed_hit_party(work, "flame-blade")
         seed_hit_party(work, "mark")
         seed_hit_party(work, "pact-mark")
         seed_training_party(work, "feat-training")

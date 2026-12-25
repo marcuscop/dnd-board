@@ -1541,6 +1541,13 @@ class WeaponHitBenefit:
 
 
 @dataclass(frozen=True)
+class ConjuredWeaponRule:
+    casterTurns: int
+    requirement: str
+    light: str
+
+
+@dataclass(frozen=True)
 class SustainedAreaRule:
     casterTurns: int
     stormDice: int
@@ -1573,6 +1580,7 @@ class FeatureMechanics:
     readyMeleeAttack: bool = False
     hitDefense: ConditionType | None = None
     readyDartsBlockedBy: ConditionType | None = None
+    conjuredWeapon: ConjuredWeaponRule | None = None
     sustainedArea: SustainedAreaRule | None = None
     evadeHalfDamageSave: AbilityType | None = None
     weaponHitBenefit: WeaponHitBenefit | None = None
@@ -2451,6 +2459,7 @@ def effect_model_types() -> list[type[object]]:
         WeaponHitBenefit,
         WeaponBondRule,
         TurnProtectionRule,
+        ConjuredWeaponRule,
         SustainedAreaRule,
         ResourceExchange,
         ActivationLimit,

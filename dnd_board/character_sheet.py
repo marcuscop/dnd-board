@@ -1667,6 +1667,18 @@ class CharacterClass:
 
 
 @dataclass
+class ConjuredWeapon:
+    castKey: str
+    preparation: SpellStatus
+    ability: AbilityType
+    level: int
+    remaining: int
+    startedAt: int
+    present: bool = True
+    revision: int = 0
+
+
+@dataclass
 class SustainedArea:
     castKey: str
     level: int
@@ -1712,6 +1724,7 @@ class ActiveConcentrationStatus:
     ritualTurn: str | None = None
     protection: TurnProtection | None = None
     area: SustainedArea | None = None
+    conjuredWeapon: ConjuredWeapon | None = None
 
 
 @dataclass
@@ -1910,6 +1923,7 @@ class RollPayload:
     automaticSaveFailure: bool | None = None
     voluntarySaveFailure: bool | None = None
     areaStrike: int | None = None
+    conjuredStrike: bool | None = None
 
     @api_field
     def containsAttack(self) -> bool:
@@ -4571,7 +4585,8 @@ def hydrated_spell_entries(spells: list[SpellEntry]) -> list[SpellEntry]:
                 spell_resource_costs(hydrated_current)
                 if spell.resourceCosts is None or (
                     not spell.resourceCosts and hydrated_current.mechanics
-                    and (hydrated_current.mechanics.turnProtection or hydrated_current.mechanics.sustainedArea)
+                    and (hydrated_current.mechanics.turnProtection or hydrated_current.mechanics.sustainedArea
+                         or hydrated_current.mechanics.conjuredWeapon)
                 ) or (
                     not spell.resourceCosts and spell.source in SPELL_SOURCE_ABILITIES and direct_repeated_spell(hydrated_current)
                 )

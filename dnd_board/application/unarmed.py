@@ -41,7 +41,8 @@ class Move(BaseModel):
 def free_hands(sheet: CharacterSheet, slots: dict[str, EquipmentSlot] | None = None) -> int:
     occupied = {EquipmentSlot.TWO_HANDS: 2, EquipmentSlot.MAIN_HAND: 1, EquipmentSlot.OFF_HAND: 1}
     used = sum(occupied.get((slots or {}).get(i.id, i.slot), 0) for i in sheet.equipment)
-    return 2 - used - sum(g.sourceId == sheet.id for g in sheet.grapples)
+    weapon = sheet.activeConcentration.conjuredWeapon if sheet.activeConcentration else None
+    return 2 - used - int(bool(weapon and weapon.present)) - sum(g.sourceId == sheet.id for g in sheet.grapples)
 
 
 def end_invalid_holds(room: Room, release: Grapple | None = None) -> None:

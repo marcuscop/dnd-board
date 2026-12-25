@@ -1,0 +1,55 @@
+import { expect, test } from "@playwright/test";
+
+test("evoke on Self and choose a melee target only for the Magic action", async ({ page, request }) => {
+  const base = "/api/rooms/flame-blade";
+  const started = await request.post(base + "/encounter?playerKey=dm", {
+    data: [1, 2].map(i => ({ participantId: "player-" + i, initiative: 20 - i }))
+  });
+  expect(started.ok()).toBeTruthy();
+  await page.goto("/flame-blade/player=player-1/sheet");
+  const name = "Quick action for Rose";
+  const dialog = page.getByRole("dialog", { name });
+  async function select() {
+    await expect(page.getByText("Round 1", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name }).click();
+    await dialog.getByLabel("Find an action").fill("Flame Blade");
+    await dialog.getByRole("option", { name: /Flame Blade/ }).click();
+  }
+  await select();
+  await expect(dialog.getByLabel("Find a target")).toHaveCount(0);
+  await dialog.getByLabel("Casting cost").selectOption("3");
+  await dialog.getByLabel(/confirm the components/).check();
+  await dialog.getByRole("button", { name: /Evoke · Bonus Action/ }).click();
+  await expect(dialog).not.toBeVisible();
+  // Simulate an edited preparation on reload, while the casting is still live.
+  const sheetUrl = "**/api/rooms/flame-blade/sheet?playerKey=*";
+  await page.route(sheetUrl, async route => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.sheets.find((s: { id: string }) => s.id === "player-1").spells = [];
+    await route.fulfill({ response, json });
+  });
+  await page.reload();
+  await select();
+  await expect(dialog.getByRole("button", { name: "End Concentration" })).toBeEnabled();
+  await expect(dialog.getByRole("button", { name: "Let go" })).toBeEnabled();
+  await expect(dialog.getByLabel("Find a target")).toHaveCount(0);
+  await page.unroute(sheetUrl);
+  await page.reload();
+  await select();
+  await expect(dialog).toContainText("Level 3 · In hand");
+  await expect(dialog).toContainText("Bright light");
+  const strike = dialog.getByRole("button", { name: /Strike · Magic action/ });
+  await expect(strike).toBeDisabled();
+  await dialog.getByRole("button", { name: "Rose", exact: true }).click();
+  await dialog.getByLabel(/Target within reach/).check();
+  await dialog.getByRole("button", { name: "Guard", exact: true }).click();
+  await expect(strike).toBeDisabled();
+  await dialog.getByLabel(/Target within reach/).check();
+  const sent = page.waitForResponse(r => r.url().includes("/conjured/strike"));
+  await strike.click();
+  const result = await sent;
+  expect(result.ok(), await result.text()).toBeTruthy();
+  expect(new URL(result.url()).searchParams.get("targets")).toBe('["player-2"]');
+  await expect(dialog).not.toBeVisible();
+});

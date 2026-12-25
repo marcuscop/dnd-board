@@ -1626,7 +1626,7 @@ def clear_conditions_after_outgoing_roll(
     roll: RollPayload,
     operations: ActionOperations,
 ) -> bool:
-    is_spell = roll.source.section == SheetSectionType.SPELLS and (not roll.areaStrike or roll.areaStrike == 1)
+    is_spell = not roll.conjuredStrike and roll.source.section == SheetSectionType.SPELLS and (not roll.areaStrike or roll.areaStrike == 1)
     is_attack = (
         roll.source.actionId == enum_key(RollResolutionMode.ATTACK_VS_ARMOR_CLASS)
         or roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS
@@ -1737,7 +1737,7 @@ def pact_variant(spell: SpellEntry) -> SpellEntry:
     ))
 
 
-def find_spell(sheet: CharacterSheet, spell_id: str, *, protection: bool = False, area: bool = False) -> SpellEntry:
+def find_spell(sheet: CharacterSheet, spell_id: str, *, protection: bool = False, area: bool = False, conjured: bool = False) -> SpellEntry:
     requested = spell_id.strip().lower()
     method = requested.removeprefix(PACT_PREFIX)
     key = method.removeprefix(QUICKENED_KEY_PREFIX)
@@ -1745,7 +1745,8 @@ def find_spell(sheet: CharacterSheet, spell_id: str, *, protection: bool = False
     if len(candidates) == 1:
         mechanics = candidates[0].mechanics
         if (bool(mechanics and mechanics.turnProtection) != protection
-                or bool(mechanics and mechanics.sustainedArea) != area):
+                or bool(mechanics and mechanics.sustainedArea) != area
+                or bool(mechanics and mechanics.conjuredWeapon) != conjured):
             raise ActionServiceError(409, "Use the casting control for this preparation")
         if candidates[0].id == SpellId.HUNTER_S_MARK:
             raise ActionServiceError(409, "Choose a creature with the mark control")

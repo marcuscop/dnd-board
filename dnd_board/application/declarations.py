@@ -26,6 +26,7 @@ class Kind(StrEnum):
     FEATURE = "Feature"
     TABLE = "Table spell"
     AREA = "Sustained area"
+    CONJURED = "Conjured weapon"
     PROTECTION = "Protection"
     MARK = "Mark"
     READY = "Ready"
@@ -96,6 +97,18 @@ def describe(kind: Kind, sheet: CharacterSheet, args: dict):
         if kind in (Kind.ATTACK, Kind.DAMAGE):
             weapon = find_attack(sheet, args["attackId"])
             detail, mode, attack = weapon.name, TargetMode.SINGLE, kind == Kind.ATTACK
+        elif kind == Kind.CONJURED:
+            if args["action"] == "cast":
+                spell = find_spell(sheet, args.get("castKey") or "", conjured=True)
+                detail = f"Cast {enum_label(spell.name)} · Bonus Action · free hand"
+            else:
+                active = sheet.activeConcentration
+                if not active or not active.conjuredWeapon:
+                    raise HTTPException(409, "No conjured weapon")
+                detail = f"{args['action']} · {active.spellName}"
+                if args["action"] == "strike":
+                    detail += " · Magic action · melee spell attack within reach"
+                    mode, attack = TargetMode.SINGLE, True
         elif "spell_id" in args:
             spell = find_spell(sheet, args["spell_id"])
             detail = f"{enum_label(spell.name)} · {spell.targeting.summary}"

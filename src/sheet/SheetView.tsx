@@ -1,3 +1,4 @@
+import { ConjuredWeapon, missingPreparation } from "./ConjuredWeapon";
 import { FirstAid } from "./FirstAid";
 import { HelpControl } from "./HelpControl";
 import { DartVolley, ManualDartHint } from "./DartVolley";
@@ -1937,11 +1938,12 @@ function SheetSpellList({
   const [quickened, setQuickened] = useState<string>();
   const [selectedSpellSlots, setSelectedSpellSlots] = useState<Record<string, string>>({});
   const [selectedSpellChoices, setSelectedSpellChoices] = useState<Record<string, number>>({});
-  if (!sheet.tableCasts?.length && !sheet.activeConcentration?.ritualActionsLeft && sheet.spells.length === 0 && sheet.spellbook.length === 0) return null;
+  if (!missingPreparation(sheet) && !sheet.tableCasts?.length && !sheet.activeConcentration?.ritualActionsLeft && sheet.spells.length === 0 && sheet.spellbook.length === 0) return null;
 
   return (
     <section className="sheet-panel">
       <h2>Spells</h2>
+      {missingPreparation(sheet) && <ConjuredWeapon {...markContext} sheet={sheet} />}
       <TableCasting key={sheet.id} {...markContext} sheet={sheet} slotUsed={slotCastUsed} quickened={usedQuickened} />
       {sheet.spells.length > 0 && <div className="spell-list">
         {sheet.spells.map((spell) => {
@@ -2013,9 +2015,9 @@ function SheetSpellList({
               {spell.targeting.attackNote && <p>{spell.targeting.attackNote}</p>}
               {spell.description && <p>{spell.description}</p>}
               {spell.mechanics?.hitDefense && markContext.turnId && <DefenseHint />}
-              {(spell.area || spell.protection || isMark || actions.length > 0 || matchingRolls.length > 0 || matchingResolvedRolls.length > 0) && (
+              {(spell.conjuredWeapon || spell.area || spell.protection || isMark || actions.length > 0 || matchingRolls.length > 0 || matchingResolvedRolls.length > 0) && (
                 <div className="inline-roll-area">
-                  {(spell.area || spell.protection || isMark || actions.length > 0) && (
+                  {(spell.conjuredWeapon || spell.area || spell.protection || isMark || actions.length > 0) && (
                     <div className="roll-action-buttons">
                       {option && !paidParts.length && (
                         <label>
@@ -2024,7 +2026,8 @@ function SheetSpellList({
                           Quickened Spell · Bonus Action · {option.amount} Sorcery Points
                         </label>
                       )}
-                      {(payments.length > 0 || needsPayment) && (
+                      {(!spell.conjuredWeapon || sheet.activeConcentration?.conjuredWeapon?.castKey !== spell.castKey)
+                        && (payments.length > 0 || needsPayment) && (
                         <select
                           disabled={!canRoll || paidIds.size === 1}
                           aria-label={`Casting cost for ${spell.nameLabel} (${spell.sourceLabel})`}
@@ -2045,6 +2048,12 @@ function SheetSpellList({
                         key={sheet.id + spell.castKey + prefix + selectedSlotLevel + markContext.turnId}
                         {...markContext} sheet={sheet} name={spell.nameLabel} castKey={prefix + spell.castKey}
                         slot={selectedSlotLevel} protection={!!spell.protection} canCast={spellCanRoll} />}
+                      {spell.conjuredWeapon && <ConjuredWeapon {...markContext} sheet={sheet} spell={spell}
+                        key={[castingKey, selectedSlotLevel, markContext.turnId, sheet.activeConcentration?.conjuredWeapon?.startedAt,
+                          sheet.activeConcentration?.conjuredWeapon?.revision].join("/")}
+                        castKey={castingKey} slot={selectedSlotLevel} canCast={spellCanRoll}
+                        disabled={!canRoll || markContext.disabled || markContext.pendingProposal}
+                        review={markContext.targetedReview} reviewCast={markContext.readyReview} />}
                       {spell.area && <SustainedArea key={sheet.id + ":" + sheet.activeConcentration?.area?.startedAt}
                         {...markContext} sheet={sheet} spell={spell} castKey={castKey} slot={selectedSlotLevel}
                         pending={pendingRolls.some(roll => roll.areaStrike)} canCast={spellCanRoll} />}
