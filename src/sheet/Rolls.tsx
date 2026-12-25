@@ -1,21 +1,91 @@
+import { Die } from "./Die";
+import type { ResolvedCard } from "./sheetUtils";
 import { rulingLabel } from "./Circumstance";
-import { RollLogEntryType, RollResolutionMode } from "../types";
+import { D20TestType, RollLogEntryType, RollResolutionMode } from "../types";
 import type { CharacterSheet, RollLogEntry, RollPayload } from "../types";
+
+function rollKind(roll: RollPayload) {
+  if (roll.d20TestType === D20TestType.SAVING_THROW) return "Saving throw";
+  if (roll.d20TestType === D20TestType.ATTACK_ROLL || roll.resolution === RollResolutionMode.ATTACK_VS_ARMOR_CLASS) return "Attack";
+  if (roll.resolution === RollResolutionMode.APPLY_DAMAGE || roll.damageComponents?.length || roll.damageType) return "Damage";
+}
+
+function RollIcon({ kind }: { kind?: ReturnType<typeof rollKind> }) {
+  if (!kind) return null;
+  return <svg className="roll-icon" viewBox="0 0 24 24" width="20" height="20" role="img" aria-label={kind}
+    stroke="currentColor" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <title>{kind}</title>
+    {kind === "Saving throw" ?
+      <path d="M12 2 21 5.5V11c0 5-3.8 8.7-9 11-5.2-2.3-9-6-9-11V5.5Z"
+        strokeWidth="2" fill="currentColor" fillOpacity=".16" /> : kind === "Attack" ? <>
+      <path d="M3 3l4 1 12 13-2 2L4 7Zm11 16 5-5m-1 4 4 4"/>
+      <path d="M14 8l3-4 4-1-1 4-4 4M9 14l-3 4-2-2 3-4m-4 2 6 6m-4-3-3 4"/>
+    </> : <>
+      <path d="m12 2 2 6 6-4-3 6 6 2-6 2 3 6-6-3-2 6-2-6-6 3 3-6-6-2 6-2-3-6 6 4Z"/>
+      <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+    </>}
+  </svg>;
+}
+
+function TestOutcome({ roll }: { roll: RollPayload }) {
+  if (roll.attackHit != null) {
+    return <b className={roll.attackHit ? "roll-success" : "roll-failure"}>
+      {roll.attackHit ? roll.criticalHit ? "Critical hit" : "Hit" : "Miss"}
+    </b>;
+  }
+  if (roll.testSucceeded == null) return null;
+  return <b className={roll.testSucceeded ? "roll-success" : "roll-failure"}>
+    {roll.testSucceeded ? "Success" : "Failure"}
+  </b>;
+}
+
+function DieTotal({ roll }: { roll: Pick<RollPayload, "diceType" | "dice" | "total"> }) {
+  return <span className="die-badge" data-die={roll.dice.length ? roll.diceType : undefined}>
+    {roll.dice.length > 0 && <Die type={roll.diceType} />}
+    <strong className={String(roll.total).length > 2 ? "wide-total" : undefined}>{roll.total}</strong>
+  </span>;
+}
+
+function resolvedDamage(roll: RollPayload) {
+  return (roll.damageComponents ?? []).filter((_, i) => roll.resolvedDamageIndices?.includes(i) ?? roll.attackHit);
+}
+
+function AttackDamage({ roll, hitPointsLost }: { roll: RollPayload; hitPointsLost?: number }) {
+  const components = resolvedDamage(roll);
+  return <>
+    {components.map((component, i) => (
+      <div key={i} className="attack-damage">
+        <DieTotal roll={component} />
+        <span className="roll-main">
+          <strong><RollIcon kind="Damage" />{component.damageTypeLabel ?? cleanName(component.damageType)} damage</strong>
+          <small className="roll-calculation">{rollComponentMathText(component)} = {component.total}</small>
+        </span>
+      </div>
+    ))}
+    {hitPointsLost != null && (hitPointsLost > 0 || components.length > 0) &&
+      <span className="hp-lost" title="Includes temporary HP">{hitPointsLost} HP lost</span>}
+  </>;
+}
 
 export function RollCard({
   compact = false,
+  targets,
+  hitPointsLost,
   roll,
   draggable,
   onDragEnd,
   onDragStart
 }: {
   compact?: boolean;
+  hitPointsLost?: number;
+  targets?: ResolvedCard["targets"];
   roll: RollPayload;
   roller: CharacterSheet | undefined;
   draggable: boolean;
   onDragEnd: () => void;
   onDragStart: (preserveRoll: boolean) => void;
 }) {
+  const kind = rollKind(roll);
   const rollParentLabel = roll.sourceLabel && roll.sourceLabel !== roll.label ? roll.sourceLabel : roll.source.sectionLabel;
 
   return (
@@ -66,16 +136,20 @@ export function RollCard({
         window.requestAnimationFrame(() => element.classList.add("drag-source-hidden"));
       }}
     >
-      {!roll.voluntarySaveFailure && <span className="die-badge">
-        {roll.dice.length > 0 && <img src={diceImagePath(roll.diceType)} alt="" draggable={false} />}
-        <strong>{roll.total}</strong>
-      </span>}
+      {!roll.voluntarySaveFailure && <DieTotal roll={roll} />}
       <span className="roll-main">
-        <strong>{roll.label}</strong>
+        <strong><RollIcon kind={kind} />{roll.label}{kind === "Attack" && !/attack/i.test(roll.label) ? " · Attack" : ""}</strong>
         {roll.circumstance && <small>DM ruling · {rulingLabel(roll.circumstance)}</small>}
-        <small>{rollDamageTypeLabel(roll) ? `${rollParentLabel} · ${rollDamageTypeLabel(roll)}` : rollParentLabel}{compact && testOutcome(roll)}</small>
+        {!(targets && kind === "Attack" && rollParentLabel === "Attacks") &&
+          <small>{kind !== "Attack" && rollDamageTypeLabel(roll) ? `${rollParentLabel} · ${rollDamageTypeLabel(roll)}` : rollParentLabel}</small>}
+        {compact && <TestOutcome roll={roll} />}
+        {compact && (kind === "Attack" || kind === "Damage") && <small className="roll-calculation">
+          {rollMathText(roll)}
+        </small>}
+        {targets && kind && <span className="roll-targets">Target{targets.length > 1 ? "s" : ""} · {targets.join(", ")}</span>}
       </span>
-      {!compact && <span className="roll-total roll-result-number">{rollMathText(roll)}</span>}
+      {compact && kind === "Attack" && <AttackDamage roll={roll} hitPointsLost={hitPointsLost} />}
+      {!compact && <span className="roll-total roll-result-number">{rollMathText(roll)} <TestOutcome roll={roll} /></span>}
     </li>
   );
 }
@@ -86,9 +160,6 @@ export function RollLogRow({ entry, roller }: { entry: RollLogEntry; roller: Cha
   const actor = roller?.name ?? formatPlayerName(roll.roller);
   const isBlocked = entry.entryType === RollLogEntryType.ROLL_BLOCKED;
   const isLogOnly = roll.source.actionId === "log";
-  const responseRollText = entry.resolution?.responseRolls?.length
-    ? ` · ${entry.resolution.responseRolls.map((responseRoll) => `${responseRoll.label} ${rollMathText(responseRoll)}${responseRoll.dieReplacements?.map((die) => ` (${die.original} → ${die.replacement})`).join("") ?? ""}`).join(" · ")}`
-    : "";
   const replacementText = displayRoll.dieReplacements?.length
     ? displayRoll.dieReplacements.map((die) => ` · ${die.sourceResourceLabel ?? "Reroll"} ${die.original} → ${die.replacement}`).join("")
     : "";
@@ -97,13 +168,18 @@ export function RollLogRow({ entry, roller }: { entry: RollLogEntry; roller: Cha
     <li className="roll-log-row">
       <time dateTime={logEntryDate(entry).toISOString()}>{formatLogTime(entry)}</time>
       <span>
-        <strong>{roll.sourceLabel}</strong>
-        {isBlocked
-          ? ` ${actor}: ${roll.label}`
-          : entry.resolution
-          ? ` ${actor}: ${displayRoll.label} ${rollMathText(displayRoll)}${replacementText}${responseRollText}; ${entry.resolution.outcome} to ${entry.resolution.targetName}`
-          : ` ${actor}: ${roll.label}${replacementText} `}
-        {!entry.resolution && !isBlocked && !isLogOnly && <span className="roll-result-number">{rollMathText(roll)}</span>}
+        {!isBlocked && !isLogOnly && <RollIcon kind={rollKind(displayRoll)} />}
+        <strong>{roll.sourceLabel}</strong> {actor} · {displayRoll.label}
+        {!isBlocked && !isLogOnly && <>
+          {" "}<span className="roll-result-number">{rollMathText(displayRoll, true)} <TestOutcome roll={displayRoll} /></span>
+          {replacementText}
+          {entry.resolution?.responseRolls?.map((response, i) => <span key={response.id + i}>
+            {" · "}<RollIcon kind={rollKind(response)} />{response.label} {rollMathText(response, true)}
+            {" "}<TestOutcome roll={response} />
+            {response.dieReplacements?.map(d => ` (${d.original} → ${d.replacement})`).join("")}
+          </span>)}
+        </>}
+        {entry.resolution && <> · {entry.resolution.outcome} to {entry.resolution.targetName}</>}
         {displayRoll.resourcesSpent
           ? displayRoll.resourcesSpent.map((resource) => ` · ${resource.label} ${resource.current}/${resource.maximum}`).join("")
           : ""}
@@ -121,7 +197,7 @@ export function InlineRolls({
   onDragRollStart
 }: {
   pendingRolls: RollPayload[];
-  resolvedRolls?: RollLogEntry[];
+  resolvedRolls?: ResolvedCard[];
   roller: CharacterSheet;
   rollDraggable: boolean;
   onDragRollEnd: () => void;
@@ -146,6 +222,8 @@ export function InlineRolls({
         <RollCard
           key={entry.id}
           roll={entry.roll}
+          targets={entry.targets}
+          hitPointsLost={entry.hitPointsLost}
           roller={roller}
           draggable={false}
           compact
@@ -170,11 +248,7 @@ export function isTargetableRoll(roll: RollPayload | undefined) {
   return Boolean((roll.damageSavingThrow && roll.damageSaveDc) || roll.pendingEffect !== undefined);
 }
 
-function testOutcome(roll: RollPayload) {
-  return roll.testSucceeded == null ? "" : roll.testSucceeded ? " · Success" : " · Failure";
-}
-
-function rollMathText(roll: RollPayload) {
+function rollMathText(roll: RollPayload, log = false) {
   if (roll.voluntarySaveFailure) return "No dice rolled";
   const advantageText = rollAdvantageText(roll);
   const dice = rollDieText(roll);
@@ -182,17 +256,20 @@ function rollMathText(roll: RollPayload) {
   const modifiers = modifierParts.length
     ? modifierParts.map((part) => `${part.value >= 0 ? "+" : "-"} ${part.source} (${Math.abs(part.value)})`).join(" ")
     : formatSigned(roll.modifier);
+  if (rollKind(roll) === "Attack") {
+    const attack = `${dice} ${modifiers} = ${roll.total}${advantageText}`;
+    if (!log) return attack;
+    const damage = resolvedDamage(roll).map(c =>
+      `${c.damageTypeLabel ?? cleanName(c.damageType)} damage ${rollComponentMathText(c)} = ${c.total}`);
+    return [attack, ...damage].join(" · ");
+  }
   if (roll.damageComponents?.length) {
     const components = roll.damageComponents
       .map((component) => `${component.damageTypeLabel ?? cleanName(component.damageType)} ${rollComponentMathText(component)}`)
       .join(" + ");
-    if (roll.resolution === RollResolutionMode.ATTACK_VS_ARMOR_CLASS) {
-      const damageTotal = roll.damageComponents.reduce((total, component) => total + component.total, 0);
-      return `Attack ${dice} ${modifiers} = ${roll.total}${advantageText}${roll.criticalHit ? " (Critical Hit)" : ""}; Damage ${components} = ${damageTotal}`;
-    }
     return `${components} = ${roll.total}${advantageText}`;
   }
-  return `${dice} ${modifiers} = ${roll.total}${advantageText}${testOutcome(roll)}`;
+  return `${dice} ${modifiers} = ${roll.total}${advantageText}`;
 }
 
 function rollAdvantageText(roll: RollPayload) {
@@ -231,10 +308,6 @@ function rollDieText(roll: RollPayload) {
   if (roll.dice.length === 2 && roll.die === "2d20kh1") return `${roll.dice.join(", ")} keep ${Math.max(...roll.dice)}`;
   if (roll.dice.length === 2 && roll.die === "2d20kl1") return `${roll.dice.join(", ")} keep ${Math.min(...roll.dice)}`;
   return roll.dice.length ? roll.dice.join("+") : "Fixed";
-}
-
-function diceImagePath(diceType: RollPayload["diceType"]) {
-  return `/${diceType}.png`;
 }
 
 function formatLogTime(entry: RollLogEntry) {

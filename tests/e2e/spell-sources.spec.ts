@@ -89,8 +89,8 @@ test("Spell Recall history agrees with the live turn allowance", async ({ page, 
   if (preserved) await expect(notice).not.toContainText("Spell slot used this turn");
   else await expect(notice).toContainText("Spell slot used this turn");
   await page.goto("/recall/player=dm/sheet");
-  await page.getByRole("button", { name: "Campaign history", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Campaign history" })).toContainText(
+  await page.getByRole("tab", { name: "History" }).click();
+  await expect(page.getByRole("tabpanel")).toContainText(
     "Boon of Spell Recall · Level 2 slot · " + (preserved ? "preserved" : "no match")
   );
 });

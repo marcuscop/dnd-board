@@ -19,12 +19,12 @@ test("DM can replace, clear and grant one matching D20 ruling", async ({ page: d
   await expect(player.getByText(title, { exact: true })).toHaveCount(0);
   await type.selectOption("savingThrow");
   await advantage.click();
-  await expect(player.getByText(/Next saving throw .*DM grants Advantage/)).toBeVisible();
+  await expect(player.locator(".sheet-popup").getByText(/Next saving throw .*DM grants Advantage/)).toBeVisible();
   await controls.getByRole("button", { name: "Clear ruling" }).click();
   await expect(player.getByText(/DM grants/)).toHaveCount(0);
   await type.selectOption("abilityCheck");
   await advantage.click();
-  const pending = player.getByText("Next ability check · DM grants Advantage");
+  const pending = player.locator(".sheet-popup").getByText("Next ability check · DM grants Advantage");
   await expect(pending).toBeVisible();
   const check = player.getByRole("button", { name: "Roll Check" }).first();
   const response = player.waitForResponse(r => r.url().includes("/rolls/ability-check?"));

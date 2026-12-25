@@ -42,7 +42,8 @@ test("approve Ready Attack once, then choose the strike and target on the next t
   await expect(respond).toContainText("The bell rings");
   const target = respond.getByRole("combobox", { name: "Target", exact: true });
   await expect(target.locator("option")).toHaveCount(2);
-  await target.selectOption("player-2");
+  await player.locator('[data-roll-drop-sheet-id="player-2"] .sheet-portrait').click();
+  await expect(target).toHaveValue("player-2");
   const attack = respond.getByRole("combobox", { name: "Attack", exact: true });
   await attack.selectOption("grapple");
   await expect(respond.getByLabel("Target is at most one size larger.")).toBeVisible();

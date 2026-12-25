@@ -2,17 +2,28 @@ import { expect, test } from "@playwright/test";
 
 test("a player declares one Fireball for two creatures from the quick bar", async ({ page }) => {
   await page.goto("/declare/player=player-1/sheet");
-  await page.getByRole("button", { name: "Quick action for Merlin" }).click();
+  const card = page.locator('[data-roll-drop-sheet-id="player-1"]');
+  const height = await card.evaluate(el => el.clientHeight);
+  await page.getByLabel("Search actions for Merlin").fill("frbll");
   const dialog = page.getByRole("dialog", { name: "Quick action for Merlin" });
   const search = dialog.getByRole("combobox", { name: "Find an action" });
+  await expect(dialog.getByRole("option").first()).toContainText("Fireball");
+  expect(await card.evaluate(el => el.clientHeight)).toBe(height);
   await search.fill("frbll @Grunt 1");
   await dialog.getByRole("button", { name: "Favorite Fireball" }).click();
   await search.press("Enter");
   await expect(dialog.getByLabel("Casting cost")).toHaveValue("3");
   await expect(dialog.getByRole("button", { name: /Grunt 1/, pressed: true })).toBeVisible();
-  await dialog.getByRole("button", { name: /Grunt 2/ }).click();
+  const second = page.getByRole("button", { name: "Target Grunt 2" });
+  await expect(page.locator(".sheet-shell")).toHaveAttribute("data-choosing", "true");
+  await second.click();
+  await expect(second).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".sheet-card[data-selected]")).toHaveCount(2);
+  await second.click();
+  await expect(page.locator(".sheet-card[data-selected]")).toHaveCount(1);
+  await second.click();
   const response = page.waitForResponse(r => new URL(r.url()).pathname.endsWith("/spells/fireball/rolls/damage"));
-  await dialog.getByRole("button", { name: "Declare action" }).click();
+  await dialog.getByRole("button", { name: "Confirm action" }).click();
   const cast = await response;
   expect(cast.ok()).toBeTruthy();
   const params = new URL(cast.url()).searchParams;
@@ -23,13 +34,32 @@ test("a player declares one Fireball for two creatures from the quick bar", asyn
   expect(state.sheets[0].hp.current).toBe(40);
   expect(state.sheets[1].hp.current).toBeLessThan(100);
   expect(state.sheets[2].hp.current).toBeLessThan(100);
+  const damage = card.locator(".roll-card");
+  await expect(damage).toHaveCount(1);
+  await expect(damage).not.toHaveClass(/draggable/);
+  await expect(damage.getByRole("img", { name: "Damage" })).toBeVisible();
+  await expect(damage.locator(".roll-targets")).toHaveText("Targets · Grunt 1, Grunt 2");
+  await expect(damage).not.toContainText(/Success|Failure|passes|fails/i);
+  for (const target of ["player-2", "player-3"]) {
+    const save = page.locator(`[data-roll-drop-sheet-id="${target}"] .roll-card`).first();
+    await expect(save.getByRole("img", { name: "Saving throw" })).toBeVisible();
+    const passed = state.pendingRolls.find((r: {tokenId:string}) => r.tokenId === target).testSucceeded;
+    await expect(save.getByText(passed ? "Success" : "Failure", { exact: true }))
+      .toHaveCSS("color", passed ? "rgb(128, 231, 162)" : "rgb(255, 137, 137)");
+  }
+  await card.getByRole("button", { name: "Clear Rolls" }).click();
+  await expect(damage).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("button", { name: "Quick action for Merlin" })).toBeVisible();
+  await expect(damage).toHaveCount(0);
   await page.keyboard.press("/");
   await expect(dialog.getByRole("option").first()).toContainText("Fireball");
   await expect(dialog.getByRole("button", { name: "Favorite Fireball", pressed: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Open Merlin" }).click();
+  await page.keyboard.press("/");
+  await expect(dialog.getByLabel("Find an action")).toBeVisible();
+  await page.keyboard.press("Escape");
   const spell = page.locator(".spell-row").filter({ hasText: "Fireball" });
   await spell.getByRole("button", { name: "Quick action…" }).click();
   await expect(dialog.getByRole("heading", { name: "Fireball" })).toBeVisible();

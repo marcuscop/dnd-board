@@ -927,6 +927,7 @@ export type CharacterSheet = {
   spells: {
     id: string;
     castKey: string;
+    conjuredWeapon?: { requirement: string; light: string };
     area?: { placement: string; strike: string; stormDice: number };
     canHold?: boolean;
     protection?: { extraTargets: number; immunity: string };
@@ -1044,6 +1045,7 @@ export type ActiveOngoingEffect = {
 };
 
 export type ActiveConcentrationStatus = {
+  conjuredWeapon?: { castKey: string; remaining: number; level: number; startedAt: number; present: boolean; revision: number };
   area?: { castKey: string; level: number; storm: boolean; remaining: number; startedAt: number; strikes: number };
   protection?: { targets: string[]; remaining: number; level: number; startedAt: number };
   ritualActionsLeft?: number;
@@ -1125,6 +1127,8 @@ export type RollPayload = {
     amounts: { effectNodeId: { path: number[] }; amount: number }[];
   };
   criticalHit?: boolean;
+  attackHit?: boolean;
+  resolvedDamageIndices?: number[];
   containsAttack?: boolean;
   d20TestType?: D20TestType;
   proactiveResource?: ResourceId;
@@ -1152,6 +1156,7 @@ export type RollDamageComponent = {
 };
 
 export type RollResolution = {
+  hitPointsLost?: number;
   id: string;
   roll: RollPayload;
   targetSheetId: string;

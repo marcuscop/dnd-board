@@ -596,6 +596,15 @@ def continue_effect_resolution(
                     room.scheduled_effects.pop(sheet_id, None)
             for response_roll in pending.responseRolls:
                 room.pending_rolls[roll_queue_key(response_roll)] = response_roll
+            # An attack can have damage on either branch (e.g. Ice Knife).
+            # Keep the original dice intact and report only visited damage nodes.
+            if pending.roll.attackHit is not None and pending.roll.damageComponents:
+                visited = pending.active.context.pendingDamages
+                pending.roll = replace(pending.roll, resolvedDamageIndices=[
+                    i for i, component in enumerate(pending.roll.damageComponents)
+                    if any(node in visited for node in component.effectNodeIds)
+                    or (not component.effectNodeIds and pending.roll.attackHit)
+                ])
             primary_target = pending.active.context.sheets[pending.targetSheetId]
             primary_target.circumstance = room.circumstances.get(primary_target.id)
             resolution = yield from apply_roll_result_flow(
@@ -1170,6 +1179,7 @@ def finalize_attack_roll_event(
     else:
         finalized = replace(finalized, criticalHit=False)
         pending.active.context.criticalAttackNodes.discard(node_id)
+    finalized = replace(finalized, attackHit=hit)
     pending.active.context.attackRollPayloads[node_id] = finalized
     # Nested attacks are reported separately from the roll that triggered them.
     pending.responseRolls = [finalized if r.id == finalized.id else r for r in pending.responseRolls]

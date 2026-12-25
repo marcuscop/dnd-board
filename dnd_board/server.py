@@ -19,7 +19,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import assistance, defenses, dodge, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
+from dnd_board.application import assistance, conjured_weapons, defenses, dodge, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application import declarations, volley
 from dnd_board.application.declarations import Kind
@@ -339,7 +339,7 @@ def gameplay_checkpoint(endpoint):
         starts_hit = (execute is respond_to_resolution_prompt and prompt and
                       (prompt.interceptorType in (ResolutionInterceptorType.HIT_SPELL, ResolutionInterceptorType.HIT_DEFENSE) or room.pending_cast))
         casting = execute in (
-            change_area, cast_volley, hold_spell, release_spell, cast_protection, end_protection, choose_protection, cast_table_spell, update_mark, roll_sheet_spell_attack, roll_sheet_spell_damage,
+            change_conjured_weapon, change_area, cast_volley, hold_spell, release_spell, cast_protection, end_protection, choose_protection, cast_table_spell, update_mark, roll_sheet_spell_attack, roll_sheet_spell_damage,
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
@@ -928,6 +928,20 @@ async def roll_sheet_attack(room_id: str, sheet_id: str, playerKey: str, attackI
 @gameplay_checkpoint
 async def roll_sheet_damage(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "") -> dict[str, Any]:
     return await create_damage_roll(room_id, sheet_id, playerKey, attackId, weaponOption, turnId)
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/conjured/{action}")
+@gameplay_checkpoint
+async def change_conjured_weapon(room_id: str, sheet_id: str, playerKey: str, action: conjured_weapons.Action,
+                                 castKey: str | None = None, spellSlotLevel: int | None = None,
+                                 confirmed: bool = False, startedAt: int | None = None, revision: int | None = None,
+                                 turnId: str | None = None, targets: str | None = None, intent: str = ""):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(conjured_weapons.change(
+        room, player, sheet, action, castKey, spellSlotLevel, confirmed, startedAt, revision, turnId, action_operations(),
+    ))
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/area/{action}")
@@ -1943,8 +1957,11 @@ async def update_sheet_equipment_slot(room_id: str, sheet_id: str, item_id: str,
     staged.ongoing_effects = dict(room.ongoing_effects)
     staged.events = list(room.events)
     set_equipment_slot(staged, sheet, item.id, equipment_slot)
-    if unarmed.free_hands(sheet, staged.equipment_slots[sheet.id]) < 0 and sheet.grapples:
-        raise HTTPException(409, "Release a grapple before equipping this item")
+    if unarmed.free_hands(sheet, staged.equipment_slots[sheet.id]) < 0:
+        if sheet.activeConcentration and sheet.activeConcentration.conjuredWeapon and sheet.activeConcentration.conjuredWeapon.present:
+            raise HTTPException(409, "Release the conjured weapon before equipping this item")
+        if sheet.grapples:
+            raise HTTPException(409, "Release a grapple before equipping this item")
     record_event(staged, player, sheet.id, "equipment", f"{sheet.name} · {item.name} · {enum_label(equipment_slot)}")
     try:
         save_room_to_disk(staged)
@@ -2728,7 +2745,7 @@ ACTION_KINDS = {
     roll_sheet_spell_temporary_hit_points: Kind.SPELL, roll_sheet_spell_effect: Kind.SPELL,
     roll_sheet_ability_check: Kind.CHECK, roll_sheet_saving_throw: Kind.SAVE,
     roll_sheet_resource_action: Kind.FEATURE, roll_sheet_ability_action: Kind.FEATURE,
-    cast_table_spell: Kind.TABLE, change_area: Kind.AREA, cast_protection: Kind.PROTECTION,
+    cast_table_spell: Kind.TABLE, change_area: Kind.AREA, change_conjured_weapon: Kind.CONJURED, cast_protection: Kind.PROTECTION,
     cast_volley: Kind.VOLLEY, update_mark: Kind.MARK, hold_spell: Kind.READY, ready_action: Kind.READY,
     give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
     exchange_resource: Kind.EXCHANGE, unarmed_action: Kind.UNARMED,
@@ -2737,7 +2754,8 @@ ACTION_KINDS = {
 
 def action_kind(handler, args):
     # Ending an effect or answering a reaction never opens another approval window.
-    if (isinstance(args.get("request"), ready.Respond)
+    if ((handler is change_conjured_weapon and args["action"] == conjured_weapons.Action.RELEASE)
+            or isinstance(args.get("request"), ready.Respond)
             or (handler is unarmed_action and args["request"].action == unarmed.Action.RELEASE) or args.get("action") in ("end", "separated")
             or (handler is cast_table_spell and args.get("key") == "stop")):
         return None
@@ -2790,6 +2808,10 @@ async def prepare_action(room, handler, kind, args, approved):
     if approved and not ids and approved[0].targets:
         raise HTTPException(400, "Choose recipients or decline the action")
     visible = {s.id: s for s in visible_sheets(room, player)}
+    if kind == Kind.CONJURED and attack:
+        if not ids or not args["confirmed"]:
+            raise HTTPException(409, "Choose a target and confirm melee reach")
+        visible = {key: sheet for key, sheet in visible.items() if public_subject(room, key)}
     declarations.validate_targets(mode, ids, actor.id, visible)
     requires = declarations.needs_ruling(attack, visible.get(ids[0]) if ids else None, ruling)
     current = declarations.turn(room)

@@ -1,3 +1,6 @@
+import type { ResolvedCard } from "./sheetUtils";
+import { CardTargets, RegisterTargets, type CardSelection } from "./Targets";
+import { ConjuredWeapon, missingPreparation } from "./ConjuredWeapon";
 import { FirstAid } from "./FirstAid";
 import { HelpControl } from "./HelpControl";
 import { DartVolley, ManualDartHint } from "./DartVolley";
@@ -12,8 +15,8 @@ import { DodgeControl } from "./DodgeControl";
 import { NpcInitiative } from "./NpcInitiative";
 import { Trade } from "./Trade";
 import { Inventory } from "./Inventory";
-import { CampaignHistory } from "./CampaignHistory";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CampaignHistory, HitPointCorrection } from "./CampaignHistory";
+import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { AbilityRollType, RollResolutionMode, SheetSectionType, TokenKind } from "../types";
 import type {
@@ -26,11 +29,7 @@ import type {
   DiceType,
   EncounterState,
   EquipmentSlot,
-  SaveChoice,
-  InspirationChoice,
-  InspirationAward,
   ProgressionChoice,
-  ResolutionInterceptorPrompt,
   RestGrantPrompt,
   ResourceId,
   RollAction,
@@ -42,8 +41,7 @@ import { ABILITY_SCORE_OPTIONS, SAME_ABILITY_VALUE } from "../character/abilityO
 import { CharacterBuilderPanel, shouldShowCharacterBuilder } from "../builder/CharacterBuilderPanel";
 import { AdHocDiceRoller } from "./AdHocDiceRoller";
 import { EncounterControls } from "./EncounterControls";
-import { ResolutionPromptPanel } from "./ResolutionPromptPanel";
-import { AwardInspiration, InspirationAwardPanel, InspirationPanel } from "./InspirationPanel";
+import { AwardInspiration } from "./InspirationPanel";
 import { CircumstanceControl, QueuedRuling } from "./Circumstance";
 import { SustainedArea } from "./SustainedArea";
 import { ProtectionCast, ProtectionStatus, TemporaryChoice } from "./Protection";
@@ -52,7 +50,7 @@ import { ResourceExchange } from "./ResourceExchange";
 import { TableCasting } from "./TableCasting";
 import { MarkControl, type MarkContext } from "./MarkControl";
 import { UnarmedActions } from "./UnarmedActions";
-import { ArmorPreference, SaveChoicePanel, SavePreference } from "./SaveChoicePanel";
+import { ArmorPreference, SavePreference } from "./SaveChoicePanel";
 import { RestGrantPromptPanel } from "./RestGrantPromptPanel";
 import { RestControls } from "./RestControls";
 import type { RestHitDieSelection } from "./RestControls";
@@ -186,6 +184,7 @@ const DAMAGE_TYPE_OPTIONS: DamageType[] = [
 type SheetContext = MarkContext & { loadingTurn: boolean; readyReview: boolean; targetedReview: boolean; pendingProposal: boolean };
 
 export type SheetViewProps = {
+  onUpdateSheetLevel: (sheet: CharacterSheet, delta: 1 | -1) => void;
   lastReview: string | null;
   actionPolicy: ActionPolicy;
   proposals: Proposal[];
@@ -218,18 +217,14 @@ export type SheetViewProps = {
   onUpdateExhaustion: (sheet: CharacterSheet, level: number) => void;
   onUpdateDamageDefense: (sheet: CharacterSheet, defense: DamageDefenseType, damageType: DamageType, active: boolean) => void;
   onUpdateEquipmentSlot: (sheet: CharacterSheet, itemId: string, slot: EquipmentSlot) => void;
-  onUpdateSheetLevel: (sheet: CharacterSheet, delta: 1 | -1) => void;
   onUpdateResource: (sheet: CharacterSheet, resourceId: string, currentUses: number) => void;
   onPrepareProactiveResource: (sheet: CharacterSheet, resource: ResourceId, prepared: boolean) => void;
-  onRespondToResolutionPrompt: (prompt: ResolutionInterceptorPrompt, use: boolean, choice?: string) => void;
   onRespondToRestGrantPrompt: (prompt: RestGrantPrompt, targetSheetIds: string[]) => void;
   playerKey: string;
   roomId: string;
-  resolutionPrompts: ResolutionInterceptorPrompt[];
+  rollHeld: boolean;
+  inspirationPending: boolean;
   restPrompts: RestGrantPrompt[];
-  pendingSaveChoices: SaveChoice[];
-  pendingInspiration: InspirationChoice[];
-  inspirationAwards: InspirationAward[];
   preparedProactiveResources: Record<string, ResourceId>;
   rollHistory: RollLogEntry[];
   rolls: RollPayload[];
@@ -238,13 +233,22 @@ export type SheetViewProps = {
   tokens: Token[];
 };
 
-export function SheetView({ lastReview, actionPolicy, proposals, connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToResolutionPrompt, onRespondToRestGrantPrompt, playerKey, roomId, resolutionPrompts, restPrompts, pendingSaveChoices, pendingInspiration, inspirationAwards, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
+function readClearedRolls(key: string): Set<string> {
+  try {
+    return new Set(JSON.parse(sessionStorage.getItem(key) ?? "[]"));
+  } catch {
+    return new Set();
+  }
+}
+
+export function SheetView({ lastReview, actionPolicy, proposals, connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToRestGrantPrompt, playerKey, roomId, rollHeld, restPrompts, inspirationPending, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
   const offers = sheets.filter(s => s.temporaryOffer != null);
-  // A modal quick action must yield to the defender's private response.
-  const defending = resolutionPrompts.some(prompt => prompt.interceptorType === "hitDefense");
-  const pendingDecision = defending || offers.length > 0 || pendingSaveChoices.length > 0 || pendingInspiration.length > 0 || inspirationAwards.length > 0;
-  const quickBar = (sheet: CharacterSheet) => !defending && canRollSheet(sheet, playerKey, isDm) && (
-    <QuickBar key={roomId + sheet.id} roomId={roomId} playerKey={playerKey} sheet={sheet} sheets={sheets}
+  const pendingDecision = rollHeld || offers.length > 0;
+  const [refreshSlot, setRefreshSlot] = useState<HTMLDivElement | null>(null);
+  const [history, showHistory] = useState(false);
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
+  const quickBar = (sheet: CharacterSheet) => !rollHeld && canRollSheet(sheet, playerKey, isDm) && (
+    <QuickBar dock={dock} inline={!expandedSheetId} key={roomId + sheet.id} roomId={roomId} playerKey={playerKey} sheet={sheet} sheets={sheets}
       loadingTurn={connection === "connecting"} turnId={encounter?.turnId} encounter={encounter} policy={actionPolicy}
       disabled={pendingDecision || proposals.some(p => p.actor === sheet.id)} reload={onReloadSheets}
       onOpenSheet={() => onExpand(sheet.id)} />
@@ -256,11 +260,17 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
     <Trade npc={npc} party={partySheets} roomId={roomId} playerKey={playerKey} isDm={isDm}
       inEncounter={!!encounter} reload={onReloadSheets} onExpand={onExpand} />
   );
+  const [selection, setSelection] = useState<CardSelection>();
+  const [encounterChoice, setEncounterChoice] = useState<CardSelection>();
+  const choosing = !!(encounterChoice || selection?.eligible.length);
+  const [menu, setMenu] = useState<"settings" | "builder">();
   const showCharacterBuilder = shouldShowCharacterBuilder(isDm, playerKey, partySheets);
   const [draggingRollId, setDraggingRollId] = useState<string | null>(null);
   const preserveDraggingRollRef = useRef(false);
   const [dropTargetSheetId, setDropTargetSheetId] = useState<string | null>(null);
-  const [clearedCardRollIds, setClearedCardRollIds] = useState<Set<string>>(() => new Set());
+  const storageKey = JSON.stringify(["cleared-rolls", roomId, playerKey]);
+  const [clearedCardRollIds, setClearedCardRollIds] = useState(() => readClearedRolls(storageKey));
+  useEffect(() => setClearedCardRollIds(readClearedRolls(storageKey)), [storageKey]);
   const draggingRoll = useMemo(() => rolls.find((roll) => roll.id === draggingRollId), [draggingRollId, rolls]);
   const canDropRoll = isDm && isTargetableRoll(draggingRoll);
 
@@ -323,15 +333,69 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
   }, [applyRollToSheet, sheets]);
   const clearRollsForSheet = useCallback(
     (sheet: CharacterSheet) => {
-      const resolvedCardEntryIds = rollHistory.filter((entry) => entry.resolution && entry.roll.tokenId === sheet.tokenId).map((entry) => entry.id);
-      setClearedCardRollIds((current) => new Set([...current, ...resolvedCardEntryIds]));
+      const ids = rollHistory.filter(entry => entry.resolution &&
+        (entry.roll.tokenId === sheet.tokenId || clearedCardRollIds.has(entry.id))).map(entry => entry.id);
+      setClearedCardRollIds(new Set(ids));
+      try {
+        sessionStorage.setItem(storageKey, JSON.stringify(ids));
+      } catch {
+        // Clearing still works in memory when browser storage is unavailable.
+      }
       onClearSheetRolls(sheet);
     },
-    [onClearSheetRolls, rollHistory]
+    [onClearSheetRolls, rollHistory, clearedCardRollIds, storageKey]
   );
 
+  const header = (
+    <header className="sheet-header" aria-hidden={!!expandedSheet} inert={!!expandedSheet || choosing}>
+      <div>
+        <h1>Character Sheets</h1>
+        <p className="status">{connection} · You are {formatPlayerName(playerKey, tokens)}</p>
+      </div>
+      {isDm && <RestControls sheets={partySheets} disabled={encounter !== null || restPrompts.length > 0} onRest={onRestSheets} />}
+      {(isDm || showCharacterBuilder) && <button className="sheet-settings" aria-label="Settings" title="Settings"
+        aria-haspopup="dialog" onClick={() => setMenu("settings")}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+          <path strokeLinejoin="round" d="M10 2h4l.7 2.7 2 .9 2.5-1.2 2.1 3.4-2 2.1v4.2l2 2.1-2.1 3.4-2.5-1.2-2 .9L14 22h-4l-.7-2.7-2-.9-2.5 1.2-2.1-3.4 2-2.1V9.9l-2-2.1 2.1-3.4 2.5 1.2 2-.9Z"/>
+          <circle cx="12" cy="12" r="3.5"/>
+        </svg>
+      </button>}
+      <RegisterTargets.Provider value={setEncounterChoice}>
+      <EncounterControls dock={dock} encounter={encounter} inspirationPending={inspirationPending}
+        isDm={isDm} onEncounterChange={onEncounterChange} playerKey={playerKey}
+        roomId={roomId} sheets={sheets} tokens={tokens} />
+      </RegisterTargets.Provider>
+    </header>
+  );
   return (
-    <main className="sheet-shell">
+    <main className="sheet-shell" data-choosing={choosing || undefined}>
+      {menu && <Popup key={menu} label={menu === "builder" ? "Add new character" : "Settings"}
+        className={"sheet-menu " + menu} close={() => setMenu(undefined)}>
+        <header>
+          <h2>{menu === "builder" ? "Add new character" : "Settings"}</h2>
+          <button aria-label="Close settings" onClick={() => setMenu(undefined)}>×</button>
+        </header>
+        {menu === "builder" && showCharacterBuilder ?
+          <CharacterBuilderPanel isDm={isDm} onCreateCharacter={async draft => {
+            await onCreateCharacter(draft);
+            setMenu(undefined);
+          }} playerKey={playerKey} roomId={roomId} sheets={partySheets} /> :
+          <>
+            {showCharacterBuilder && <button className="new-character" onClick={() => setMenu("builder")}>Add new character</button>}
+            {isDm && <details className="settings-section">
+              <summary>Action review</summary>
+              <ActionReview settings lastReview={null} roomId={roomId} playerKey={playerKey} isDm
+              sheets={sheets} policy={actionPolicy} proposals={[]} reload={onReloadSheets} />
+            </details>}
+            {isDm && partySheets.length > 0 && <details className="settings-section">
+              <summary>Character levels</summary>
+              {partySheets.map(sheet => <div key={sheet.id} className="settings-level">
+                <strong>{sheet.name}</strong>
+                <LevelStepper sheet={sheet} onUpdateSheetLevel={onUpdateSheetLevel} />
+              </div>)}
+            </details>}
+          </>}
+      </Popup>}
       <dialog ref={distanceDialog} className="attack-distance" aria-labelledby="attack-distance-title"
         onClose={() => setDistanceChoice(null)}>
         {distanceChoice?.target.dodging ? <>
@@ -357,72 +421,26 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
           </div>
         </>}
       </dialog>
-      <header className="sheet-header">
-        <div>
-          <h1>Character Sheets</h1>
-          <p className="status">
-            {connection} · You are {formatPlayerName(playerKey, tokens)}
-          </p>
-          {expandedSheet?.kind === TokenKind.ASSET && interaction(expandedSheet)}
-          <CampaignHistory
-            key={roomId + "/" + isDm}
-            roomId={roomId}
-            playerKey={playerKey}
-            sheet={isDm ? expandedSheet : undefined}
-            reload={onReloadSheets}
-          />
-        </div>
-        {!expandedSheet && isDm && (
-          <RestControls sheets={partySheets} disabled={encounter !== null || restPrompts.length > 0} onRest={onRestSheets} />
-        )}
-        {!expandedSheet && (
-          <EncounterControls
-            encounter={encounter}
-            inspirationPending={pendingInspiration.length > 0}
-            isDm={isDm}
-            onEncounterChange={onEncounterChange}
-            playerKey={playerKey}
-            roomId={roomId}
-            sheets={sheets}
-            tokens={tokens}
-          />
-        )}
-      </header>
-
-      {(isDm || lastReview || expandedSheet || proposals.length || actionPolicy !== "automatic" || pendingDecision || resolutionPrompts.length > 0 || restPrompts.length > 0) && (
+      {header}
+      <SheetFrame sheet={expandedSheet} close={() => onExpand(null)}>
+      {(lastReview || expandedSheet || proposals.length || (!isDm && actionPolicy !== "automatic") || offers.length > 0 || restPrompts.length > 0) && (
         <div className="sheet-prompts">
           <ActionReview lastReview={lastReview} roomId={roomId} playerKey={playerKey} isDm={isDm} sheets={sheets}
             policy={actionPolicy} proposals={proposals} reload={onReloadSheets} />
-          {expandedSheet && quickBar(expandedSheet)}
+          {expandedSheet && <div className="popup-actions">
+            {quickBar(expandedSheet)}
+            {expandedSheet.kind === TokenKind.ASSET && interaction(expandedSheet)}
+            {isDm && <HitPointCorrection roomId={roomId} playerKey={playerKey} sheet={expandedSheet} reload={onReloadSheets} />}
+            <button aria-label="Back to sheets" title="Close sheet" onClick={() => onExpand(null)}>×</button>
+          </div>}
           {offers.filter(s => canRollSheet(s, playerKey, isDm)).map(sheet =>
             <TemporaryChoice key={sheet.id} sheet={sheet} sheets={sheets} roomId={roomId} playerKey={playerKey}
               turnId={encounter?.turnId} reload={onReloadSheets} disabled={!encounter?.turnId} />)}
-          {pendingSaveChoices.map((choice) => (
-            <SaveChoicePanel key={choice.id} choice={choice} roomId={roomId} playerKey={playerKey} reload={onReloadSheets} />
-          ))}
-          {inspirationAwards.map((award) => (
-            <InspirationAwardPanel key={award.id} award={award} roomId={roomId} playerKey={playerKey} reload={onReloadSheets} />
-          ))}
-          {pendingInspiration.map((choice) => (
-            <InspirationPanel
-              key={choice.id}
-              choice={choice}
-              name={sheets.find((sheet) => sheet.id === choice.sheetId)?.name ?? choice.sheetId}
-              roomId={roomId}
-              playerKey={playerKey}
-              reload={onReloadSheets}
-            />
-          ))}
-          <ResolutionPromptPanel
-            isDm={isDm}
-            prompts={resolutionPrompts}
-            onRespond={onRespondToResolutionPrompt}
-          />
           <RestGrantPromptPanel prompts={restPrompts} onRespond={onRespondToRestGrantPrompt} />
         </div>
       )}
 
-      {expandedSheet ? (
+      {expandedSheet && (
         <FullSheet
           inventory={expandedSheet.stock && expandedSheet.kind === TokenKind.CHARACTER && canRollSheet(expandedSheet, playerKey, isDm) ?
             <Inventory key={roomId + "/" + expandedSheet.id} sheet={expandedSheet} party={partySheets} roomId={roomId}
@@ -462,7 +480,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
           currentParticipantName={sheets.find((sheet) => sheet.id === encounter?.currentParticipantId)?.name}
           canRoll={connection !== "connecting" && canRollSheet(expandedSheet, playerKey, isDm)}
           pendingRolls={rolls.filter((roll) => roll.tokenId === expandedSheet.tokenId)}
-          resolvedRolls={cardResolvedRolls(expandedSheet, rollHistory, clearedCardRollIds)}
+          resolvedRolls={cardResolvedRolls(expandedSheet, rollHistory, clearedCardRollIds, rolls)}
           rollDraggable={isDm}
           onClearSheetRolls={clearRollsForSheet}
           onDragRollEnd={() => {
@@ -492,18 +510,20 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
           onUpdateExhaustion={onUpdateExhaustion}
           onUpdateDamageDefense={onUpdateDamageDefense}
           onUpdateEquipmentSlot={onUpdateEquipmentSlot}
-          onUpdateSheetLevel={onUpdateSheetLevel}
           onUpdateResource={onUpdateResource}
           onPrepareProactiveResource={onPrepareProactiveResource}
           preparedProactiveResource={preparedProactiveResources[expandedSheet.id]}
-          onClose={() => onExpand(null)}
           isDm={isDm}
         />
-      ) : (
+      )}
+      {expandedSheet && <AdHocDiceRoller onRoll={onRollAdHocDice} />}
+      </SheetFrame>
+      <CardTargets.Provider value={encounterChoice ?? selection}>
+      <RegisterTargets.Provider value={setSelection}>
+      <div className="sheet-workspace" aria-hidden={!!expandedSheet} inert={!!expandedSheet}>
         <div className="sheet-sections" aria-busy={sheetStatus === "loading"}>
-          {showCharacterBuilder && <CharacterBuilderPanel isDm={isDm} onCreateCharacter={onCreateCharacter} playerKey={playerKey} roomId={roomId} sheets={partySheets} />}
           <SheetSection
-            interaction={quickBar}
+            interaction={sheet => !expandedSheet && quickBar(sheet)}
             title="Party"
             sheets={partySheets}
             canDrop={canDropRoll}
@@ -513,9 +533,8 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
             onDropTarget={setDropTargetSheetId}
             onExpand={onExpand}
             onUpdateProgressionChoice={onUpdateProgressionChoice}
-            onUpdateSheetLevel={onUpdateSheetLevel}
-            rolls={rolls}
-            rollHistory={rollHistory}
+            rolls={expandedSheet ? [] : rolls}
+            rollHistory={expandedSheet ? [] : rollHistory}
             clearedCardRollIds={clearedCardRollIds}
             playerKey={playerKey}
             isDm={isDm}
@@ -534,7 +553,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
           {otherSheets.length > 0 && (
             <SheetSection
               title="NPCs"
-              interaction={sheet => <>{quickBar(sheet)}{interaction(sheet)}</>}
+              interaction={sheet => !expandedSheet && <>{quickBar(sheet)}{interaction(sheet)}</>}
               sheets={otherSheets}
               canDrop={canDropRoll}
               dropTargetSheetId={dropTargetSheetId}
@@ -543,9 +562,8 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
               onDropTarget={setDropTargetSheetId}
               onExpand={onExpand}
               onUpdateProgressionChoice={onUpdateProgressionChoice}
-              onUpdateSheetLevel={onUpdateSheetLevel}
-              rolls={rolls}
-              rollHistory={rollHistory}
+              rolls={expandedSheet ? [] : rolls}
+              rollHistory={expandedSheet ? [] : rollHistory}
               clearedCardRollIds={clearedCardRollIds}
               playerKey={playerKey}
               isDm={isDm}
@@ -563,22 +581,74 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
             />
           )}
         </div>
-      )}
+        <div className="action-dock" ref={setDock} />
+      </div>
+      </RegisterTargets.Provider>
+      </CardTargets.Provider>
+      {!expandedSheet && <AdHocDiceRoller onRoll={onRollAdHocDice} />}
 
-      <AdHocDiceRoller onRoll={onRollAdHocDice} />
-
-      <aside className="roll-log">
-        <h2>Logs</h2>
-        {rollHistory.length > 0 && (
+      <aside className="roll-log" inert={choosing} aria-label="Campaign activity">
+        <div className="activity-toolbar">
+        <div className="activity-tabs" role="tablist" aria-label="Campaign activity">
+          {["Logs", "History"].map((title, i) => (
+            <button key={title} id={"activity-" + i} role="tab" aria-selected={history === !!i}
+              aria-controls="activity-panel" tabIndex={history === !!i ? 0 : -1}
+              onKeyDown={event => {
+                if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                event.preventDefault();
+                const next = event.key === "Home" ? false : event.key === "End" ? true : !history;
+                showHistory(next);
+                document.getElementById("activity-" + Number(next))?.focus();
+              }}
+              onClick={() => showHistory(!!i)}>{title}</button>
+          ))}
+        </div>
+        <div ref={setRefreshSlot} />
+        </div>
+        <div key={String(history)} id="activity-panel" role="tabpanel" aria-labelledby={"activity-" + Number(history)}>
+        {history ? !expandedSheet && <CampaignHistory refreshSlot={refreshSlot} key={roomId + "/" + playerKey} roomId={roomId} playerKey={playerKey} /> :
+          rollHistory.length > 0 && (
           <ol>
             {rollHistory.map((entry) => (
               <RollLogRow key={entry.id} entry={entry} roller={sheets.find((sheet) => sheet.tokenId === entry.roll.tokenId)} />
             ))}
           </ol>
         )}
+        </div>
       </aside>
     </main>
   );
+}
+
+function Popup({ label, close, children, className }: {
+  label: string; close: () => void; children: React.ReactNode; className: string;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return <dialog ref={ref} className={className} aria-label={label}
+    onCancel={event => {
+      if (event.target !== event.currentTarget) return;
+      event.preventDefault();
+      close();
+    }}
+    onClick={event => { if (event.target === event.currentTarget) {
+      const box = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) close();
+    } }}>
+    {children}
+  </dialog>;
+}
+
+function SheetFrame({ sheet, close, children }: {
+  sheet?: CharacterSheet | null; close: () => void; children: React.ReactNode;
+}) {
+  return sheet ? <Popup label={sheet.name + " character sheet"} className="sheet-popup" close={close}>
+    {children}
+  </Popup> : <Fragment>{children}</Fragment>;
 }
 
 function SheetSection({
@@ -594,7 +664,6 @@ function SheetSection({
   onDropTarget,
   onExpand,
   onUpdateProgressionChoice,
-  onUpdateSheetLevel,
   playerKey,
   isDm,
   draggingRollId,
@@ -615,7 +684,6 @@ function SheetSection({
   onDropTarget: (sheetId: string | null) => void;
   onExpand: (sheetId: string | null) => void;
   onUpdateProgressionChoice: (sheet: CharacterSheet, choiceId: string, values: string[]) => void;
-  onUpdateSheetLevel: (sheet: CharacterSheet, delta: 1 | -1) => void;
   playerKey: string;
   isDm: boolean;
   draggingRollId: string | null;
@@ -646,10 +714,9 @@ function SheetSection({
             onDropTarget={onDropTarget}
             onExpand={() => onExpand(sheet.id)}
             onUpdateProgressionChoice={onUpdateProgressionChoice}
-            onUpdateSheetLevel={onUpdateSheetLevel}
             pendingRolls={rolls.filter((roll) => roll.tokenId === sheet.tokenId)}
             preserveDraggingRollRef={preserveDraggingRollRef}
-            resolvedRolls={cardResolvedRolls(sheet, rollHistory, clearedCardRollIds)}
+            resolvedRolls={cardResolvedRolls(sheet, rollHistory, clearedCardRollIds, rolls)}
             rollDraggable={isDm}
           />
         ))}
@@ -672,7 +739,6 @@ function SheetCard({
   onDropTarget,
   onExpand,
   onUpdateProgressionChoice,
-  onUpdateSheetLevel,
   pendingRolls,
   preserveDraggingRollRef,
   resolvedRolls,
@@ -691,17 +757,29 @@ function SheetCard({
   onDropTarget: (sheetId: string | null) => void;
   onExpand: () => void;
   onUpdateProgressionChoice: (sheet: CharacterSheet, choiceId: string, values: string[]) => void;
-  onUpdateSheetLevel: (sheet: CharacterSheet, delta: 1 | -1) => void;
   pendingRolls: RollPayload[];
   preserveDraggingRollRef: MutableRefObject<boolean>;
-  resolvedRolls: RollLogEntry[];
+  resolvedRolls: ResolvedCard[];
   rollDraggable: boolean;
 }) {
+  const selection = useContext(CardTargets);
+  const picking = !!selection?.eligible.length;
+  const eligible = selection?.eligible.includes(sheet.id);
+  const selected = selection?.ids.includes(sheet.id);
   const hasCardRolls = pendingRolls.length > 0 || resolvedRolls.length > 0;
 
   return (
     <article
       data-roll-drop-sheet-id={sheet.id}
+      inert={picking && !eligible}
+      data-targetable={eligible || undefined}
+      data-selected={selected || undefined}
+      onClickCapture={event => {
+        if (!eligible || (event.target as Element).closest(".quick-dialog")) return;
+        event.preventDefault();
+        event.stopPropagation();
+        selection?.toggle(sheet.id);
+      }}
       className={["sheet-card", canDrop ? "drop-ready" : "", isDropTarget ? "drop-target" : ""].filter(Boolean).join(" ")}
       onDragEnter={() => {
         if (canDrop) onDropTarget(sheet.id);
@@ -722,7 +800,8 @@ function SheetCard({
         onApplyRoll(draggingRollId, sheet, preserveRoll);
       }}
     >
-      <button className="sheet-portrait" onClick={onExpand} aria-label={`Open ${sheet.name}`}>
+      <button className="sheet-portrait" onClick={onExpand} aria-pressed={eligible ? selected : undefined}
+        aria-label={(eligible ? selection?.encounter ? "Include " : "Target " : "Open ") + sheet.name}>
         {sheet.avatarUrl ? <img src={sheet.avatarUrl} alt="" draggable={false} /> : sheet.name.slice(0, 2).toUpperCase()}
       </button>
       <div className="sheet-card-main">
@@ -738,8 +817,6 @@ function SheetCard({
         {sheet.opportunityBlocked && <span className="condition-pill">No Opportunity Attacks until next turn</span>}
         {sheet.hitDefense && <span className="condition-pill">{cleanName(sheet.hitDefense)}</span>}
         <QueuedRuling ruling={sheet.circumstance} />
-        {interaction}
-        {rollDraggable && sheet.kind === TokenKind.CHARACTER && <LevelStepper sheet={sheet} onUpdateSheetLevel={onUpdateSheetLevel} />}
         {sheet.pendingChoices.length > 0 && (
           <button className="choice-alert" onClick={onExpand}>
             {pendingChoiceSummary(sheet)}
@@ -752,7 +829,7 @@ function SheetCard({
           </div>
         )}
       </div>
-      <div className="card-roll-slot">
+      <div className="card-roll-slot" inert={picking}>
         {hasCardRolls ? (
           <>
             {canClearRolls && (
@@ -775,6 +852,8 @@ function SheetCard({
               <RollCard
                 key={entry.id}
                 roll={entry.roll}
+                targets={entry.targets}
+                hitPointsLost={entry.hitPointsLost}
                 roller={sheet}
                 draggable={false}
                 compact
@@ -787,6 +866,7 @@ function SheetCard({
           <span className="empty-roll-slot">No roll</span>
         )}
       </div>
+      {interaction && <div className="card-tools" inert={picking}>{interaction}</div>}
     </article>
   );
 }
@@ -1148,7 +1228,7 @@ function RollActionList({
 }: {
   canRoll: boolean;
   pendingRolls: RollPayload[];
-  resolvedRolls?: RollLogEntry[];
+  resolvedRolls?: ResolvedCard[];
   roller: CharacterSheet;
   rollActions: RollAction[];
   rollDraggable: boolean;
@@ -1198,7 +1278,7 @@ function SheetAbilityList({
   onRollResourceAction: (sheet: CharacterSheet, resourceId: string, actionId: string) => void;
   onUpdateResource: (sheet: CharacterSheet, resourceId: string, currentUses: number) => void;
   pendingRolls: RollPayload[];
-  resolvedRolls?: RollLogEntry[];
+  resolvedRolls?: ResolvedCard[];
   rollDraggable: boolean;
   sheet: CharacterSheet;
 }) {
@@ -1322,7 +1402,6 @@ function FullSheet({
   rollDraggable,
   onDragRollEnd,
   onDragRollStart,
-  onClose,
   onRollAbilityCheck,
   onRollAttack,
   onRollDamage,
@@ -1341,7 +1420,6 @@ function FullSheet({
   onUpdateExhaustion,
   onUpdateDamageDefense,
   onUpdateEquipmentSlot,
-  onUpdateSheetLevel,
   onUpdateResource,
   onPrepareProactiveResource,
   preparedProactiveResource
@@ -1362,11 +1440,10 @@ function FullSheet({
   isDm: boolean;
   onClearSheetRolls: (sheet: CharacterSheet) => void;
   pendingRolls: RollPayload[];
-  resolvedRolls: RollLogEntry[];
+  resolvedRolls: ResolvedCard[];
   rollDraggable: boolean;
   onDragRollEnd: () => void;
   onDragRollStart: (rollId: string, preserveRoll: boolean) => void;
-  onClose: () => void;
   onRollAbilityCheck: (sheet: CharacterSheet, check: AbilityCheckRequest) => void;
   onRollAttack: (sheet: CharacterSheet, attackId: string, weaponOption?: string) => void;
   onRollDamage: (sheet: CharacterSheet, attackId: string, weaponOption?: string) => void;
@@ -1385,7 +1462,6 @@ function FullSheet({
   onUpdateExhaustion: (sheet: CharacterSheet, level: number) => void;
   onUpdateDamageDefense: (sheet: CharacterSheet, defense: DamageDefenseType, damageType: DamageType, active: boolean) => void;
   onUpdateEquipmentSlot: (sheet: CharacterSheet, itemId: string, slot: EquipmentSlot) => void;
-  onUpdateSheetLevel: (sheet: CharacterSheet, delta: 1 | -1) => void;
   onUpdateResource: (sheet: CharacterSheet, resourceId: string, currentUses: number) => void;
   onPrepareProactiveResource: (sheet: CharacterSheet, resource: ResourceId, prepared: boolean) => void;
   preparedProactiveResource?: ResourceId;
@@ -1419,9 +1495,7 @@ function FullSheet({
   return (
     <section className="full-sheet">
       <div className="full-sheet-title">
-        <button className="back-button" onClick={onClose} aria-label="Back to sheets">
-          &lt;
-        </button>
+
         <div className="full-sheet-identity">
           <span className="full-sheet-portrait">{sheet.avatarUrl ? <img src={sheet.avatarUrl} alt="" draggable={false} /> : sheet.name.slice(0, 2).toUpperCase()}</span>
           <div>
@@ -1430,7 +1504,6 @@ function FullSheet({
               {sheet.characterClass.nameLabel} {sheet.characterClass.level}
               {metadata ? ` · ${metadata}` : ""}
             </p>
-            {isDm && <LevelStepper sheet={sheet} onUpdateSheetLevel={onUpdateSheetLevel} />}
             {canRoll && (pendingRolls.length > 0 || resolvedRolls.length > 0) && (
               <button className="clear-rolls-button" onClick={() => onClearSheetRolls(sheet)} type="button">
                 Clear Rolls
@@ -1798,6 +1871,7 @@ function FullSheet({
             </button>
             <InlineRolls
               pendingRolls={pendingRolls.filter((roll) => rollMatchesSource(roll, SheetSectionType.ATTACKS, attack.id))}
+              resolvedRolls={resolvedRolls.filter(entry => rollMatchesSource(entry.roll, SheetSectionType.ATTACKS, attack.id))}
               roller={sheet}
               rollDraggable={rollDraggable}
               onDragRollEnd={onDragRollEnd}
@@ -1930,18 +2004,19 @@ function SheetSpellList({
   onRollSpellEffect: (sheet: CharacterSheet, spellId: string, effectIndex: number, spellSlotLevel?: number, choiceIndex?: number, equipmentInstanceId?: string) => void;
   onUpdateResource: (sheet: CharacterSheet, resourceId: string, currentUses: number) => void;
   pendingRolls: RollPayload[];
-  resolvedRolls?: RollLogEntry[];
+  resolvedRolls?: ResolvedCard[];
   rollDraggable: boolean;
   sheet: CharacterSheet;
 }) {
   const [quickened, setQuickened] = useState<string>();
   const [selectedSpellSlots, setSelectedSpellSlots] = useState<Record<string, string>>({});
   const [selectedSpellChoices, setSelectedSpellChoices] = useState<Record<string, number>>({});
-  if (!sheet.tableCasts?.length && !sheet.activeConcentration?.ritualActionsLeft && sheet.spells.length === 0 && sheet.spellbook.length === 0) return null;
+  if (!missingPreparation(sheet) && !sheet.tableCasts?.length && !sheet.activeConcentration?.ritualActionsLeft && sheet.spells.length === 0 && sheet.spellbook.length === 0) return null;
 
   return (
     <section className="sheet-panel">
       <h2>Spells</h2>
+      {missingPreparation(sheet) && <ConjuredWeapon {...markContext} sheet={sheet} />}
       <TableCasting key={sheet.id} {...markContext} sheet={sheet} slotUsed={slotCastUsed} quickened={usedQuickened} />
       {sheet.spells.length > 0 && <div className="spell-list">
         {sheet.spells.map((spell) => {
@@ -2013,9 +2088,9 @@ function SheetSpellList({
               {spell.targeting.attackNote && <p>{spell.targeting.attackNote}</p>}
               {spell.description && <p>{spell.description}</p>}
               {spell.mechanics?.hitDefense && markContext.turnId && <DefenseHint />}
-              {(spell.area || spell.protection || isMark || actions.length > 0 || matchingRolls.length > 0 || matchingResolvedRolls.length > 0) && (
+              {(spell.conjuredWeapon || spell.area || spell.protection || isMark || actions.length > 0 || matchingRolls.length > 0 || matchingResolvedRolls.length > 0) && (
                 <div className="inline-roll-area">
-                  {(spell.area || spell.protection || isMark || actions.length > 0) && (
+                  {(spell.conjuredWeapon || spell.area || spell.protection || isMark || actions.length > 0) && (
                     <div className="roll-action-buttons">
                       {option && !paidParts.length && (
                         <label>
@@ -2024,7 +2099,8 @@ function SheetSpellList({
                           Quickened Spell · Bonus Action · {option.amount} Sorcery Points
                         </label>
                       )}
-                      {(payments.length > 0 || needsPayment) && (
+                      {(!spell.conjuredWeapon || sheet.activeConcentration?.conjuredWeapon?.castKey !== spell.castKey)
+                        && (payments.length > 0 || needsPayment) && (
                         <select
                           disabled={!canRoll || paidIds.size === 1}
                           aria-label={`Casting cost for ${spell.nameLabel} (${spell.sourceLabel})`}
@@ -2045,6 +2121,12 @@ function SheetSpellList({
                         key={sheet.id + spell.castKey + prefix + selectedSlotLevel + markContext.turnId}
                         {...markContext} sheet={sheet} name={spell.nameLabel} castKey={prefix + spell.castKey}
                         slot={selectedSlotLevel} protection={!!spell.protection} canCast={spellCanRoll} />}
+                      {spell.conjuredWeapon && <ConjuredWeapon {...markContext} sheet={sheet} spell={spell}
+                        key={[castingKey, selectedSlotLevel, markContext.turnId, sheet.activeConcentration?.conjuredWeapon?.startedAt,
+                          sheet.activeConcentration?.conjuredWeapon?.revision].join("/")}
+                        castKey={castingKey} slot={selectedSlotLevel} canCast={spellCanRoll}
+                        disabled={!canRoll || markContext.disabled || markContext.pendingProposal}
+                        review={markContext.targetedReview} reviewCast={markContext.readyReview} />}
                       {spell.area && <SustainedArea key={sheet.id + ":" + sheet.activeConcentration?.area?.startedAt}
                         {...markContext} sheet={sheet} spell={spell} castKey={castKey} slot={selectedSlotLevel}
                         pending={pendingRolls.some(roll => roll.areaStrike)} canCast={spellCanRoll} />}

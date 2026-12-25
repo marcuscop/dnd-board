@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 
+import { ResolutionPromptPanel } from "./sheet/ResolutionPromptPanel";
 import { BoardView } from "./board/BoardView";
 import { useBoardInteractions } from "./hooks/useBoardInteractions";
 import { useRoomConnection } from "./hooks/useRoomConnection";
@@ -56,8 +57,34 @@ export function App() {
     document.title = view === "sheet" ? "DnD Sheets" : "DnD Board";
   }, [view]);
 
+  const held = !!(room.pendingSaveChoices.length || room.inspirationAwards.length ||
+    room.pendingInspiration.length || room.resolutionPrompts.length);
+  const decisions = held && (
+    <RollDecisionDialog>
+      {room.pendingSaveChoices.map((choice) => (
+        <SaveChoicePanel key={choice.id} choice={choice} roomId={INITIAL_ROUTE.roomId}
+          playerKey={room.playerKey} reload={room.loadSheets} />
+      ))}
+      {room.inspirationAwards.map((award) => (
+        <InspirationAwardPanel key={award.id} award={award} roomId={INITIAL_ROUTE.roomId}
+          playerKey={room.playerKey} reload={room.loadSheets} />
+      ))}
+      {room.pendingInspiration.map((choice) => (
+        <InspirationPanel
+          key={choice.id}
+          choice={choice}
+          name={room.sheets.find((sheet) => sheet.id === choice.sheetId)?.name ?? choice.sheetId}
+          roomId={INITIAL_ROUTE.roomId}
+          playerKey={room.playerKey}
+          reload={room.loadSheets}
+        />
+      ))}
+      <ResolutionPromptPanel isDm={isDm} prompts={room.resolutionPrompts} onRespond={sheetActions.respondToResolutionPrompt} />
+    </RollDecisionDialog>
+  );
+
   if (view === "sheet") {
-    return (
+    return (<>
       <SheetView
         lastReview={room.lastReview} actionPolicy={room.actionPolicy} proposals={room.proposals}
         connection={room.connection}
@@ -95,46 +122,24 @@ export function App() {
         onPrepareProactiveResource={sheetActions.prepareProactiveResource}
         playerKey={room.playerKey}
         roomId={INITIAL_ROUTE.roomId}
-        resolutionPrompts={room.resolutionPrompts}
+        rollHeld={held}
         restPrompts={room.restPrompts}
-        pendingSaveChoices={room.pendingSaveChoices}
-        pendingInspiration={room.pendingInspiration}
-        inspirationAwards={room.inspirationAwards}
+        inspirationPending={room.pendingInspiration.length > 0}
         preparedProactiveResources={room.preparedProactiveResources}
         rollHistory={room.rollHistory}
         rolls={room.rolls}
         sheets={room.sheets}
         sheetStatus={room.sheetStatus}
         tokens={room.tokens}
-        onRespondToResolutionPrompt={sheetActions.respondToResolutionPrompt}
       />
-    );
+      {decisions}
+    </>);
   }
 
-  return (
+  return (<>
     <BoardView
       roomId={INITIAL_ROUTE.roomId}
       {...boardInteractions}
-      inspiration={<>
-        {room.pendingSaveChoices.map((choice) => (
-          <SaveChoicePanel key={choice.id} choice={choice} roomId={INITIAL_ROUTE.roomId}
-            playerKey={room.playerKey} reload={room.loadSheets} />
-        ))}
-        {room.inspirationAwards.map((award) => (
-          <InspirationAwardPanel key={award.id} award={award} roomId={INITIAL_ROUTE.roomId}
-            playerKey={room.playerKey} reload={room.loadSheets} />
-        ))}
-        {room.pendingInspiration.map((choice) => (
-          <InspirationPanel
-            key={choice.id}
-            choice={choice}
-            name={room.sheets.find((sheet) => sheet.id === choice.sheetId)?.name ?? choice.sheetId}
-            roomId={INITIAL_ROUTE.roomId}
-            playerKey={room.playerKey}
-            reload={room.loadSheets}
-          />
-        ))}
-      </>}
       assets={room.assets}
       board={room.board}
       boards={room.boards}
@@ -147,5 +152,22 @@ export function App() {
       onLoadRoom={boardInteractions.loadRoom}
       onResizeToken={boardInteractions.setTokenRadius}
     />
-  );
+    {decisions}
+  </>);
+}
+
+// Mount after the active view so a held roll takes precedence over an open sheet.
+function RollDecisionDialog({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    dialog.querySelector("h2")?.focus();
+    return () => dialog.close();
+  }, []);
+  return <dialog className="roll-decision" ref={ref} aria-labelledby="roll-decision-title"
+    onCancel={event => event.preventDefault()}>
+    <h2 id="roll-decision-title" tabIndex={-1}>Roll on hold</h2>
+    {children}
+  </dialog>;
 }

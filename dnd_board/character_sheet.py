@@ -1667,6 +1667,18 @@ class CharacterClass:
 
 
 @dataclass
+class ConjuredWeapon:
+    castKey: str
+    preparation: SpellStatus
+    ability: AbilityType
+    level: int
+    remaining: int
+    startedAt: int
+    present: bool = True
+    revision: int = 0
+
+
+@dataclass
 class SustainedArea:
     castKey: str
     level: int
@@ -1712,6 +1724,7 @@ class ActiveConcentrationStatus:
     ritualTurn: str | None = None
     protection: TurnProtection | None = None
     area: SustainedArea | None = None
+    conjuredWeapon: ConjuredWeapon | None = None
 
 
 @dataclass
@@ -1889,6 +1902,9 @@ class RollPayload:
     pendingEffect: EffectNode | None = None
     effectInputs: EffectResolutionInputs | None = None
     criticalHit: bool | None = None
+    # Only set on a resolved attack, after reactions and target modifiers.
+    attackHit: bool | None = None
+    resolvedDamageIndices: list[int] | None = None
     criticalMinimum: int = 20
     defenderSeesAttacker: bool | None = None
     withinFiveFeet: bool = False
@@ -1910,6 +1926,7 @@ class RollPayload:
     automaticSaveFailure: bool | None = None
     voluntarySaveFailure: bool | None = None
     areaStrike: int | None = None
+    conjuredStrike: bool | None = None
 
     @api_field
     def containsAttack(self) -> bool:
@@ -1966,6 +1983,7 @@ class RollResolution:
     concentrationUpdates: list[ActiveConcentrationUpdate] | None = None
     sheetUpdates: list[CharacterStateUpdate] | None = None
     damageTaken: int = 0
+    hitPointsLost: int | None = None
 
 
 @dataclass(frozen=True)
@@ -3560,7 +3578,8 @@ def resolve_roll_against_target(
         target_hp = target.hp
         outcome = f"has no effect; target is not {creature_type_list_label(roll.targetCreatureTypes or [])}"
     elif roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS:
-        outcome = "hits" if attack_hits(roll, target.armorClass) else "misses"
+        roll = replace(roll, attackHit=attack_hits(roll, target.armorClass))
+        outcome = "hits" if roll.attackHit else "misses"
         target_hp = target.hp
     elif roll.resolution == RollResolutionMode.APPLY_DAMAGE:
         if not target_creature_type_matches(roll, target):
@@ -4571,7 +4590,8 @@ def hydrated_spell_entries(spells: list[SpellEntry]) -> list[SpellEntry]:
                 spell_resource_costs(hydrated_current)
                 if spell.resourceCosts is None or (
                     not spell.resourceCosts and hydrated_current.mechanics
-                    and (hydrated_current.mechanics.turnProtection or hydrated_current.mechanics.sustainedArea)
+                    and (hydrated_current.mechanics.turnProtection or hydrated_current.mechanics.sustainedArea
+                         or hydrated_current.mechanics.conjuredWeapon)
                 ) or (
                     not spell.resourceCosts and spell.source in SPELL_SOURCE_ABILITIES and direct_repeated_spell(hydrated_current)
                 )

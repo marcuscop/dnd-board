@@ -170,6 +170,8 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
             **serialized,
             "castKey": spell_cast_key(sheet, spell),
             "canHold": can_hold(spell),
+            **({"conjuredWeapon": serialize_dataclass(spell.mechanics.conjuredWeapon)}
+               if spell.mechanics and spell.mechanics.conjuredWeapon else {}),
             **({"area": serialize_dataclass(spell.mechanics.sustainedArea)}
                if spell.mechanics and spell.mechanics.sustainedArea else {}),
             **({"protection": {"extraTargets": rule.extraTargetsPerLevel, "immunity": enum_label(rule.immunity)}}
@@ -234,7 +236,7 @@ def spell_action_controls(
     spell: SpellEntry,
     spell_slot_level: int | None,
 ) -> tuple[EffectActionControl, ...]:
-    if spell.mechanics is None or spell.mechanics.meleeHitSpell or spell.mechanics.sustainedArea or spell.id == SpellId.HUNTER_S_MARK:
+    if spell.mechanics is None or spell.mechanics.meleeHitSpell or spell.mechanics.sustainedArea or spell.mechanics.conjuredWeapon or spell.id == SpellId.HUNTER_S_MARK:
         return ()
 
     roots = spell.mechanics.activatedEffects

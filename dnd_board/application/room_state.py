@@ -19,7 +19,7 @@ from dnd_board.character_sheet import (
     AbilityType,
     PartyManifest,
     CharacterSheet,
-    PrintedInitiative, HeldSpell, TurnProtection, SustainedArea,
+    PrintedInitiative, HeldSpell, TurnProtection, SustainedArea, ConjuredWeapon,
     D20Circumstance,
     ConditionDuration,
     ConditionType,
@@ -137,10 +137,11 @@ class ActiveConcentration:
     protection: TurnProtection | None = None
     area: SustainedArea | None = None
     held: HeldSpell | None = None
+    conjuredWeapon: ConjuredWeapon | None = None
 
     @property
-    def timed(self) -> TurnProtection | SustainedArea | HeldSpell | None:
-        return self.protection or self.area or self.held
+    def timed(self) -> TurnProtection | SustainedArea | HeldSpell | ConjuredWeapon | None:
+        return self.protection or self.area or self.held or self.conjuredWeapon
 
 
 @dataclass

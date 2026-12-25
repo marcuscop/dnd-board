@@ -1,3 +1,4 @@
+import { Die } from "./Die";
 import { useState } from "react";
 
 import type { DiceType, RollPayload } from "../types";
@@ -40,7 +41,7 @@ export function AdHocDiceRoller({ onRoll }: { onRoll: (dice: DiceType, count: nu
                   <button disabled={counts[dice] >= 20} onClick={() => updateCount(dice, 1)} type="button">+</button>
                 </div>
                 <ol className="ad-hoc-result-slot" aria-live="polite">
-                  {lastRoll ? <RollCard compact={false} roll={lastRoll} roller={undefined} draggable={false} onDragEnd={() => undefined} onDragStart={() => undefined} /> : <span>-</span>}
+                  {lastRoll ? <RollCard compact={false} roll={lastRoll} roller={undefined} draggable={false} onDragEnd={() => undefined} onDragStart={() => undefined} /> : <li className="die-preview"><Die type={dice} /></li>}
                 </ol>
               </div>
             );

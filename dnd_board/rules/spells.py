@@ -75,7 +75,7 @@ from dnd_board.rules.shared.effects import (
     EndingConditionType,
     EffectChoice,
     EffectNode,
-    FeatureMechanics, TurnProtectionRule, SustainedAreaRule,
+    FeatureMechanics, TurnProtectionRule, SustainedAreaRule, ConjuredWeaponRule,
     FixedAmount,
     HealingEffect,
     InstallOngoingEffect,
@@ -808,7 +808,7 @@ def direct_repeated_spell(spell: SpellEntry) -> bool:
 
 
 def spell_resource_costs(spell: SpellEntry) -> tuple[ResourceCost, ...]:
-    if spell.mechanics and (spell.mechanics.turnProtection or spell.mechanics.sustainedArea) and not spell.resourceId:
+    if spell.mechanics and (spell.mechanics.turnProtection or spell.mechanics.sustainedArea or spell.mechanics.conjuredWeapon) and not spell.resourceId:
         return (ResourceCost(ResourceId.SPELL_SLOT),)
     if spell.level == 0 or spell.resourceId is not None or spell.source is None:
         return ()
@@ -1501,7 +1501,13 @@ SPELL_CATALOG_RECORDS: tuple[SpellCatalogRecord, ...] = (
     SpellCatalogRecord(entry=SpellEntry(id=SpellId.ENTHRALL, name=SpellId.ENTHRALL, level=2, school=SpellSchool.ENCHANTMENT, castingTime=TimeEconomy.ACTION, targeting=SpellTargeting(SpellRangeType.DISTANCE, distanceFeet=60), duration=SpellDuration(SpellDurationUnit.MINUTE, amount=1, maximum=True), components=[SpellComponent.VERBAL, SpellComponent.SOMATIC], description="", concentration=True), spellLists=(SpellListType.BARD, SpellListType.WARLOCK), url='http://dnd2024.wikidot.com/spell:enthrall'),
     SpellCatalogRecord(entry=SpellEntry(id=SpellId.FIND_STEED, name=SpellId.FIND_STEED, level=2, school=SpellSchool.CONJURATION, castingTime=TimeEconomy.ACTION, targeting=SpellTargeting(SpellRangeType.DISTANCE, distanceFeet=30), duration=SpellDuration(SpellDurationUnit.INSTANTANEOUS), components=[SpellComponent.VERBAL, SpellComponent.SOMATIC], description=""), spellLists=(SpellListType.PALADIN,), url='http://dnd2024.wikidot.com/spell:find-steed'),
     SpellCatalogRecord(entry=SpellEntry(id=SpellId.FIND_TRAPS, name=SpellId.FIND_TRAPS, level=2, school=SpellSchool.DIVINATION, castingTime=TimeEconomy.ACTION, targeting=SpellTargeting(SpellRangeType.DISTANCE, distanceFeet=120), duration=SpellDuration(SpellDurationUnit.INSTANTANEOUS), components=[SpellComponent.VERBAL, SpellComponent.SOMATIC], description=""), spellLists=(SpellListType.CLERIC, SpellListType.DRUID, SpellListType.RANGER), url='http://dnd2024.wikidot.com/spell:find-traps'),
-    SpellCatalogRecord(entry=SpellEntry(id=SpellId.FLAME_BLADE, name=SpellId.FLAME_BLADE, level=2, school=SpellSchool.EVOCATION, castingTime=TimeEconomy.BONUS_ACTION, targeting=SpellTargeting(SpellRangeType.SELF), duration=SpellDuration(SpellDurationUnit.MINUTE, amount=10, maximum=True), components=[SpellComponent.VERBAL, SpellComponent.SOMATIC, SpellComponent.MATERIAL], description="", concentration=True, mechanics=spell_attack_damage_mechanics(3, DiceType.D6, DamageType.FIRE, scaling=[AmountScaling(basis=ScalingBasis.SPELL_SLOT_LEVEL, interval=1, additionalDice=DiceAmount(1, DiceType.D6))], bonus_spellcasting_ability=True)), spellLists=(SpellListType.DRUID, SpellListType.SORCERER), url='http://dnd2024.wikidot.com/spell:flame-blade', material=True),
+    SpellCatalogRecord(entry=SpellEntry(id=SpellId.FLAME_BLADE, name=SpellId.FLAME_BLADE, level=2, school=SpellSchool.EVOCATION, castingTime=TimeEconomy.BONUS_ACTION, targeting=SpellTargeting(SpellRangeType.SELF), duration=SpellDuration(SpellDurationUnit.MINUTE, amount=10, maximum=True), components=[SpellComponent.VERBAL, SpellComponent.SOMATIC, SpellComponent.MATERIAL], description="", concentration=True, mechanics=replace(
+        spell_attack_damage_mechanics(3, DiceType.D6, DamageType.FIRE, attack_range=AttackRangeType.MELEE,
+            scaling=[AmountScaling(basis=ScalingBasis.SPELL_SLOT_LEVEL, interval=1, additionalDice=DiceAmount(1, DiceType.D6))],
+            bonus_spellcasting_ability=True),
+        conjuredWeapon=ConjuredWeaponRule(100, "Speech, gestures, a free hand and a sumac leaf, pouch or suitable focus.",
+                                        "Bright light for 10 feet, then dim light for 10 more feet."),
+    )), spellLists=(SpellListType.DRUID, SpellListType.SORCERER), url='http://dnd2024.wikidot.com/spell:flame-blade', material=True),
     SpellCatalogRecord(entry=SpellEntry(id=SpellId.FLAMING_SPHERE, name=SpellId.FLAMING_SPHERE, level=2, school=SpellSchool.CONJURATION, castingTime=TimeEconomy.ACTION, targeting=SpellTargeting(SpellRangeType.DISTANCE, distanceFeet=60), duration=SpellDuration(SpellDurationUnit.MINUTE, amount=1, maximum=True), components=[SpellComponent.VERBAL, SpellComponent.SOMATIC, SpellComponent.MATERIAL], description="", concentration=True, mechanics=FeatureMechanics(activatedEffects=[spell_damage_effect(2, DiceType.D6, DamageType.FIRE, target=SpellEffectTarget.AREA, saving_throw=spell_save(AbilityType.DEXTERITY, SpellSaveOutcome.HALF_DAMAGE), scaling=[spell_scaling(SpellScalingType.SPELL_SLOT_LEVEL, dice_count=1, dice_type=DiceType.D6, description="Damage increases by 1d6 for each spell slot level above 2.")], description="Roll manually when the sphere rams a creature or a creature ends its turn within 5 feet of it.")])), spellLists=(SpellListType.DRUID, SpellListType.SORCERER, SpellListType.WIZARD), url='http://dnd2024.wikidot.com/spell:flaming-sphere', material=True),
     SpellCatalogRecord(entry=SpellEntry(id=SpellId.GENTLE_REPOSE, name=SpellId.GENTLE_REPOSE, level=2, school=SpellSchool.NECROMANCY, castingTime=TimeEconomy.ACTION, targeting=SpellTargeting(SpellRangeType.TOUCH), duration=SpellDuration(SpellDurationUnit.DAY, amount=10), components=[SpellComponent.VERBAL, SpellComponent.SOMATIC, SpellComponent.MATERIAL], description="", ritual=True), spellLists=(SpellListType.CLERIC, SpellListType.PALADIN, SpellListType.WIZARD), url='http://dnd2024.wikidot.com/spell:gentle-repose', material=True, materialCost=True),
     SpellCatalogRecord(entry=SpellEntry(id=SpellId.GUST_OF_WIND, name=SpellId.GUST_OF_WIND, level=2, school=SpellSchool.EVOCATION, castingTime=TimeEconomy.ACTION, targeting=SpellTargeting(SpellRangeType.SELF), duration=SpellDuration(SpellDurationUnit.MINUTE, amount=1, maximum=True), components=[SpellComponent.VERBAL, SpellComponent.SOMATIC, SpellComponent.MATERIAL], description="", concentration=True), spellLists=(SpellListType.DRUID, SpellListType.RANGER, SpellListType.SORCERER, SpellListType.WIZARD), url='http://dnd2024.wikidot.com/spell:gust-of-wind', material=True),

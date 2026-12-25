@@ -1,4 +1,14 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+
+test("the DM sheet serves the sword PNG from its icon link", async ({ page }) => {
+  await page.goto("/test-campaign/player=dm/sheet");
+  const icon = page.locator('link[rel="icon"]');
+  const href = await icon.evaluate((link: HTMLLinkElement) => link.href);
+  const response = await page.request.get(href);
+  expect(response.headers()["content-type"]).toContain("image/png");
+  expect((await response.body()).equals(readFileSync("src/favicon.png"))).toBe(true);
+});
 
 test("board view loads the table, party, and DM controls", async ({ page }) => {
   await page.goto("/test-campaign/player=dm");
@@ -64,7 +74,13 @@ test("DM can rest all character sheets from the sheet overview", async ({ page }
 
   await expect(page.getByRole("button", { name: "Short Rest" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Long Rest" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Level up Marina" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByText("Character levels", { exact: true }).click();
   await expect(page.getByRole("button", { name: "Level up Marina" })).toBeVisible();
+  await page.getByRole("button", { name: "Add new character" }).click();
+  await expect(page.getByRole("dialog", { name: "Add new character" }).getByText("Create Character")).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Long Rest" }).click();
   const longRest = page.getByRole("dialog", { name: "Long Rest" });
   await expect(longRest).toContainText("16 hours elapsed between the end of the previous Long Rest and the start of this one");
@@ -77,7 +93,8 @@ test("DM can rest all character sheets from the sheet overview", async ({ page }
   await page.getByRole("button", { name: "Complete Rest" }).click();
 
   await page.getByRole("button", { name: "Open Marina" }).click();
-  await expect(page.getByRole("button", { name: "Level up Marina" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Marina character sheet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Level up Marina" })).toHaveCount(0);
   const progressionSelect = page.locator(".progression-choice").getByRole("combobox").first();
   if ((await progressionSelect.count()) > 0) {
     await progressionSelect.selectOption({ index: 1 });
@@ -220,4 +237,19 @@ test("tool and skill training grant Advantage until cancelled by a condition", a
     ability: "wisdom", difficultyClass: "20", skill: "intimidation", tool: "diceSet", task: "1"
   });
   await expect(page.locator(".roll-log-row").filter({ hasText: "Win the game" }).first()).toBeVisible();
+});
+
+test("a rejected new character keeps the draft open for correction", async ({ page }) => {
+  await page.goto("/test-campaign/player=dm/sheet");
+  await page.route("**/characters?playerKey=dm", route => route.fulfill({
+    status: 409, json: { detail: "Choose another slot" }
+  }));
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Add new character" }).click();
+  const builder = page.getByRole("dialog", { name: "Add new character" });
+  const field = builder.getByLabel("Name", { exact: true });
+  await field.fill("Ember");
+  await builder.getByRole("button", { name: "Create Character" }).click();
+  await expect(builder.getByRole("alert")).toContainText("Choose another slot");
+  await expect(field).toHaveValue("Ember");
 });

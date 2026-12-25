@@ -16,7 +16,8 @@ test("distract an enemy inline and let the DM review and correct alliances", asy
   await expect(dialog.getByRole("option", { name: /Help with an attack/ })).toHaveAttribute("aria-selected", "true");
   await dialog.getByLabel("Find an action").press("Enter");
   await expect(dialog.getByRole("heading", { name: "Help with an attack" })).toBeVisible();
-  await dialog.getByRole("combobox", { name: "Enemy" }).selectOption("player-3");
+  await player.locator('[data-roll-drop-sheet-id="player-3"] .sheet-portrait').click();
+  await expect(dialog.getByRole("combobox", { name: "Enemy" })).toHaveValue("player-3");
   await expect(dialog.getByRole("checkbox", { name: "Guard" })).toHaveCount(0);
   await dialog.getByRole("checkbox", { name: "Marina" }).check();
   await dialog.getByLabel(/within 5 feet/).check();

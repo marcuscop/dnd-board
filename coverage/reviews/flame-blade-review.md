@@ -1,0 +1,16 @@
+# Flame Blade · 2026-12-24
+
+[Independent SRD inventory](flame-blade-source.md) frozen at 1d10e2d. See [046](../../docs/decisions/046-conjured-weapons.md), [API cases](../../tests/test_flame_blade.py) and [Chromium flow](../../tests/e2e/flame-blade.spec.ts).
+
+- §§1–4. The old direct spell damage control combined casting and attacking. The casting, interruption, hand, release and preparation rows now cover a single paid evocation, no immediate roll, and re-evocation without restarting the clock. Confirm the material or substitute and show light while present. Keep equipment, material validation and illumination distinct. The table still determines actual light and component availability.
+- §§5–6. The action, denial and surge rows separate one Magic action per strike from a Bonus Action to evoke. Use the existing spell attack machinery without adding equipment, mastery, an Attack action or an Opportunity Attack option. The second strike requires another legal action even on a miss.
+- §§7–9. The review, damage, defense and knockout rows cover one public creature per strike, DM retargeting, melee classification, Druid and Sorcerer modifiers, upcasting, misses, critical dice and Fire defenses. This resolves [spell knockout §13](spell-knockout-source.md) for those targets. The shared melee spell row remains partial for other spells and delivery exceptions. The remaining Flame Blade row covers unresolved spatial, environmental and component rules. Keep untyped private assets, objects and locations outside the picker.
+- §§10–11. The dismissal, self-hit and lifetime rows exercise interrupted and replaced castings, expiry, rest, damage saves while released and knockout. A delayed strike cannot create a new Concentration effect. Reuse the ordinary Constitution save and timed Concentration contracts.
+
+Independent checkpoint reviewer flame_checkpoint found that removing a preparation could hide dismissal. Keep release and dismissal available even without a matching spell row. Chromium simulates a changed sheet after reload, then verifies that changing targets clears the previous reach confirmation. The gameplay review found that approval could queue a strike without a victim. Require one confirmed public target before proposing and again when approving. Reject private assets for both DM and owner.
+
+On 2026-12-24 flame_checkpoint rechecked the five affected Phase 1 records after the target fix. All 31 signed cases and six independent probes passed, including legacy grants, stale actions, private targets, failed writes and retries. Existing saves without a conjured weapon remain readable.
+
+On 2026-12-24 flame_review reread the official SRD, compared the inventory to the ledger in both directions and cleared the fixes. All 28 Flame Blade cases, ten related knockout cases and seven independent probes passed. These included close critical hits, off-turn denial, missing targets, recasting, a failed Concentration save on self-damage and cover at the AC threshold. Twelve requirements are complete and one remains partial. No phase sign-off.
+
+On 2026-12-25 the first full browser run failed during a strike after reload. The encounter can arrive after the sheet. Disable the control while the turn is loading and verify the round before interacting. flame_review rechecked both UI paths. Three isolated Chromium repeats passed.

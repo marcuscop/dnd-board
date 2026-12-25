@@ -18,3 +18,19 @@ The owner and DM see the proposal. The DM can decline, or change recipients of a
 - One accepted area roll serves all selected creatures in order. Pause for each individual save or reaction. If no targets were selected, retain the existing roll workflow. A fixed manual save result cannot stand in for individual saves on this path.
 
 See [source inventory](../../coverage/reviews/declaration-source.md), [regressions](../../tests/test_declarations.py) and [two-browser scenario](../../tests/e2e/action-review.spec.ts). Add new actions to the registry and test their policy, targeting and interrupt behavior when introducing them.
+
+## Sheet overview · 2026-12-25
+
+Type on a character card to filter actions. Keep the action beside the cards on wide screens and below them on narrow screens. The card highlight and the action’s target controls reflect the same choice. Clicking a target never submits a declaration. Confirm separately in the action panel. Allocate repeated projectiles in order and retain the per-projectile selectors for corrections. The expanded sheet stays in a dialog with its own quick action picker.
+
+Put policy, creation and level adjustments in Settings. Keep live proposals and rulings visible outside Settings. Players see trade controls only while the NPC has trading open. The DM retains access to reopen trading. These controls use the existing authorization, visibility and resolution rules.
+
+Keep matching actions in a dropdown without resizing the card. Dim the background when choosing action targets or encounter participants. A new encounter starts with the current scene selection. Editing starts with the current queue. The DM can clear the list, toggle participants and reorder them before committing one encounter. Keep Logs and History together at the bottom of the overview. Manage HP remains a DM control on the individual sheet.
+
+Use an hourglass for encounter setup and editing. Place Refresh beside the History tab and give Logs and History the same height and text size. Use a shield for saves, crossed swords for attacks and a burst for damage. Show green Success or red Failure only for known test outcomes.
+
+Show up to two recent resolved rolls on the acting character’s card. Keep them read-only. List target names beside shared damage dice. Show each save outcome on the saving creature’s own card and keep the full resolution in Logs. Clearing these cards dismisses them for the current room and viewer in that browser tab. Logs and History remain available.
+
+Use one centered modal for pending saving throws, knockout choices, Heroic Inspiration decisions and interruptions on the board and sheets. Only show choices already visible to the viewer. Block background play until the server clears the last choice. Escape and backdrop clicks leave it pending. Reconcile failed replies with the room, since another responder may have answered. Leave routine action approvals and rest grants in their existing panels.
+
+Keep an attack and its damage together as one action. Show the final attack roll and Hit, Critical hit or Miss first, then a separate die and calculation for each resolved damage component. Derive these rows from the server’s final attack outcome and executed effects. A missed attack can still trigger another effect. Display the target’s net HP loss, including temporary HP, separately from rolled damage. Keep saving throw results on the creature that made the save. The presentation does not spend another action, reroll damage or allow applying it twice.

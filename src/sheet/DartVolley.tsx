@@ -1,3 +1,4 @@
+import { useCardAssignments } from "./Targets";
 import { useState } from "react";
 import { postJson } from "../api/client";
 import { TokenKind, type CharacterSheet } from "../types";
@@ -36,6 +37,8 @@ export function DartVolley({ sheet, sheets, spell, castKey, count, slot, roomId,
     confirm(false);
     setError("");
   }
+
+  useCardAssignments(creatures, targets, assign, disabled || busy);
 
   async function submit() {
     if (!ready) return;

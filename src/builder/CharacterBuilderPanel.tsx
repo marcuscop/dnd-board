@@ -26,7 +26,7 @@ export function CharacterBuilderPanel({
   sheets: CharacterSheet[];
 }) {
   const [options, setOptions] = useState<CharacterBuilderOptions | null>(null);
-  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const memberOptions = useMemo(() => characterBuilderMemberOptions(isDm, playerKey, sheets), [isDm, playerKey, sheets]);
   const [draft, setDraft] = useState<CharacterBuilderDraft>(() => defaultCharacterBuilderDraft(memberOptions[0]?.value ?? playerKey));
@@ -45,14 +45,17 @@ export function CharacterBuilderPanel({
   useEffect(() => {
     let active = true;
     fetch(`/api/rooms/${encodeURIComponent(roomId)}/character-builder/options`)
-      .then((response) => response.json())
+      .then(response => {
+        if (!response.ok) throw new Error();
+        return response.json();
+      })
       .then((body: CharacterBuilderOptions) => {
         if (active) {
           setOptions(body);
           setDraft((current) => normalizeCharacterBuilderDraft(current, body));
         }
       })
-      .catch((error) => console.error(error));
+      .catch(() => { if (active) setError("Could not load character options. Reopen the builder to retry."); });
     return () => {
       active = false;
     };
@@ -141,26 +144,28 @@ export function CharacterBuilderPanel({
 
   const create = async () => {
     setSaving(true);
+    setError("");
     try {
       await onCreateCharacter(draft);
-      setOpen(false);
+    } catch (reason) {
+      let message = "Could not create character. Check the slot and choices and try again.";
+      if (reason instanceof Error) {
+        try {
+          const detail = JSON.parse(reason.message).detail;
+          if (typeof detail === "string") message = detail;
+        } catch { /* Connection error */ }
+      }
+      setError(message);
     } finally {
       setSaving(false);
     }
   };
 
-  if (!options) return null;
+  if (!options) return <p role="status">{error || "Loading character options…"}</p>;
   if (memberOptions.length === 0) return null;
 
   return (
     <section className="sheet-panel character-builder-panel">
-      <div className="panel-title-row">
-        <h2>Character Builder</h2>
-        <button type="button" onClick={() => setOpen((current) => !current)}>
-          {open ? "Close" : "Build"}
-        </button>
-      </div>
-      {open && (
         <div className="character-builder-grid">
           <label>
             Slot
@@ -450,11 +455,11 @@ export function CharacterBuilderPanel({
               </label>
             ))}
           </div>
+          {error && <p role="alert">{error}</p>}
           <button className="builder-submit" type="button" disabled={saving || characterBuilderInvalid} onClick={create}>
             {saving ? "Creating" : "Create Character"}
           </button>
         </div>
-      )}
     </section>
   );
 }

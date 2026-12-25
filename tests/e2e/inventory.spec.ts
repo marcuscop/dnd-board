@@ -42,6 +42,11 @@ test("buy from an NPC, split a stack and give it to another character", async ({
   await player.getByRole("button", {name:"Open Marina"}).click();
   await bag.getByText("Eat one").click();
   await expect(bag.locator("output")).toContainText("consumed");
+  await player.getByRole("button", { name: "Back to sheets" }).click();
+  await expect(npc.getByText("Interact · Trade")).toBeVisible();
+  await dm.getByRole("button", { name: "Close trading" }).click();
+  await expect(npc.getByText("Interact · Trade")).toHaveCount(0);
+  await expect(npc).toContainText("HP");
   await dm.getByRole("button", { name: "Close", exact: true }).click();
   await dm.getByRole("button", {name:"Open Edward"}).click();
   await expect(dm.locator(".inventory")).toContainText("Rations");

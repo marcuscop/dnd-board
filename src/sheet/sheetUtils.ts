@@ -1,4 +1,4 @@
-import { RollResolutionMode, SheetSectionType } from "../types";
+import { D20TestType, RollResolutionMode, SheetSectionType } from "../types";
 import type {
   CharacterSheet,
   EquipmentSlot,
@@ -15,18 +15,33 @@ export function rollMatchesSourceAction(roll: RollPayload, section: SheetSection
   return rollMatchesSource(roll, section, sourceId) && roll.source.actionId === actionId;
 }
 
-export function cardResolvedRolls(sheet: CharacterSheet, rollHistory: RollLogEntry[], clearedCardRollIds: Set<string>) {
-  return rollHistory
-    .filter(
-      (entry) =>
-        entry.resolution &&
-        (entry.roll.resolution === RollResolutionMode.HEAL_SELF || entry.roll.resolution === RollResolutionMode.APPLY_TEMPORARY_HIT_POINTS) &&
-        entry.roll.tokenId === sheet.tokenId &&
-        entry.resolution.targetSheetId === sheet.id &&
-        !clearedCardRollIds.has(entry.id)
-    )
-    .slice(-2)
-    .reverse();
+export type ResolvedCard = { id: string; roll: RollPayload; targets: string[]; hitPointsLost?: number };
+
+export function cardResolvedRolls(sheet: CharacterSheet, rollHistory: RollLogEntry[], clearedCardRollIds: Set<string>, pending: RollPayload[]) {
+  // Shift-drag keeps the original live. Group area results under the shared
+  // damage roll, but retain target-specific attack dice after interruptions.
+  const live = new Set(pending.map(r => r.id));
+  const cards = new Map<string, ResolvedCard>();
+  for (let i = rollHistory.length - 1; i >= 0; i--) {
+    const { id, roll, resolution } = rollHistory[i];
+    if (!resolution || roll.tokenId !== sheet.tokenId || live.has(roll.id) || clearedCardRollIds.has(id)) continue;
+    const self = resolution.targetSheetId === sheet.id &&
+      (roll.resolution === RollResolutionMode.HEAL_SELF || roll.resolution === RollResolutionMode.APPLY_TEMPORARY_HIT_POINTS);
+    const attack = resolution.roll.d20TestType === D20TestType.ATTACK_ROLL ||
+      resolution.roll.resolution === RollResolutionMode.ATTACK_VS_ARMOR_CLASS;
+    // A spell can trigger a separate attack in its response rolls.
+    if (roll.containsAttack && !attack) continue;
+    if (!self && !attack && roll.resolution !== RollResolutionMode.APPLY_DAMAGE) continue;
+    const key = attack ? resolution.id : roll.id;
+    const card = cards.get(key);
+    if (card) {
+      card.targets.unshift(resolution.targetName);
+      card.roll = roll;
+    } else if (cards.size < 2) {
+      cards.set(key, { id, roll: resolution.roll, targets: [resolution.targetName], hitPointsLost: resolution.hitPointsLost });
+    }
+  }
+  return [...cards.values()];
 }
 
 export function hasDamageDefenses(sheet: CharacterSheet) {

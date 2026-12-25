@@ -3692,14 +3692,105 @@
           "rule": "When a melee attack would reduce a creature to 0 HP, allow knocking it out at 1 HP",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Knockout inventory §§1–3. Direct weapons, damaging Unarmed Strikes and four melee spell attacks against public characters. Assets, other attacks and competing replacements remain open.",
+          "notes": "Knockout inventory §§1–3. Direct weapons, damaging Unarmed Strikes, four initial spell attacks and Flame Blade strikes against public characters. Assets, other attacks and competing replacements remain open.",
           "test": "tests/test_knockout.py::test_choice"
+        },
+        {
+          "rule": "Evoke Flame Blade as a Bonus Action without an attack, then spend one Magic action per melee spell attack",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Flame Blade inventory §§1, 5, 8–9. Decision 046.",
+          "test": "tests/test_flame_blade.py::test_actions"
+        },
+        {
+          "rule": "Use a free hand and prevent equipment or a grapple from taking the occupied hand",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Flame Blade inventory §§2–4. Decision 046.",
+          "test": "tests/test_flame_blade.py::test_hand"
+        },
+        {
+          "rule": "Let go and evoke the blade again without a new casting, slot or duration",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Flame Blade inventory §§3–4. Decision 046.",
+          "test": "tests/test_flame_blade.py::test_return"
+        },
+        {
+          "rule": "Reject direct damage casts, invalid targets and altered strike costs",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Flame Blade inventory §§1, 5–7. Decision 046.",
+          "test": "tests/test_flame_blade.py::test_denials"
+        },
+        {
+          "rule": "Resolve Counterspell during evocation and leave later attacks independent",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Flame Blade inventory §§1, 10. Decision 046.",
+          "test": "tests/test_flame_blade.py::test_counterspell"
+        },
+        {
+          "rule": "Choose and review a single target before rolling each Flame Blade attack",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Flame Blade inventory §§5, 7–8. Decision 046.",
+          "test": "tests/test_flame_blade.py::test_approval"
+        },
+        {
+          "rule": "Exclude Extra Attack and Action Surge from additional Flame Blade strikes",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Flame Blade inventory §§5–6. Decision 046.",
+          "test": "tests/test_flame_blade.py::test_surge"
+        },
+        {
+          "rule": "Apply Fire immunity, resistance or vulnerability to the complete strike",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Flame Blade inventory §§8–9. Decision 046.",
+          "test": "tests/test_flame_blade.py::test_defense"
+        },
+        {
+          "rule": "Allow knockout on a qualifying Flame Blade hit",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Flame Blade inventory §§5, 7–9. Decision 046.",
+          "test": "tests/test_flame_blade.py::test_knockout"
+        },
+        {
+          "rule": "Do not restart the blade after a self-hit ends Concentration",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Flame Blade inventory §§10–11. Decision 046.",
+          "test": "tests/test_flame_blade.py::test_self_hit"
+        },
+        {
+          "rule": "Bind the blade to the original preparation and preserve voluntary dismissal",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Flame Blade inventory §§1, 10. Decision 046.",
+          "test": "tests/test_flame_blade.py::test_preparation"
+        },
+        {
+          "rule": "End Flame Blade at expiry, rest, replacement, incapacitation or failed Concentration, even while absent",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Flame Blade inventory §§10–11. Decision 046.",
+          "test": "tests/test_flame_blade.py::test_concentration"
+        },
+        {
+          "rule": "Adjudicate Flame Blade components, lighting, noncreature targets and exceptional visibility",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "Flame Blade inventory §§2–3, 7–9. The table confirms components and reach, tracks light, and handles total cover, unseen attacks and underwater Fire resistance. Object and location targeting remain open.",
+          "test": "tests/test_flame_blade.py::test_denials"
         },
         {
           "rule": "Offer knockout on melee spell hits that would reduce a creature to 0 HP",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Spell knockout inventory §§1–6, 10–17. Four initial attacks against public characters. Keep Flame Blade, Arcane Hand, Arcane Sword, Conjure Fey, later actions and delivery exceptions open.",
+          "notes": "Spell knockout inventory §§1–6, 10–17. Four initial attacks and Flame Blade follow-up strikes against public characters. Keep Arcane Hand, Arcane Sword, Conjure Fey, later actions and delivery exceptions open.",
           "test": "tests/test_spell_knockout.py::test_direct"
         },
         {
@@ -4170,7 +4261,7 @@
           "rule": "Confirm first aid after the table resolves the Medicine check",
           "mode": "assisted",
           "status": "Complete",
-          "notes": "SRD pp. 10, 17–18 · decision 042. Retain the DM correction under History & HP.",
+          "notes": "SRD pp. 10, 17–18 · decision 042. Retain the DM correction under Manage HP.",
           "test": "tests/test_dying.py::test_dm_stabilization_requires_zero_and_survives_restart"
         },
         {

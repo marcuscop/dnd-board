@@ -12,6 +12,7 @@ test("a player opts into save choices, declines from the board, then rolls from 
   await expect(setting).not.toBeChecked();
   await save.click();
   await expect(row.locator(".die-badge")).toBeVisible();
+  await expect(row.locator(".roll-success, .roll-failure")).toHaveCount(0);
   await expect(choice).toHaveCount(0);
   await setting.click();
   await expect(setting).toBeChecked();
@@ -24,19 +25,21 @@ test("a player opts into save choices, declines from the board, then rolls from 
   const board = await context.newPage();
   await board.goto(`${room}/player=Marina`);
   const boardChoice = board.getByRole("region", { name: "Saving throw for Marina" });
+  await expect(board.locator(".roll-decision:modal")).toBeVisible();
   await boardChoice.getByRole("button", { name: "Fail without rolling" }).click();
   await expect(choice).toHaveCount(0);
   const result = row.locator(".roll-card").filter({ hasText: /voluntary failure/i });
   await expect(result).toBeVisible();
+  await expect(result.locator(".roll-failure")).toHaveText("Failure");
   await expect(result.locator(".die-badge")).toHaveCount(0);
 
   await save.click();
   await expect(choice).toBeVisible();
-  await page.getByRole("button", { name: "Back to sheets" }).click();
+  await expect(page.locator(".roll-decision:modal")).toBeVisible();
   const rolled = page.waitForResponse(response => response.url().includes("/save-choices/"));
   await choice.getByRole("button", { name: "Roll", exact: true }).click();
   expect((await rolled).ok()).toBeTruthy();
   await expect(boardChoice).toHaveCount(0);
-  await open.click();
+  await expect(page.locator(".roll-decision")).toHaveCount(0);
   await expect(row.locator(".die-badge")).toBeVisible();
 });

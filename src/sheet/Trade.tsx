@@ -30,7 +30,7 @@ export function Trade({ npc, party, roomId, playerKey, isDm, inEncounter, reload
   const base = "/api/rooms/" + encodeURIComponent(roomId);
   const available = npc.tradeOpen && !inactive && !inEncounter;
   useEffect(() => { setMessage(""); }, [buyer?.id]);
-  if (!isDm && npc.tradeOpen == null) return null;
+  if (!isDm && !npc.tradeOpen) return null;
 
   async function submit(buy: boolean) {
     if (buy && (!buyer || !product)) return;

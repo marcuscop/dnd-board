@@ -18,7 +18,7 @@ from dnd_board.application.room_state import (
     Token,
 )
 from dnd_board.character_sheet import (
-    ConditionType, HeldSpell, TurnProtection, SustainedArea,
+    ConditionType, HeldSpell, TurnProtection, SustainedArea, ConjuredWeapon,
     PartyManifest,
     RestType,
     ResourceId,
@@ -244,6 +244,8 @@ def _active_concentrations(raw: Any) -> dict[str, ActiveConcentration]:
             active.canMoveMark = value.get("canMoveMark") is True
         if value.get("held") is not None:
             active.held = decode(value["held"], HeldSpell)
+        if value.get("conjuredWeapon") is not None:
+            active.conjuredWeapon = decode(value["conjuredWeapon"], ConjuredWeapon)
         if value.get("area") is not None:
             active.area = decode(value["area"], SustainedArea)
         if value.get("protection") is not None:
@@ -406,6 +408,7 @@ def active_concentrations_to_dict(
             "spellId": enum_key(concentration.spellId),
             "spellName": concentration.spellName,
             **({"held": encode(concentration.held)} if concentration.held else {}),
+            **({"conjuredWeapon": encode(concentration.conjuredWeapon)} if concentration.conjuredWeapon else {}),
             **({"area": encode(concentration.area)} if concentration.area else {}),
             **({"protection": encode(concentration.protection)} if concentration.protection else {}),
             **({"ritualActionsLeft": concentration.ritualActionsLeft, "ritualTurn": concentration.ritualTurn}

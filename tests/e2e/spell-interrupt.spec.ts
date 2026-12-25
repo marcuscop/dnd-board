@@ -7,8 +7,15 @@ test("a responder can interrupt a free cast before targeting", async ({ page, re
   await page.goto("/interrupt/player=player-2/sheet");
   const prompt = page.locator(".resolution-prompt-card");
   await expect(prompt).toContainText("60 feet");
-  const response = page.waitForResponse(r => r.url().includes("/respond?"));
-  await prompt.getByRole("button", { name: /Counterspell · Level 3 · DC 15/ }).click();
+  const board = await page.context().newPage();
+  await board.goto("/interrupt/player=player-2");
+  const held = board.locator(".roll-decision:modal");
+  await board.route("**/respond?*", route => route.fulfill({ status: 503 }), { times: 1 });
+  await held.getByRole("button", { name: /Counterspell · Level 3 · DC 15/ }).click();
+  await expect(held.getByRole("alert")).toContainText("try again");
+  const response = board.waitForResponse(r => r.url().includes("/respond?"));
+  await held.getByRole("button", { name: /Counterspell · Level 3 · DC 15/ }).click();
+  await expect(held).toHaveCount(0);
   expect((await response).ok()).toBeTruthy();
   await expect(prompt).toHaveCount(0);
   const data = await (await request.get(base + "/sheet/player-2?playerKey=dm")).json();
