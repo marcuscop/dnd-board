@@ -1958,6 +1958,7 @@ class RollPayload:
     proactiveResource: ResourceId | None = None
     testDifficultyClass: int | None = None
     dieReplacements: list[DieReplacement] | None = None
+    jumpLandingSpent: int | None = None
     firstAidTarget: str | None = None
     checkSkill: SkillType | None = None
     checkTool: ToolType | None = None
@@ -2855,7 +2856,7 @@ def spell_casting_ability(sheet: CharacterSheet, spell: SpellEntry) -> AbilityTy
 
 def build_ability_check_roll_payload(
     sheet: CharacterSheet, roller: str, ability: AbilityType, skill: SkillType | None = None,
-    tool: ToolType | None = None, *, assisted: bool = False,
+    tool: ToolType | None = None, *, assisted: bool = False, vault: bool = False,
 ) -> RollPayload:
     ability_score = getattr(sheet.abilityScores, enum_key(ability))
     modifier_breakdown = [RollModifierBreakdown(source=enum_label(ability), value=ability_modifier(ability_score))]
@@ -2890,7 +2891,7 @@ def build_ability_check_roll_payload(
         disadvantage_conditions=disadvantage_conditions,
         ability=ability,
         d20_test_type=D20TestType.ABILITY_CHECK,
-        extra_advantage=combined or assisted,
+        extra_advantage=combined or assisted or vault,
     )
     if assisted:
         roll.label += " · Help"
@@ -3356,13 +3357,17 @@ def condition_adjusted_speed_for_exhaustion(
     return adjusted
 
 
-def class_movement_rates(classes: list[CharacterClassLevel], equipment: list[EquipmentItem], speed: int,
-                         authored: list[MovementRate]) -> tuple[int, list[MovementRate]]:
+def thief_jumper(classes: list[CharacterClassLevel]) -> bool:
     from dnd_board.rules.classes.rogue.base import RogueSubclassType
 
+    return any(c.name == ClassType.ROGUE and c.subclass == RogueSubclassType.THIEF and c.level >= 3 for c in classes)
+
+
+def class_movement_rates(classes: list[CharacterClassLevel], equipment: list[EquipmentItem], speed: int,
+                         authored: list[MovementRate]) -> tuple[int, list[MovementRate]]:
     # SRD pp. 59, 64. Heavy armor affects only Roving's increase to walking Speed.
     roving = any(c.name == ClassType.RANGER and c.level >= 6 for c in classes)
-    thief = any(c.name == ClassType.ROGUE and c.subclass == RogueSubclassType.THIEF and c.level >= 3 for c in classes)
+    thief = thief_jumper(classes)
     armor = worn_armor(equipment)
     if roving and (armor is None or armor.armorCategory != ArmorCategory.HEAVY):
         speed += 10

@@ -53,8 +53,12 @@ test("losing a selected Climb Speed restores ordinary Speed without reopening th
   await movement.getByLabel("Movement choice").selectOption("climb");
   await movement.getByLabel("Travel speed").selectOption("climb");
   await expect(movement).toContainText("Cost 5 ft");
+  // Require the live update even if the periodic sheet fetch is unavailable.
+  await expect(page.getByText(/^connected · You are Rose/)).toBeVisible();
+  await page.route("**/api/rooms/thief-climb/sheet?*", route => route.abort());
   expect((await request.post(base + "/sheet/player-1/level?playerKey=dm&delta=-1&className=rogue")).ok()).toBeTruthy();
   await expect(movement.getByLabel("Travel speed")).toHaveCount(0);
+  await page.unroute("**/api/rooms/thief-climb/sheet?*");
   await expect(movement).toContainText("Cost 10 ft");
   await movement.getByRole("button", { name: "Climb", exact: true }).click();
   await expect(movement).toContainText("10 ft spent · 20 ft left");

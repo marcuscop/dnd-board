@@ -1003,9 +1003,9 @@ def consume_check_help(room: Room, sheet: CharacterSheet, skill: SkillType | Non
     return assisted
 
 
-def assisted_check(room, sheet, roller, ability, skill=None, tool=None):
+def assisted_check(room, sheet, roller, ability, skill=None, tool=None, *, vault=False):
     assisted = consume_check_help(room, sheet, skill, tool)
-    return build_ability_check_roll_payload(sheet, roller, ability, skill, tool, assisted=assisted)
+    return build_ability_check_roll_payload(sheet, roller, ability, skill, tool, assisted=assisted, vault=vault)
 
 
 async def finish_test(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations):
@@ -1258,6 +1258,12 @@ async def store_roll(
     payload: RollPayload,
     operations: ActionOperations,
 ) -> dict[str, Any]:
+    if payload.jumpLandingSpent is not None:
+        from dnd_board.application.movement import land
+        land(room, payload, operations)
+        await operations.broadcast_room(room)
+        await operations.broadcast_sheets(room)
+        return await log_dice(room, payload, operations)
     # First aid uses the final kept check, including Inspiration and D20 prompts.
     # It has a fixed recipient and never creates a reusable roll card.
     if payload.firstAidTarget:

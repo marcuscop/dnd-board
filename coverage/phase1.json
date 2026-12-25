@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent climbing and swimming checkpoint review)",
+    "reviewer": "flame_checkpoint (independent jumping checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "65c41e2f26c40d415a75717d77f99c5795e2627cdf04d0e70143c0c2bc27b309"
+    "digest": "d97d744882542ad738096175ce008a94ee29d96b8bdd4025a0d8e8e900c4f4b4"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent climbing and swimming checkpoint review)",
+    "reviewer": "flame_checkpoint (independent jumping checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "37adb83e56c7d5ba68ce1596c8f24d6161699a1340b7a9a06e7fbab3762f9607"
+    "digest": "3e5af79990aeeca76a29f6f38886796d88ea2c0e2a5c065af4de702fd4939511"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent climbing and swimming checkpoint review)",
+    "reviewer": "flame_checkpoint (independent jumping checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "45b3b6d086463a2f31a9b4c6a31fb076887e65876ee1be23e0ff18f84d3a1419"
+    "digest": "d8d9082c6ca536a4e09784b0b66d5db52c931e5e6875427b099901c9423ccaf6"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent climbing and swimming checkpoint review)",
+    "reviewer": "flame_checkpoint (independent jumping checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "324a50de71450def1560f17858262fdf7605057cd82fcdb61cf21500e666f779"
+    "digest": "cbacf16c7df82e5aa1685bb8cb84889a848696c8132f6cc080904405ac66db31"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent climbing and swimming checkpoint review)",
+    "reviewer": "flame_checkpoint (independent jumping checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "f6304e30462a24d93a56529ee1281636ee35ba38ff3918edd3e3d6bedc2183c7"
+    "digest": "77dd072de2c1ead6de41de68c56e08c5d01a554820ee5346674b3a422055bbd8"
   }
 }

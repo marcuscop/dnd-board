@@ -3154,7 +3154,7 @@
           "rule": "Grant Thief Second-Story Work Climb Speed at level 3",
           "mode": "automated",
           "status": "Complete",
-          "notes": "SRD p. 64. Retain a higher authored rate. Jumping remains separate. Decision 052.",
+          "notes": "SRD p. 64. Retain a higher authored rate. See Jumper separately under 053. Decision 052.",
           "test": "tests/test_climb_swim.py::test_thief"
         },
         {
@@ -3245,38 +3245,58 @@
         {
           "rule": "Deduct jump distance from movement and halve standing jumps without the required 10-foot approach",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 64, 99, 183–185. Confirm immediately preceding actual distance or charge a fresh approach. See test_limits for standing jumps. Decision 053.",
+          "test": "tests/test_jumping.py::test_budget"
         },
         {
           "rule": "Limit running high jumps to 3 + Strength modifier feet with a minimum of zero",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 64, 99, 183–185. Require an approach on foot. See test_zero for the minimum. Decision 053.",
+          "test": "tests/test_jumping.py::test_limits"
         },
         {
           "rule": "Include one and a half times height for extended reach during a high jump",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 64, 99, 183–185. Enter height in inches. Show whole feet without spending extra movement. Decision 053.",
+          "test": "tests/test_jumping.py::test_reach"
         },
         {
           "rule": "Limit running long jumps to Strength score in feet",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 64, 99, 183–185. Use score and round down standing distance. Decision 053.",
+          "test": "tests/test_jumping.py::test_limits"
         },
         {
           "rule": "Require DC 10 Acrobatics on Difficult Terrain landings to avoid Prone",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 64, 99, 183–185. Long Jump only. Resolve final Dexterity check and payment together. Decision 053.",
+          "test": "tests/test_jumping.py::test_landing"
         },
         {
           "rule": "Allow DM to call for DC 10 Athletics to clear obstacles up to a quarter of jump distance",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 64, 99, 183–185. Long Jump only. Display the threshold. Failure hits the obstacle. Table handles consequences. Decision 053.",
+          "test": "tests/test_jumping.py::test_obstacle"
+        },
+        {
+          "rule": "Allow Thief 3 to choose Dexterity for High and Long Jump distance",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 14, 64, 99, 183–185. Keep obstacle checks on Strength. Decision 053.",
+          "test": "tests/test_jumping.py::test_thief"
+        },
+        {
+          "rule": "Apply Pole vault Advantage to low obstacle Athletics checks",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 14, 64, 99, 183–185. Confirm vault at the table. Other exceptional checks remain separate. Decision 053.",
+          "test": "tests/test_jumping.py::test_obstacle"
         },
         {
           "rule": "Fall when flying and Prone, Incapacitated or reduced to zero Fly Speed unless hovering",

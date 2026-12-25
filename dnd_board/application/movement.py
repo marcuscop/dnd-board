@@ -1,5 +1,5 @@
 """Movement allowances and ordinary departures, SRD 5.2.1 pp. 14–15, 180–181, 185, 188."""
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from dnd_board.application.action_service import ActionOperations, ActionServiceError, assert_activation_allowed, assisted_check, finish_test
@@ -8,7 +8,7 @@ from dnd_board.application.encounter_service import commit_action_authorization
 from dnd_board.application.history import record_event
 from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
-    AbilityType, CharacterSheet, ConditionType, MovementAction, MovementRate, SkillType, SpeedMode, SpellId, TimeEconomy,
+    RollPayload, ability_modifier, thief_jumper, AbilityType, CharacterSheet, ConditionType, MovementAction, MovementRate, SkillType, SpeedMode, SpellId, TimeEconomy,
     condition_adjusted_speed_for_exhaustion, condition_immunity_blocks,
 )
 from dnd_board.rules.encounter import ActionCategory, EncounterParticipantState, EncounterState, EncounterStatus, participant_state, replace_participant_state
@@ -87,6 +87,8 @@ def apply(state: EncounterParticipantState, action: MovementAction, rate: Moveme
 
 
 class Step(StrEnum):
+    HIGH = "high"
+    LONG = "long"
     DROP = "drop"
     STAND = "stand"
     CRAWL = "crawl"
@@ -107,8 +109,66 @@ def laughter_blocks_standing(room: Room, actor: str) -> bool:
     ) for active in room.active_concentrations.values())
 
 
+class Approach(StrEnum):
+    STANDING = "standing"
+    FRESH = "fresh"
+    PAID = "paid"
+
+
+@dataclass(frozen=True)
+class Jump:
+    approach: Approach = Approach.STANDING
+    dexterity: bool = False
+    landing: bool = False
+    vault: bool = False
+    height_inches: int = 0
+
+    def describe(self, sheet: CharacterSheet, step: Step, feet: int, check_only: bool) -> tuple[str, int]:
+        high = step == Step.HIGH
+        if (high and (self.landing or check_only) or self.landing and check_only
+                or self.vault and not check_only
+                or self.height_inches < 0 or self.height_inches and not high):
+            raise ActionServiceError(400, "Check jump options")
+        if self.dexterity and not thief_jumper(sheet.classes):
+            raise ActionServiceError(409, "Jumper requires Thief level 3")
+        if self.approach == Approach.PAID and sheet.movementSpent < 10:
+            raise ActionServiceError(409, "Record the approach first")
+        score = sheet.abilityScores.dexterity if self.dexterity else sheet.abilityScores.strength
+        limit = max(0, 3 + ability_modifier(score)) if high else score
+        if self.approach == Approach.STANDING:
+            limit //= 2
+        if feet > limit:
+            raise ActionServiceError(409, "Beyond ordinary jump distance")
+        approach = {Approach.STANDING: "standing", Approach.FRESH: "add 10 ft on foot",
+                    Approach.PAID: "confirmed prior 10 ft" + (" on foot" if high else "")}[self.approach]
+        ability = "Dexterity" if self.dexterity else "Strength"
+        label = f"{step.value.capitalize()} Jump {feet} ft · {approach} · {ability} limit {limit} ft"
+        if self.height_inches:
+            label += f" · height {self.height_inches} in · reach {feet + self.height_inches // 8} ft"
+        if self.landing:
+            label += " · Difficult Terrain landing · DC 10 Dexterity (Acrobatics) or Prone"
+        if check_only:
+            label += f" · obstacle up to {feet / 4:g} ft · DC 10 Strength (Athletics) check only"
+            if self.vault:
+                label += " · Pole vault (Advantage)"
+        return label, 10 if self.approach == Approach.FRESH else 0
+
+
+def land(room: Room, payload: RollPayload, operations: ActionOperations):
+    # Pending choices block other writes. Charge only the final kept landing check.
+    sheet = next(s for s in operations.all_sheets(room) if s.id == payload.sheetId)
+    state = participant_state(room.encounter, sheet.id)
+    room.encounter = replace_participant_state(room.encounter, replace(state, movementSpent=payload.jumpLandingSpent))
+    if not payload.testSucceeded:
+        if condition_immunity_blocks(sheet, ConditionType.PRONE):
+            payload.label += " · immune to Prone"
+        else:
+            update_condition_state(room, sheet, ConditionType.PRONE, True, operations.state_persistence)
+            payload.label += " · landed Prone"
+
+
 def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Step, spent: int,
-         feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool) -> tuple[str, int]:
+         feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, jump: Jump) -> tuple[str, int]:
     encounter = room.encounter
     if (not encounter or encounter.status != EncounterStatus.ACTIVE or encounter.turnId != turn
             or encounter.currentParticipantId != sheet.id or spent != sheet.movementSpent):
@@ -117,10 +177,12 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
     if step == Step.MOVE and mode in (SpeedMode.CLIMB, SpeedMode.SWIM):
         step = Step(mode.value)
     traversal = step in (Step.CLIMB, Step.SWIM)
-    moving = traversal or step in (Step.MOVE, Step.CRAWL)
+    jumping = step in (Step.HIGH, Step.LONG)
+    moving = jumping or traversal or step in (Step.MOVE, Step.CRAWL)
     if (feet < 0 or (moving and not feet) or (not moving and (difficult or drag))
             or (step in (Step.DROP, Step.STAND) and feet)
-            or (check_only and not traversal)
+            or (check_only and not (traversal or step == Step.LONG))
+            or (not jumping and jump != Jump())
             or (step != Step.MOVE and mode != SpeedMode.SPEED and mode.value != step.value)):
         raise ActionServiceError(400, "Check distance, mode and travel costs")
     if step == Step.CORRECT:
@@ -148,25 +210,36 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
         cost = feet * (1 + surcharge + difficult + drag)
         label = step.value.capitalize()
         label += f" {feet} ft ({mode.value})"
+        if jumping:
+            label, approach = jump.describe(sheet, step, feet, check_only)
+            cost += approach * (1 + drag)
         if difficult:
-            label += " · Difficult Terrain"
+            label += " · Difficult Terrain" + (" during jump" if jumping else "")
         if drag:
             label += " · dragging"
     allowance = rate.feet + sum(grant.feet for grant in sheet.dashes)
     if spent + cost > allowance:
         raise ActionServiceError(409, "Not enough movement left")
+    if check_only and jumping:
+        return label, spent
     if check_only:
         return f"{label} · DC 15 Strength (Athletics) check only", spent
     return f"{label} · spend {cost} ft · {allowance - spent - cost} ft left", spent + cost
 
 
 async def travel(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Step, spent: int,
-                 feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, operations: ActionOperations):
-    label, total = plan(room, player, sheet, turn, step, spent, feet, mode, difficult, drag, check_only)
-    if check_only:
-        roll = assisted_check(room, sheet, player.player_key, AbilityType.STRENGTH, SkillType.ATHLETICS)
+                 feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, jump: Jump, operations: ActionOperations):
+    label, total = plan(room, player, sheet, turn, step, spent, feet, mode, difficult, drag, check_only, jump)
+    if jump.landing:
+        roll = assisted_check(room, sheet, player.player_key, AbilityType.DEXTERITY, SkillType.ACROBATICS)
         roll.label = f"{label} · {roll.label}"
-        roll.testDifficultyClass = 15
+        roll.testDifficultyClass = 10
+        roll.jumpLandingSpent = total
+        return await finish_test(room, sheet, roll, operations)
+    if check_only:
+        roll = assisted_check(room, sheet, player.player_key, AbilityType.STRENGTH, SkillType.ATHLETICS, vault=jump.vault)
+        roll.label = f"{label} · {roll.label}"
+        roll.testDifficultyClass = 10 if step == Step.LONG else 15
         return await finish_test(room, sheet, roll, operations)
     if step == Step.CORRECT and total == spent:
         return {"movementSpent": spent, "unchanged": True}

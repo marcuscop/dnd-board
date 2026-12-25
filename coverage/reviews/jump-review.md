@@ -1,0 +1,13 @@
+# Ordinary jumps · 2026-12-25
+
+Compare the [frozen inventory](jump-source.md) in bc004b5 with [decision 053](../../docs/decisions/053-jumping.md), the eight ordinary jump checks in the [ledger](../core.json), [API tests](../../tests/test_jumping.py) and [Chromium flows](../../tests/e2e/jumping.spec.ts).
+
+- Check ordinary Long and High limits, halving odd distances, zero height, overhead reach, fresh and already paid approaches, Dash, terrain, dragging, insufficient movement, Prone, immobilization and turn cleanup. Include the Thief choice without changing the ability used for obstacles.
+- Resolve the optional obstacle check separately. Verify the quarter-distance threshold, Pole Advantage, failure and independent landing roll. Verify payment, immunity and Prone after the final Acrobatics result, including interrupted decisions and failed checkpoints. Exercise quick bar, sheet, permissions and full review.
+- Open work includes over-limit checks and exceptional movement, Step of the Wind and passengers, Jump and its grants, Boots, creature traits and leaps, Deadly Leap and Flaming Sphere. Keep grid occupancy, route and interruptions with the table under 001. Separate [falling and flight](fall-source.md) from jumps. No phase sign-off.
+
+On 2026-12-25 flame_checkpoint cleared the five affected Phase 1 records after 31 signed cases, 16 jump tests and six independent probes. These covered privacy, proposal retry and restart, Help, chained decisions, blocked corrections and recovery. Review identified an ambiguous raw request combining an obstacle-only roll with a landing. The server now rejects that combination. The reviewer reran the checks after the fix.
+
+On 2026-12-25 flame_review cleared the ordinary scope after 68 movement cases and independent probes of chained Inspiration and Lucky choices, write failure, retry, approval and immunity. The final landing paid once. Both Chromium flows passed, including the Thief choice.
+
+The first full run exposed a live update race in the Climb Speed regression. The player sheet depended on a ten-second poll after a level change. A separate failed-write probe found that the level change could survive in memory after a failed save. Use the gameplay checkpoint for level changes and broadcast each viewer’s sheet state after saving. The [browser regression](../../tests/e2e/climb-swim.spec.ts) blocks polling while checking the change. On 2026-12-25 flame_review cleared the revised endpoint and rollback test. Flame_checkpoint cleared all five records again after 31 signed cases, 17 jumping cases and two independent level probes including private sheet visibility. All four focused browser cases passed.

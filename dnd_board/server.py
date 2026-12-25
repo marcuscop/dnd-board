@@ -254,6 +254,11 @@ async def guard_pending_roll(connection: HTTPConnection):
         if room and room.pending_save and connection.scope["endpoint"] != respond_to_save:
             raise HTTPException(409, "Finish the pending decision first")
         if room:
+            landing = next((p for p in room.pending_resolution_prompts.values()
+                            if p.sourceRoll.jumpLandingSpent is not None), None)
+            if landing and (connection.scope["endpoint"] != respond_to_resolution_prompt
+                            or connection.path_params.get("prompt_id") != landing.id):
+                raise HTTPException(409, "Finish the landing check first")
             aid = next((p for p in room.pending_resolution_prompts.values() if p.sourceRoll.firstAidTarget), None)
             if aid and (connection.scope["endpoint"] != respond_to_resolution_prompt
                         or connection.path_params.get("prompt_id") != aid.id):
@@ -343,7 +348,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (set_fey_sight, adjust_hand) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in (set_fey_sight, adjust_hand, update_sheet_level) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
@@ -1318,12 +1323,15 @@ async def take_movement_action(room_id: str, sheet_id: str, playerKey: str, turn
 @gameplay_checkpoint
 async def travel(room_id: str, sheet_id: str, playerKey: str, turnId: str, step: movement.Step,
                  spent: int, feet: int = 0, mode: movement.SpeedMode = movement.SpeedMode.SPEED,
-                 difficult: bool = False, drag: bool = False, checkOnly: bool = False):
+                 difficult: bool = False, drag: bool = False, checkOnly: bool = False,
+                 approach: movement.Approach = movement.Approach.STANDING, dexterity: bool = False,
+                 landing: bool = False, vault: bool = False, heightInches: int = 0):
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
     if not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision first")
     return await action_service_response(movement.travel(
-        room, player, sheet, turnId, step, spent, feet, mode, difficult, drag, checkOnly, action_operations(),
+        room, player, sheet, turnId, step, spent, feet, mode, difficult, drag, checkOnly,
+        movement.Jump(approach, dexterity, landing, vault, heightInches), action_operations(),
     ))
 
 
@@ -1611,6 +1619,7 @@ async def prepare_sheet_resource(room_id: str, sheet_id: str, resource_id: str, 
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/level")
+@gameplay_checkpoint
 async def update_sheet_level(room_id: str, sheet_id: str, playerKey: str, delta: int, className: str = "fighter") -> dict[str, Any]:
     sanitized_room_id = sanitize_room_id(room_id)
     room = get_or_create_room(sanitized_room_id)
@@ -1618,6 +1627,8 @@ async def update_sheet_level(room_id: str, sheet_id: str, playerKey: str, delta:
     if not is_dm(player):
         raise HTTPException(status_code=403, detail="Only the DM can level sheets")
 
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
     class_type = enum_value(ClassType, className)
     if class_type not in SUPPORTED_CLASS_TYPES:
         raise HTTPException(status_code=400, detail="Invalid class")
@@ -1637,7 +1648,7 @@ async def update_sheet_level(room_id: str, sheet_id: str, playerKey: str, delta:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
 
     record_event(room, player, updated_member.id, "progression", f"{updated_member.name} updated progression")
-    save_room_to_disk(room)
+    await after_checkpoint(broadcast_sheet_state)(room)
     updated_sheet = get_visible_sheet(room, player, updated_member.id)
     return {"roomId": room.id, "sheet": project_sheet(updated_sheet) if updated_sheet else None}
 
@@ -2873,7 +2884,9 @@ async def prepare_action(room, handler, kind, args, approved):
     if handler is travel:
         try:
             label, _ = movement.plan(room, player, actor, args["turnId"], args["step"], args["spent"],
-                                     args["feet"], args["mode"], args["difficult"], args["drag"], args["checkOnly"])
+                                     args["feet"], args["mode"], args["difficult"], args["drag"], args["checkOnly"],
+                                     movement.Jump(args["approach"], args["dexterity"], args["landing"],
+                                                   args["vault"], args["heightInches"]))
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
         mode, attack, intent = declarations.TargetMode.NONE, False, ""
