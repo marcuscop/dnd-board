@@ -1,4 +1,14 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+
+test("the DM sheet serves the sword PNG from its icon link", async ({ page }) => {
+  await page.goto("/test-campaign/player=dm/sheet");
+  const icon = page.locator('link[rel="icon"]');
+  const href = await icon.evaluate((link: HTMLLinkElement) => link.href);
+  const response = await page.request.get(href);
+  expect(response.headers()["content-type"]).toContain("image/png");
+  expect((await response.body()).equals(readFileSync("src/favicon.png"))).toBe(true);
+});
 
 test("board view loads the table, party, and DM controls", async ({ page }) => {
   await page.goto("/test-campaign/player=dm");
