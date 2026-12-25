@@ -30,3 +30,5 @@ Keep matching actions in a dropdown without resizing the card. Dim the backgroun
 Use an hourglass for encounter setup and editing. Place Refresh beside the History tab and give Logs and History the same height and text size. Use a shield for saves, crossed swords for attacks and a burst for damage. Show green Success or red Failure only for known test outcomes.
 
 Show up to two recent resolved rolls on the acting character’s card. Keep them read-only. List target names beside shared damage dice. Show each save outcome on the saving creature’s own card and keep the full resolution in Logs. Clearing these cards dismisses them for the current room and viewer in that browser tab. Logs and History remain available.
+
+Use one centered modal for pending saving throws, knockout choices, Heroic Inspiration decisions and interruptions on the board and sheets. Only show choices already visible to the viewer. Block background play until the server clears the last choice. Escape and backdrop clicks leave it pending. Reconcile failed replies with the room, since another responder may have answered. Leave routine action approvals and rest grants in their existing panels.

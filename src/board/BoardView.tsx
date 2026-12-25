@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { postJson } from "../api/client";
-import type { CSSProperties, PointerEvent, ReactNode } from "react";
+import type { CSSProperties, PointerEvent } from "react";
 
 import { formatPlayerName } from "../routing";
 import { TokenKind } from "../types";
@@ -13,7 +13,6 @@ type LoadStatus = "idle" | "loading" | "loaded" | "error";
 type DragGhost = { tokenId: string; clientX: number; clientY: number };
 
 type BoardViewProps = {
-  inspiration: ReactNode;
   roomId: string;
   assetSearch: string;
   assets: Asset[];
@@ -117,7 +116,6 @@ export function BoardView(props: BoardViewProps) {
           <p className="status">{connection} · {playerCount}/8 connected</p>
           <p className="status">You are {formatPlayerName(playerKey, tokens)}</p>
         </div>
-        {props.inspiration}
         {isDm && (
           <section className="dm-tools">
             <div className="save-load-actions">

@@ -36,7 +36,12 @@ test("the DM grants Heroic Inspiration and Marina decides after seeing the die",
 
   await check.click();
   await expect(panel).toBeVisible();
-  await player.getByRole("button", { name: "Back to sheets" }).click();
+  const held = player.getByRole("dialog", { name: "Roll on hold" });
+  await expect(held).toBeVisible();
+  await expect(player.locator(".roll-decision:modal")).toHaveCount(1);
+  await player.keyboard.press("Escape");
+  await player.mouse.click(2, 2);
+  await expect(held).toBeVisible();
   const reroll = panel.getByRole("button", { name: /Reroll .*d20 rolled \d+/ });
   const original = (await reroll.innerText()).match(/rolled (\d+)/)?.[1];
   expect(original).toBeTruthy();
@@ -44,6 +49,7 @@ test("the DM grants Heroic Inspiration and Marina decides after seeing the die",
   await reroll.click();
   expect(new URL((await replaced).url()).searchParams.get("dieIndex")).toBe("0");
   await expect(panel).toHaveCount(0);
+  await player.getByRole("button", { name: "Back to sheets" }).click();
   await expect(player.locator(".roll-log-row").filter({ hasText: `Heroic Inspiration ${original} →` })).toBeVisible();
   await player.getByRole("button", { name: "Open Marina" }).click();
   await expect(resource).toContainText("0/1");

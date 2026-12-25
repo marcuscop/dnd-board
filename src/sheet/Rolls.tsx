@@ -1,3 +1,4 @@
+import { Die } from "./Die";
 import type { ResolvedCard } from "./sheetUtils";
 import { rulingLabel } from "./Circumstance";
 import { D20TestType, RollLogEntryType, RollResolutionMode } from "../types";
@@ -100,9 +101,9 @@ export function RollCard({
         window.requestAnimationFrame(() => element.classList.add("drag-source-hidden"));
       }}
     >
-      {!roll.voluntarySaveFailure && <span className="die-badge">
-        {roll.dice.length > 0 && <img src={diceImagePath(roll.diceType)} alt="" draggable={false} />}
-        <strong>{roll.total}</strong>
+      {!roll.voluntarySaveFailure && <span className="die-badge" data-die={roll.dice.length ? roll.diceType : undefined}>
+        {roll.dice.length > 0 && <Die type={roll.diceType} />}
+        <strong className={String(roll.total).length > 2 ? "wide-total" : undefined}>{roll.total}</strong>
       </span>}
       <span className="roll-main">
         <strong><RollIcon kind={kind} />{roll.label}</strong>
@@ -270,10 +271,6 @@ function rollDieText(roll: RollPayload) {
   if (roll.dice.length === 2 && roll.die === "2d20kh1") return `${roll.dice.join(", ")} keep ${Math.max(...roll.dice)}`;
   if (roll.dice.length === 2 && roll.die === "2d20kl1") return `${roll.dice.join(", ")} keep ${Math.min(...roll.dice)}`;
   return roll.dice.length ? roll.dice.join("+") : "Fixed";
-}
-
-function diceImagePath(diceType: RollPayload["diceType"]) {
-  return `/${diceType}.png`;
 }
 
 function formatLogTime(entry: RollLogEntry) {

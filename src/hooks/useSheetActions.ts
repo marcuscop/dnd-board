@@ -169,9 +169,13 @@ export function useSheetActions(options: SheetActionOptions) {
 
   const respondToResolutionPrompt = useCallback(async (prompt: ResolutionInterceptorPrompt, use: boolean, choice?: string) => {
     try {
-      const body = await postJson<{ prompt?: ResolutionInterceptorPrompt; resolution?: RollLogEntry["resolution"]; logEntry?: RollLogEntry }>(
+      const body = await postJson<SheetStateResponse | { prompt?: ResolutionInterceptorPrompt; resolution?: RollLogEntry["resolution"]; logEntry?: RollLogEntry }>(
         `/api/rooms/${encodeURIComponent(roomId)}/resolution-prompts/${encodeURIComponent(prompt.id)}/respond`, { playerKey, use, ...(choice ? { choice } : {}) }
       );
+      if ("sheets" in body) {
+        applySheetState(body);
+        return true;
+      }
       setResolutionPrompts((current) => current.filter((candidate) => candidate.id !== prompt.id));
       if (body.prompt) setResolutionPrompts((current) => upsertResolutionPrompt(current, body.prompt!));
       if (body.resolution && body.logEntry) {
@@ -179,8 +183,15 @@ export function useSheetActions(options: SheetActionOptions) {
         setRollHistory((current) => appendRollLogEntry(current, body.logEntry!));
         setSheets((current) => applyResolvedRollToSheetState(current, body.resolution!));
       }
-    } catch (error) { fail(error); }
-  }, [fail, playerKey, roomId, setResolutionPrompts, setRollHistory, setRolls, setSheets]);
+      return true;
+    } catch (error) {
+      fail(error);
+      return false;
+    } finally {
+      // Board clients do not poll. Reconcile stale replies and chained decisions.
+      await loadSheets(false);
+    }
+  }, [applySheetState, fail, loadSheets, playerKey, roomId, setResolutionPrompts, setRollHistory, setRolls, setSheets]);
 
   const restSheets = useCallback(async (rest: "short" | "long", hitDice: RestHitDieSelection[] = []): Promise<boolean> => {
     try {

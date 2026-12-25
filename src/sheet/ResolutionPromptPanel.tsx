@@ -1,12 +1,22 @@
+import { useState } from "react";
 import type { ResolutionInterceptorPrompt } from "../types";
 
 type ResolutionPromptPanelProps = {
   isDm: boolean;
   prompts: ResolutionInterceptorPrompt[];
-  onRespond: (prompt: ResolutionInterceptorPrompt, use: boolean, choice?: string) => void;
+  onRespond: (prompt: ResolutionInterceptorPrompt, use: boolean, choice?: string) => Promise<boolean>;
 };
 
 export function ResolutionPromptPanel({ isDm, prompts, onRespond }: ResolutionPromptPanelProps) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string>();
+  const respond = async (prompt: ResolutionInterceptorPrompt, use: boolean, choice?: string) => {
+    setBusy(true);
+    setFailed(undefined);
+    const ok = await onRespond(prompt, use, choice);
+    if (!ok) setFailed(prompt.id);
+    setBusy(false);
+  };
   if (prompts.length === 0) return null;
 
   return (
@@ -32,24 +42,25 @@ export function ResolutionPromptPanel({ isDm, prompts, onRespond }: ResolutionPr
             </div>
             <div className="resolution-prompt-actions">
               {prompt.choiceOptions ? prompt.choiceOptions.map((option) => (
-                <button key={option.id} onClick={() => onRespond(prompt, true, option.id)}>{option.label}</button>
+                <button disabled={busy} key={option.id} onClick={() => respond(prompt, true, option.id)}>{option.label}</button>
               )) : (
                 <>
                   {prompt.interruptSlots ? prompt.interruptSlots.map(slot => (
-                    <button key={slot.id} onClick={() => onRespond(prompt, true, slot.id)}>
+                    <button disabled={busy} key={slot.id} onClick={() => respond(prompt, true, slot.id)}>
                       {prompt.useLabel} · {slot.pact && "Pact Magic · "}Level {slot.level} · DC {slot.dc}
                     </button>
                   )) : prompt.interceptorType === "rerollSavingThrow" && prompt.pendingRoll.dice.length === 2
                     ? prompt.pendingRoll.dice.map((face, index) => (
-                      <button key={index} onClick={() => onRespond(prompt, true, String(index))}>
+                      <button disabled={busy} key={index} onClick={() => respond(prompt, true, String(index))}>
                         Reroll die {index + 1} · {face}
                       </button>
                     ))
-                    : <button onClick={() => onRespond(prompt, true)}>{prompt.useLabel}</button>}
-                  <button onClick={() => onRespond(prompt, false)}>{prompt.declineLabel}</button>
+                    : <button disabled={busy} onClick={() => respond(prompt, true)}>{prompt.useLabel}</button>}
+                  <button disabled={busy} onClick={() => respond(prompt, false)}>{prompt.declineLabel}</button>
                 </>
               )}
             </div>
+            {failed === prompt.id && <small role="alert">Couldn’t confirm your response. Check the choice and try again.</small>}
           </article>
         ))}
       </div>

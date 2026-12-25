@@ -381,14 +381,6 @@ canvas.is-dragging,
   overflow-y: auto;
 }
 
-.sidebar .resolution-prompt-panel {
-  overflow-wrap: anywhere;
-}
-
-.sidebar .inspiration-actions button {
-  white-space: normal;
-}
-
 .sheet-header,
 .full-sheet-title {
   display: grid;
@@ -844,6 +836,8 @@ canvas.is-dragging,
 }
 
 .ad-hoc-dice-list {
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
   display: grid;
   gap: 6px;
 }
@@ -891,7 +885,7 @@ canvas.is-dragging,
   overflow: hidden;
 }
 
-.ad-hoc-result-slot > span {
+.ad-hoc-result-slot > .die-preview {
   display: grid;
   min-height: 104px;
   place-items: center;
@@ -1690,15 +1684,18 @@ canvas.is-dragging,
   place-items: center;
   width: 84px;
   height: 84px;
-  color: #111827;
   font-family: system-ui, sans-serif;
-  font-weight: 900;
 }
 
-.die-badge img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+.die-art {
+  display: block;
+  width: 84px;
+  height: 84px;
+  filter: drop-shadow(0 3px 3px #0007);
+}
+
+.die-preview {
+  opacity: .75;
 }
 
 .die-badge strong {
@@ -1706,12 +1703,19 @@ canvas.is-dragging,
   inset: 0;
   display: grid;
   place-items: center;
-  color: #000;
-  font-size: 0.8rem;
+  color: #fff9e8;
+  font-size: 21px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px #120718, 0 0 5px #120718;
   line-height: 1;
   pointer-events: none;
-  transform: translateY(-2%);
 }
+
+.die-badge strong.wide-total { font-size: 15px; }
+.die-badge[data-die=d4] strong { transform: translateY(7%); }
+.die-badge[data-die=d6] strong { transform: translate(-10%, 8%); }
+.die-badge[data-die=d20] strong { transform: translateY(4%); }
 
 .roll-result-number {
   color: #000;
@@ -1995,7 +1999,7 @@ canvas.is-dragging,
   border-radius: 50%;
 }
 .sheet-header .sheet-settings:hover { color: #ffe5b7; border-color: #d9a459; }
-.sheet-menu, .sheet-popup {
+.sheet-menu, .sheet-popup, .roll-decision {
   color-scheme: dark;
   color: #f7dfaa;
   background: linear-gradient(150deg, #382312, #1f1209 60%);
@@ -2188,3 +2192,20 @@ canvas.is-dragging,
 }
 .roll-main .roll-targets { color: #ffe7ba; font-size: .82rem; }
 .roll-main > :is(.roll-success, .roll-failure) { display: block; font-size: 1rem; margin-top: 3px; }
+
+.roll-decision[open] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(34rem, 94vw);
+  display: grid;
+  gap: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.roll-decision::backdrop { background: #100b09ce; }
+.roll-decision > h2 { margin: 0; font-size: 1.15rem; color: #ffd688; outline: none; }
+.roll-decision .resolution-prompt-card { grid-template-columns: minmax(0, 1fr); }
+.roll-decision .resolution-prompt-actions { flex-wrap: wrap; }
+.roll-decision button { white-space: normal; }

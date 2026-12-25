@@ -29,11 +29,7 @@ import type {
   DiceType,
   EncounterState,
   EquipmentSlot,
-  SaveChoice,
-  InspirationChoice,
-  InspirationAward,
   ProgressionChoice,
-  ResolutionInterceptorPrompt,
   RestGrantPrompt,
   ResourceId,
   RollAction,
@@ -45,8 +41,7 @@ import { ABILITY_SCORE_OPTIONS, SAME_ABILITY_VALUE } from "../character/abilityO
 import { CharacterBuilderPanel, shouldShowCharacterBuilder } from "../builder/CharacterBuilderPanel";
 import { AdHocDiceRoller } from "./AdHocDiceRoller";
 import { EncounterControls } from "./EncounterControls";
-import { ResolutionPromptPanel } from "./ResolutionPromptPanel";
-import { AwardInspiration, InspirationAwardPanel, InspirationPanel } from "./InspirationPanel";
+import { AwardInspiration } from "./InspirationPanel";
 import { CircumstanceControl, QueuedRuling } from "./Circumstance";
 import { SustainedArea } from "./SustainedArea";
 import { ProtectionCast, ProtectionStatus, TemporaryChoice } from "./Protection";
@@ -55,7 +50,7 @@ import { ResourceExchange } from "./ResourceExchange";
 import { TableCasting } from "./TableCasting";
 import { MarkControl, type MarkContext } from "./MarkControl";
 import { UnarmedActions } from "./UnarmedActions";
-import { ArmorPreference, SaveChoicePanel, SavePreference } from "./SaveChoicePanel";
+import { ArmorPreference, SavePreference } from "./SaveChoicePanel";
 import { RestGrantPromptPanel } from "./RestGrantPromptPanel";
 import { RestControls } from "./RestControls";
 import type { RestHitDieSelection } from "./RestControls";
@@ -224,15 +219,12 @@ export type SheetViewProps = {
   onUpdateEquipmentSlot: (sheet: CharacterSheet, itemId: string, slot: EquipmentSlot) => void;
   onUpdateResource: (sheet: CharacterSheet, resourceId: string, currentUses: number) => void;
   onPrepareProactiveResource: (sheet: CharacterSheet, resource: ResourceId, prepared: boolean) => void;
-  onRespondToResolutionPrompt: (prompt: ResolutionInterceptorPrompt, use: boolean, choice?: string) => void;
   onRespondToRestGrantPrompt: (prompt: RestGrantPrompt, targetSheetIds: string[]) => void;
   playerKey: string;
   roomId: string;
-  resolutionPrompts: ResolutionInterceptorPrompt[];
+  rollHeld: boolean;
+  inspirationPending: boolean;
   restPrompts: RestGrantPrompt[];
-  pendingSaveChoices: SaveChoice[];
-  pendingInspiration: InspirationChoice[];
-  inspirationAwards: InspirationAward[];
   preparedProactiveResources: Record<string, ResourceId>;
   rollHistory: RollLogEntry[];
   rolls: RollPayload[];
@@ -249,15 +241,13 @@ function readClearedRolls(key: string): Set<string> {
   }
 }
 
-export function SheetView({ lastReview, actionPolicy, proposals, connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToResolutionPrompt, onRespondToRestGrantPrompt, playerKey, roomId, resolutionPrompts, restPrompts, pendingSaveChoices, pendingInspiration, inspirationAwards, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
+export function SheetView({ lastReview, actionPolicy, proposals, connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToRestGrantPrompt, playerKey, roomId, rollHeld, restPrompts, inspirationPending, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
   const offers = sheets.filter(s => s.temporaryOffer != null);
-  // A modal quick action must yield to the defender's private response.
-  const defending = resolutionPrompts.some(prompt => prompt.interceptorType === "hitDefense");
-  const pendingDecision = defending || offers.length > 0 || pendingSaveChoices.length > 0 || pendingInspiration.length > 0 || inspirationAwards.length > 0;
+  const pendingDecision = rollHeld || offers.length > 0;
   const [refreshSlot, setRefreshSlot] = useState<HTMLDivElement | null>(null);
   const [history, showHistory] = useState(false);
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
-  const quickBar = (sheet: CharacterSheet) => !defending && canRollSheet(sheet, playerKey, isDm) && (
+  const quickBar = (sheet: CharacterSheet) => !rollHeld && canRollSheet(sheet, playerKey, isDm) && (
     <QuickBar dock={dock} inline={!expandedSheetId} key={roomId + sheet.id} roomId={roomId} playerKey={playerKey} sheet={sheet} sheets={sheets}
       loadingTurn={connection === "connecting"} turnId={encounter?.turnId} encounter={encounter} policy={actionPolicy}
       disabled={pendingDecision || proposals.some(p => p.actor === sheet.id)} reload={onReloadSheets}
@@ -371,7 +361,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
         </svg>
       </button>}
       <RegisterTargets.Provider value={setEncounterChoice}>
-      <EncounterControls dock={dock} encounter={encounter} inspirationPending={pendingInspiration.length > 0}
+      <EncounterControls dock={dock} encounter={encounter} inspirationPending={inspirationPending}
         isDm={isDm} onEncounterChange={onEncounterChange} playerKey={playerKey}
         roomId={roomId} sheets={sheets} tokens={tokens} />
       </RegisterTargets.Provider>
@@ -433,7 +423,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
       </dialog>
       {header}
       <SheetFrame sheet={expandedSheet} close={() => onExpand(null)}>
-      {(lastReview || expandedSheet || proposals.length || (!isDm && actionPolicy !== "automatic") || pendingDecision || resolutionPrompts.length > 0 || restPrompts.length > 0) && (
+      {(lastReview || expandedSheet || proposals.length || (!isDm && actionPolicy !== "automatic") || offers.length > 0 || restPrompts.length > 0) && (
         <div className="sheet-prompts">
           <ActionReview lastReview={lastReview} roomId={roomId} playerKey={playerKey} isDm={isDm} sheets={sheets}
             policy={actionPolicy} proposals={proposals} reload={onReloadSheets} />
@@ -446,27 +436,6 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
           {offers.filter(s => canRollSheet(s, playerKey, isDm)).map(sheet =>
             <TemporaryChoice key={sheet.id} sheet={sheet} sheets={sheets} roomId={roomId} playerKey={playerKey}
               turnId={encounter?.turnId} reload={onReloadSheets} disabled={!encounter?.turnId} />)}
-          {pendingSaveChoices.map((choice) => (
-            <SaveChoicePanel key={choice.id} choice={choice} roomId={roomId} playerKey={playerKey} reload={onReloadSheets} />
-          ))}
-          {inspirationAwards.map((award) => (
-            <InspirationAwardPanel key={award.id} award={award} roomId={roomId} playerKey={playerKey} reload={onReloadSheets} />
-          ))}
-          {pendingInspiration.map((choice) => (
-            <InspirationPanel
-              key={choice.id}
-              choice={choice}
-              name={sheets.find((sheet) => sheet.id === choice.sheetId)?.name ?? choice.sheetId}
-              roomId={roomId}
-              playerKey={playerKey}
-              reload={onReloadSheets}
-            />
-          ))}
-          <ResolutionPromptPanel
-            isDm={isDm}
-            prompts={resolutionPrompts}
-            onRespond={onRespondToResolutionPrompt}
-          />
           <RestGrantPromptPanel prompts={restPrompts} onRespond={onRespondToRestGrantPrompt} />
         </div>
       )}
