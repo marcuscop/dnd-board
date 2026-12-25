@@ -3790,8 +3790,99 @@
           "rule": "Offer knockout on melee spell hits that would reduce a creature to 0 HP",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Spell knockout inventory §§1–6, 10–17. Four initial attacks, Flame Blade and repeat strikes for Vampiric Touch and Spiritual Weapon against public characters. Arcane Sword and Conjure Fey now cover public creature attacks. Keep Arcane Hand, other forms and delivery exceptions open.",
+          "notes": "Spell knockout inventory §§1–6, 10–17. Four initial attacks, Flame Blade and repeat strikes for Vampiric Touch and Spiritual Weapon against public characters. Arcane Sword and Conjure Fey now cover public creature attacks. Include Arcane Hand’s Clenched Fist against public creatures. Exclude Crush. Keep other forms and delivery exceptions open.",
           "test": "tests/test_spell_knockout.py::test_direct"
+        },
+        {
+          "rule": "Resolve Clenched Fist as a melee spell attack against a public creature on casting or a later Bonus Action",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. Confirm placement, movement and reach. Apply 5d8 Force plus 2d8 per higher level, doubling dice on a critical hit. Pay once. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_fist"
+        },
+        {
+          "rule": "Preserve the hand after a miss and release its victim when the tenth subsequent caster turn begins",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. Track elapsed time outside initiative at the table. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_duration_and_miss"
+        },
+        {
+          "rule": "Interrupt Arcane Hand before creating the object or imposing a hold",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. A failed caster save preserves the slot. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_counterspell"
+        },
+        {
+          "rule": "Resolve Forceful and Grasping Hand against Strength and Dexterity respectively",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. Offer voluntary failure. Report push distance and follow movement for the DM. Apply a hold at the spell save DC on a failed grasp. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_save"
+        },
+        {
+          "rule": "Exclude Gargantuan creatures from push and grasp while allowing Clenched Fist",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. The DM confirms unknown sizes and reach. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_size"
+        },
+        {
+          "rule": "Crush only the held creature with a separate Bonus Action including on the casting turn",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. Apply 4d6 Bludgeoning plus ability modifier and 2d6 per higher level. Allow an action to escape with Athletics. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_grasp"
+        },
+        {
+          "rule": "Enforce hand grapple penalties and end the hold independently of the caster’s free hands",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. SRD p. 182. Check Acrobatics, release, manual removal, destruction and Concentration loss. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_hold"
+        },
+        {
+          "rule": "Restrict hand holds to public participants and clear holds when a victim leaves public play",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. Do not expose private assets. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_private"
+        },
+        {
+          "rule": "Recheck a proposed grasp and reject substituted or stale crush targets",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. The DM reconfirms geometry for any replacement. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_review"
+        },
+        {
+          "rule": "Apply Interposing Hand to AC and Dexterity saves using only the strongest cover",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. SRD p. 15. The DM switches Half Cover on for applicable paths and off for others. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_interpose"
+        },
+        {
+          "rule": "Offer knockout for lethal opening and repeated Clenched Fist attacks on creatures",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. SRD pp. 17, 184. Spell knockout §14. Independent of subsequent destruction. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_fist_knockout"
+        },
+        {
+          "rule": "Exclude lethal crushing damage from melee knockout",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. Spell knockout §14. No attack roll. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_crush_lethal"
+        },
+        {
+          "rule": "Track the hand as a destructible object and adjudicate movement and terrain",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "Arcane Hand inventory. SRD p. 110. DM edits HP separately. Object targeting, immunities, barriers, dragging, forced movement, applicable paths and difficult terrain still need table resolution. Keep other targets, special defenses and Ready open. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_denials"
         },
         {
           "rule": "Require a confirmed Arcane Sword opening attack and allow Conjure Fey placement without striking",

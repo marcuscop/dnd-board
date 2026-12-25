@@ -1678,6 +1678,25 @@ class ConjuredWeapon:
     revision: int = 0
 
 
+@dataclass(frozen=True)
+class ArcaneHand:
+    maximum: int
+    current: int
+    interposing: bool = False
+    cover: bool = False
+    victim: str | None = None
+    escapeDC: int = 0
+
+
+@dataclass(frozen=True)
+class HandHold:
+    caster: str
+    name: str
+    startedAt: int
+    revision: int
+    dc: int
+
+
 @dataclass
 class RepeatedAttack:
     castKey: str
@@ -1690,6 +1709,7 @@ class RepeatedAttack:
     moveFeet: int
     revision: int = 0
     relocation: str = ""
+    hand: ArcaneHand | None = None
     # Map each victim to whether either source is in line of sight.
     feyFear: dict[str, bool] = field(default_factory=dict)
 
@@ -1846,6 +1866,7 @@ class CharacterSheet:
     armorPreference: str | None = None
     armorBonus: int = 0
     grapples: list[Grapple] = field(default_factory=list)
+    handHolds: list[HandHold] = field(default_factory=list)
     spellParts: list[SpellParts] = field(default_factory=list)
     askBeforeSave: bool = False
     circumstance: D20Circumstance | None = None
@@ -3182,6 +3203,9 @@ def active_cover_conditions(sheet: CharacterSheet) -> list[ConditionType]:
     active = [c for c in sheet.conditions if c not in sheet.suppressedConditions]
     if sheet.hitDefense and sheet.hitDefense not in active and sheet.hitDefense not in sheet.suppressedConditions:
         active.append(sheet.hitDefense)
+    state = sheet.activeConcentration.repeatedAttack if sheet.activeConcentration else None
+    if state and state.hand and state.hand.cover and ConditionType.HALF_COVER not in active:
+        active.append(ConditionType.HALF_COVER)
     if ConditionType.THREE_QUARTERS_COVER in active:
         active = [c for c in active if c != ConditionType.HALF_COVER]
     return active
@@ -3719,6 +3743,9 @@ def character_effect_sheet_updates(
 def _grapple_disadvantage(source: CharacterSheet, target: CharacterSheet) -> bool:
     from dnd_board.rules.shared.condition_effects import condition_ongoing_effects
 
+    # A magical hand is a separate object. Even its caster is a different target.
+    if source.handHolds:
+        return True
     # Each hold exempts only its own grappler. An unbound condition remains manual.
     return any(
         hold.targetId == source.tokenId and hold.sourceId != target.tokenId

@@ -19,7 +19,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import assistance, repeated_attacks, conjured_weapons, defenses, dodge, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
+from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application import declarations, volley
 from dnd_board.application.declarations import Kind
@@ -343,7 +343,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute is set_fey_sight or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action)
+        starts_action = casting or execute in (set_fey_sight, adjust_hand) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
@@ -944,6 +944,38 @@ async def change_conjured_weapon(room_id: str, sheet_id: str, playerKey: str, ac
     ))
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/hand")
+@gameplay_checkpoint
+async def adjust_hand(room_id: str, sheet_id: str, playerKey: str, startedAt: int, revision: int,
+                      hp: int | None = None, cover: bool | None = None):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can adjudicate the object")
+    active = room.active_concentrations.get(sheet.id)
+    state = active.repeatedAttack if active else None
+    if (not checkpoint_ready(room) or not state or not state.hand or
+            (startedAt, revision) != (state.startedAt, state.revision) or (hp is None) == (cover is None)):
+        raise HTTPException(409, "Check the current hand")
+    if hp is not None:
+        if not 0 <= hp <= state.hand.maximum:
+            raise HTTPException(400, "Check hand HP")
+        if hp == state.hand.current:
+            return {"roomId": room.id, "unchanged": True}
+        if hp:
+            arcane_hand.change(active, current=hp)
+        else:
+            del room.active_concentrations[sheet.id]
+        message = f"Hand HP {hp}/{state.hand.maximum}" if hp else "Hand destroyed"
+    else:
+        if not state.hand.interposing:
+            raise HTTPException(409, "The hand is not interposing")
+        if cover == state.hand.cover:
+            return {"roomId": room.id, "unchanged": True}
+        arcane_hand.change(active, cover=cover)
+        message = "Half Cover applies" if cover else "Half Cover no longer applies"
+    return await arcane_hand.result(room, player, sheet, message, action_operations())
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/fey-sight")
 @gameplay_checkpoint
 async def set_fey_sight(room_id: str, sheet_id: str, playerKey: str, targetSheetId: str,
@@ -980,12 +1012,13 @@ async def set_fey_sight(room_id: str, sheet_id: str, playerKey: str, targetSheet
 async def change_repeated_attack(room_id: str, sheet_id: str, playerKey: str, action: repeated_attacks.Action,
                                  castKey: str | None = None, spellSlotLevel: int | None = None,
                                  confirmed: bool = False, startedAt: int | None = None, revision: int | None = None,
-                                 turnId: str | None = None, targets: str | None = None, intent: str = ""):
+                                 turnId: str | None = None, targets: str | None = None, intent: str = "",
+                                 hand: arcane_hand.Mode | None = None):
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
     if not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision first")
     return await action_service_response(repeated_attacks.change(
-        room, player, sheet, action, castKey, spellSlotLevel, confirmed, startedAt, revision, turnId, action_operations(),
+        room, player, sheet, action, castKey, spellSlotLevel, confirmed, startedAt, revision, turnId, action_operations(), hand,
     ))
 
 
@@ -2163,6 +2196,8 @@ async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, pl
     if condition_type == ConditionType.EXHAUSTION:
         return await _update_exhaustion(room_id, sheet_id, playerKey, 1 if active else 0)
 
+    if condition_type == ConditionType.GRAPPLED and not active:
+        arcane_hand.end_invalid_holds(room, sheet.id)
     updated_sheet_id = update_condition_state(
         room,
         sheet,
@@ -2799,7 +2834,8 @@ ACTION_KINDS = {
 
 def action_kind(handler, args):
     # Ending an effect or answering a reaction never opens another approval window.
-    if ((handler is change_conjured_weapon and args["action"] == conjured_weapons.Action.RELEASE)
+    if ((handler is change_repeated_attack and args["action"] == repeated_attacks.Action.RELEASE)
+            or (handler is change_conjured_weapon and args["action"] == conjured_weapons.Action.RELEASE)
             or isinstance(args.get("request"), ready.Respond)
             or (handler is unarmed_action and args["request"].action == unarmed.Action.RELEASE) or args.get("action") in ("end", "separated")
             or (handler is cast_table_spell and args.get("key") == "stop")):
@@ -2859,11 +2895,16 @@ async def prepare_action(room, handler, kind, args, approved):
             visible = {key: sheet for key, sheet in visible.items() if public_subject(room, key)}
     if kind == Kind.REPEAT and args.get("turnId") != declarations.turn(room):
         raise HTTPException(409, "The turn changed")
-    if kind in (Kind.CONJURED, Kind.REPEAT) and attack:
+    if kind in (Kind.CONJURED, Kind.REPEAT) and mode == declarations.TargetMode.SINGLE:
         if not ids or not args["confirmed"]:
             raise HTTPException(409, "Choose a target and confirm melee reach")
         visible = {key: sheet for key, sheet in visible.items() if public_subject(room, key)}
     declarations.validate_targets(mode, ids, actor.id, visible)
+    if kind == Kind.REPEAT and args.get("hand"):
+        try:
+            arcane_hand.check_target(actor, args["hand"], visible.get(ids[0]) if ids else None, bool(args.get("castKey")))
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
     requires = declarations.needs_ruling(attack, visible.get(ids[0]) if ids else None, ruling)
     current = declarations.turn(room)
     if approved:
@@ -3007,6 +3048,8 @@ def visible_sheets(room: Room, player: Player) -> list[CharacterSheet]:
     for sheet in sheets:
         if not is_dm(player) and sheet.activeConcentration and sheet.activeConcentration.repeatedAttack:
             state = sheet.activeConcentration.repeatedAttack
+            if state.hand and state.hand.victim and not public_subject(room, state.hand.victim):
+                state = replace(state, hand=replace(state.hand, victim=None, escapeDC=0))
             sheet.activeConcentration = replace(sheet.activeConcentration, repeatedAttack=replace(
                 state, feyFear={k: v for k, v in state.feyFear.items() if public_subject(room, k)}))
         if not can_control_sheet_roll(player, sheet):
@@ -3156,6 +3199,8 @@ def token_to_sheet(
         sheet.suppressedConditions,
     )
     movement.project(sheet, room.encounter if room else None)
+    if room:
+        arcane_hand.project(room, sheet)
     if room and sheet.id in ready.actors(room.encounter):
         sheet.readied = ready.declarations(room, sheet.id)
     from dnd_board.rules.shared.weapon_effects import projected_weapon_attack
@@ -3542,6 +3587,7 @@ def save_room_to_disk(room: Room) -> None:
                     weapon_bonds.end_bond(room, config, actor)
     # A reaction or turn transition cannot be reconstructed without its pending decision.
     unarmed.end_invalid_holds(room)
+    arcane_hand.end_invalid_holds(room)
     prior = room.encounter
     # A benefit lost during the turn cannot return when the impediment clears.
     for actor in dodge.actors(prior):

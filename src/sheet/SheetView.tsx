@@ -818,6 +818,9 @@ function SheetCard({
           Frightened of caster and Fey · Cannot willingly approach either
           {Object.values(sheet.feyFearSources ?? {}).some(Boolean) ? " · Disadvantage on checks and attacks" : " · Both out of sight"}
         </span>}
+        {sheet.handHolds?.map(h => <span className="condition-pill" key={h.startedAt}>
+          Grappled by {h.name}’s Arcane Hand · DC {h.dc} · Search Escape
+        </span>)}
         {sheet.healingBlocked && <span className="condition-pill">Cannot regain HP</span>}
         {sheet.opportunityBlocked && <span className="condition-pill">No Opportunity Attacks until next turn</span>}
         {sheet.hitDefense && <span className="condition-pill">{cleanName(sheet.hitDefense)}</span>}
@@ -916,6 +919,7 @@ function ConditionPanel({
   onUpdateExhaustion: (sheet: CharacterSheet, level: number) => void;
 }) {
   const activeConditions = new Set(sheet.conditions);
+  if (sheet.handHolds?.length) activeConditions.add("grappled");
   const exhaustionLevel = sheet.exhaustionLevel ?? (activeConditions.has("exhaustion") ? 1 : 0);
 
   return (

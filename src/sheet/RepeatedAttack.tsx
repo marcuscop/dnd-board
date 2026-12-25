@@ -1,3 +1,4 @@
+import { ArcaneHand } from "./ArcaneHand";
 import { useState } from "react";
 import { postJson } from "../api/client";
 import { TokenKind, type CharacterSheet, type EncounterState } from "../types";
@@ -67,6 +68,8 @@ export function RepeatedAttack({ sheet, sheets, playerKey, roomId, turnId, encou
   }
   if (!placement && !state) return null;
   if (loadingTurn && !placement) return <small role="status">Loading the current turn…</small>;
+  if (!placement && state?.hand) return <ArcaneHand key={[state.startedAt, state.revision, turnId].join("/")}
+    {...{ sheet, sheets, creatures, playerKey, roomId, turnId, reload, disabled: disabled || loadingTurn, review, done }} />;
   const prepared = sheet.spells.some(s => s.castKey === state?.castKey);
   const later = weapon && !!turnId && turnId === state?.castTurn;
   const action = placement ? "place" : move ? "move" : "strike";

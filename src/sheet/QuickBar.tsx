@@ -1,3 +1,4 @@
+import { HandChoice, type HandMode } from "./ArcaneHand";
 import { RepeatedAttack } from "./RepeatedAttack";
 import { createPortal } from "react-dom";
 import { compact, Targets } from "./Targets";
@@ -67,9 +68,17 @@ function actions(sheet: CharacterSheet, turnId?: string): Action[] {
         detail: "Reaction · Choose attack and target", terms: "release attack react" });
     }
   }
+  for (const hold of sheet.handHolds ?? []) {
+    for (const skill of ["Athletics", "Acrobatics"]) {
+      list.push({ id: "escape/" + hold.startedAt + "/" + skill, name: "Escape Arcane Hand · " + skill,
+        detail: hold.name + " · Action · DC " + hold.dc, terms: "grapple escape bigby " + skill,
+        path: "repeat/" + skill.toLowerCase(),
+        params: { confirmed: "true", startedAt: hold.startedAt, revision: hold.revision } });
+    }
+  }
   const ongoing = sheet.activeConcentration;
   if (ongoing?.repeatedAttack) list.push({ id: "repeat/" + ongoing.repeatedAttack.castKey,
-    name: "Repeat " + ongoing.spellName, terms: "attack move strike end concentration" + (ongoing.spellId === "mordenkainenSSword" ? " Repeat Arcane Sword" : ""),
+    name: "Repeat " + ongoing.spellName, terms: "attack move strike end concentration" + (ongoing.repeatedAttack.hand ? " Repeat Arcane Hand command crush release grasping forceful interposing clenched fist" : ongoing.spellId === "mordenkainenSSword" ? " Repeat Arcane Sword" : ""),
     detail: (ongoing.repeatedAttack.moveFeet ? "Bonus Action" : "Magic action") + " · No new slot" });
   if (missingPreparation(sheet)) list.push({ id: "dismiss", name: "End " + sheet.activeConcentration?.spellName,
     detail: "Original preparation missing", terms: "let go release concentration" });
@@ -96,7 +105,7 @@ function actions(sheet: CharacterSheet, turnId?: string): Action[] {
     list.push({ id: "spell/" + spell.castKey, name: spell.nameLabel, spell,
       detail: wielding ? (weapon.present ? "Strike · Magic action" : "Evoke again · Bonus Action")
         : [spell.level ? "Level " + spell.level : "Cantrip", spell.sourceLabel, spell.castingTimeLabel].filter(Boolean).join(" · "),
-      terms: (spell.id === "mordenkainenSSword" ? "Arcane Sword " : "") + "spell cast " + spell.nameLabel + " " + spell.schoolLabel
+      terms: (spell.id === "bigbySHand" ? "Arcane Hand clenched fist forceful grasping interposing " : spell.id === "mordenkainenSSword" ? "Arcane Sword " : "") + "spell cast " + spell.nameLabel + " " + spell.schoolLabel
         + (wielding ? " strike release let go evoke end concentration" : spell.conjuredWeapon ? " evoke" : ""),
       reason: spell.conjuredWeapon ? undefined : !live ? "Use sheet" : spell.controls.requiresSpellSlot && !hasSlots ? "No slots"
         : source && !source.currentUses && !(hasSlots && spell.controls.allowsFreeCast) ? "No uses left" : undefined });
@@ -471,7 +480,10 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const [error, setError] = useState("");
   const spellAttack = !!button?.attackRange || button?.kind === "attack" || button?.kind === "boundWeaponAttack";
   const multi = !!spell && !spellAttack && spell.targeting.area.shape !== "none";
-  const hasTargets = !!attack || (!!spell && (spellAttack || multi || spell.targeting.rangeType !== "self"));
+  const [mode, selectMode] = useState<HandMode>("fist");
+  const hand = spell?.id === "bigbySHand";
+  const interpose = hand && mode === "interpose";
+  const hasTargets = !interpose && (!!attack || (!!spell && (spellAttack || multi || spell.targeting.rangeType !== "self")));
   const creatures = sheets.filter(s => s.kind === TokenKind.CHARACTER || s.tradeOpen != null);
   const [targets, pick] = useState(() => {
     const matches = mentions.flatMap(mention => {
@@ -487,9 +499,11 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const canAllocate = spell?.mechanics?.readyDartsBlockedBy && button?.kind === "damage" && !parts.length;
   const volley = canAllocate && !manual;
   const { path, params } = composerRequest(entry, payment, effect, choiceIndex, part, quicken, weapon, dc);
-  const review = playerKey !== "dm" && (props.policy === "approval" || (props.policy === "adjudication" && hasTargets));
+  const review = playerKey !== "dm" && (props.policy === "approval" ||
+    (props.policy === "adjudication" && (hasTargets || hand || entry.id.startsWith("escape/"))));
+  const requiredConfirmation = interpose ? "interpose" : targets[0];
   const invalid = entry.reason ||
-    (remote && (!targets.length || targets[0] !== confirmedTarget || props.loadingTurn) && "Choose a creature and confirm placement") ||
+    (remote && (!requiredConfirmation || requiredConfirmation !== confirmedTarget || props.loadingTurn) && "Choose a creature and confirm placement") ||
     (disabled && "Finish the pending decision before declaring another action") ||
     (spell && !payment && (spell.controls.requiresSpellSlot || (free && (cost !== "0" || !spellResource?.currentUses))) && "Choose an available payment") ||
     (parts.length && !paidCosts.has(cost) && "Finish the paid cast first") ||
@@ -507,7 +521,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     setError("");
     try {
       await postJson(`/api/rooms/${encode(props.roomId)}/sheet/${encode(sheet.id)}/${path}`, {
-        playerKey, turnId, ...params,
+        playerKey, turnId, ...params, hand: hand ? mode : undefined,
         targets: targets.length ? JSON.stringify(targets) : undefined, intent: intent.trim() || undefined
       });
     } catch (reason) {
@@ -591,14 +605,16 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
               <option key={i} value={i} disabled={!!paid && !paid.remaining.includes(i)}>{i + 1}</option>)}
           </select>
         </label>}
+        {hand && <HandChoice mode={mode} select={value => { selectMode(value); pick([]); confirmTarget(""); }} />}
         {!volley && hasTargets && <small>Check range, clear path, required sight and cover at the table.
           {multi && " Describe the origin and include everyone affected, even allies."}</small>}
         {remote && props.loadingTurn && <small role="status">Loading the current turn…</small>}
         {!volley && hasTargets && !(remote && props.loadingTurn) && <Targets multi={multi} creatures={creatures} ids={targets} pick={ids => { pick(ids); confirmTarget(""); }} mentions={mentions} />}
-        {remote && <label><input type="checkbox" disabled={!targets.length}
-          checked={!!confirmedTarget && confirmedTarget === targets[0]}
-          onChange={e => confirmTarget(e.target.checked ? targets[0] : "")} />
-          I confirm the components, placement and target within 5 feet.
+        {remote && <label><input type="checkbox" disabled={!requiredConfirmation}
+          checked={!!confirmedTarget && confirmedTarget === requiredConfirmation}
+          onChange={e => confirmTarget(e.target.checked ? requiredConfirmation : "")} />
+          {hand ? "I confirm the components, placement, movement and effect requirements."
+            : "I confirm the components, placement and target within 5 feet."}
         </label>}
         {!volley && review && <label>Intent (optional)
           <input data-initial={!hasTargets && !entry.check ? "" : undefined} value={intent} onChange={e => setIntent(e.target.value)} maxLength={160}

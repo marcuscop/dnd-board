@@ -8,9 +8,10 @@ from uuid import uuid4
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, StrictBool
 
+from dnd_board.application import arcane_hand
 from dnd_board.application.action_service import ActionServiceError, find_attack, find_spell
 from dnd_board.application.campaign_state import ActionPolicy
-from dnd_board.character_sheet import CharacterSheet, RollPayload, SpellAreaShape, SpellRangeType, enum_label
+from dnd_board.character_sheet import CharacterSheet, RollPayload, SpellId, SpellAreaShape, SpellRangeType, enum_label
 from dnd_board.rules.shared.character_effects import first_attack_roll_effect
 from dnd_board.rules.shared.condition_effects import critical_on_close_hit
 
@@ -101,7 +102,14 @@ def describe(kind: Kind, sheet: CharacterSheet, args: dict):
         elif kind == Kind.REPEAT:
             if not args["confirmed"]:
                 raise HTTPException(409, "Confirm placement or reach")
-            if args["action"] in ("place", "open"):
+            command = args.get("hand")
+            if args["action"] in ("athletics", "acrobatics"):
+                hold = next((h for h in sheet.handHolds if (h.startedAt, h.revision) ==
+                             (args["startedAt"], args["revision"])), None)
+                if not hold or command:
+                    raise HTTPException(409, "Check the current hold")
+                detail = f"Escape {hold.name}’s Arcane Hand · {args['action']} · DC {hold.dc}"
+            elif args["action"] in ("place", "open"):
                 spell = find_spell(sheet, args.get("castKey") or "")
                 rule = spell.mechanics and spell.mechanics.repeatedAttack
                 attack = args["action"] == "open"
@@ -109,7 +117,10 @@ def describe(kind: Kind, sheet: CharacterSheet, args: dict):
                     raise HTTPException(409, "Choose a valid opening for this spell")
                 placement = rule.opening or "Place the force within 60 feet."
                 detail = f"{enum_label(spell.name)} · {enum_label(spell.castingTime)} · {placement}"
-                detail += " Target within 5 feet." if attack else " · no attack"
+                if bool(command) != (spell.id == SpellId.BIGBY_S_HAND) or command == arcane_hand.Mode.CRUSH:
+                    raise HTTPException(409, "Choose a valid hand effect")
+                if not command:
+                    detail += " Target within 5 feet." if attack else " · no attack"
                 if attack:
                     mode = TargetMode.SINGLE
                 if args["castKey"].strip().lower().startswith("pact-"):
@@ -122,7 +133,13 @@ def describe(kind: Kind, sheet: CharacterSheet, args: dict):
                 if args["action"] == "move" and (not state.moveFeet or state.relocation):
                     raise HTTPException(409, "This spell cannot move")
                 detail = f"{active.spellName} · level {state.level}"
-                if state.relocation:
+                if bool(command) != bool(state.hand):
+                    raise HTTPException(409, "Check the current hand effect")
+                if command:
+                    detail += " · Bonus Action"
+                    if command != arcane_hand.Mode.CRUSH:
+                        detail += " · " + state.relocation
+                elif state.relocation:
                     detail += f" · Bonus Action · {state.relocation} Target within 5 feet."
                 elif state.moveFeet:
                     detail += " · Bonus Action · move up to 20 feet"
@@ -131,6 +148,10 @@ def describe(kind: Kind, sheet: CharacterSheet, args: dict):
                     detail += " · Magic action · target within reach"
                 if args["action"] == "strike":
                     mode, attack = TargetMode.SINGLE, True
+            if command:
+                detail += " · " + arcane_hand.LABEL[command]
+                mode = TargetMode.NONE if command == arcane_hand.Mode.INTERPOSE else TargetMode.SINGLE
+                attack = command == arcane_hand.Mode.FIST
         elif kind == Kind.CONJURED:
             if args["action"] == "cast":
                 spell = find_spell(sheet, args.get("castKey") or "", conjured=True)

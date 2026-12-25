@@ -923,6 +923,7 @@ export type CharacterSheet = {
     rollActions?: RollAction[];
     mechanics?: FeatureMechanics;
   }[];
+  handHolds?: { caster: string; name: string; startedAt: number; revision: number; dc: number }[];
   grapples?: { sourceId: string; targetId: string; dc: number }[];
   spellParts: { castKey: string; pactSlot: boolean; effectIndex: number; slotLevel: number; choiceIndex: number; remaining: number[] }[];
   spells: {
@@ -1047,7 +1048,9 @@ export type ActiveOngoingEffect = {
 };
 
 export type ActiveConcentrationStatus = {
-  repeatedAttack?: { castKey: string; remaining: number; level: number; startedAt: number; revision: number; moveFeet: number; relocation: string; feyFear: Record<string, boolean>; castTurn?: string };
+  repeatedAttack?: { castKey: string; remaining: number; level: number; startedAt: number; revision: number; moveFeet: number; relocation: string;
+    hand?: { maximum: number; current: number; cover: boolean; interposing: boolean; victim?: string; escapeDC: number };
+    feyFear: Record<string, boolean>; castTurn?: string };
   conjuredWeapon?: { castKey: string; remaining: number; level: number; startedAt: number; present: boolean; revision: number };
   area?: { castKey: string; level: number; storm: boolean; remaining: number; startedAt: number; strikes: number };
   protection?: { targets: string[]; remaining: number; level: number; startedAt: number };

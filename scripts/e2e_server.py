@@ -133,6 +133,12 @@ def seed_hit_party(work: Path, campaign: str) -> None:
         second = deepcopy(guard)
         second.id, second.name = "player-3", "Grunt 2"
         party.members.append(second)
+    if campaign == "arcane-hand":
+        from dnd_board.rules.spells import wizard_spell_entry, SpellId
+        caster = party.members[0].sheet
+        caster.classes = [CharacterClassLevel(ClassType.WIZARD, 11)]
+        caster.spells = [wizard_spell_entry(SpellId.BIGBY_S_HAND)]
+        party.members[1].sheet.askBeforeSave = True
     if campaign == "remote-sword":
         from dnd_board.rules.spells import wizard_spell_entry, SpellId
         caster = party.members[0].sheet
@@ -205,6 +211,7 @@ def main() -> None:
         seed_hit_party(work, "review")
         seed_hit_party(work, "smite")
         seed_hit_party(work, "shield")
+        seed_hit_party(work, "arcane-hand")
         seed_hit_party(work, "remote-sword")
         seed_hit_party(work, "remote-fey")
         seed_hit_party(work, "repeat-weapon")
