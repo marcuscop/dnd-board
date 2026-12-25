@@ -4,7 +4,7 @@ import { ConjuredWeapon, missingPreparation } from "./ConjuredWeapon";
 import { FirstAid } from "./FirstAid";
 import { HelpControl } from "./HelpControl";
 import { DartVolley, ManualDartHint } from "./DartVolley";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from "react";
 import { ReadyControl } from "./ReadyControl";
 import { DefenseHint } from "./DefenseControl";
 import { HoldSpell, ReleaseSpell } from "./HeldSpell";
@@ -202,7 +202,7 @@ export function QuickBar(props: Props) {
     };
     const shortcut = (event: KeyboardEvent) => {
       if (disabled || event.defaultPrevented || event.key !== "/" || event.altKey || event.metaKey || event.ctrlKey ||
-          document.querySelector("dialog[open]:not(.sheet-popup)") ||
+          document.querySelector("dialog[open]:not(.sheet-popup), .encounter-setup") ||
           (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]"))) return;
       const buttons = [...document.querySelectorAll<HTMLButtonElement>(".quick-launch:not(:disabled)")];
       const currentCard = event.target instanceof Element && event.target.closest(".sheet-card");
@@ -230,14 +230,14 @@ export function QuickBar(props: Props) {
         }
       }}
       onChange={event => openQuickAction({ sheetId: sheet.id, query: event.currentTarget.value })} />}
-    {!request && <button type="button" className="quick-launch" ref={launcher} disabled={disabled}
-      aria-label={"Quick action for " + sheet.name} aria-haspopup="dialog" onClick={() => openQuickAction({ sheetId: sheet.id })}>
+    {request && <Palette {...props} request={request} close={() => open(undefined)} />}
+    {(!request || props.inline) && <button type="button" className="quick-launch" ref={launcher} disabled={disabled}
+      aria-label={"Quick action for " + sheet.name} aria-haspopup="dialog" onClick={() => request ? open(undefined) : openQuickAction({ sheetId: sheet.id })}>
       <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true">
         <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
       </svg>
       {!props.inline && "Quick action"} <kbd>/</kbd>
     </button>}
-    {request && <Palette {...props} request={request} close={() => open(undefined)} />}
   </>;
 }
 
@@ -245,6 +245,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
   const { roomId, sheet, playerKey, request, close } = props;
   const key = JSON.stringify(["quick-actions", roomId, playerKey, sheet.id]);
   const dialog = useRef<HTMLDialogElement>(null);
+  const dropdown = useRef<HTMLDivElement>(null);
   const listId = useId();
   const [pinned, setPinned] = useState(() => readList(key + "pins"));
   const [recent] = useState(() => readList(key + "recent"));
@@ -281,17 +282,51 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
     document.getElementById(listId + "-" + focused)?.scrollIntoView({ block: "nearest" });
   }, [listId, focused]);
 
+  useLayoutEffect(() => {
+    if (!props.inline || active) return;
+    const anchor = dialog.current!;
+    const list = dropdown.current!;
+    function place() {
+      const rect = anchor.getBoundingClientRect();
+      const below = window.innerHeight - rect.bottom - 12;
+      const above = rect.top - 12;
+      const up = below < 240 && above > below;
+      const width = Math.min(Math.max(rect.width, 330), window.innerWidth - 24);
+      Object.assign(list.style, {
+        width: width + "px",
+        left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)) + "px",
+        top: up ? "auto" : rect.bottom + 4 + "px",
+        bottom: up ? window.innerHeight - rect.top + 4 + "px" : "auto",
+        maxHeight: Math.min(up ? above : below, 345) + "px"
+      });
+    }
+    const outside = (event: PointerEvent) => {
+      if (!(event.target instanceof Element) || anchor.contains(event.target) ||
+          event.target.closest(".quick-launch")) return;
+      close();
+    };
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    document.addEventListener("pointerdown", outside);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+      document.removeEventListener("pointerdown", outside);
+    };
+  }, [active, props.inline, close]);
+
   function remember() {
     if (selected && !selected.release) writeList(key + "recent", [...recent.filter(id => id !== selected.id).slice(-5), selected.id]);
     close();
   }
   const palette = <dialog open={props.inline || undefined} className="quick-dialog" ref={dialog} aria-label={"Quick action for " + sheet.name}
     onCancel={close} onClick={event => event.stopPropagation()}>
-    <header>
+    {(!props.inline || active) && <header>
       {active && <button type="button" onClick={() => choose("")}>← Back</button>}
       <strong>{sheet.name}</strong>
       <button type="button" aria-label="Close quick actions" onClick={close}>✕</button>
-    </header>
+    </header>}
     {selected?.id === "first-aid"
       ? <FirstAid key={selected.id + props.turnId} {...props} review={playerKey !== "dm" && props.policy !== "automatic"} done={remember} />
       : (selected?.id === "help-check" || selected?.id === "help-attack") && props.encounter
@@ -324,6 +359,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
               choose(results[focused].entry.id);
             }
           }} />
+        <div ref={dropdown} className="quick-options">
         <small>↑ ↓ Browse · Enter to choose · Add @name to suggest targets</small>
         <div role="listbox" id={listId} aria-label="Matching actions" className="quick-list">
           {!results.length && <p>No actions found. Try part of a name.</p>}
@@ -344,9 +380,14 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
             </div>;
           })}
         </div>
+        </div>
       </>}
   </dialog>;
-  return active && props.inline && props.dock ? createPortal(palette, props.dock) : palette;
+  if (active && props.inline && props.dock) return <>
+    <span className="card-search current-action">{selected?.name ?? "Quick action"}</span>
+    {createPortal(palette, props.dock)}
+  </>;
+  return palette;
 }
 
 function castingKey(spell: Spell, payment: Payment | undefined, quicken: boolean) {

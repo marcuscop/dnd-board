@@ -14,7 +14,7 @@ import { DodgeControl } from "./DodgeControl";
 import { NpcInitiative } from "./NpcInitiative";
 import { Trade } from "./Trade";
 import { Inventory } from "./Inventory";
-import { CampaignHistory } from "./CampaignHistory";
+import { CampaignHistory, HitPointCorrection } from "./CampaignHistory";
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { AbilityRollType, RollResolutionMode, SheetSectionType, TokenKind } from "../types";
@@ -245,6 +245,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
   // A modal quick action must yield to the defender's private response.
   const defending = resolutionPrompts.some(prompt => prompt.interceptorType === "hitDefense");
   const pendingDecision = defending || offers.length > 0 || pendingSaveChoices.length > 0 || pendingInspiration.length > 0 || inspirationAwards.length > 0;
+  const [history, showHistory] = useState(false);
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const quickBar = (sheet: CharacterSheet) => !defending && canRollSheet(sheet, playerKey, isDm) && (
     <QuickBar dock={dock} inline={!expandedSheetId} key={roomId + sheet.id} roomId={roomId} playerKey={playerKey} sheet={sheet} sheets={sheets}
@@ -260,6 +261,8 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
       inEncounter={!!encounter} reload={onReloadSheets} onExpand={onExpand} />
   );
   const [selection, setSelection] = useState<CardSelection>();
+  const [encounterChoice, setEncounterChoice] = useState<CardSelection>();
+  const choosing = !!(encounterChoice || selection?.eligible.length);
   const [menu, setMenu] = useState<"settings" | "builder">();
   const showCharacterBuilder = shouldShowCharacterBuilder(isDm, playerKey, partySheets);
   const [draggingRollId, setDraggingRollId] = useState<string | null>(null);
@@ -336,11 +339,10 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
   );
 
   const header = (
-    <header className="sheet-header" aria-hidden={!!expandedSheet} inert={!!expandedSheet}>
+    <header className="sheet-header" aria-hidden={!!expandedSheet} inert={!!expandedSheet || choosing}>
       <div>
         <h1>Character Sheets</h1>
         <p className="status">{connection} · You are {formatPlayerName(playerKey, tokens)}</p>
-        <CampaignHistory key={roomId + "/" + isDm} roomId={roomId} playerKey={playerKey} reload={onReloadSheets} />
       </div>
       {isDm && <RestControls sheets={partySheets} disabled={encounter !== null || restPrompts.length > 0} onRest={onRestSheets} />}
       {(isDm || showCharacterBuilder) && <button className="sheet-settings" aria-label="Settings" title="Settings"
@@ -350,13 +352,15 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
           <circle cx="12" cy="12" r="3.5"/>
         </svg>
       </button>}
-      <EncounterControls encounter={encounter} inspirationPending={pendingInspiration.length > 0}
+      <RegisterTargets.Provider value={setEncounterChoice}>
+      <EncounterControls dock={dock} encounter={encounter} inspirationPending={pendingInspiration.length > 0}
         isDm={isDm} onEncounterChange={onEncounterChange} playerKey={playerKey}
         roomId={roomId} sheets={sheets} tokens={tokens} />
+      </RegisterTargets.Provider>
     </header>
   );
   return (
-    <main className="sheet-shell">
+    <main className="sheet-shell" data-choosing={choosing || undefined}>
       {menu && <Popup key={menu} label={menu === "builder" ? "Add new character" : "Settings"}
         className={"sheet-menu " + menu} close={() => setMenu(undefined)}>
         <header>
@@ -369,16 +373,19 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
             setMenu(undefined);
           }} playerKey={playerKey} roomId={roomId} sheets={partySheets} /> :
           <>
-            {isDm && <ActionReview settings lastReview={null} roomId={roomId} playerKey={playerKey} isDm
-              sheets={sheets} policy={actionPolicy} proposals={[]} reload={onReloadSheets} />}
-            {showCharacterBuilder && <button onClick={() => setMenu("builder")}>Add new character</button>}
-            {isDm && partySheets.length > 0 && <>
-              <h3>Character levels</h3>
+            {showCharacterBuilder && <button className="new-character" onClick={() => setMenu("builder")}>Add new character</button>}
+            {isDm && <details className="settings-section">
+              <summary>Action review</summary>
+              <ActionReview settings lastReview={null} roomId={roomId} playerKey={playerKey} isDm
+              sheets={sheets} policy={actionPolicy} proposals={[]} reload={onReloadSheets} />
+            </details>}
+            {isDm && partySheets.length > 0 && <details className="settings-section">
+              <summary>Character levels</summary>
               {partySheets.map(sheet => <div key={sheet.id} className="settings-level">
                 <strong>{sheet.name}</strong>
                 <LevelStepper sheet={sheet} onUpdateSheetLevel={onUpdateSheetLevel} />
               </div>)}
-            </>}
+            </details>}
           </>}
       </Popup>}
       <dialog ref={distanceDialog} className="attack-distance" aria-labelledby="attack-distance-title"
@@ -415,7 +422,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
           {expandedSheet && <div className="popup-actions">
             {quickBar(expandedSheet)}
             {expandedSheet.kind === TokenKind.ASSET && interaction(expandedSheet)}
-            <CampaignHistory roomId={roomId} playerKey={playerKey} sheet={isDm ? expandedSheet : undefined} reload={onReloadSheets} />
+            {isDm && <HitPointCorrection roomId={roomId} playerKey={playerKey} sheet={expandedSheet} reload={onReloadSheets} />}
             <button aria-label="Back to sheets" title="Close sheet" onClick={() => onExpand(null)}>×</button>
           </div>}
           {offers.filter(s => canRollSheet(s, playerKey, isDm)).map(sheet =>
@@ -524,7 +531,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
       )}
       {expandedSheet && <AdHocDiceRoller onRoll={onRollAdHocDice} />}
       </SheetFrame>
-      <CardTargets.Provider value={selection}>
+      <CardTargets.Provider value={encounterChoice ?? selection}>
       <RegisterTargets.Provider value={setSelection}>
       <div className="sheet-workspace" aria-hidden={!!expandedSheet} inert={!!expandedSheet}>
         <div className="sheet-sections" aria-busy={sheetStatus === "loading"}>
@@ -593,15 +600,31 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
       </CardTargets.Provider>
       {!expandedSheet && <AdHocDiceRoller onRoll={onRollAdHocDice} />}
 
-      <aside className="roll-log">
-        <h2>Logs</h2>
-        {rollHistory.length > 0 && (
+      <aside className="roll-log" inert={choosing} aria-label="Campaign activity">
+        <div className="activity-tabs" role="tablist" aria-label="Campaign activity">
+          {["Logs", "History"].map((title, i) => (
+            <button key={title} id={"activity-" + i} role="tab" aria-selected={history === !!i}
+              aria-controls="activity-panel" tabIndex={history === !!i ? 0 : -1}
+              onKeyDown={event => {
+                if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                event.preventDefault();
+                const next = event.key === "Home" ? false : event.key === "End" ? true : !history;
+                showHistory(next);
+                document.getElementById("activity-" + Number(next))?.focus();
+              }}
+              onClick={() => showHistory(!!i)}>{title}</button>
+          ))}
+        </div>
+        <div key={String(history)} id="activity-panel" role="tabpanel" aria-labelledby={"activity-" + Number(history)}>
+        {history ? !expandedSheet && <CampaignHistory key={roomId + "/" + playerKey} roomId={roomId} playerKey={playerKey} /> :
+          rollHistory.length > 0 && (
           <ol>
             {rollHistory.map((entry) => (
               <RollLogRow key={entry.id} entry={entry} roller={sheets.find((sheet) => sheet.tokenId === entry.roll.tokenId)} />
             ))}
           </ol>
         )}
+        </div>
       </aside>
     </main>
   );
@@ -750,6 +773,7 @@ function SheetCard({
   rollDraggable: boolean;
 }) {
   const selection = useContext(CardTargets);
+  const picking = !!selection?.eligible.length;
   const eligible = selection?.eligible.includes(sheet.id);
   const selected = selection?.ids.includes(sheet.id);
   const hasCardRolls = pendingRolls.length > 0 || resolvedRolls.length > 0;
@@ -757,10 +781,11 @@ function SheetCard({
   return (
     <article
       data-roll-drop-sheet-id={sheet.id}
+      inert={picking && !eligible}
       data-targetable={eligible || undefined}
       data-selected={selected || undefined}
       onClickCapture={event => {
-        if (!eligible || (event.target as Element).closest(".card-tools, .card-roll-slot, .choice-alert, .quick-dialog")) return;
+        if (!eligible || (event.target as Element).closest(".quick-dialog")) return;
         event.preventDefault();
         event.stopPropagation();
         selection?.toggle(sheet.id);
@@ -786,7 +811,7 @@ function SheetCard({
       }}
     >
       <button className="sheet-portrait" onClick={onExpand} aria-pressed={eligible ? selected : undefined}
-        aria-label={(eligible ? "Target " : "Open ") + sheet.name}>
+        aria-label={(eligible ? selection?.encounter ? "Include " : "Target " : "Open ") + sheet.name}>
         {sheet.avatarUrl ? <img src={sheet.avatarUrl} alt="" draggable={false} /> : sheet.name.slice(0, 2).toUpperCase()}
       </button>
       <div className="sheet-card-main">
@@ -814,7 +839,7 @@ function SheetCard({
           </div>
         )}
       </div>
-      <div className="card-roll-slot">
+      <div className="card-roll-slot" inert={picking}>
         {hasCardRolls ? (
           <>
             {canClearRolls && (
@@ -849,7 +874,7 @@ function SheetCard({
           <span className="empty-roll-slot">No roll</span>
         )}
       </div>
-      {interaction && <div className="card-tools">{interaction}</div>}
+      {interaction && <div className="card-tools" inert={picking}>{interaction}</div>}
     </article>
   );
 }

@@ -66,6 +66,7 @@ test("DM can rest all character sheets from the sheet overview", async ({ page }
   await expect(page.getByRole("button", { name: "Long Rest" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Level up Marina" })).toHaveCount(0);
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByText("Character levels", { exact: true }).click();
   await expect(page.getByRole("button", { name: "Level up Marina" })).toBeVisible();
   await page.getByRole("button", { name: "Add new character" }).click();
   await expect(page.getByRole("dialog", { name: "Add new character" }).getByText("Create Character")).toBeVisible();

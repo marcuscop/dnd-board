@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 test("DM can review a player's declaration before payment and add a recipient", async ({ browser, page }) => {
   await page.goto("/review/player=dm/sheet");
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByText("Action review", { exact: true }).click();
   await page.getByLabel("Player action review").selectOption("approval");
   await expect(page.getByLabel("Player action review")).toHaveValue("approval");
   await page.getByRole("button", { name: "Close settings" }).click();

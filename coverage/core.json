@@ -4261,7 +4261,7 @@
           "rule": "Confirm first aid after the table resolves the Medicine check",
           "mode": "assisted",
           "status": "Complete",
-          "notes": "SRD pp. 10, 17–18 · decision 042. Retain the DM correction under History & HP.",
+          "notes": "SRD pp. 10, 17–18 · decision 042. Retain the DM correction under Manage HP.",
           "test": "tests/test_dying.py::test_dm_stabilization_requires_zero_and_survives_restart"
         },
         {

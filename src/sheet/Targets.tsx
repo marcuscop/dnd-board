@@ -2,6 +2,7 @@ import { createContext, useContext, useId, useLayoutEffect, useRef, useState } f
 import type { CharacterSheet } from "../types";
 
 export type CardSelection = {
+  encounter?: boolean;
   ids: string[];
   eligible: string[];
   toggle: (id: string) => void;
@@ -9,7 +10,7 @@ export type CardSelection = {
 export const CardTargets = createContext<CardSelection | undefined>(undefined);
 export const RegisterTargets = createContext<((selection?: CardSelection) => void) | undefined>(undefined);
 
-export function useCardTargets(creatures: CharacterSheet[], ids: string[], toggle: (id: string) => void, active = true) {
+export function useCardTargets(creatures: CharacterSheet[], ids: string[], toggle: (id: string) => void, active = true, encounter = false) {
   const register = useContext(RegisterTargets);
   const latest = useRef(toggle);
   useLayoutEffect(() => { latest.current = toggle; });
@@ -18,9 +19,9 @@ export function useCardTargets(creatures: CharacterSheet[], ids: string[], toggl
   const selected = JSON.stringify(ids);
   useLayoutEffect(() => {
     if (!register || !active) return;
-    register({ ids: JSON.parse(selected), eligible: JSON.parse(eligible), toggle: id => latest.current(id) });
+    register({ encounter, ids: JSON.parse(selected), eligible: JSON.parse(eligible), toggle: id => latest.current(id) });
     return () => register(undefined);
-  }, [register, eligible, selected, active]);
+  }, [register, eligible, selected, active, encounter]);
 
   return register;
 }

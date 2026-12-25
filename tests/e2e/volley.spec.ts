@@ -4,6 +4,7 @@ test("a quick volley sends the complete upcast split to the DM before any damage
   const base = "/api/rooms/volley-review";
   await page.goto("/volley-review/player=dm/sheet");
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByText("Action review", { exact: true }).click();
   await page.getByLabel("Player action review").selectOption("adjudication");
   await expect(page.getByLabel("Player action review")).toHaveValue("adjudication");
   await page.getByRole("button", { name: "Close settings" }).click();

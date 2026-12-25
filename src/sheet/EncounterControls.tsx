@@ -1,9 +1,12 @@
+import { createPortal } from "react-dom";
+import { useCardTargets } from "./Targets";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { TokenKind } from "../types";
 import type { CharacterSheet, EncounterParticipant, EncounterState, InitiativeResult, InspirationChoice, ResourceId, Token } from "../types";
 
 type EncounterControlsProps = {
+  dock: HTMLElement | null;
   encounter: EncounterState | null;
   isDm: boolean;
   inspirationPending: boolean;
@@ -14,7 +17,7 @@ type EncounterControlsProps = {
   onEncounterChange: (encounter: EncounterState | null) => void;
 };
 
-export function EncounterControls({ encounter, isDm, inspirationPending, playerKey, roomId, sheets, tokens, onEncounterChange }: EncounterControlsProps) {
+export function EncounterControls({ dock, encounter, isDm, inspirationPending, playerKey, roomId, sheets, tokens, onEncounterChange }: EncounterControlsProps) {
   const [setupOpen, setSetupOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +41,8 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
     const initial = encounter?.participants ?? sheets
       .filter((sheet) => tokensById.get(sheet.tokenId)?.inScene)
       .map((sheet) => ({ participantId: sheet.id, initiative: 0 }));
+    window.dispatchEvent(new Event("quick-action"));
+    setError(null);
     setGroups({});
     setSurprised([]);
     setParticipants(initial);
@@ -55,6 +60,20 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
       ? current.filter((entry) => entry.participantId !== participantId)
       : [...current, { participantId, initiative: 0 }]);
   };
+
+  const picking = setupOpen && isDm && !inspirationPending;
+  useCardTargets(sheets, participants.map(p => p.participantId), id => {
+    if (!busy) toggleParticipant(id);
+  }, picking, true);
+
+  useEffect(() => {
+    if (!picking) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !busy && !document.querySelector("dialog:modal")) setSetupOpen(false);
+    };
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  }, [picking, busy]);
 
   const setInitiative = (participantId: string, initiative: number) => {
     setParticipants((current) => current
@@ -208,17 +227,46 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
       {isDm && <button disabled={busy || inspirationPending} onClick={openSetup}>{encounter ? "Edit Encounter" : "Encounter"}</button>}
       {isDm && encounter && <button className="danger-button" disabled={busy} onClick={end}>End Encounter</button>}
       {error && !setupOpen && <div className="encounter-error" role="alert">{error}</div>}
-      {setupOpen && isDm && !inspirationPending && (
+      {picking && dock && createPortal(
         <div className="encounter-setup" role="dialog" aria-label="Encounter setup">
           {error && <div className="encounter-error" role="alert">{error}</div>}
           <div className="encounter-setup-heading">
             <strong>{encounter ? "Edit Encounter" : "Start Encounter"}</strong>
-            <button aria-label="Close encounter setup" onClick={() => setSetupOpen(false)}>×</button>
+            <button disabled={busy} aria-label="Close encounter setup" onClick={() => setSetupOpen(false)}>×</button>
           </div>
+          <p>Click cards to include or exclude combatants. Only the highlighted cards join the encounter.</p>
+          <div className="encounter-roster">
+            <strong>Initiative queue · {participants.length}</strong>
+            <button disabled={busy || !participants.length} onClick={() => {
+              setGroups({});
+              setSurprised([]);
+              setParticipants([]);
+            }}>Clear all</button>
+          </div>
+          <div className="encounter-order">
+            {participants.map((participant, index) => (
+              <div key={participant.participantId}>
+                <span>{participantName(participant.participantId)}</span>
+                <label>
+                  <input type="checkbox" disabled={busy}
+                    aria-label={`Surprised — ${participantName(participant.participantId)}`}
+                    checked={surprised.includes(participant.participantId)}
+                    onChange={() => setSurprised((ids) => ids.includes(participant.participantId)
+                      ? ids.filter((id) => id !== participant.participantId)
+                      : [...ids, participant.participantId])} />
+                  Surprised
+                </label>
+                <input disabled={busy} aria-label={`${participant.participantId} initiative`} onChange={(event) => setInitiative(participant.participantId, Number(event.target.value))} type="number" value={participant.initiative} />
+                <button aria-label="Move earlier" disabled={busy || index === 0} onClick={() => moveParticipant(index, -1)}>↑</button>
+                <button aria-label="Move later" disabled={busy || index === participants.length - 1} onClick={() => moveParticipant(index, 1)}>↓</button>
+              </div>
+            ))}
+          </div>
+          <small>Confirm starting positions. Players settle ties between their characters. The DM settles other ties. Use the arrows to set the final order.</small>
           <div className="encounter-participant-picker">
             {sheets.map((sheet) => (
               <label key={sheet.id}>
-                <input checked={participants.some((entry) => entry.participantId === sheet.id)} onChange={() => toggleParticipant(sheet.id)} type="checkbox" />
+                <input disabled={busy} checked={participants.some((entry) => entry.participantId === sheet.id)} onChange={() => toggleParticipant(sheet.id)} type="checkbox" />
                 {participantName(sheet.id)}
               </label>
             ))}
@@ -244,26 +292,6 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
               ))}
             </fieldset>
           )}
-          <small>Confirm starting positions. Players settle ties between their characters. The DM settles other ties. Use the arrows to set the final order.</small>
-          <div className="encounter-order">
-            {participants.map((participant, index) => (
-              <div key={participant.participantId}>
-                <span>{participantName(participant.participantId)}</span>
-                <label>
-                  <input type="checkbox" disabled={busy}
-                    aria-label={`Surprised — ${participantName(participant.participantId)}`}
-                    checked={surprised.includes(participant.participantId)}
-                    onChange={() => setSurprised((ids) => ids.includes(participant.participantId)
-                      ? ids.filter((id) => id !== participant.participantId)
-                      : [...ids, participant.participantId])} />
-                  Surprised
-                </label>
-                <input aria-label={`${participant.participantId} initiative`} onChange={(event) => setInitiative(participant.participantId, Number(event.target.value))} type="number" value={participant.initiative} />
-                <button aria-label="Move earlier" disabled={index === 0} onClick={() => moveParticipant(index, -1)}>↑</button>
-                <button aria-label="Move later" disabled={index === participants.length - 1} onClick={() => moveParticipant(index, 1)}>↓</button>
-              </div>
-            ))}
-          </div>
           {encounter && (
             <div className="encounter-budgets">
               {encounter.participantStates.map((participant) => (
@@ -287,7 +315,7 @@ export function EncounterControls({ encounter, isDm, inspirationPending, playerK
             <button disabled={busy || !participants.length} onClick={() => requestInitiative(false)}>Roll Initiative</button>
             <button disabled={busy || !participants.length} onClick={saveEncounter}>{encounter ? "Apply" : "Start"}</button>
           </div>
-        </div>
+        </div>, dock
       )}
     </div>
   );

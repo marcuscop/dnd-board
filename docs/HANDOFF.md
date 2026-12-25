@@ -8,7 +8,7 @@ Run `npm run test:local` after each batch. Once local checks and independent rev
 
 ## Current work
 
-Phase 2 · [Sheet overview](decisions/035-action-declarations.md#sheet-overview--2026-12-25). Search on a card, click eligible cards and confirm beside the roster. Use Settings for action policy, character creation and levels. The character sheet opens in a dialog. On 2026-12-25 flame_review cleared the UI changes after fixes for failed creation, shortcuts, disabled controls, multiple Ready triggers, missing targets and nested dialogs. No new rules or persistence contracts.
+Phase 2 · [Sheet overview](decisions/035-action-declarations.md#sheet-overview--2026-12-25). Search on a card, click eligible cards and confirm beside the roster. Use Settings for action policy, character creation and levels. The character sheet opens in a dialog. On 2026-12-25 flame_review cleared the UI changes after fixes for failed creation, shortcuts, disabled controls, multiple Ready triggers, missing targets and nested dialogs. The follow-up review by flame_review covered the fixed-height dropdown, encounter roster, background guards and Logs and History tabs. Manage HP remains on the DM’s expanded sheet. No new rules or persistence contracts.
 
 Phase 2 · [Flame Blade](decisions/046-conjured-weapons.md). Evoke the blade as a Bonus Action. Choose a public creature inline for each Magic action. Let go and evoke again under the same Concentration. See [inventory](../coverage/reviews/flame-blade-source.md) frozen at 1d10e2d and [review](../coverage/reviews/flame-blade-review.md).
 
@@ -26,7 +26,7 @@ Phase 2 · [Melee knockout](decisions/043-knockout.md). After a qualifying direc
 
 **Provisional assumptions.** The table confirms downtime and handles dropped items. Rolling Initiative or taking damage interrupts the knockout rest. A later Short Rest alone does not end the interrupted knockout. Actual healing or first aid can. Keep private and NPC targets, mixed effects, competing replacements and exceptional spellcasting open.
 
-Phase 2 · [First aid](decisions/042-first-aid.md). Choose a patient at 0 HP in Quick action or the expanded sheet. Keep History & HP for manual stabilization and elapsed recovery. See the [source inventory](../coverage/reviews/first-aid-source.md) frozen at eaaea02 and [review](../coverage/reviews/first-aid-review.md).
+Phase 2 · [First aid](decisions/042-first-aid.md). Choose a patient at 0 HP in Quick action or the expanded sheet. Keep Manage HP for manual stabilization and elapsed recovery. See the [source inventory](../coverage/reviews/first-aid-source.md) frozen at eaaea02 and [review](../coverage/reviews/first-aid-review.md).
 
 **Provisional assumptions.** Confirm physical access at the table. Player characters can assist another living character even outside initiative. Leave NPC exceptions and the recovery clock open. Never identify a knockout from HP and Unconscious alone.
 

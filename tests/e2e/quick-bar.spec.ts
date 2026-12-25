@@ -2,16 +2,20 @@ import { expect, test } from "@playwright/test";
 
 test("a player declares one Fireball for two creatures from the quick bar", async ({ page }) => {
   await page.goto("/declare/player=player-1/sheet");
+  const card = page.locator('[data-roll-drop-sheet-id="player-1"]');
+  const height = await card.evaluate(el => el.clientHeight);
   await page.getByLabel("Search actions for Merlin").fill("frbll");
   const dialog = page.getByRole("dialog", { name: "Quick action for Merlin" });
   const search = dialog.getByRole("combobox", { name: "Find an action" });
   await expect(dialog.getByRole("option").first()).toContainText("Fireball");
+  expect(await card.evaluate(el => el.clientHeight)).toBe(height);
   await search.fill("frbll @Grunt 1");
   await dialog.getByRole("button", { name: "Favorite Fireball" }).click();
   await search.press("Enter");
   await expect(dialog.getByLabel("Casting cost")).toHaveValue("3");
   await expect(dialog.getByRole("button", { name: /Grunt 1/, pressed: true })).toBeVisible();
   const second = page.getByRole("button", { name: "Target Grunt 2" });
+  await expect(page.locator(".sheet-shell")).toHaveAttribute("data-choosing", "true");
   await second.click();
   await expect(second).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".sheet-card[data-selected]")).toHaveCount(2);
