@@ -648,7 +648,7 @@ function QuickWeapon(props: Props & { spell: Spell; mentions: string[]; done: ()
   const available = cost ? !!payment : !requiresSpellSlot && free;
   return <>
     {!active && castOptions.length > 0 && <label>Casting cost
-      <select value={cost} onChange={e => select(e.target.value)}>
+      <select value={cost} disabled={props.loadingTurn} onChange={e => select(e.target.value)}>
         {allowsFreeCast && <option value="">Free cast</option>}
         {castOptions.map(p => <option key={slotKey(p)} value={slotKey(p)}>
           {p.pactSlot ? "Pact Magic · " : ""}L{p.slotLevel}

@@ -5,6 +5,15 @@ test("place without attacking, then select a card from the force's new position 
   const order = [1, 2].map(i => ({ participantId: "player-" + i, initiative: 20 - i }));
   const start = await request.post(base + "/encounter?playerKey=dm", { data: order });
   let encounter = (await start.json()).encounter;
+  let releaseRoom!: () => void;
+  const ready = new Promise<void>(resolve => { releaseRoom = resolve; });
+  await page.routeWebSocket("**/ws", socket => {
+    const server = socket.connectToServer();
+    server.onMessage(async message => {
+      await ready;
+      socket.send(message);
+    });
+  });
   await page.goto("/repeat-weapon/player=player-1/sheet");
   const dialog = page.getByRole("dialog", { name: "Quick action for Rose" });
   async function pick(name: string) {
@@ -13,7 +22,10 @@ test("place without attacking, then select a card from the force's new position 
   }
   await pick("Place Spiritual Weapon");
   await expect(dialog).toContainText("60 feet");
-  await dialog.getByLabel("Casting cost").selectOption("3");
+  const cost = dialog.getByLabel("Casting cost");
+  await expect(cost).toBeDisabled();
+  releaseRoom();
+  await cost.selectOption("3");
   await dialog.getByLabel(/confirm placement/).check();
   await dialog.getByRole("button", { name: "Place Spiritual Weapon" }).click();
   await expect(dialog).toHaveCount(0);

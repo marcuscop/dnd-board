@@ -48,6 +48,16 @@ test("DM settles a tie and corrects an action budget across reload", async ({ pa
   const end = page.getByRole("button", { name: "End Encounter" });
   await expect(end.locator("svg")).toBeVisible();
   await expect(turn).toHaveCSS("border-radius", "50%");
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    const queue = await page.locator(".encounter-queue").boundingBox();
+    const buttons = await Promise.all([turn, edit, end].map(button => button.boundingBox()));
+    for (const box of buttons) {
+      expect(box!.y).toBeGreaterThan(queue!.y + queue!.height);
+      expect(box!.y + box!.height / 2).toBeCloseTo(buttons[0]!.y + buttons[0]!.height / 2);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    }
+  }
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/encounter/advance?*", async route => {

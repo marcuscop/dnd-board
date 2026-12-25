@@ -234,12 +234,12 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
               );
             })}
           </ol>
-          {canEndTurn && <button className="encounter-end-turn" aria-label="End Turn" aria-busy={advancing}
-            disabled={busy || encounter.status !== "active"} onClick={advance}>
-            {advancing ? "..." : "End Turn"}
-          </button>}
         </div>
       )}
+      {canEndTurn && <button className="encounter-end-turn" aria-label="End Turn" aria-busy={advancing}
+        disabled={busy || encounter.status !== "active"} onClick={advance}>
+        {advancing ? "..." : "End Turn"}
+      </button>}
       {isDm && <button className="encounter-launch" aria-label={setupLabel} title={setupLabel}
         aria-haspopup="dialog" disabled={busy || inspirationPending} onClick={openSetup}>
         {encounter ? (

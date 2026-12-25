@@ -482,6 +482,8 @@ canvas.is-dragging,
 }
 
 .encounter-bar {
+  flex-basis: 100%;
+  justify-content: flex-end;
   flex-wrap: wrap;
 }
 
