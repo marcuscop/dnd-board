@@ -1,3 +1,4 @@
+import type { ResolvedCard } from "./sheetUtils";
 import { CardTargets, RegisterTargets, type CardSelection } from "./Targets";
 import { ConjuredWeapon, missingPreparation } from "./ConjuredWeapon";
 import { FirstAid } from "./FirstAid";
@@ -240,11 +241,20 @@ export type SheetViewProps = {
   tokens: Token[];
 };
 
+function readClearedRolls(key: string): Set<string> {
+  try {
+    return new Set(JSON.parse(sessionStorage.getItem(key) ?? "[]"));
+  } catch {
+    return new Set();
+  }
+}
+
 export function SheetView({ lastReview, actionPolicy, proposals, connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToResolutionPrompt, onRespondToRestGrantPrompt, playerKey, roomId, resolutionPrompts, restPrompts, pendingSaveChoices, pendingInspiration, inspirationAwards, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
   const offers = sheets.filter(s => s.temporaryOffer != null);
   // A modal quick action must yield to the defender's private response.
   const defending = resolutionPrompts.some(prompt => prompt.interceptorType === "hitDefense");
   const pendingDecision = defending || offers.length > 0 || pendingSaveChoices.length > 0 || pendingInspiration.length > 0 || inspirationAwards.length > 0;
+  const [refreshSlot, setRefreshSlot] = useState<HTMLDivElement | null>(null);
   const [history, showHistory] = useState(false);
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const quickBar = (sheet: CharacterSheet) => !defending && canRollSheet(sheet, playerKey, isDm) && (
@@ -268,7 +278,9 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
   const [draggingRollId, setDraggingRollId] = useState<string | null>(null);
   const preserveDraggingRollRef = useRef(false);
   const [dropTargetSheetId, setDropTargetSheetId] = useState<string | null>(null);
-  const [clearedCardRollIds, setClearedCardRollIds] = useState<Set<string>>(() => new Set());
+  const storageKey = JSON.stringify(["cleared-rolls", roomId, playerKey]);
+  const [clearedCardRollIds, setClearedCardRollIds] = useState(() => readClearedRolls(storageKey));
+  useEffect(() => setClearedCardRollIds(readClearedRolls(storageKey)), [storageKey]);
   const draggingRoll = useMemo(() => rolls.find((roll) => roll.id === draggingRollId), [draggingRollId, rolls]);
   const canDropRoll = isDm && isTargetableRoll(draggingRoll);
 
@@ -331,11 +343,17 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
   }, [applyRollToSheet, sheets]);
   const clearRollsForSheet = useCallback(
     (sheet: CharacterSheet) => {
-      const resolvedCardEntryIds = rollHistory.filter((entry) => entry.resolution && entry.roll.tokenId === sheet.tokenId).map((entry) => entry.id);
-      setClearedCardRollIds((current) => new Set([...current, ...resolvedCardEntryIds]));
+      const ids = rollHistory.filter(entry => entry.resolution &&
+        (entry.roll.tokenId === sheet.tokenId || clearedCardRollIds.has(entry.id))).map(entry => entry.id);
+      setClearedCardRollIds(new Set(ids));
+      try {
+        sessionStorage.setItem(storageKey, JSON.stringify(ids));
+      } catch {
+        // Clearing still works in memory when browser storage is unavailable.
+      }
       onClearSheetRolls(sheet);
     },
-    [onClearSheetRolls, rollHistory]
+    [onClearSheetRolls, rollHistory, clearedCardRollIds, storageKey]
   );
 
   const header = (
@@ -493,7 +511,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
           currentParticipantName={sheets.find((sheet) => sheet.id === encounter?.currentParticipantId)?.name}
           canRoll={connection !== "connecting" && canRollSheet(expandedSheet, playerKey, isDm)}
           pendingRolls={rolls.filter((roll) => roll.tokenId === expandedSheet.tokenId)}
-          resolvedRolls={cardResolvedRolls(expandedSheet, rollHistory, clearedCardRollIds)}
+          resolvedRolls={cardResolvedRolls(expandedSheet, rollHistory, clearedCardRollIds, rolls)}
           rollDraggable={isDm}
           onClearSheetRolls={clearRollsForSheet}
           onDragRollEnd={() => {
@@ -601,6 +619,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
       {!expandedSheet && <AdHocDiceRoller onRoll={onRollAdHocDice} />}
 
       <aside className="roll-log" inert={choosing} aria-label="Campaign activity">
+        <div className="activity-toolbar">
         <div className="activity-tabs" role="tablist" aria-label="Campaign activity">
           {["Logs", "History"].map((title, i) => (
             <button key={title} id={"activity-" + i} role="tab" aria-selected={history === !!i}
@@ -615,8 +634,10 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
               onClick={() => showHistory(!!i)}>{title}</button>
           ))}
         </div>
+        <div ref={setRefreshSlot} />
+        </div>
         <div key={String(history)} id="activity-panel" role="tabpanel" aria-labelledby={"activity-" + Number(history)}>
-        {history ? !expandedSheet && <CampaignHistory key={roomId + "/" + playerKey} roomId={roomId} playerKey={playerKey} /> :
+        {history ? !expandedSheet && <CampaignHistory refreshSlot={refreshSlot} key={roomId + "/" + playerKey} roomId={roomId} playerKey={playerKey} /> :
           rollHistory.length > 0 && (
           <ol>
             {rollHistory.map((entry) => (
@@ -726,7 +747,7 @@ function SheetSection({
             onUpdateProgressionChoice={onUpdateProgressionChoice}
             pendingRolls={rolls.filter((roll) => roll.tokenId === sheet.tokenId)}
             preserveDraggingRollRef={preserveDraggingRollRef}
-            resolvedRolls={cardResolvedRolls(sheet, rollHistory, clearedCardRollIds)}
+            resolvedRolls={cardResolvedRolls(sheet, rollHistory, clearedCardRollIds, rolls)}
             rollDraggable={isDm}
           />
         ))}
@@ -769,7 +790,7 @@ function SheetCard({
   onUpdateProgressionChoice: (sheet: CharacterSheet, choiceId: string, values: string[]) => void;
   pendingRolls: RollPayload[];
   preserveDraggingRollRef: MutableRefObject<boolean>;
-  resolvedRolls: RollLogEntry[];
+  resolvedRolls: ResolvedCard[];
   rollDraggable: boolean;
 }) {
   const selection = useContext(CardTargets);
@@ -862,6 +883,7 @@ function SheetCard({
               <RollCard
                 key={entry.id}
                 roll={entry.roll}
+                targets={entry.targets}
                 roller={sheet}
                 draggable={false}
                 compact
@@ -1236,7 +1258,7 @@ function RollActionList({
 }: {
   canRoll: boolean;
   pendingRolls: RollPayload[];
-  resolvedRolls?: RollLogEntry[];
+  resolvedRolls?: ResolvedCard[];
   roller: CharacterSheet;
   rollActions: RollAction[];
   rollDraggable: boolean;
@@ -1286,7 +1308,7 @@ function SheetAbilityList({
   onRollResourceAction: (sheet: CharacterSheet, resourceId: string, actionId: string) => void;
   onUpdateResource: (sheet: CharacterSheet, resourceId: string, currentUses: number) => void;
   pendingRolls: RollPayload[];
-  resolvedRolls?: RollLogEntry[];
+  resolvedRolls?: ResolvedCard[];
   rollDraggable: boolean;
   sheet: CharacterSheet;
 }) {
@@ -1448,7 +1470,7 @@ function FullSheet({
   isDm: boolean;
   onClearSheetRolls: (sheet: CharacterSheet) => void;
   pendingRolls: RollPayload[];
-  resolvedRolls: RollLogEntry[];
+  resolvedRolls: ResolvedCard[];
   rollDraggable: boolean;
   onDragRollEnd: () => void;
   onDragRollStart: (rollId: string, preserveRoll: boolean) => void;
@@ -1879,6 +1901,7 @@ function FullSheet({
             </button>
             <InlineRolls
               pendingRolls={pendingRolls.filter((roll) => rollMatchesSource(roll, SheetSectionType.ATTACKS, attack.id))}
+              resolvedRolls={resolvedRolls.filter(entry => rollMatchesSource(entry.roll, SheetSectionType.ATTACKS, attack.id))}
               roller={sheet}
               rollDraggable={rollDraggable}
               onDragRollEnd={onDragRollEnd}
@@ -2011,7 +2034,7 @@ function SheetSpellList({
   onRollSpellEffect: (sheet: CharacterSheet, spellId: string, effectIndex: number, spellSlotLevel?: number, choiceIndex?: number, equipmentInstanceId?: string) => void;
   onUpdateResource: (sheet: CharacterSheet, resourceId: string, currentUses: number) => void;
   pendingRolls: RollPayload[];
-  resolvedRolls?: RollLogEntry[];
+  resolvedRolls?: ResolvedCard[];
   rollDraggable: boolean;
   sheet: CharacterSheet;
 }) {

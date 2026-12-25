@@ -35,6 +35,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
   };
   const tokensById = useMemo(() => new Map(tokens.map((token) => [token.id, token])), [tokens]);
   const currentSheet = encounter ? sheetsById.get(encounter.currentParticipantId) : undefined;
+  const setupLabel = encounter ? "Edit Encounter" : "Encounter";
   const canEndTurn = encounter && (isDm || currentSheet?.owner === playerKey);
 
   const openSetup = () => {
@@ -224,7 +225,14 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
           {canEndTurn && <button disabled={busy || encounter.status !== "active"} onClick={advance}>End Turn</button>}
         </div>
       )}
-      {isDm && <button disabled={busy || inspirationPending} onClick={openSetup}>{encounter ? "Edit Encounter" : "Encounter"}</button>}
+      {isDm && <button className="encounter-launch" aria-label={setupLabel} title={setupLabel}
+        aria-haspopup="dialog" disabled={busy || inspirationPending} onClick={openSetup}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M5 2h14M5 22h14M6.5 2v4Q6.5 9 12 12Q17.5 15 17.5 18v4M17.5 2v4Q17.5 9 12 12Q6.5 15 6.5 18v4"/>
+          <path d="M9 6h6l-3 3ZM8 20l4-3 4 3Z" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>}
       {isDm && encounter && <button className="danger-button" disabled={busy} onClick={end}>End Encounter</button>}
       {error && !setupOpen && <div className="encounter-error" role="alert">{error}</div>}
       {picking && dock && createPortal(

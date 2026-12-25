@@ -52,4 +52,9 @@ test("evoke on Self and choose a melee target only for the Magic action", async 
   expect(result.ok(), await result.text()).toBeTruthy();
   expect(new URL(result.url()).searchParams.get("targets")).toBe('["player-2"]');
   await expect(dialog).not.toBeVisible();
+  const attack = page.locator('[data-roll-drop-sheet-id="player-1"] .roll-card');
+  await expect(attack.getByRole("img", { name: "Attack" })).toBeVisible();
+  await expect(attack).not.toHaveClass(/draggable/);
+  await expect(attack).toContainText("Guard");
+  await expect(attack.locator(".roll-calculation")).toContainText("Damage rolled");
 });

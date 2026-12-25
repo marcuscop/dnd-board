@@ -14,11 +14,16 @@ test("DM correction reaches another player and remains after reload", async ({ b
   await expect(dm.getByRole("dialog", { name: "Manage HP" })).toContainText("Current HP · 1 /");
   await dm.keyboard.press("Escape");
   await dm.getByRole("button", { name: "Back to sheets" }).click();
+  const activity = dm.locator(".roll-log");
+  const height = await activity.evaluate(el => el.clientHeight);
   await dm.getByRole("tab", { name: "History" }).click();
   await expect(dm.getByRole("tabpanel")).toContainText("→ 1");
   const refresh = dm.getByRole("button", { name: "Refresh history" });
   await expect(refresh.locator("svg")).toBeVisible();
   await expect(refresh).toHaveText("");
+  expect(await activity.evaluate(el => el.clientHeight)).toBe(height);
+  const tab = await dm.getByRole("tab", { name: "History" }).boundingBox();
+  expect((await refresh.boundingBox())!.x - tab!.x - tab!.width).toBeLessThan(16);
   const updated = dm.waitForResponse(response => response.url().includes("/events?") && response.ok());
   await refresh.click();
   await updated;

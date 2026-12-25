@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { apiUrl, postJson } from "../api/client";
 import type { CharacterSheet } from "../types";
@@ -12,7 +13,7 @@ type Entry = {
 
 type Props = { roomId: string; playerKey: string };
 
-export function CampaignHistory({ roomId, playerKey }: Props) {
+export function CampaignHistory({ roomId, playerKey, refreshSlot }: Props & { refreshSlot: HTMLElement | null }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
@@ -39,19 +40,19 @@ export function CampaignHistory({ roomId, playerKey }: Props) {
   }, [roomId, playerKey, revision]);
 
   return <div className="history-feed">
-      <button type="button" className="refresh-history" aria-label="Refresh history"
+      {refreshSlot && createPortal(<button type="button" className="refresh-history" aria-label="Refresh history"
         title={busy ? "Refreshing history…" : "Refresh history"} disabled={busy} aria-busy={busy}
         onClick={() => refresh(n => n + 1)}>
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M20.5 10a8.6 8.6 0 1 0-.8 6M21 4v6h-6"/>
         </svg>
-      </button>
+      </button>, refreshSlot)}
       {error && <p role="alert">{error}</p>}
       {!entries.length && !busy && !error && <p>No events yet.</p>}
-      <ol>{entries.map(entry => <li key={entry.id}>
-        <small>{new Date(entry.createdAt / 1e6).toLocaleString()} · {entry.actor}{entry.dmOnly && " · DM only"}</small>
-        <div>{entry.summary}</div>
+      <ol>{entries.map(entry => <li className="roll-log-row" key={entry.id}>
+        <time title={new Date(entry.createdAt / 1e6).toLocaleString()}>{new Date(entry.createdAt / 1e6).toLocaleTimeString()}</time>
+        <span><strong>{entry.actor}{entry.dmOnly && " · DM only"}</strong> · {entry.summary}</span>
       </li>)}</ol>
   </div>;
 }

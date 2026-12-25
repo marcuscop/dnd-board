@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 
 test("DM settles a tie and corrects an action budget across reload", async ({ page }, info) => {
   await page.goto(`/order-${info.repeatEachIndex}-${info.retry}/player=dm/sheet`);
-  await page.getByRole("button", { name: "Encounter", exact: true }).click();
+  const encounter = page.getByRole("button", { name: "Encounter", exact: true });
+  await expect(encounter.locator("svg")).toBeVisible();
+  await encounter.click();
   const setup = page.getByRole("dialog", { name: "Encounter setup" });
   await expect(setup).toContainText("Players settle ties");
   const picker = setup.locator(".encounter-participant-picker");

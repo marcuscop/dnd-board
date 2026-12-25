@@ -26,3 +26,7 @@ Type on a character card to filter actions. Keep the action beside the cards on 
 Put policy, creation and level adjustments in Settings. Keep live proposals and rulings visible outside Settings. Players see trade controls only while the NPC has trading open. The DM retains access to reopen trading. These controls use the existing authorization, visibility and resolution rules.
 
 Keep matching actions in a dropdown without resizing the card. Dim the background when choosing action targets or encounter participants. A new encounter starts with the current scene selection. Editing starts with the current queue. The DM can clear the list, toggle participants and reorder them before committing one encounter. Keep Logs and History together at the bottom of the overview. Manage HP remains a DM control on the individual sheet.
+
+Use an hourglass for encounter setup and editing. Place Refresh beside the History tab and give Logs and History the same height and text size. Use a shield for saves, crossed swords for attacks and a burst for damage. Show green Success or red Failure only for known test outcomes.
+
+Show up to two recent resolved rolls on the acting character’s card. Keep them read-only. List target names beside shared damage dice. Show each save outcome on the saving creature’s own card and keep the full resolution in Logs. Clearing these cards dismisses them for the current room and viewer in that browser tab. Logs and History remain available.

@@ -34,8 +34,24 @@ test("a player declares one Fireball for two creatures from the quick bar", asyn
   expect(state.sheets[0].hp.current).toBe(40);
   expect(state.sheets[1].hp.current).toBeLessThan(100);
   expect(state.sheets[2].hp.current).toBeLessThan(100);
+  const damage = card.locator(".roll-card");
+  await expect(damage).toHaveCount(1);
+  await expect(damage).not.toHaveClass(/draggable/);
+  await expect(damage.getByRole("img", { name: "Damage" })).toBeVisible();
+  await expect(damage.locator(".roll-targets")).toHaveText("Targets · Grunt 1, Grunt 2");
+  await expect(damage).not.toContainText(/Success|Failure|passes|fails/i);
+  for (const target of ["player-2", "player-3"]) {
+    const save = page.locator(`[data-roll-drop-sheet-id="${target}"] .roll-card`).first();
+    await expect(save.getByRole("img", { name: "Saving throw" })).toBeVisible();
+    const passed = state.pendingRolls.find((r: {tokenId:string}) => r.tokenId === target).testSucceeded;
+    await expect(save.getByText(passed ? "Success" : "Failure", { exact: true }))
+      .toHaveCSS("color", passed ? "rgb(128, 231, 162)" : "rgb(255, 137, 137)");
+  }
+  await card.getByRole("button", { name: "Clear Rolls" }).click();
+  await expect(damage).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("button", { name: "Quick action for Merlin" })).toBeVisible();
+  await expect(damage).toHaveCount(0);
   await page.keyboard.press("/");
   await expect(dialog.getByRole("option").first()).toContainText("Fireball");
   await expect(dialog.getByRole("button", { name: "Favorite Fireball", pressed: true })).toBeVisible();

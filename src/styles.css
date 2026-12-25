@@ -1606,8 +1606,8 @@ canvas.is-dragging,
 }
 
 .roll-log {
-  min-height: 90px;
-  max-height: 24vh;
+  height: clamp(94px, 20dvh, 190px);
+  min-height: 0;
   display: flex;
   flex-direction: column;
   border-top: 1px solid var(--sidebar-text);
@@ -1873,8 +1873,7 @@ canvas.is-dragging,
 .hp-correction form { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
 .hp-correction input { width: 5em; margin-left: 8px; }
 .history-feed ol { list-style: none; padding: 0; }
-.history-feed li { border-top: 1px solid #745733; padding: 9px 0; overflow-wrap: anywhere; }
-.history-feed small { color: #c3af8a; }
+
 
 .inventory fieldset {
   display: grid;
@@ -2106,16 +2105,16 @@ canvas.is-dragging,
 }
 .activity-tabs button[aria-selected=true] { color: #ffdf9a; border-color: currentColor; }
 .roll-log [role=tabpanel] { overflow: auto; }
-.history-feed { padding: 0 10px; background: #1f130ac9; }
-.roll-log { position: relative; }
+.activity-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.activity-toolbar .activity-tabs { margin: 0; }
+.roll-log-row { line-height: 1.45; overflow-wrap: anywhere; }
+.roll-log-row time { white-space: nowrap; }
+.encounter-launch { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; }
 .refresh-history {
-  position: absolute;
-  top: 5px;
-  right: 2px;
   display: grid;
   place-items: center;
-  width: 36px;
-  min-height: 36px;
+  width: 30px;
+  min-height: 28px;
   padding: 0;
   color: #ffdf9a;
   background: #24160c99;
@@ -2176,3 +2175,16 @@ canvas.is-dragging,
 .encounter-setup { color-scheme: dark; }
 .encounter-setup-actions { bottom: -14px; padding-block: 10px; }
 .encounter-setup-heading { top: -14px; padding-block: 8px; }
+
+.roll-icon { display: inline-block; vertical-align: middle; color: #f2cc88; margin-right: 5px; }
+.roll-log-row .roll-icon { width: 17px; height: 17px; }
+.roll-success { color: #80e7a2; }
+.roll-failure { color: #ff8989; }
+.roll-main .roll-calculation, .roll-main .roll-targets {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  margin-top: 3px;
+}
+.roll-main .roll-targets { color: #ffe7ba; font-size: .82rem; }
+.roll-main > :is(.roll-success, .roll-failure) { display: block; font-size: 1rem; margin-top: 3px; }
