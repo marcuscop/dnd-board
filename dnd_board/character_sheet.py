@@ -1960,6 +1960,7 @@ class RollPayload:
     proactiveResource: ResourceId | None = None
     testDifficultyClass: int | None = None
     dieReplacements: list[DieReplacement] | None = None
+    ridingSave: bool | None = None
     fallFeet: int | None = None
     jumpLandingSpent: int | None = None
     firstAidTarget: str | None = None

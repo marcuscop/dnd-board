@@ -88,6 +88,8 @@ async def take(room: Room, player: Player, sheet: CharacterSheet, turn: str, req
         else:
             rate = movement.current_rate(sheet, request.mode)
             if plan.response == ReadyResponse.MOVE:
+                if state.mountId:
+                    raise ActionServiceError(409, "Dismount before moving independently")
                 if not rate.feet:
                     raise ActionServiceError(409, "Cannot move at zero Speed")
                 if movement.is_prone(sheet):

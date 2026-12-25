@@ -180,6 +180,7 @@ class EncounterParticipantState:
     checkHelp: tuple[CheckHelp, ...] = ()
     readied: tuple[ReadiedAction, ...] = ()
     movementSpent: int = 0
+    mountId: str | None = None
 
 
 @dataclass(frozen=True)

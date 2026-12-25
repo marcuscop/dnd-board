@@ -74,6 +74,7 @@ export function MovementControl({ current, review, roomId, playerKey, turnId, sh
   const [mode, setMode] = useState("speed");
   const rates: MovementRate[] = [{ mode: "speed", feet: sheet.speed }, ...sheet.specialSpeeds];
   const chosen = rates.find(rate => rate.mode === mode) ?? rates[0];
+  const mountId = participants.find(p => p.participantId === sheet.id)?.mountId;
   const extra = sheet.dashes.reduce((total, dash) => total + dash.feet, 0);
   async function take(action: MovementAction, bonus: boolean) {
     setBusy(true);
@@ -106,7 +107,8 @@ export function MovementControl({ current, review, roomId, playerKey, turnId, sh
       </div>
       <small>Dash adds {chosen.feet} ft of movement this turn. Disengage prevents movement from provoking Opportunity Attacks until turn end.
         The DM judges the route and terrain. Zero Speed still prevents movement.</small>
-      {current && <TravelControl key={sheet.movementSpent + "/" + sheet.conditions.includes("prone")}
+      {mountId && <p>Riding independently. Being carried does not provoke. Check the mount’s own departure. Dismount before traveling on foot.</p>}
+      {current && <TravelControl mounted={!!mountId} key={sheet.movementSpent + "/" + sheet.conditions.includes("prone") + mountId}
         {...{ roomId, playerKey, turnId, sheet, sheets, disabled, reload, review }} />}
       {error && <p role="alert">Could not take that action. Check the turn, conditions and available actions.</p>}
       {isDm && <DepartureCheck key={String(sheet.disengaged)} path={path} playerKey={playerKey} turnId={turnId}

@@ -3329,14 +3329,16 @@
         {
           "rule": "Require a willing mount with suitable anatomy at least one size larger within 5 feet",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "status": "Partial",
+          "notes": "SRD pp. 15–16. Check known sizes and confirm remaining requirements. See test_size and test_impossible_unknown_size. Controlled mounts remain open. Decision 055.",
+          "test": "tests/test_riding.py::test_eligibility"
         },
         {
           "rule": "Charge half Speed rounded down for mounting and dismounting",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "status": "Partial",
+          "notes": "SRD pp. 15–16. Charge each independent mount and dismount from the rider’s current allowance. Controlled mounts remain open. Decision 055.",
+          "test": "tests/test_riding.py::test_cost"
         },
         {
           "rule": "Use the rider’s initiative for a controlled trained mount and allow movement on the mounting turn",
@@ -3353,20 +3355,23 @@
         {
           "rule": "Keep independent mount initiative and action choices separate",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "status": "Complete",
+          "notes": "SRD pp. 15–16. No transfer of initiative, control or resources. Use displaced departure for the passenger. Decision 055.",
+          "test": "tests/test_riding.py::test_independent"
         },
         {
           "rule": "On forced mount movement or either party falling Prone require a DC 10 Dexterity save from the rider",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "status": "Partial",
+          "notes": "SRD pp. 15–16. Declare each trigger on the rider. See test_interrupt for voluntary and automatic failures and rerolls. Controlled mounts remain open. Decision 055.",
+          "test": "tests/test_riding.py::test_save"
         },
         {
           "rule": "On failure land the rider Prone in a vacant space within 5 feet of the mount",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "status": "Partial",
+          "notes": "SRD pp. 15–16. Apply Prone unless immune and surface placement. The table chooses the space. Controlled mounts remain open. Decision 055.",
+          "test": "tests/test_riding.py::test_save"
         },
         {
           "rule": "Apply underwater melee weapon Disadvantage unless swimming speed or Piercing damage qualifies",

@@ -32,8 +32,8 @@ export function ReadyControl(props: Props) {
   const chooseTrigger = quick === "respond" && plans.length > 1;
   const selected = plans.some(p => p.id === trigger) ? trigger : "";
   const canDeclare = !pendingProposal && canTakeAction(encounter, sheet.id);
-  const canReact = encounter.status === "active" && encounter.participantStates.find(p => p.participantId === sheet.id)
-    ?.resources.some(r => r.resource === "reaction" && r.current > 0);
+  const participant = encounter.participantStates.find(p => p.participantId === sheet.id);
+  const canReact = encounter.status === "active" && participant?.resources.some(r => r.resource === "reaction" && r.current > 0);
 
   async function submit(data: object, form: HTMLFormElement) {
     setBusy(true);
@@ -100,6 +100,7 @@ export function ReadyControl(props: Props) {
         const blocked = disabled || busy || !canReact;
         if (plan.response === "attack") return <AttackResponse key={plan.id} {...props} plan={plan}
           disabled={blocked} submit={submit} ignore={ignore} />;
+        const mountedMove = plan.response === "move" && !!participant?.mountId;
         const crawl = plan.response === "move" && sheet.conditions.includes("prone") && !sheet.suppressedConditions.includes("prone");
         return <form key={plan.id} onSubmit={event => {
           event.preventDefault();
@@ -118,7 +119,8 @@ export function ReadyControl(props: Props) {
               </select></label>}
             {plan.response === "move" && <small>Check Opportunity Attacks before leaving reach. Track distance and terrain at the table.</small>}
             <label><input type="checkbox" required name="finished" /> This trigger just finished.</label>
-            <button disabled={crawl && sheet.speed <= 0}>Spend Reaction</button>
+            {mountedMove && <small>Dismount before using a readied Move.</small>}
+            <button disabled={mountedMove || (crawl && sheet.speed <= 0)}>Spend Reaction</button>
             <button type="reset">Ignore this occurrence</button>
           </fieldset>
         </form>;

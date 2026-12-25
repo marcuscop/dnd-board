@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent falling and flight loss checkpoint review)",
+    "reviewer": "flame_checkpoint (independent independent riding checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "5e3a48a7eb6a2dcb758ee535ee33fbd0e37cd414a705d12760836a87955a299f"
+    "digest": "639a6305e241337ae1dc34ed8c07e04a7e9ec80c191f153113558ef131b0abcb"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent falling and flight loss checkpoint review)",
+    "reviewer": "flame_checkpoint (independent independent riding checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "c4c7b756887881c13bba6b564225e5b67a35967e9c11d858ff6ce6d0c317b4ce"
+    "digest": "8adb215d1733b5415c5f70e40d912f8d944a5ef266eef789f60238f59ba97631"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent falling and flight loss checkpoint review)",
+    "reviewer": "flame_checkpoint (independent independent riding checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "4c9511108b44d00ea19c48593c443da930af08ace6d5f0f58f1d16c8593e0b52"
+    "digest": "7110bdee62a0a6a12ca338659b6111ed8e335e6e15a8b2f862e1de1d5a57f6b5"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent falling and flight loss checkpoint review)",
+    "reviewer": "flame_checkpoint (independent independent riding checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "38be31e7b0391f7fefbc55e86ec2241c33d1b2789846d43a16aa5f49fb709ab3"
+    "digest": "992442e70121eb36aa4218031d8e638eca225914485377bf3a9b34047ea3c092"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent falling and flight loss checkpoint review)",
+    "reviewer": "flame_checkpoint (independent independent riding checkpoint review)",
     "date": "2026-12-25",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "03ef4300e7312f170eee96da92010379259e9fecd158ad0bd7670104d8d9a3f7"
+    "digest": "3ced129bc232b85af334edd06851115de1a7069e6045bed946b8e3288c83e828"
   }
 }

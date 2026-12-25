@@ -1,3 +1,4 @@
+import { RidingControl } from "./RidingControl";
 import { FallControl } from "./FallControl";
 import { RepeatedAttack } from "./RepeatedAttack";
 import type { ResolvedCard } from "./sheetUtils";
@@ -526,7 +527,14 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
       <div className="sheet-workspace" aria-hidden={!!expandedSheet} inert={!!expandedSheet}>
         <div className="sheet-sections" aria-busy={sheetStatus === "loading"}>
           <SheetSection
-            interaction={sheet => !expandedSheet && quickBar(sheet)}
+            interaction={sheet => {
+              const mountId = encounter?.participantStates.find(p => p.participantId === sheet.id)?.mountId;
+              const mount = mountId && partySheets.find(s => s.id === mountId);
+              return !expandedSheet && <>
+                {mount && <span className="condition-pill">Riding {mount.name} · independent</span>}
+                {quickBar(sheet)}
+              </>;
+            }}
             title="Party"
             sheets={partySheets}
             canDrop={canDropRoll}
@@ -1544,6 +1552,10 @@ function FullSheet({
           {encounterParticipant?.usedQuickenedSpell && <span> · Quickened Spell used. Only cantrips for the rest of this turn.</span>}
           {slotCastUsed && <span> · Spell slot used this turn</span>}
           {sheet.hitDefense && <DefenseControl key={`defense-${sheet.id}`} {...markContext} sheet={sheet} canRoll={canRoll} />}
+          {encounterParticipant && canRoll && sheet.kind === TokenKind.CHARACTER &&
+            <RidingControl key={sheet.id + encounter.turnId + encounterParticipant.mountId} {...markContext} sheet={sheet}
+              encounter={encounter} review={markContext.targetedReview}
+              disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
           {encounterParticipant && (canRoll || sheet.dodging) && (
             <DodgeControl key={sheet.id} {...markContext} sheet={sheet} available={canAct} />
           )}

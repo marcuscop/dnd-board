@@ -6,16 +6,16 @@ import type { MarkContext } from "./MarkControl";
 const names = { long: "Long Jump", high: "High Jump", drop: "Drop Prone", stand: "Stand Up", move: "Move", climb: "Climb", swim: "Swim", crawl: "Crawl", correct: "Correct movement spent" };
 export type Step = keyof typeof names;
 
-export function steps(sheet: CharacterSheet) {
+export function steps(sheet: CharacterSheet, mounted = false) {
   const prone = sheet.conditions.includes("prone") && !sheet.suppressedConditions.includes("prone");
   const options: Step[] = prone ? ["stand", "crawl"] : ["move", "drop", "crawl", "climb", "swim", "long", "high"];
-  return options.map(step => ({ step, name: names[step] }));
+  return options.filter(step => !mounted || step === "stand" || step === "drop").map(step => ({ step, name: names[step] }));
 }
 
-type Props = MarkContext & { sheet: CharacterSheet; initial?: Step; review?: boolean; done?: () => void };
+type Props = MarkContext & { sheet: CharacterSheet; initial?: Step; mounted?: boolean; review?: boolean; done?: () => void };
 
-export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, reload, initial, review, done }: Props) {
-  const choices = steps(sheet);
+export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, reload, initial, mounted, review, done }: Props) {
+  const choices = steps(sheet, mounted);
   if (playerKey === "dm" && !initial) choices.push({ step: "correct", name: names.correct });
   const [step, select] = useState(initial ?? choices[0].step);
   const [distance, setDistance] = useState(initial === "high" ? "1" : "5");

@@ -1292,6 +1292,9 @@ async def store_roll(
     payload: RollPayload,
     operations: ActionOperations,
 ) -> dict[str, Any]:
+    if payload.ridingSave:
+        from dnd_board.application.riding import finish_save
+        return await finish_save(room, payload, operations)
     if payload.fallFeet is not None:
         from dnd_board.application.falling import impact
         sheet = next(s for s in operations.all_sheets(room) if s.id == payload.sheetId)

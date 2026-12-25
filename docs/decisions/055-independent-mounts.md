@@ -1,0 +1,13 @@
+# 055 · Independent mounts
+
+Provisional 2026-12-25. See the [source inventory](../../coverage/reviews/mount-source.md), [001](001-geography.md), [032](032-opportunity.md), [035](035-action-declarations.md), [051](051-prone-movement.md) and [054](054-falling.md).
+
+Track an independent mount on the rider during initiative. Choose another public character participant from the sheet or by card in the quick bar. Reject known impossible sizes and dead mounts. Confirm willingness, suitable anatomy, at least one size larger, proximity within 5 feet and any required Exotic Saddle at the table. This includes consent from the mount’s controller. Do not infer suitability from an untyped asset. Multiple riders depend on suitability. Reject cycles.
+
+On the rider’s turn charge half modified Speed rounded down per mount or dismount. Require positive Speed and an upright rider. Use remaining movement including Dash with no action payment or separate frequency limit. Dismount before independent travel including a readied Move. Preserve the link across turns and reorderings. Remove it on voluntary dismount, failed save, DM correction, removal of either participant or encounter end. The DM corrects movement or conditions separately. Outside initiative the table tracks riding.
+
+The independent mount retains initiative, control, resources and movement. Judge its departure separately. Use displaced movement for the passenger under 032. Spending movement to mount or dismount does not itself establish a departure. Do not redirect a triggered attack to the rider.
+
+Declare each unseating trigger once on the rider, including outside the rider’s turn. Resolve the save immediately before involuntary movement or after either creature is knocked Prone. Apply the triggering condition first. The table distinguishes forced movement from ordinary travel and a knockdown from a voluntary drop. This workflow depends on declaration and does not intercept every source of movement or Prone. Roll the rider’s DC 10 Dexterity save with the usual decisions. Military Saddle affects checks only. Failure ends the link without a movement cost. Apply Prone unless immune and have the table place the rider in an unoccupied space within 5 feet. No general fall damage is implied. Adjudicate a separate fall from height under 054.
+
+Targeted and full review cover riding declarations with the mount fixed. Decline and resubmit to change it. Neither ownership nor action authority transfers. Keep controlled initiative, training, restricted actions, mounted weapons, spell-granted steeds and special exceptions for separate review.

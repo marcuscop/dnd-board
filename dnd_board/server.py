@@ -19,7 +19,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, sustained_areas, unarmed, weapon_bonds
+from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application import declarations, volley
 from dnd_board.application.declarations import Kind
@@ -255,7 +255,7 @@ async def guard_pending_roll(connection: HTTPConnection):
             raise HTTPException(409, "Finish the pending decision first")
         if room:
             landing = next((p for p in room.pending_resolution_prompts.values()
-                            if p.sourceRoll.jumpLandingSpent is not None or p.sourceRoll.fallFeet is not None), None)
+                            if p.sourceRoll.ridingSave or p.sourceRoll.jumpLandingSpent is not None or p.sourceRoll.fallFeet is not None), None)
             if landing and (connection.scope["endpoint"] != respond_to_resolution_prompt
                             or connection.path_params.get("prompt_id") != landing.id):
                 raise HTTPException(409, "Finish the landing check first")
@@ -348,7 +348,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (set_fey_sight, adjust_hand, update_sheet_level, resolve_fall) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in (set_fey_sight, adjust_hand, update_sheet_level, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
@@ -361,7 +361,8 @@ def gameplay_checkpoint(endpoint):
             )
         if execute in (start_room_encounter, edit_room_encounter, advance_room_encounter, end_room_encounter, unarmed_action,
                        rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
-            starts_action = protected or bool(movement.actors(room.encounter) or ready.actors(room.encounter))
+            riding_active = room.encounter and any(s.mountId for s in room.encounter.participantStates)
+            starts_action = protected or bool(riding_active or movement.actors(room.encounter) or ready.actors(room.encounter))
         if execute in (roll_sheet_resource_action, roll_sheet_ability_action,
                        roll_sheet_death_saving_throw, update_sheet_condition, update_sheet_exhaustion,
                        resolve_roll, roll_sheet_attack, roll_sheet_damage):
@@ -1317,6 +1318,15 @@ async def take_movement_action(room_id: str, sheet_id: str, playerKey: str, turn
     return await action_service_response(movement.take(
         room, player, sheet, turnId, action, bonus, mode, action_operations(),
     ))
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/ride")
+@gameplay_checkpoint
+async def ride_mount(room_id: str, sheet_id: str, playerKey: str, turnId: str, request: riding.Request):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(riding.ride(room, player, sheet, turnId, request, action_operations()))
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/fall")
@@ -2872,7 +2882,7 @@ ACTION_KINDS = {
     roll_sheet_resource_action: Kind.FEATURE, roll_sheet_ability_action: Kind.FEATURE,
     cast_table_spell: Kind.TABLE, change_area: Kind.AREA, change_conjured_weapon: Kind.CONJURED, change_repeated_attack: Kind.REPEAT, cast_protection: Kind.PROTECTION,
     cast_volley: Kind.VOLLEY, update_mark: Kind.MARK, hold_spell: Kind.READY, ready_action: Kind.READY,
-    give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, resolve_fall: Kind.MOVEMENT, travel: Kind.MOVEMENT, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
+    ride_mount: Kind.RIDE, give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, resolve_fall: Kind.MOVEMENT, travel: Kind.MOVEMENT, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
     exchange_resource: Kind.EXCHANGE, unarmed_action: Kind.UNARMED,
 }
 
@@ -2893,7 +2903,13 @@ async def prepare_action(room, handler, kind, args, approved):
     if kind != Kind.REPEAT and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
         return None, None
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
-    if handler is resolve_fall:
+    if handler is ride_mount:
+        try:
+            label, _ = riding.plan(room, player, actor, args["turnId"], args["request"], visible_sheets(room, player))
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
+        mode, attack, intent = declarations.TargetMode.NONE, False, ""
+    elif handler is resolve_fall:
         if args["turnId"] != declarations.turn(room):
             raise HTTPException(409, "Check the current turn")
         try:

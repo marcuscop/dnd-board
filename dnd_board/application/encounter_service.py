@@ -76,6 +76,7 @@ def encounter_to_dict(encounter: EncounterState | None) -> dict[str, Any] | None
         "participantStates": [
             {
                 "participantId": participant.participantId,
+                **({"mountId": participant.mountId} if participant.mountId else {}),
                 "attackHelp": [dict(id=h.id, target=h.target, allies=list(h.allies)) for h in participant.attackHelp],
                 "checkHelp": [dict(id=h.id, target=h.target, label=h.label) for h in participant.checkHelp],
                 "resources": [
@@ -376,6 +377,7 @@ def _apply_order(
             )
             states.append(replace(
                 previous,
+                mountId=previous.mountId if previous.mountId in ids else None,
                 healingBlockedNextTurn=tuple(t for t in previous.healingBlockedNextTurn if t in ids),
                 healingBlockedThisTurn=tuple(t for t in previous.healingBlockedThisTurn if t in ids),
                 checkHelp=tuple(h for h in previous.checkHelp if h.target in ids),

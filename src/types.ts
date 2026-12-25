@@ -123,6 +123,7 @@ export type EncounterState = {
   transitionBoundary?: "start" | "end" | null;
   transitionPhase?: "endEffects" | "advance" | "startEffects" | "startTriggers" | "complete" | null;
   participantStates: {
+    mountId?: string;
     attackHelp: { id: string; target: string; allies: string[] }[];
     checkHelp: { id: string; target: string; label: string }[];
     participantId: string;
@@ -776,6 +777,7 @@ export type MovementRate = { mode: "speed" | "burrow" | "climb" | "fly" | "swim"
 export type CharacterSheet = {
   specialSpeeds: MovementRate[];
   dashes: MovementRate[];
+  creatureSize?: string;
   movementSpent: number;
   cannotStand: boolean;
   flightLoss?: string | null;

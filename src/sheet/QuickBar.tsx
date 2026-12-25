@@ -1,3 +1,4 @@
+import { RidingControl } from "./RidingControl";
 import { FallControl } from "./FallControl";
 import { steps, TravelControl, type Step } from "./TravelControl";
 import { HandChoice, type HandMode } from "./ArcaneHand";
@@ -57,12 +58,17 @@ type Action = {
 const encode = encodeURIComponent;
 const slotKey = (p: Pick<Payment, "slotLevel" | "pactSlot">) => (p.pactSlot ? "pact-" : "") + p.slotLevel;
 
-function actions(sheet: CharacterSheet, turnId?: string, current?: string): Action[] {
+function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterState | null): Action[] {
   const list: Action[] = [{ id: "fall", name: "Resolve fall", terms: "falling flight flying landing water hover",
     detail: sheet.flightLoss ? sheet.flightLoss + " · check hover if flying" : "Distance and landing damage" }];
   if (turnId) {
-    if (current === sheet.id) {
-      for (const { step, name } of steps(sheet)) list.push({
+    const participant = encounter?.participantStates.find(p => p.participantId === sheet.id);
+    if (participant && sheet.kind === TokenKind.CHARACTER && (participant.mountId || encounter?.currentParticipantId === sheet.id)) {
+      list.push({ id: "ride", name: participant.mountId ? "Dismount or stay mounted" : "Mount a creature",
+        detail: "Independent mount", terms: "riding ride unseat fall prone saddle" });
+    }
+    if (encounter?.currentParticipantId === sheet.id) {
+      for (const { step, name } of steps(sheet, !!participant?.mountId)) list.push({
         id: "travel/" + step, step, name, terms: "movement " + (step === "long" ? "jumping athletics acrobatics vault" : step === "high" ? "jumping reach" : step === "stand" ? "prone rise" : step === "move" ? "walk" : step === "climb" ? "climbing athletics" : step === "swim" ? "swimming athletics" : ""),
         detail: "No action · " + sheet.movementSpent + " ft spent"
       });
@@ -279,7 +285,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
   const [cursor, setCursor] = useState(0);
   const [active, choose] = useState(request.attackId ? "attack/" + request.attackId
     : request.castKey ? "spell/" + request.castKey : "");
-  const catalog = useMemo(() => actions(sheet, props.turnId, props.encounter?.currentParticipantId), [sheet, props.turnId, props.encounter?.currentParticipantId]);
+  const catalog = useMemo(() => actions(sheet, props.turnId, props.encounter), [sheet, props.turnId, props.encounter]);
   const [text, ...mentions] = query.split("@");
   const term = compact(text);
   const results = catalog.map(entry => ({ entry, rank: score(entry, term) }))
@@ -353,7 +359,10 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       <strong>{sheet.name}</strong>
       <button type="button" aria-label="Close quick actions" onClick={close}>✕</button>
     </header>}
-    {selected?.id === "fall"
+    {selected?.id === "ride" && props.encounter
+      ? <RidingControl key={selected.id + props.turnId} {...props} encounter={props.encounter}
+          review={playerKey !== "dm" && props.policy !== "automatic"} disabled={props.disabled || props.loadingTurn} done={remember} />
+      : selected?.id === "fall"
       ? <FallControl key={selected.id + props.turnId} {...props} review={playerKey !== "dm" && props.policy === "approval"}
           disabled={props.disabled || props.loadingTurn} done={remember} />
       : selected?.id === "first-aid"

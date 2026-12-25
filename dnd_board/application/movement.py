@@ -200,6 +200,8 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
         if player.player_key != "dm":
             raise ActionServiceError(403, "Only the DM can correct movement")
         return f"Movement spent corrected from {spent} to {feet} ft", feet
+    if moving and participant_state(encounter, sheet.id).mountId:
+        raise ActionServiceError(409, "Dismount before moving independently")
     rate = current_rate(sheet, mode)
     if not rate.feet or ConditionType.DEAD in sheet.conditions:
         raise ActionServiceError(409, "This creature cannot move with that speed")
