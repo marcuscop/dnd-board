@@ -107,7 +107,7 @@ export function MovementControl({ current, review, roomId, playerKey, turnId, sh
       </div>
       <small>Dash adds {chosen.feet} ft of movement this turn. Disengage prevents movement from provoking Opportunity Attacks until turn end.
         The DM judges the route and terrain. Zero Speed still prevents movement.</small>
-      {mountId && <p>Riding independently. Being carried does not provoke. Check the mount’s own departure. Dismount before traveling on foot.</p>}
+      {mountId && <p>Mounted. Being carried does not provoke. Check the mount’s own departure. Dismount before traveling on foot.</p>}
       {current && <TravelControl mounted={!!mountId} key={sheet.movementSpent + "/" + sheet.conditions.includes("prone") + mountId}
         {...{ roomId, playerKey, turnId, sheet, sheets, disabled, reload, review }} />}
       {error && <p role="alert">Could not take that action. Check the turn, conditions and available actions.</p>}

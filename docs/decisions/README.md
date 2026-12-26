@@ -58,3 +58,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [053 · Ordinary jumps](053-jumping.md) — Phase 2, provisional
 - [054 · Falling and flight loss](054-falling.md) — Phase 2, provisional
 - [055 · Independent mounts](055-independent-mounts.md) — Phase 2, provisional
+- [056 · Controlled mounts](056-controlled-mounts.md) — Phase 2, provisional

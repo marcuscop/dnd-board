@@ -1,4 +1,4 @@
-import { RidingControl } from "./RidingControl";
+import { RidingControl, DirectMount } from "./RidingControl";
 import { FallControl } from "./FallControl";
 import { RepeatedAttack } from "./RepeatedAttack";
 import type { ResolvedCard } from "./sheetUtils";
@@ -528,10 +528,11 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
         <div className="sheet-sections" aria-busy={sheetStatus === "loading"}>
           <SheetSection
             interaction={sheet => {
-              const mountId = encounter?.participantStates.find(p => p.participantId === sheet.id)?.mountId;
+              const rider = encounter?.participantStates.find(p => p.participantId === sheet.id);
+              const mountId = rider?.mountId;
               const mount = mountId && partySheets.find(s => s.id === mountId);
               return !expandedSheet && <>
-                {mount && <span className="condition-pill">Riding {mount.name} · independent</span>}
+                {mount && <span className="condition-pill">Riding {mount.name} · {rider?.controlling ? "controlled" : "independent"}</span>}
                 {quickBar(sheet)}
               </>;
             }}
@@ -1497,8 +1498,10 @@ function FullSheet({
   const selectedTool = sheet.checkTools.find((tool) => tool.id === checkTool);
   const [testDc, setTestDc] = useState<number | "">("");
   const invalidDc = testDc !== "" && (!Number.isInteger(testDc) || testDc < 1 || testDc > 99);
+  const currentActor = encounter?.participantStates.find(p => p.participantId === encounter.currentParticipantId);
+  const sharesTurn = currentActor?.controlling && currentActor.mountId === sheet.id;
   const deathSaveDue = sheet.hp.current === 0 && !sheet.deathSaves?.stable && !sheet.conditions.includes("dead") &&
-    (!encounter || (encounter.currentParticipantId === sheet.id && encounter.turnId !== sheet.deathSaves?.lastTurn));
+    (!encounter || ((encounter.currentParticipantId === sheet.id || sharesTurn) && encounter.turnId !== sheet.deathSaves?.lastTurn));
   const encounterParticipant = encounter?.participantStates.find((participant) => participant.participantId === sheet.id);
   const slotCastUsed = encounterParticipant?.interactionUsages.some(usage =>
     usage.resource === "spellSlot" && usage.turnId === encounter?.turnId
@@ -1556,6 +1559,9 @@ function FullSheet({
             <RidingControl key={sheet.id + encounter.turnId + encounterParticipant.mountId} {...markContext} sheet={sheet}
               encounter={encounter} review={markContext.targetedReview}
               disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
+          {encounterParticipant?.controlling && canRoll && encounter.currentParticipantId === sheet.id &&
+            <DirectMount {...markContext} key={encounter.turnId + encounterParticipant.mountId} sheet={sheet} encounter={encounter}
+              review={markContext.readyReview} disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
           {encounterParticipant && (canRoll || sheet.dodging) && (
             <DodgeControl key={sheet.id} {...markContext} sheet={sheet} available={canAct} />
           )}

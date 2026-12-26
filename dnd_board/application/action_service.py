@@ -971,9 +971,10 @@ async def create_death_saving_throw_action(
     state = room.death_saves.get(sheet.id)
     if state and state.stable:
         raise ActionServiceError(409, "Character is stable")
-    if room.encounter and (room.encounter.currentParticipantId != sheet.id or
-                           (state and state.lastTurn == room.encounter.turnId)):
-        raise ActionServiceError(409, "Death saves are due once on your own turn")
+    if encounter := room.encounter:
+        current = encounter.currentParticipantId
+        if sheet.id not in (current, encounter.controlled_mount(current)) or (state and state.lastTurn == encounter.turnId):
+            raise ActionServiceError(409, "Death saves are due once on your own turn")
     if any(prompt.ownerSheetId == sheet.id for prompt in room.pending_resolution_prompts.values()):
         raise ActionServiceError(409, "Resolve the pending decision first")
     payload = build_death_saving_throw_roll_payload(sheet, player.player_key)

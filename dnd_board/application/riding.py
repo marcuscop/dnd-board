@@ -1,4 +1,4 @@
-"""Independent mounts and declared unseating triggers, SRD 5.2.1 pp. 15–16."""
+"""Independent and controlled mounts and declared unseating triggers, SRD 5.2.1 pp. 15–16."""
 from dataclasses import replace
 from enum import StrEnum
 
@@ -13,6 +13,7 @@ from dnd_board.character_sheet import (
     AbilityType, ConditionType, CreatureSize, TokenKind, build_saving_throw_roll_payload, condition_immunity_blocks,
     condition_saving_throw_forced_failure_conditions,
 )
+from dnd_board.rules.shared.resources import ResourceId
 from dnd_board.rules.encounter import EncounterStatus, participant_state, replace_participant_state
 
 
@@ -31,6 +32,8 @@ class Request(BaseModel):
     mount: str
     spent: StrictInt
     confirmed: StrictBool
+    controlled: StrictBool = False
+    trained: StrictBool = False
 
 
 def plan(room, player, rider, turn, request, sheets):
@@ -46,7 +49,12 @@ def plan(room, player, rider, turn, request, sheets):
     action = request.action
     if not request.confirmed or state.movementSpent != request.spent:
         raise ActionServiceError(409, "Confirm the current circumstances and movement")
+    if request.controlled != request.trained or (request.controlled and action != Action.MOUNT):
+        raise ActionServiceError(400, "Confirm training when taking control")
     if action == Action.MOUNT:
+        if request.controlled and (states[mount.id].mountId or any(
+                s.controlling and s.mountId == mount.id for s in states.values())):
+            raise ActionServiceError(409, "Choose an available mount without another controller")
         if state.mountId or ConditionType.DEAD in mount.conditions:
             raise ActionServiceError(409, "Check the current mount")
         if (rider.creatureSize == CreatureSize.GARGANTUAN or mount.creatureSize == CreatureSize.TINY
@@ -74,9 +82,10 @@ def plan(room, player, rider, turn, request, sheets):
         total = state.movementSpent + cost
         if total > rider.speed + sum(d.feet for d in rider.dashes):
             raise ActionServiceError(409, "Not enough movement left")
-        label = (f"Mount {mount.name} · independent · willing, suitable, larger and within 5 ft"
+        mode = "controlled · trained" if request.controlled else "independent"
+        label = (f"Mount {mount.name} · {mode} · willing, suitable, larger and within 5 ft"
                  if action == Action.MOUNT else f"Dismount {mount.name}")
-        return f"{label} · spend {cost} ft", replace(state, movementSpent=total,
+        return f"{label} · spend {cost} ft", replace(state, movementSpent=total, controlling=request.controlled,
                                                      mountId=mount.id if action == Action.MOUNT else None)
     if ((action == Action.RIDER_PRONE and not is_prone(rider))
             or (action == Action.MOUNT_PRONE and not is_prone(mount))):
@@ -90,8 +99,18 @@ async def ride(room, player, rider, turn, request, operations):
     label, state = plan(room, player, rider, turn, request, operations.all_sheets(room))
     if request.action in (Action.MOUNT, Action.DISMOUNT, Action.CLEAR):
         if request.action == Action.CLEAR:
-            state = replace(state, mountId=None)
+            state = replace(state, mountId=None, controlling=False)
         room.encounter = replace_participant_state(room.encounter, state)
+        if state.controlling:
+            mount = participant_state(room.encounter, state.mountId)
+            # On first taking control, open the mounting-turn Action only. Do not
+            # refresh Reactions, features, or anything spent before a remount.
+            if mount.directedRound != room.encounter.round:
+                mount = replace(mount, resources=tuple(
+                    replace(r, current=min(1, r.maximum)) if r.resource == ResourceId.ACTION else r
+                    for r in mount.resources))
+            room.encounter = replace_participant_state(room.encounter, replace(
+                mount, directedRound=room.encounter.round, directedTurn=turn))
         record_event(room, player, rider.id, "movement", f"{rider.name} · {label}")
         await operations.broadcast_room(room)
         await operations.broadcast_sheets(room)
@@ -120,7 +139,7 @@ async def finish_save(room, roll, operations):
         roll.label += " · stays mounted"
     else:
         state = participant_state(room.encounter, roll.sheetId)
-        room.encounter = replace_participant_state(room.encounter, replace(state, mountId=None))
+        room.encounter = replace_participant_state(room.encounter, replace(state, mountId=None, controlling=False))
         rider = next(s for s in operations.all_sheets(room) if s.id == roll.sheetId)
         roll.label += " · falls off · choose an unoccupied space within 5 ft of the mount"
         if condition_immunity_blocks(rider, ConditionType.PRONE):

@@ -12,9 +12,9 @@ export function steps(sheet: CharacterSheet, mounted = false) {
   return options.filter(step => !mounted || step === "stand" || step === "drop").map(step => ({ step, name: names[step] }));
 }
 
-type Props = MarkContext & { sheet: CharacterSheet; initial?: Step; mounted?: boolean; review?: boolean; done?: () => void };
+type Props = MarkContext & { sheet: CharacterSheet; initial?: Step; riderId?: string; mounted?: boolean; review?: boolean; done?: () => void };
 
-export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, reload, initial, mounted, review, done }: Props) {
+export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, reload, initial, riderId, mounted, review, done }: Props) {
   const choices = steps(sheet, mounted);
   if (playerKey === "dm" && !initial) choices.push({ step: "correct", name: names.correct });
   const [step, select] = useState(initial ?? choices[0].step);
@@ -63,8 +63,8 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
     setBusy(true);
     setError("");
     try {
-      await postJson(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/travel`,
-        { playerKey, turnId, step, spent, feet, mode, difficult, drag, checkOnly,
+      await postJson(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(riderId ?? sheet.id)}/travel`,
+        { playerKey, turnId, directMount: riderId ? sheet.id : undefined, step, spent, feet, mode, difficult, drag, checkOnly,
           approach: jumping ? approach : "standing", dexterity, heightInches, vault,
           landing: step === "long" && landing && !checkOnly });
       done?.();

@@ -53,6 +53,7 @@ class UsageScope(Enum):
 
 
 class ActionCategory(Enum):
+    MOUNT = "mount"
     ATTACK = "attack"
     MAGIC = "magic"
     FEATURE = "feature"
@@ -181,6 +182,9 @@ class EncounterParticipantState:
     readied: tuple[ReadiedAction, ...] = ()
     movementSpent: int = 0
     mountId: str | None = None
+    controlling: bool = False
+    directedRound: int | None = None
+    directedTurn: str | None = None
 
 
 @dataclass(frozen=True)
@@ -195,6 +199,14 @@ class EncounterState:
     transitionBoundary: TurnBoundary | None = None
     transitionPhase: EncounterTransitionPhase | None = None
     pendingOrder: tuple[EncounterParticipant, ...] | None = None
+    boundaryMount: str | None = None
+
+    def controlled_mount(self, rider: str) -> str | None:
+        return next((s.mountId for s in self.participantStates if s.participantId == rider and s.controlling), None)
+
+    @property
+    def boundaryActor(self) -> str:
+        return self.boundaryMount or self.currentParticipantId
 
     def __post_init__(self) -> None:
         if not self.participants:
@@ -283,7 +295,9 @@ def authorize_activation(
         ResourceId.ACTION,
         ResourceId.BONUS_ACTION,
     }
-    if own_turn_required and encounter.currentParticipantId != participant_id:
+    directed = (category == ActionCategory.MOUNT and activation == TimeEconomy.ACTION
+                and encounter.controlled_mount(encounter.currentParticipantId) == participant_id)
+    if own_turn_required and encounter.currentParticipantId != participant_id and not directed:
         return ActivationAuthorization(False, "It is not this character's turn")
 
     if resource_id is None:
@@ -411,12 +425,25 @@ def spend_activation(
 
 def transition_encounter(encounter: EncounterState, turn_id: str) -> EncounterState:
     outgoing_id = encounter.currentParticipantId
-    next_index = (encounter.currentIndex + 1) % len(encounter.participants)
-    next_round = encounter.round + 1 if next_index == 0 else encounter.round
-    incoming_id = encounter.participants[next_index].participantId
+    # Keep the independent slots for restoration. A released mount has already
+    # shared its rider's turn and must not take a second slot in that round.
+    controlled = {s.mountId for s in encounter.participantStates if s.controlling}
+    directed = {s.participantId for s in encounter.participantStates if s.directedRound == encounter.round}
+    for offset in range(1, len(encounter.participants) * 2 + 1):
+        cycles, next_index = divmod(encounter.currentIndex + offset, len(encounter.participants))
+        incoming_id = encounter.participants[next_index].participantId
+        if encounter.pendingOrder and incoming_id == outgoing_id:
+            continue
+        if incoming_id not in controlled and (cycles or incoming_id not in directed):
+            break
+    else:
+        raise ValueError("No independent initiative participant")
+    next_round = encounter.round + cycles
+    incoming_mount = encounter.controlled_mount(incoming_id)
     states: list[EncounterParticipantState] = []
     for participant in encounter.participantStates:
-        if participant.participantId == outgoing_id:
+        ending = participant.participantId == outgoing_id or participant.directedTurn == encounter.turnId
+        if ending:
             participant = participant_state_after_turn_end(
                 participant,
                 round_ended=next_round != encounter.round,
@@ -424,7 +451,7 @@ def transition_encounter(encounter: EncounterState, turn_id: str) -> EncounterSt
         elif participant.dashes or participant.disengaged:
             # A readied Dash or Disengage can belong to someone other than the turn owner.
             participant = replace(participant, dashes=(), disengaged=False)
-        if participant.participantId != outgoing_id and next_round != encounter.round:
+        if not ending and next_round != encounter.round:
             participant = replace(
                 participant,
                 allowances=tuple(
@@ -433,11 +460,13 @@ def transition_encounter(encounter: EncounterState, turn_id: str) -> EncounterSt
                     if allowance.expires != AllowanceExpiration.ROUND_END
                 ),
             )
-        if participant.participantId == incoming_id:
+        if participant.participantId in (incoming_id, incoming_mount):
             participant = participant_state_after_turn_start(
                 participant,
                 round_number=next_round,
             )
+            if participant.participantId == incoming_mount:
+                participant = replace(participant, directedRound=next_round, directedTurn=turn_id)
         states.append(participant)
     return replace(
         encounter,
@@ -461,6 +490,7 @@ def participant_state_after_turn_end(
         dashes=(),
         disengaged=False,
         movementSpent=0,
+        directedTurn=None,
         healingBlockedThisTurn=(),
         resources=tuple(
             replace(entry, current=0)

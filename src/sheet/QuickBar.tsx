@@ -1,4 +1,4 @@
-import { RidingControl } from "./RidingControl";
+import { RidingControl, DirectMount } from "./RidingControl";
 import { FallControl } from "./FallControl";
 import { steps, TravelControl, type Step } from "./TravelControl";
 import { HandChoice, type HandMode } from "./ArcaneHand";
@@ -65,9 +65,11 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
     const participant = encounter?.participantStates.find(p => p.participantId === sheet.id);
     if (participant && sheet.kind === TokenKind.CHARACTER && (participant.mountId || encounter?.currentParticipantId === sheet.id)) {
       list.push({ id: "ride", name: participant.mountId ? "Dismount or stay mounted" : "Mount a creature",
-        detail: "Independent mount", terms: "riding ride unseat fall prone saddle" });
+        detail: participant?.controlling ? "Controlled mount" : "Riding", terms: "riding ride unseat fall prone saddle" });
     }
     if (encounter?.currentParticipantId === sheet.id) {
+      if (participant?.controlling) list.push({ id: "direct-mount", name: "Direct mount", detail: "Shared turn",
+        terms: "riding command dash disengage dodge move travel" });
       for (const { step, name } of steps(sheet, !!participant?.mountId)) list.push({
         id: "travel/" + step, step, name, terms: "movement " + (step === "long" ? "jumping athletics acrobatics vault" : step === "high" ? "jumping reach" : step === "stand" ? "prone rise" : step === "move" ? "walk" : step === "climb" ? "climbing athletics" : step === "swim" ? "swimming athletics" : ""),
         detail: "No action · " + sheet.movementSpent + " ft spent"
@@ -359,7 +361,10 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       <strong>{sheet.name}</strong>
       <button type="button" aria-label="Close quick actions" onClick={close}>✕</button>
     </header>}
-    {selected?.id === "ride" && props.encounter
+    {selected?.id === "direct-mount" && props.encounter
+      ? <DirectMount {...props} key={props.turnId} encounter={props.encounter} done={remember}
+          review={playerKey !== "dm" && props.policy === "approval"} disabled={props.disabled || props.loadingTurn} />
+      : selected?.id === "ride" && props.encounter
       ? <RidingControl key={selected.id + props.turnId} {...props} encounter={props.encounter}
           review={playerKey !== "dm" && props.policy !== "automatic"} disabled={props.disabled || props.loadingTurn} done={remember} />
       : selected?.id === "fall"

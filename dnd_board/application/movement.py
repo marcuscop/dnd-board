@@ -54,7 +54,7 @@ def departure_provokes(sheet: CharacterSheet, departure: Departure, visible: boo
 
 
 async def take(room: Room, player: Player, sheet: CharacterSheet, turn: str, action: MovementAction,
-               bonus: bool, mode: SpeedMode | None, operations: ActionOperations):
+               bonus: bool, mode: SpeedMode | None, operations: ActionOperations, *, directed=False):
     if not room.encounter:
         raise ActionServiceError(409, "Start initiative to track movement actions")
     if bonus and action not in sheet.bonusMovementActions:
@@ -65,7 +65,7 @@ async def take(room: Room, player: Player, sheet: CharacterSheet, turn: str, act
     label = action.value.capitalize()
     cost = TimeEconomy.BONUS_ACTION if bonus else TimeEconomy.ACTION
     authorization = await assert_activation_allowed(
-        room, sheet, player, cost, label, label, operations, ActionCategory.OTHER, turn,
+        room, sheet, player, cost, label, label, operations, ActionCategory.MOUNT if directed else ActionCategory.OTHER, turn,
     )
     commit_action_authorization(room, sheet.id, authorization)
     state, outcome = apply(participant_state(room.encounter, sheet.id), action, rate)
@@ -182,7 +182,8 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
          feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, jump: Jump) -> tuple[str, int]:
     encounter = room.encounter
     if (not encounter or encounter.status != EncounterStatus.ACTIVE or encounter.turnId != turn
-            or encounter.currentParticipantId != sheet.id or spent != sheet.movementSpent):
+            or sheet.id not in (encounter.currentParticipantId, encounter.controlled_mount(encounter.currentParticipantId))
+            or spent != sheet.movementSpent):
         raise ActionServiceError(409, "Check the current turn and movement spent")
     # Older clients submit a matching special speed through Move.
     if step == Step.MOVE and mode in (SpeedMode.CLIMB, SpeedMode.SWIM):

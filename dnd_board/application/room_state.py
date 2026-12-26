@@ -256,7 +256,7 @@ class Room(CampaignRuntime):
     inspiration_awards: dict[str, InspirationAward] = field(default_factory=dict)
     pending_save: PendingSave | None = None
     protection_choice: tuple[str, int] | None = None
-    protection_turn: str | None = None
+    protection_turn: tuple[str, str] | None = None
     area_hits: dict[str, tuple[str, set[str]]] = field(default_factory=dict)
     pending_cast: PendingCast | None = None
     last_review: dict[str, str] = field(default_factory=dict)

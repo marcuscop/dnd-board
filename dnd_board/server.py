@@ -361,7 +361,7 @@ def gameplay_checkpoint(endpoint):
             )
         if execute in (start_room_encounter, edit_room_encounter, advance_room_encounter, end_room_encounter, unarmed_action,
                        rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
-            riding_active = room.encounter and any(s.mountId for s in room.encounter.participantStates)
+            riding_active = room.encounter and any(s.mountId or s.directedRound is not None for s in room.encounter.participantStates)
             starts_action = protected or bool(riding_active or movement.actors(room.encounter) or ready.actors(room.encounter))
         if execute in (roll_sheet_resource_action, roll_sheet_ability_action,
                        roll_sheet_death_saving_throw, update_sheet_condition, update_sheet_exhaustion,
@@ -375,7 +375,7 @@ def gameplay_checkpoint(endpoint):
                                                       or r.casterOnly or r.blockedByDefense)
             if execute is update_sheet_condition and enum_value(ConditionType, kwargs.get("condition")) == ConditionType.PRONE:
                 protected = True
-            starts_action = protected or bool(room.party and any(
+            starts_action = execute is roll_sheet_death_saving_throw or protected or bool(room.party and any(
                 m.sheet and m.sheet.pactWeaponId and normalize_party_member_id(m.id, f"player-{i}") in affected
                 for i, m in enumerate(room.party.members, 1)
             ))
@@ -1307,16 +1307,34 @@ async def ready_action(room_id: str, sheet_id: str, playerKey: str, turnId: str,
     return result
 
 
+def directed_sheet(room, player, rider, mount_id, turn, bonus=False):
+    encounter = room.encounter
+    if mount_id is None:
+        if (encounter and player.player_key != "dm"
+                and encounter.controlled_mount(encounter.currentParticipantId) == rider.id):
+            raise HTTPException(409, "Direct the mount from the rider’s sheet")
+        return rider
+    if (not encounter or encounter.turnId != turn or encounter.status != EncounterStatus.ACTIVE
+            or encounter.currentParticipantId != rider.id or encounter.controlled_mount(rider.id) != mount_id
+            or bonus):
+        raise HTTPException(409, "Check the rider, controlled mount and current turn")
+    mount = get_visible_sheet(room, player, mount_id)
+    if not mount or mount.kind != TokenKind.CHARACTER or ConditionType.DEAD in mount.conditions:
+        raise HTTPException(409, "Mount unavailable")
+    return mount
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/movement")
 @gameplay_checkpoint
 async def take_movement_action(room_id: str, sheet_id: str, playerKey: str, turnId: str,
                                action: movement.MovementAction, bonus: bool = False,
-                               mode: movement.SpeedMode | None = None):
+                               mode: movement.SpeedMode | None = None, directMount: str | None = None):
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    sheet = directed_sheet(room, player, sheet, directMount, turnId, bonus)
     if not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision first")
     return await action_service_response(movement.take(
-        room, player, sheet, turnId, action, bonus, mode, action_operations(),
+        room, player, sheet, turnId, action, bonus, mode, action_operations(), directed=directMount is not None,
     ))
 
 
@@ -1347,14 +1365,19 @@ async def travel(room_id: str, sheet_id: str, playerKey: str, turnId: str, step:
                  spent: int, feet: int = 0, mode: movement.SpeedMode = movement.SpeedMode.SPEED,
                  difficult: bool = False, drag: bool = False, checkOnly: bool = False,
                  approach: movement.Approach = movement.Approach.STANDING, dexterity: bool = False,
-                 landing: bool = False, vault: bool = False, heightInches: int = 0):
+                 landing: bool = False, vault: bool = False, heightInches: int = 0, directMount: str | None = None):
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    sheet = directed_sheet(room, player, sheet, directMount, turnId)
     if not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision first")
-    return await action_service_response(movement.travel(
+    result = await action_service_response(movement.travel(
         room, player, sheet, turnId, step, spent, feet, mode, difficult, drag, checkOnly,
         movement.Jump(approach, dexterity, landing, vault, heightInches), action_operations(),
     ))
+    # Directing movement never transfers the mount owner's private die choices.
+    if directMount and not can_control_sheet_roll(player, sheet) and not checkpoint_ready(room):
+        return {"roomId": room.id, "pending": True}
+    return result
 
 
 @app.get("/api/rooms/{room_id}/sheet/{sheet_id}/departure")
@@ -1459,11 +1482,12 @@ async def dismiss_help(room_id: str, sheet_id: str, playerKey: str, turnId: str,
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/dodge")
 @gameplay_checkpoint
-async def take_dodge(room_id: str, sheet_id: str, playerKey: str, turnId: str):
+async def take_dodge(room_id: str, sheet_id: str, playerKey: str, turnId: str, directMount: str | None = None):
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    sheet = directed_sheet(room, player, sheet, directMount, turnId)
     if not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision first")
-    return await action_service_response(dodge.take(room, player, sheet, turnId, action_operations()))
+    return await action_service_response(dodge.take(room, player, sheet, turnId, action_operations(), directed=directMount is not None))
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/unarmed")
@@ -2903,6 +2927,8 @@ async def prepare_action(room, handler, kind, args, approved):
     if kind != Kind.REPEAT and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
         return None, None
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
+    if handler in (travel, take_movement_action, take_dodge):
+        actor = directed_sheet(room, player, actor, args["directMount"], args["turnId"], args.get("bonus"))
     if handler is ride_mount:
         try:
             label, _ = riding.plan(room, player, actor, args["turnId"], args["request"], visible_sheets(room, player))
@@ -2958,6 +2984,9 @@ async def prepare_action(room, handler, kind, args, approved):
     else:
         label, mode, attack = declarations.describe(kind, actor, args)
         intent = args.get("intent", "").strip()
+    if args.get("directMount") is not None:
+        label = f"Direct {actor.name} · {label}"
+        actor = get_visible_sheet(room, player, args["sheet_id"])
     if len(intent) > 160:
         raise HTTPException(400, "Keep the intent under 161 characters")
     ruling = approved[1] if approved else declarations.Ruling()

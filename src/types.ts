@@ -108,6 +108,7 @@ export type InitiativeResult = {
 };
 
 export type EncounterParticipant = {
+  independentInitiative?: number;
   participantId: string;
   initiative: number;
 };
@@ -124,6 +125,7 @@ export type EncounterState = {
   transitionPhase?: "endEffects" | "advance" | "startEffects" | "startTriggers" | "complete" | null;
   participantStates: {
     mountId?: string;
+    controlling?: boolean;
     attackHelp: { id: string; target: string; allies: string[] }[];
     checkHelp: { id: string; target: string; label: string }[];
     participantId: string;

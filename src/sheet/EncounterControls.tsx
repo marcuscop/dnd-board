@@ -51,7 +51,9 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
   const canEndTurn = encounter && (isDm || currentSheet?.owner === playerKey);
 
   const openSetup = () => {
-    const initial = encounter?.participants ?? sheets
+    const initial = encounter?.participants.map(p => ({
+      participantId: p.participantId, initiative: p.independentInitiative ?? p.initiative
+    })) ?? sheets
       .filter((sheet) => tokensById.get(sheet.tokenId)?.inScene)
       .map((sheet) => ({ participantId: sheet.id, initiative: 0 }));
     window.dispatchEvent(new Event("quick-action"));
@@ -223,12 +225,15 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
           <strong>Round {encounter.round}</strong>
           <ol className="encounter-queue">
             {encounter.participants.map((participant) => {
+              if (participant.independentInitiative !== undefined) return null;
+              const rider = encounter.participantStates.find(s => s.participantId === participant.participantId);
               const sheet = sheetsById.get(participant.participantId);
               const token = tokensById.get(sheet?.tokenId ?? participant.participantId);
               return (
                 <li className={participant.participantId === encounter.currentParticipantId ? "current" : ""} key={participant.participantId}>
                   {(token?.avatarUrl || sheet?.avatarUrl) && <img alt="" src={token?.avatarUrl || sheet?.avatarUrl} />}
                   <span className="encounter-name">{participantName(participant.participantId)}</span>
+                  {rider?.controlling && rider.mountId && <span>+ {participantName(rider.mountId)}</span>}
                   <span>{participant.initiative}</span>
                 </li>
               );

@@ -1015,9 +1015,10 @@
         },
         {
           "rule": "Track a controlled mount’s Dodge separately from the rider",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 15."
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 15–16, 180–181. Dodge ends at the mount’s next start or loss of eligibility. See test_mount_dodge_not_rider. Decisions 055–056.",
+          "test": "tests/test_controlled_mounts.py::test_dodge"
         },
         {
           "rule": "Apply Bestow Curse and Mace of Terror Dodge restrictions",
@@ -3329,28 +3330,30 @@
         {
           "rule": "Require a willing mount with suitable anatomy at least one size larger within 5 feet",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "SRD pp. 15–16. Check known sizes and confirm remaining requirements. See test_size and test_impossible_unknown_size. Controlled mounts remain open. Decision 055.",
+          "status": "Complete",
+          "notes": "SRD pp. 15–16, 180–181. Confirm willingness, proximity and anatomy. Check sizes. See test_mounting_turn for the separate training requirement. Decisions 055–056.",
           "test": "tests/test_riding.py::test_eligibility"
         },
         {
           "rule": "Charge half Speed rounded down for mounting and dismounting",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "SRD pp. 15–16. Charge each independent mount and dismount from the rider’s current allowance. Controlled mounts remain open. Decision 055.",
+          "status": "Complete",
+          "notes": "SRD pp. 15–16, 180–181. Pay with rider movement, including each remount. See test_remount. Decisions 055–056.",
           "test": "tests/test_riding.py::test_cost"
         },
         {
           "rule": "Use the rider’s initiative for a controlled trained mount and allow movement on the mounting turn",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "status": "Complete",
+          "notes": "SRD pp. 15–16, 180–181. Trained mount acts and moves on the shared turn. See test_prior_turn_and_no_duplicate_reaction. Decisions 055–056.",
+          "test": "tests/test_controlled_mounts.py::test_mounting_turn"
         },
         {
           "rule": "Limit controlled mount actions to Dash, Disengage or Dodge",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 15–16, 180–181. Only the directed Dash, Disengage and Dodge use shared Action permission. See test_departure and test_dodge. Decisions 055–056.",
+          "test": "tests/test_controlled_mounts.py::test_restrictions"
         },
         {
           "rule": "Keep independent mount initiative and action choices separate",
@@ -3362,16 +3365,16 @@
         {
           "rule": "On forced mount movement or either party falling Prone require a DC 10 Dexterity save from the rider",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "SRD pp. 15–16. Declare each trigger on the rider. See test_interrupt for voluntary and automatic failures and rerolls. Controlled mounts remain open. Decision 055.",
+          "status": "Complete",
+          "notes": "SRD pp. 15–16, 180–181. Declare the event under 055. See test_knockdown for both controlled knockdowns and forced movement. Decisions 055–056.",
           "test": "tests/test_riding.py::test_save"
         },
         {
           "rule": "On failure land the rider Prone in a vacant space within 5 feet of the mount",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "SRD pp. 15–16. Apply Prone unless immune and surface placement. The table chooses the space. Controlled mounts remain open. Decision 055.",
-          "test": "tests/test_riding.py::test_save"
+          "status": "Complete",
+          "notes": "SRD pp. 15–16, 180–181. Remove control, apply Prone unless immune and surface vacant-space placement. See test_interrupt for immunity. Decisions 055–056.",
+          "test": "tests/test_controlled_mounts.py::test_knockdown"
         },
         {
           "rule": "Apply underwater melee weapon Disadvantage unless swimming speed or Piercing damage qualifies",

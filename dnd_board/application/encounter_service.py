@@ -60,10 +60,14 @@ class EncounterServiceError(Exception):
 def encounter_to_dict(encounter: EncounterState | None) -> dict[str, Any] | None:
     if encounter is None:
         return None
+    by_id = {p.participantId: p.initiative for p in encounter.participants}
+    shared = {s.mountId: by_id[s.participantId] for s in encounter.participantStates if s.controlling}
     return {
         "encounterId": encounter.encounterId,
         "participants": [
-            {"participantId": participant.participantId, "initiative": participant.initiative}
+            {"participantId": participant.participantId,
+             "initiative": shared.get(participant.participantId, participant.initiative),
+             **({"independentInitiative": participant.initiative} if participant.participantId in shared else {})}
             for participant in encounter.participants
         ],
         "currentParticipantId": encounter.currentParticipantId,
@@ -76,6 +80,7 @@ def encounter_to_dict(encounter: EncounterState | None) -> dict[str, Any] | None
         "participantStates": [
             {
                 "participantId": participant.participantId,
+                **({"controlling": True} if participant.controlling else {}),
                 **({"mountId": participant.mountId} if participant.mountId else {}),
                 "attackHelp": [dict(id=h.id, target=h.target, allies=list(h.allies)) for h in participant.attackHelp],
                 "checkHelp": [dict(id=h.id, target=h.target, label=h.label) for h in participant.checkHelp],
@@ -353,7 +358,10 @@ def _apply_order(
             filtered = replace(
                 prior,
                 participants=queue,
-                participantStates=tuple(state for state in prior.participantStates if state.participantId in retained),
+                participantStates=tuple(
+                    replace(state, controlling=False) if state.participantId == current_id else state
+                    for state in prior.participantStates if state.participantId in retained
+                ),
                 currentIndex=next(i for i, entry in enumerate(queue) if entry.participantId == current_id),
             )
             prior = transition_encounter(filtered, turn_id)
@@ -378,6 +386,7 @@ def _apply_order(
             states.append(replace(
                 previous,
                 mountId=previous.mountId if previous.mountId in ids else None,
+                controlling=previous.controlling and previous.mountId in ids,
                 healingBlockedNextTurn=tuple(t for t in previous.healingBlockedNextTurn if t in ids),
                 healingBlockedThisTurn=tuple(t for t in previous.healingBlockedThisTurn if t in ids),
                 checkHelp=tuple(h for h in previous.checkHelp if h.target in ids),
@@ -408,6 +417,12 @@ def _apply_order(
     )
 
 
+def _directed_this_turn(encounter: EncounterState) -> list[str]:
+    # Dismounting ends command authority immediately, but the mount still
+    # finishes its turn. Include every mount used this turn in roster order.
+    return [s.participantId for s in encounter.participantStates if s.directedTurn == encounter.turnId]
+
+
 async def advance_turn(
     room: Room,
     player: Player,
@@ -433,13 +448,15 @@ async def advance_turn(
     if room.pending_save or room.pending_inspiration or room.pending_resolution_prompts or room.pending_effect_executions or unresolved_rolls:
         raise EncounterServiceError(409, "Finish the pending resolution before ending the turn")
 
-    active = room.active_concentrations.get(encounter.currentParticipantId)
-    missed_ritual = active and active.ritualActionsLeft and active.ritualTurn != turn_id
-    if missed_ritual:
-        # A pending ritual has no applied effects to unwind.
-        del room.active_concentrations[encounter.currentParticipantId]
-        record_event(room, player, encounter.currentParticipantId, "ritual",
-                     f"{active.spellName} failed · missed Magic action")
+    missed_ritual = False
+    for actor in [encounter.currentParticipantId, *_directed_this_turn(encounter)]:
+        active = room.active_concentrations.get(actor)
+        if active and active.ritualActionsLeft and active.ritualTurn != turn_id:
+            # A pending ritual has no applied effects to unwind.
+            del room.active_concentrations[actor]
+            record_event(room, player, actor, "ritual",
+                         f"{active.spellName} failed · missed Magic action")
+            missed_ritual = True
 
     room.encounter = replace(
         encounter,
@@ -472,8 +489,10 @@ async def resume_turn_transition(
     if encounter.transitionPhase == EncounterTransitionPhase.END_EFFECTS:
         room.encounter = replace(encounter, transitionPhase=EncounterTransitionPhase.ADVANCE)
         operations.save(room)
-        participant = sheets_by_id.get(encounter.currentParticipantId)
+        participant = sheets_by_id.get(encounter.boundaryActor)
         if participant is not None:
+            if encounter.boundaryMount and operations.refresh:
+                participant = operations.refresh(room, participant)
             operations.recover_resources(room, participant, ResourceRecoveryTrigger.TURN_ENDED)
             result = await operations.resolve_turn_boundary(room, participant, ResolutionEventType.TURN_ENDED)
             if "prompt" in result or "inspiration" in result or "saveChoice" in result:
@@ -481,7 +500,13 @@ async def resume_turn_transition(
         encounter = room.encounter
 
     if encounter is not None and encounter.transitionPhase == EncounterTransitionPhase.ADVANCE:
-        _reconcile_turn_durations(room, encounter.currentParticipantId, TurnBoundary.END)
+        _reconcile_turn_durations(room, encounter.boundaryActor, TurnBoundary.END)
+        mounts = _directed_this_turn(encounter)
+        index = mounts.index(encounter.boundaryMount) + 1 if encounter.boundaryMount in mounts else 0
+        if index < len(mounts):
+            room.encounter = replace(encounter, boundaryMount=mounts[index], transitionPhase=EncounterTransitionPhase.END_EFFECTS)
+            return await resume_turn_transition(room, sheets_by_id.values(), operations)
+        encounter = replace(encounter, boundaryMount=None)
         encounter = _synchronize_sheet_capacities(encounter, sheets_by_id.values())
         room.encounter = (
             _apply_order(encounter, encounter.pendingOrder, sheets_by_id)
@@ -494,7 +519,7 @@ async def resume_turn_transition(
 
     if encounter is not None and encounter.transitionPhase == EncounterTransitionPhase.START_EFFECTS:
         room.encounter = replace(encounter, transitionPhase=EncounterTransitionPhase.START_TRIGGERS)
-        participant = sheets_by_id.get(encounter.currentParticipantId)
+        participant = sheets_by_id.get(encounter.boundaryActor)
         if participant is not None and offer_turn_award(room, participant):
             return room.encounter
         encounter = room.encounter
@@ -502,7 +527,7 @@ async def resume_turn_transition(
     if encounter is not None and encounter.transitionPhase == EncounterTransitionPhase.START_TRIGGERS:
         from dnd_board.application.protections import start_turn
 
-        participant = sheets_by_id.get(encounter.currentParticipantId)
+        participant = sheets_by_id.get(encounter.boundaryActor)
         if participant and start_turn(room, participant, encounter.turnId):
             await operations.broadcast_sheets(room)
         if room.protection_choice:
@@ -519,8 +544,12 @@ async def resume_turn_transition(
         encounter = room.encounter
 
     if encounter is not None and encounter.transitionPhase == EncounterTransitionPhase.COMPLETE:
-        _reconcile_turn_durations(room, encounter.currentParticipantId, TurnBoundary.START)
-        room.encounter = complete_encounter_transition(encounter)
+        _reconcile_turn_durations(room, encounter.boundaryActor, TurnBoundary.START)
+        mount = encounter.controlled_mount(encounter.currentParticipantId)
+        if mount and not encounter.boundaryMount:
+            room.encounter = replace(encounter, boundaryMount=mount, transitionPhase=EncounterTransitionPhase.START_EFFECTS)
+            return await resume_turn_transition(room, sheets_by_id.values(), operations)
+        room.encounter = complete_encounter_transition(replace(encounter, boundaryMount=None))
         operations.save(room)
         await operations.broadcast_room(room)
     return room.encounter

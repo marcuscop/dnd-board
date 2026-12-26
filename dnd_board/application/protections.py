@@ -84,9 +84,9 @@ def project(room: Room, sheet: CharacterSheet) -> None:
 
 
 def start_turn(room: Room, sheet: CharacterSheet, turn: str) -> bool:
-    if room.protection_turn == turn:
+    if room.protection_turn == (turn, sheet.id):
         return False
-    room.protection_turn = turn
+    room.protection_turn = (turn, sheet.id)
     active = room.active_concentrations.get(sheet.id)
     changed = False
     if active and (effect := active.timed):
