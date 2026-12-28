@@ -1,4 +1,4 @@
-import { useMapConsultation } from "./MapConsultation";
+import { useCheckEquipment } from "./CheckEquipment";
 import { Footwear, Utilize } from "./Utilize";
 import { Tinderbox } from "./Tinderbox";
 import { Lighting, devices, pattern } from "./Lighting";
@@ -1544,7 +1544,9 @@ function FullSheet({
   const inspiration = sheet.resources.find((resource) => resource.resource === "heroicInspiration");
   const proactiveResources = sheet.resources.filter((resource) => resource !== inspiration && resource.proactiveReroll);
   const [checkSkill, setCheckSkill] = useState("");
-  const map = useMapConsultation(sheet, checkSkill === "survival", "Wayfinding");
+  const map = useCheckEquipment(sheet, checkSkill === "survival" ? "map" : undefined, "Wayfinding");
+  const bar = useCheckEquipment(sheet, "crowbar", "Leverage");
+  const equipmentFor = (ability: string) => ability === "strength" ? bar : ability === "wisdom" ? map : undefined;
   const [checkTool, setCheckTool] = useState("");
   const selectedTool = sheet.checkTools.find((tool) => tool.id === checkTool);
   const [testDc, setTestDc] = useState<number | "">("");
@@ -1669,7 +1671,7 @@ function FullSheet({
         {sheet.footwear && <Footwear key={sheet.footwear.revision} {...markContext} sheet={sheet} pair={sheet.footwear} />}
         <label className="proactive-dc-input">
           Skill for checks
-          <select value={checkSkill} onChange={(event) => { map.reset(); setCheckSkill(event.target.value); }}>
+          <select value={checkSkill} onChange={(event) => { map.reset(); bar.reset(); setCheckSkill(event.target.value); }}>
             <option value="">No skill</option>
             {sheet.skills.map((skill) => (
               <option key={skill.name} value={skill.name}>
@@ -1680,7 +1682,7 @@ function FullSheet({
         </label>
         <label className="proactive-dc-input">
           Tool for checks
-          <select value={checkTool} onChange={(event) => { map.reset(); setCheckTool(event.target.value); }}>
+          <select value={checkTool} onChange={(event) => { map.reset(); bar.reset(); setCheckTool(event.target.value); }}>
             <option value="">No tool</option>
             {sheet.checkTools.map((tool) => (
               <option key={tool.id} value={tool.id}>
@@ -1690,9 +1692,10 @@ function FullSheet({
           </select>
         </label>
         {map.control}
+        {bar.control}
         {selectedTool && selectedTool.tasks.length > 0 &&
           <Utilize {...markContext} sheet={sheet} tool={selectedTool} skill={checkSkill}
-            sheetMap={selectedTool.ability === "wisdom" ? map : undefined}
+            sheetEquipment={equipmentFor(selectedTool.ability)}
             review={selectedTool.requiresSample ? markContext.targetedReview : markContext.readyReview}
             disabled={!canRoll || markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
         <label className="proactive-dc-input">
@@ -1716,12 +1719,12 @@ function FullSheet({
             <strong>{score}</strong>
             <small>{formatSigned(Math.floor((score - 10) / 2))}</small>
             <div className="ability-roll-actions">
-              <button disabled={!canRoll || invalidDc || (ability === "wisdom" && map.invalid)} onClick={() => {
+              <button disabled={!canRoll || invalidDc || equipmentFor(ability)?.invalid} onClick={() => {
                 onRollAbilityCheck(sheet, {
                   ability, difficultyClass: testDc || undefined, skill: checkSkill || undefined,
-                  tool: selectedTool?.id, ...(ability === "wisdom" ? map.params : {}),
+                  tool: selectedTool?.id, ...equipmentFor(ability)?.params,
                 });
-                map.reset();
+                map.reset(); bar.reset();
               }}>
                 Roll Check
               </button>

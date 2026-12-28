@@ -160,7 +160,7 @@ export type EncounterState = {
   }[];
 };
 
-export type AbilityCheckRequest = { skill?: string; mapItem?: string; wayfinding?: boolean } & (
+export type AbilityCheckRequest = { skill?: string; mapItem?: string; wayfinding?: boolean; crowbar?: string; leverage?: boolean } & (
   | { ability: string; difficultyClass?: number; tool?: string; task?: never }
   | { ability: AbilityType; difficultyClass: number; tool: string; task: number }
 );

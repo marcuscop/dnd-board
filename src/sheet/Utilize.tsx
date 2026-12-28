@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { postJson } from "../api/client";
-import { useMapConsultation } from "./MapConsultation";
+import { useCheckEquipment } from "./CheckEquipment";
 import { useCardTargets } from "./Targets";
 import { TokenKind, type CharacterSheet, type EncounterState } from "../types";
 import type { MarkContext } from "./MarkControl";
@@ -11,7 +11,7 @@ type Props = MarkContext & {
   encounter?: EncounterState | null;
   tool: CharacterSheet["checkTools"][number];
   skill?: string;
-  sheetMap?: ReturnType<typeof useMapConsultation>;
+  sheetEquipment?: ReturnType<typeof useCheckEquipment>;
   review: boolean;
   done?: () => void;
 };
@@ -26,7 +26,7 @@ export function Utilize(props: Props) {
   return <TaskForm key={key} {...props} alchemy={alchemy} kit={kit?.id} />;
 }
 
-function TaskForm({sheet, sheets, encounter, tool, skill, sheetMap, review, done, turnId, playerKey, roomId, reload, disabled, alchemy, kit}:
+function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review, done, turnId, playerKey, roomId, reload, disabled, alchemy, kit}:
   Props & {alchemy:boolean; kit?:string}) {
   const [selectedSkill, chooseSkill] = useState("");
   const [index, choose] = useState(0);
@@ -35,8 +35,9 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetMap, review, done
   const [detail, setDetail] = useState("");
   const [qualified, qualify] = useState(false);
   const work = tool.tasks[index]?.work;
-  const quickMap = useMapConsultation(sheet, tool.ability === "wisdom" && selectedSkill === "survival", "Utilize");
-  const map = sheetMap ?? quickMap;
+  const quickEquipment = useCheckEquipment(sheet, !done ? undefined :
+    tool.ability === "strength" ? "crowbar" : tool.ability === "wisdom" && selectedSkill === "survival" ? "map" : undefined, "Utilize");
+  const equipment = sheetEquipment ?? quickEquipment;
   const [confirmed, confirm] = useState(false);
   useEffect(() => {
     confirm(false);
@@ -65,7 +66,7 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetMap, review, done
      actor?.allowances.some(g => g.resource === resource && (!g.allowedCategories.length || g.allowedCategories.includes("item")))));
 
   function resetConfirmation() {
-    map.unconfirm();
+    equipment.unconfirm();
     qualify(false);
     confirm(false);
   }
@@ -83,10 +84,10 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetMap, review, done
         `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/rolls/ability-check`,
         {playerKey, turnId, ability:tool.ability, tool:tool.id, task, difficultyClass:tool.tasks[task].dc,
           skill:(skill ?? selectedSkill) || undefined, bonus, confirmed, item:tool.requiresSample ? kit : undefined,
-          ...map.params, detail:work?.detail ? detail.trim() : undefined, qualified:work?.requirement ? qualified : undefined,
+          ...equipment.params, detail:work?.detail ? detail.trim() : undefined, qualified:work?.requirement ? qualified : undefined,
           wearer:wearer?.id, subject:tool.requiresSample && !patch ? subject.trim() : undefined, patch:patch?.id, revision:patch?.revision});
       show(result.proposal ? "Sent to the DM." : "");
-      map.reset();
+      equipment.reset();
       resetConfirmation();
       done?.();
     } catch {
@@ -101,7 +102,7 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetMap, review, done
     <legend>{done && tool.name + " · "}Utilize · {bonus ? "Bonus Action" : "1 Action"}</legend>
     <small>Confirm with the DM that the tool is available, applies to the task and meets any special requirements.</small>
     {skill === undefined && <label>Applicable skill <select value={selectedSkill}
-      onChange={e => { chooseSkill(e.target.value); quickMap.reset(); resetConfirmation(); }}>
+      onChange={e => { chooseSkill(e.target.value); quickEquipment.reset(); resetConfirmation(); }}>
       <option value="">No skill</option>
       {sheet.skills.map(s => <option key={s.name} value={s.name}>{cleanName(s.name)} · {cleanName(s.proficiency)}</option>)}
     </select></label>}
@@ -143,10 +144,10 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetMap, review, done
         {tinker ? "Confirm available scrap, Tiny size, access, free hand and skill relevance." :
           "Confirm access, free hand, materials and skill relevance."}</label>
     </>}
-    {quickMap.control}
+    {quickEquipment.control}
     <div className="tool-task-buttons">
       {tool.tasks.map((t, i) => (!tool.requiresSample || index === i) && <button type="button" key={i}
-        disabled={!available || map.invalid || missingDetail || missingRequirement || (cobbler && !wearer) || (tool.requiresSample && (!kit || !confirmed || (!patch && !subject.trim())))}
+        disabled={!available || equipment.invalid || missingDetail || missingRequirement || (cobbler && !wearer) || (tool.requiresSample && (!kit || !confirmed || (!patch && !subject.trim())))}
         onClick={() => submit(i)}>
         {review && "Send to DM · "}{t.description} · {cleanName(tool.ability)} DC {t.dc}
       </button>)}

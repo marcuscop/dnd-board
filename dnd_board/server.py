@@ -22,7 +22,7 @@ from pydantic import BaseModel, StrictBool, StrictInt
 
 from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
-from dnd_board.application import breathing, burning, declarations, exposure, flask, ground_oil, lighting, navigation, scrap, tinderbox, underwater, utilize, volley
+from dnd_board.application import breathing, burning, declarations, exposure, flask, ground_oil, lighting, check_equipment, scrap, tinderbox, underwater, utilize, volley
 from dnd_board.application.declarations import Kind
 from dnd_board.application.campaign_state import ActionPolicy, CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -357,7 +357,7 @@ def gameplay_checkpoint(endpoint):
         )
         starts_action = casting or execute in GEAR_THROWS or execute in (set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, update_exposure, update_breathing, update_submersion, change_footwear, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
-        if execute is roll_sheet_ability_check and (room.footwear or helping or kwargs.get("mapItem") or kwargs.get("task") is not None):
+        if execute is roll_sheet_ability_check and (room.footwear or helping or kwargs.get("mapItem") or kwargs.get("crowbar") or kwargs.get("task") is not None):
             starts_action = True
         protected = bool(any(scrap.active(room)) or room.footwear or tinderbox.active(room.encounter) or any(lighting.lamps(room)) or room.ground_hits or room.ground_oil or room.coatings or room.burning or room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         # An own-turn readied Attack can leave ordinary strikes after its declaration is gone.
@@ -1249,11 +1249,12 @@ async def roll_sheet_ability_check(
     difficultyClass: int | None = None, skill: list[str] | None = Query(None),
     tool: list[str] | None = Query(None), task: list[int] | None = Query(None), turnId: str | None = None, intent: str = "",
     detail: str | None = None, qualified: bool = False, mapItem: str | None = None, wayfinding: bool = False,
+    crowbar: str | None = None, leverage: bool = False,
     wearer: str | None = None, item: str | None = None, subject: str | None = None, patch: str | None = None, revision: str | None = None,
     confirmed: bool = False, bonus: bool = False,
 ) -> dict[str, Any]:
     room, player, actor = roll_context(room_id, sheet_id, playerKey)
-    check_bonus = map_consultation(actor, ability, skill, mapItem, wayfinding)
+    check_bonus = equipment_bonus(actor, ability, skill, mapItem, wayfinding, crowbar, leverage)
     if task is not None:
         if not checkpoint_ready(room):
             raise HTTPException(409, "Finish the pending decision first")
@@ -3201,9 +3202,9 @@ def action_kind(handler, args):
     return ACTION_KINDS.get(handler)
 
 
-def map_consultation(actor, ability, skills, map_item, wayfinding):
+def equipment_bonus(actor, ability, skills, map_item, wayfinding, crowbar, leverage):
     try:
-        return navigation.consultation(actor, ability, skills, map_item, wayfinding)
+        return check_equipment.bonus(actor, ability, skills, map_item, wayfinding, crowbar, leverage)
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
 
@@ -3318,9 +3319,10 @@ async def prepare_action(room, handler, kind, args, approved):
         label, mode, attack = declarations.describe(kind, actor, args)
         intent = args.get("intent", "").strip()
     if handler is roll_sheet_ability_check:
-        check_bonus = map_consultation(actor, args["ability"], args.get("skill"), args.get("mapItem"), args.get("wayfinding"))
+        check_bonus = equipment_bonus(actor, args["ability"], args.get("skill"), args.get("mapItem"),
+                                      args.get("wayfinding"), args.get("crowbar"), args.get("leverage"))
         if check_bonus:
-            label += f" · {check_bonus.source} +{check_bonus.value} · {check_bonus.description}"
+            label += f" · {check_bonus.label} · {check_bonus.description}"
     if args.get("directMount") is not None:
         label = f"Direct {actor.name} · {label}"
         actor = get_visible_sheet(room, player, args["sheet_id"])

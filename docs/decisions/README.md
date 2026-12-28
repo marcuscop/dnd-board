@@ -79,3 +79,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [074 · Tinker’s Tools](074-tinkers-tools.md) — Phase 2, provisional
 - [075 · Designs, repairs and stonework](075-artisan-work.md) — Phase 2, provisional
 - [076 · Mapping and navigation](076-navigation.md) — Phase 2, provisional
+- [077 · Sealing, prying and Crowbar leverage](077-prying.md) — Phase 2, provisional

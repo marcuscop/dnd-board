@@ -1,4 +1,4 @@
-import { useMapConsultation } from "./MapConsultation";
+import { useCheckEquipment } from "./CheckEquipment";
 import { Utilize } from "./Utilize";
 import { Tinderbox, hasTinderbox } from "./Tinderbox";
 import { Lighting, devices } from "./Lighting";
@@ -196,7 +196,7 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
   for (const save of sheet.savingThrows) {
     const name = cleanName(save.ability);
     list.push({ id: "check/" + save.ability, name: name + " check", check: true,
-      detail: "Ability " + formatSigned(sheet.abilityModifiers[save.ability]), terms: shortAbilityName(save.ability) + " check",
+      detail: "Ability " + formatSigned(sheet.abilityModifiers[save.ability]), terms: shortAbilityName(save.ability) + (save.ability === "strength" ? " check crowbar leverage" : " check"),
       path: "rolls/ability-check", params: { ability: save.ability } });
     list.push({ id: "save/" + save.ability, name: name + " save", check: true,
       detail: "Saving throw " + formatSigned(save.modifier), terms: shortAbilityName(save.ability) + " save",
@@ -206,7 +206,7 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
     if (tool.tasks.length && sheet.kind === TokenKind.CHARACTER) list.push({
       id: "utilize/" + tool.id, name: "Utilize · " + tool.name, utilize: tool,
       detail: tool.tasks.map(t => t.description).join(" · "),
-      terms: "fast hands " + tool.tasks.map(t => t.description).join(" ")
+      terms: "fast hands " + (tool.ability === "strength" ? "crowbar leverage " : "") + tool.tasks.map(t => t.description).join(" ")
     });
     list.push({ id: "tool/" + tool.id, name: tool.name, check: true, terms: "tool check",
       detail: cleanName(tool.ability) + " · " + (tool.trained ? "Trained" : "Untrained"),
@@ -529,7 +529,8 @@ function composerRequest(entry: Action, payment: Payment | undefined, effect: nu
 function Composer(props: Props & { request: OpenRequest; entry: Action; mentions: string[]; done: () => void; close: () => void }) {
   const { sheet, sheets, entry, playerKey, turnId, encounter, disabled, mentions } = props;
   const { spell, attack } = entry;
-  const map = useMapConsultation(sheet, entry.id === "skill/survival", "Skill check");
+  const equipment = useCheckEquipment(sheet, entry.id === "skill/survival" ? "map" :
+    entry.path === "rolls/ability-check" && entry.params?.ability === "strength" ? "crowbar" : undefined, "Skill check");
   const preset = props.request;
   const participant = encounter?.participantStates.find(p => p.participantId === sheet.id);
   const usedSlot = participant?.interactionUsages.some(u => u.resource === "spellSlot" && u.turnId === turnId);
@@ -596,7 +597,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     (props.policy === "adjudication" && (hasTargets || hand || entry.id.startsWith("escape/"))));
   const requiredConfirmation = interpose ? "interpose" : targets[0];
   const invalid = entry.reason ||
-    (map.invalid && "Choose a current Map and confirm wayfinding") ||
+    (equipment.invalid && "Choose current equipment and confirm its use") ||
     (bounds && (!targets.length ? "Choose a target for the underwater attack" : rangeError(bounds, feet))) ||
     (remote && (!requiredConfirmation || requiredConfirmation !== confirmedTarget || props.loadingTurn) && "Choose a creature and confirm placement") ||
     (disabled && "Finish the pending decision before declaring another action") ||
@@ -616,7 +617,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     setError("");
     try {
       await postJson(`/api/rooms/${encode(props.roomId)}/sheet/${encode(sheet.id)}/${path}`, {
-        playerKey, turnId, ...params, ...map.params, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
+        playerKey, turnId, ...params, ...equipment.params, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
         targets: targets.length ? JSON.stringify(targets) : undefined, intent: intent.trim() || undefined
       });
     } catch (reason) {
@@ -651,7 +652,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
       </button>
     </> : <>
       <fieldset disabled={busy || disabled || (remote && props.loadingTurn)}>
-        {map.control}
+        {equipment.control}
         {entry.check && <label>Difficulty class (optional)
           <input type="number" inputMode="numeric" placeholder="No DC" value={dc} min={0}
             data-initial onChange={e => setDc(e.target.value)} />

@@ -1360,6 +1360,18 @@ class RollAction:
         return dice_formula(self.diceCount, self.diceType)
 
 
+@dataclass(frozen=True)
+class CheckBonus:
+    source: str
+    value: int
+    description: str
+    advantage: bool = False
+
+    @property
+    def label(self):
+        return f"{self.source} Advantage" if self.advantage else f"{self.source} {self.value:+d}"
+
+
 @dataclass
 class RollModifierBreakdown:
     source: str
@@ -2973,7 +2985,7 @@ def spell_casting_ability(sheet: CharacterSheet, spell: SpellEntry) -> AbilityTy
 def build_ability_check_roll_payload(
     sheet: CharacterSheet, roller: str, ability: AbilityType, skill: SkillType | None = None,
     tool: ToolType | None = None, *, assisted: bool = False, vault: bool = False, footwear: bool = False,
-    check_bonus: RollModifierBreakdown | None = None,
+    check_bonus: CheckBonus | None = None,
 ) -> RollPayload:
     ability_score = getattr(sheet.abilityScores, enum_key(ability))
     modifier_breakdown = [RollModifierBreakdown(source=enum_label(ability), value=ability_modifier(ability_score))]
@@ -2982,8 +2994,9 @@ def build_ability_check_roll_payload(
     if bindings:
         label += f" ({' + '.join(bindings)})"
     if check_bonus:
-        modifier_breakdown.append(check_bonus)
-        label += f" · {check_bonus.source} {check_bonus.value:+d}"
+        if check_bonus.value:
+            modifier_breakdown.append(RollModifierBreakdown(check_bonus.source, check_bonus.value, check_bonus.description))
+        label += f" · {check_bonus.label}"
     # Use only the selected ability. A second proficiency grants advantage,
     # while expertise still supplies the single largest proficiency bonus.
     training = ProficiencyLevel.NONE
@@ -3011,7 +3024,7 @@ def build_ability_check_roll_payload(
         disadvantage_conditions=disadvantage_conditions,
         ability=ability,
         d20_test_type=D20TestType.ABILITY_CHECK,
-        extra_advantage=combined or assisted or vault or footwear,
+        extra_advantage=combined or assisted or vault or footwear or bool(check_bonus and check_bonus.advantage),
     )
     roll.usedCheckBonus = check_bonus is not None
     if assisted:

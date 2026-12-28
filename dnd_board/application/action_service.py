@@ -31,6 +31,7 @@ from dnd_board.character_sheet import (
     ConditionType,
     DiceType,
     DamageType,
+    CheckBonus,
     RollModifierBreakdown,
     RollModifierEffectTarget,
     RollPayload,
@@ -912,7 +913,7 @@ async def create_ability_score_action(
     saving_throw: bool = False,
     skill_key: str | None = None,
     tool_key: str | None = None,
-    check_bonus: RollModifierBreakdown | None = None,
+    check_bonus: CheckBonus | None = None,
     turn_id: str | None = None,
     difficulty_class: int | None = None,
 ) -> dict[str, Any]:

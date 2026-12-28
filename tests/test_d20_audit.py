@@ -273,7 +273,7 @@ def test_all_reviewed_tool_tasks(roll):
             target = dict(item=tool["id"], subject="Sample", confirmed=True) if tool["requiresSample"] else {}
             if work := tool["tasks"][index].get("work"):
                 if work.get("detail"):
-                    target["detail"] = "Symbol" if work["choices"] else "Star"
+                    target["detail"] = work["choices"][0] if work["choices"] else "Star"
                 if work.get("requirement"):
                     target["qualified"] = True
             if tool["id"] == "cobblersTools":

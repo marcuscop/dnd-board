@@ -70,6 +70,8 @@ class EquipmentId(Enum):
     BREWERS_SUPPLIES = ToolType.BREWERS_SUPPLIES.value
     CARTOGRAPHERS_TOOLS = ToolType.CARTOGRAPHERS_TOOLS.value
     NAVIGATORS_TOOLS = ToolType.NAVIGATORS_TOOLS.value
+    CARPENTERS_TOOLS = ToolType.CARPENTERS_TOOLS.value
+    SMITHS_TOOLS = ToolType.SMITHS_TOOLS.value
     LEATHERWORKERS_TOOLS = ToolType.LEATHERWORKERS_TOOLS.value
     MASONS_TOOLS = ToolType.MASONS_TOOLS.value
     PAINTERS_SUPPLIES = ToolType.PAINTERS_SUPPLIES.value
@@ -164,6 +166,8 @@ class EquipmentId(Enum):
 
 
 SAMPLE_TOOLS = {
+    ToolType.CARPENTERS_TOOLS: EquipmentId.CARPENTERS_TOOLS,
+    ToolType.SMITHS_TOOLS: EquipmentId.SMITHS_TOOLS,
     ToolType.CARTOGRAPHERS_TOOLS: EquipmentId.CARTOGRAPHERS_TOOLS,
     ToolType.NAVIGATORS_TOOLS: EquipmentId.NAVIGATORS_TOOLS,
     ToolType.LEATHERWORKERS_TOOLS: EquipmentId.LEATHERWORKERS_TOOLS,
@@ -606,6 +610,8 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.BREWERS_SUPPLIES: gear_definition(EquipmentId.BREWERS_SUPPLIES, 9, cost_gp(20), category=EquipmentCategory.TOOL),
     EquipmentId.CARTOGRAPHERS_TOOLS: gear_definition(EquipmentId.CARTOGRAPHERS_TOOLS, 6, cost_gp(15), category=EquipmentCategory.TOOL),
     EquipmentId.NAVIGATORS_TOOLS: gear_definition(EquipmentId.NAVIGATORS_TOOLS, 2, cost_gp(25), category=EquipmentCategory.TOOL),
+    EquipmentId.CARPENTERS_TOOLS: gear_definition(EquipmentId.CARPENTERS_TOOLS, 6, cost_gp(8), category=EquipmentCategory.TOOL),
+    EquipmentId.SMITHS_TOOLS: gear_definition(EquipmentId.SMITHS_TOOLS, 8, cost_gp(20), category=EquipmentCategory.TOOL),
     EquipmentId.LEATHERWORKERS_TOOLS: gear_definition(EquipmentId.LEATHERWORKERS_TOOLS, 5, cost_gp(5), category=EquipmentCategory.TOOL),
     EquipmentId.MASONS_TOOLS: gear_definition(EquipmentId.MASONS_TOOLS, 8, cost_gp(10), category=EquipmentCategory.TOOL),
     EquipmentId.PAINTERS_SUPPLIES: gear_definition(EquipmentId.PAINTERS_SUPPLIES, 5, cost_gp(10), category=EquipmentCategory.TOOL),
