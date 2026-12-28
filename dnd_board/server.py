@@ -21,7 +21,7 @@ from pydantic import BaseModel, StrictBool, StrictInt
 
 from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
-from dnd_board.application import breathing, burning, declarations, exposure, underwater, volley
+from dnd_board.application import breathing, burning, declarations, exposure, flask, underwater, volley
 from dnd_board.application.declarations import Kind
 from dnd_board.application.campaign_state import ActionPolicy, CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -254,10 +254,10 @@ async def guard_pending_roll(connection: HTTPConnection):
         if room and room.pending_save and connection.scope["endpoint"] != respond_to_save:
             raise HTTPException(409, "Finish the pending decision first")
         if room:
-            hazard = next((p for p in room.pending_resolution_prompts.values() if p.sourceRoll.exposureAfterSave), None)
+            hazard = next((p for p in room.pending_resolution_prompts.values() if p.sourceRoll.flaskThrower or p.sourceRoll.exposureAfterSave), None)
             if hazard and (connection.scope["endpoint"] != respond_to_resolution_prompt
                            or connection.path_params.get("prompt_id") != hazard.id):
-                raise HTTPException(409, "Finish the water exposure save first")
+                raise HTTPException(409, "Finish the pending saving throw first")
             landing = next((p for p in room.pending_resolution_prompts.values()
                             if p.sourceRoll.ridingSave or p.sourceRoll.jumpLandingSpent is not None or p.sourceRoll.fallFeet is not None), None)
             if landing and (connection.scope["endpoint"] != respond_to_resolution_prompt
@@ -352,7 +352,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (set_fey_sight, adjust_hand, update_sheet_level, update_burning, update_exposure, update_breathing, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in (set_fey_sight, adjust_hand, update_sheet_level, throw_flask, update_burning, update_exposure, update_breathing, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
@@ -388,8 +388,12 @@ def gameplay_checkpoint(endpoint):
             return await endpoint(room_id, *args, **kwargs)
         # Preserve sockets and board state. A resumed callback still references this room
         # and the shared set of responders reserved by the entire interruption chain.
-        before = deepcopy({k: v for k, v in vars(room).items()
-                           if k not in {"players", "tokens", "fog", "pending_cast"}})
+        # consume_circumstance compares frozen rulings by identity. Keep them
+        # shared with suspended callbacks, even after a rejected response.
+        before = deepcopy(
+            {k: v for k, v in vars(room).items() if k not in {"players", "tokens", "fog", "pending_cast"}},
+            memo={id(ruling): ruling for ruling in room.circumstances.values()},
+        )
         pending = room.pending_cast
         reserved = set(pending.unavailable) if pending else set()
         room.casting_notifications = []
@@ -2298,6 +2302,39 @@ async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, pl
     return {"roomId": room.id, "sheet": project_sheet(updated) if updated else None}
 
 
+def flask_inventory(room, actor):
+    member = next((m for i, m in enumerate(room.party.members if room.party else [], 1)
+                   if normalize_party_member_id(m.id, f"player-{i}") == actor.id), None)
+    if not member or not member.sheet:
+        raise HTTPException(404, "Choose a saved thrower")
+    return member.sheet
+
+
+def flask_plan(room, player, actor, request, turn):
+    target = get_visible_sheet(room, player, request.target)
+    if not target:
+        raise HTTPException(404, "Choose a saved thrower and visible target")
+    try:
+        return target, flask.validate(room, actor, target, flask_inventory(room, actor), request, turn)
+    except ActionServiceError as error:
+        raise HTTPException(error.status_code, error.detail) from error
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/alchemists-fire")
+@gameplay_checkpoint
+async def throw_flask(room_id: str, sheet_id: str, playerKey: str, request: flask.Throw, turnId: str | None = None):
+    room, player, actor = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    target, label = flask_plan(room, player, actor, request, turnId)
+    result = await action_service_response(flask.throw(
+        room, player, actor, target, flask_inventory, request, turnId, label, action_operations(),
+    ))
+    if not is_dm(player) and any(k in result for k in ("saveChoice", "prompt", "inspiration")):
+        return {"roomId": room.id}
+    return result
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/burning")
 @gameplay_checkpoint
 async def update_burning(room_id: str, sheet_id: str, playerKey: str, active: bool, revision: str | None = None):
@@ -3002,7 +3039,7 @@ ACTION_KINDS = {
     roll_sheet_resource_action: Kind.FEATURE, roll_sheet_ability_action: Kind.FEATURE,
     cast_table_spell: Kind.TABLE, change_area: Kind.AREA, change_conjured_weapon: Kind.CONJURED, change_repeated_attack: Kind.REPEAT, cast_protection: Kind.PROTECTION,
     cast_volley: Kind.VOLLEY, update_mark: Kind.MARK, hold_spell: Kind.READY, ready_action: Kind.READY,
-    extinguish_self: Kind.EXTINGUISH, ride_mount: Kind.RIDE, give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, resolve_fall: Kind.MOVEMENT, travel: Kind.MOVEMENT, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
+    throw_flask: Kind.FLASK, extinguish_self: Kind.EXTINGUISH, ride_mount: Kind.RIDE, give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, resolve_fall: Kind.MOVEMENT, travel: Kind.MOVEMENT, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
     exchange_resource: Kind.EXCHANGE, unarmed_action: Kind.UNARMED,
 }
 
@@ -3011,6 +3048,7 @@ def action_kind(handler, args):
     # Ending an effect or answering a reaction never opens another approval window.
     if ((handler is change_repeated_attack and args["action"] == repeated_attacks.Action.RELEASE)
             or (handler is change_conjured_weapon and args["action"] == conjured_weapons.Action.RELEASE)
+            or (handler is throw_flask and args["request"].readied is not None)
             or isinstance(args.get("request"), ready.Respond)
             or (handler is unarmed_action and args["request"].action == unarmed.Action.RELEASE) or args.get("action") in ("end", "separated")
             or (handler is cast_table_spell and args.get("key") == "stop")):
@@ -3027,7 +3065,10 @@ async def prepare_action(room, handler, kind, args, approved):
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
     if handler in (travel, take_movement_action, take_dodge):
         actor = directed_sheet(room, player, actor, args["directMount"], args["turnId"], args.get("bonus"))
-    if handler is extinguish_self:
+    if handler is throw_flask:
+        _, label = flask_plan(room, player, actor, args["request"], args["turnId"])
+        mode, attack, intent = declarations.TargetMode.NONE, False, ""
+    elif handler is extinguish_self:
         try:
             label = burning.proposal(room, actor, args["revision"], args["confirmed"], args["turnId"])
         except ActionServiceError as error:

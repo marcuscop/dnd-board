@@ -123,6 +123,13 @@ async def respond_attack(room: Room, player: Player, sheet: CharacterSheet, turn
         sheet, CalculationType.ATTACKS_PER_ACTION, participant_sheets=sheets,
     ) if own_turn else 1
     result = await reaction_attack.strike(room, player, sheet, target, turn, attack, AttackKind.READIED, resolution)
+    finish_attack(room, player, sheet, plan, count)
+    await resolution.broadcast_room(room)
+    await resolution.action_operations.broadcast_sheets(room)
+    return {**result, "outcome": "Reaction · Readied Attack"}
+
+
+def finish_attack(room, player, sheet, plan, count):
     # Keep the declaration on a denied attack. A successful response may already
     # have changed the participant's Reaction, even if a later decision is pending.
     state = participant_state(room.encounter, sheet.id)
@@ -136,6 +143,3 @@ async def respond_attack(room: Room, player: Player, sheet: CharacterSheet, turn
         state = replace(state, activeActions=(*(a for a in state.activeActions if a.key != key), remaining))
     room.encounter = replace_participant_state(room.encounter, state)
     record_event(room, player, sheet.id, "ready", f"{sheet.name} · Reaction · Readied Attack")
-    await resolution.broadcast_room(room)
-    await resolution.action_operations.broadcast_sheets(room)
-    return {**result, "outcome": "Reaction · Readied Attack"}

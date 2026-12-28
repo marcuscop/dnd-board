@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Concentration Inspiration checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Alchemist’s Fire checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "556a3d3ecfd05ab572c23a46fc39453f19fcaef0e703f83a57da065b60b219d5"
+    "digest": "50f55251a6f6302c5866f31bf24e0bab1490fb51567888d69de93f69f52c736d"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Concentration Inspiration checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Alchemist’s Fire checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "13bc12f348bb231a79797e79e141c379396bb9ae9499096cefedfde4be7526d5"
+    "digest": "0a94f2117686ad9376ee8fefb33d3597aa537f6b4d2bf694ed9f3e23f706e8c4"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Concentration Inspiration checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Alchemist’s Fire checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "ef4bf026916e0eb916660f1f3aa21b85fc33e5c25c7480695ae69dcb5c6d305e"
+    "digest": "9cee0a1f400b8e149f9d884c3f1906c19d186996996e618458bf15ff2be68e85"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Concentration Inspiration checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Alchemist’s Fire checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "6dc86ac954648b7d766be357c01fbb03517e94b81ef910cde3c5a7ceb06be7be"
+    "digest": "d574e6f2c773121ab55cf52809ebced8b4130f511766d7545f1f42e62e9b3d8f"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Concentration Inspiration checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Alchemist’s Fire checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "4db2bda1eb9078cfb084e7bd05ab86220a448efb1f31091b1e26fb7f792bc032"
+    "digest": "3c93fe9ec8090c04e3ebeeca6b70707db178a93273975f076b5bb2a457f1bb43"
   }
 }

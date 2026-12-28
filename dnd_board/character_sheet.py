@@ -1981,6 +1981,7 @@ class RollPayload:
     proactiveResource: ResourceId | None = None
     testDifficultyClass: int | None = None
     dieReplacements: list[DieReplacement] | None = None
+    flaskThrower: str | None = None
     exposureAfterSave: WaterExposure | None = None
     ridingSave: bool | None = None
     fallFeet: int | None = None

@@ -1,3 +1,4 @@
+import { Flask } from "./Flask";
 import { Burning } from "./Burning";
 import { WaterExposure } from "./WaterExposure";
 import { Breathing, breathLabel } from "./Breathing";
@@ -1584,6 +1585,9 @@ function FullSheet({
         <FallControl key={sheet.id + markContext.turnId} {...markContext} sheet={sheet} review={markContext.readyReview}
           disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />
       </details>}
+      {canRoll && sheet.kind === TokenKind.CHARACTER &&
+        <Flask key={sheet.id + markContext.turnId} {...markContext} sheet={sheet} review={markContext.targetedReview}
+          disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
       {canRoll && <FirstAid key={`aid-${sheet.id}-${encounter?.turnId}`} {...markContext} sheet={sheet}
         encounter={encounter} review={markContext.targetedReview} />}
       {canRoll && sheet.pendingChoices.length > 0 && (

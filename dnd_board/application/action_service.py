@@ -1310,6 +1310,9 @@ async def store_roll(
     payload: RollPayload,
     operations: ActionOperations,
 ) -> dict[str, Any]:
+    if payload.flaskThrower:
+        from dnd_board.application.flask import finish_save
+        return await finish_save(room, payload, operations)
     if payload.exposureAfterSave:
         from dnd_board.application.exposure import finish_save
         return await finish_save(room, payload, operations)

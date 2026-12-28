@@ -63,7 +63,7 @@
   },
   "batches": {
     "Actions and timing": {
-      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105 · Monsters pp. 254, 318 · Fighter p. 48 · Marilith p. 306 · Knock pp. 143–144 · Items pp. 64, 92, 177, 204–206, 215, 220, 226, 239, 244 · Slot exceptions pp. 26, 54, 58, 65–67, 72–74, 78, 88, 117, 120, 125, 187",
+      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105 · Monsters pp. 254, 318 · Fighter p. 48 · Marilith p. 306 · Knock pp. 143–144 · Items pp. 64, 92, 94–95, 177, 204–206, 215, 220, 226, 239, 244 · Slot exceptions pp. 26, 54, 58, 65–67, 72–74, 78, 88, 117, 120, 125, 187",
       "audited": false,
       "requirements": [
         {
@@ -816,6 +816,41 @@
           "status": "Complete",
           "notes": "SRD pp. 48, 105–106, 120–121, 140, 179, 186–187. Decision 034. See held-source.md 6, 8–10. See test_damage for failed and successful saves, test_competing_reaction for voluntary loss.",
           "test": "tests/test_held.py::test_checkpoint"
+        },
+        {
+          "rule": "Replace one Attack action attack with one carried flask of Alchemist’s Fire",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177–178. Decision 063. See alchemists-fire-source.md. Preserve Extra Attack and spend the flask even on success. Retrieval interactions and special allowances remain open.",
+          "test": "tests/test_alchemists_fire.py::test_attack"
+        },
+        {
+          "rule": "Choose one visible Alchemist’s Fire target within 20 feet",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177–178. Decision 063. See alchemists-fire-source.md. Confirm access, range and sight. Check a free hand and total cover. Objects and special senses remain open.",
+          "test": "tests/test_alchemists_fire.py::test_rejection"
+        },
+        {
+          "rule": "Resolve Alchemist’s Fire with a Dexterity save against 8 plus Dexterity modifier and proficiency bonus",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177–178. Decision 063. See alchemists-fire-source.md. Apply cover and ordinary save rules. Exceptional class features and objects remain open.",
+          "test": "tests/test_alchemists_fire.py::test_save"
+        },
+        {
+          "rule": "Deal 1d4 Fire and start Burning on a failed Alchemist’s Fire save",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177–178. Decision 063. See alchemists-fire-source.md. Apply defenses, ignition at zero damage and submersion. Oil and objects remain open.",
+          "test": "tests/test_alchemists_fire.py::test_defenses"
+        },
+        {
+          "rule": "Keep Alchemist’s Fire save and damage choices with their respective owners",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177–178. Decision 063. See alchemists-fire-source.md. See also test_response and test_restart_before_damage. Other reroll features remain open.",
+          "test": "tests/test_alchemists_fire.py::test_cross_owner"
         },
         {
           "rule": "Grant one weapon attack or Unarmed Strike for the Attack action unless modified",
@@ -2974,9 +3009,10 @@
         },
         {
           "rule": "Resolve monster Multiattack and specialized readied attack replacements",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 17–19. Monster, item, species and familiar variants remain open."
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 17–19. Decision 063 covers Alchemist’s Fire against participating characters. Monster, other item, species and familiar variants remain open.",
+          "test": "tests/test_alchemists_fire.py::test_ready"
         },
         {
           "rule": "Keep a readied hit’s Concentration decision private through retry",

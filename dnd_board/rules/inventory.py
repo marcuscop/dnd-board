@@ -28,6 +28,7 @@ class Stock:
 
 STOCK = {
     EquipmentId.DAGGER: Stock(),
+    EquipmentId.ALCHEMISTS_FIRE: Stock(),
     EquipmentId.RATIONS: Stock(Use.CONSUME),
     EquipmentId.HEALERS_KIT: Stock(Use.STABILIZE, 10),
     EquipmentId.CHIME_OF_OPENING: Stock(Use.KNOCK, 10, ActionCategory.MAGIC),
