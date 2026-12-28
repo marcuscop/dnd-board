@@ -4711,7 +4711,7 @@
       ]
     },
     "Rests and time": {
-      "reference": "SRD 5.2.1 · pp. 12–13, 17–18, 22–23, 25, 54, 59, 71, 85, 102–106, 180–185, 187, 189, 191–195, 242, 257",
+      "reference": "SRD 5.2.1 · pp. 12–13, 17–18, 22–23, 25, 54, 59, 71, 85, 102–106, 178, 180–185, 187, 189, 191–195, 242, 257",
       "audited": false,
       "requirements": [
         {
@@ -4891,6 +4891,27 @@
           "rule": "Apply DC 10 Constitution for some food below half and automatic Exhaustion daily from day five without food, restricting removal until fully fed",
           "mode": "unsupported",
           "status": "Unverified"
+        },
+        {
+          "rule": "Apply 1d4 Fire damage at the start of each burning creature or object's own turn",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 178. Under 061 the DM confirms ignition on characters. See test_defenses, test_shared_turn and test_concentration. Objects, automatic ignition sources and simultaneous ordering remain open.",
+          "test": "tests/test_burning.py::test_timing"
+        },
+        {
+          "rule": "Spend an Action to extinguish yourself by taking Prone and rolling on the ground",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 14, 178, 186. Under 061 confirm the ground and stay Prone. See test_block and test_review. Exceptional movement and special fires remain open.",
+          "test": "tests/test_burning.py::test_action"
+        },
+        {
+          "rule": "End Burning immediately when the fire is doused, submerged or suffocated",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 178. Under 061 submersion clears Burning. DM confirms other means. Automatic spell, weather and item interactions and objects remain open.",
+          "test": "tests/test_burning.py::test_submerged"
         },
         {
           "rule": "After each hour swimming in water over 100 feet deep, save Constitution DC 10 or gain one Exhaustion unless the swimmer has a Swim Speed",

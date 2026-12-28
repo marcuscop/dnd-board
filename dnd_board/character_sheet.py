@@ -1880,6 +1880,7 @@ class CharacterSheet:
     deathSaves: DeathSaves | None = None
     knockout: Knockout | None = None
     exposure: WaterExposure | None = None
+    burning: str | None = None
     breathing: BreathState | None = None
     underwater: bool = False
     tradeOpen: bool | None = None

@@ -35,6 +35,7 @@ class Kind(StrEnum):
     RIDE = "Riding"
     FIRST_AID = "First aid"
     HELP = "Help"
+    EXTINGUISH = "Extinguish self"
     DODGE = "Dodge"
     BOND = "Weapon bond"
     EXCHANGE = "Exchange"

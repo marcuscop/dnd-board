@@ -21,7 +21,7 @@ from pydantic import BaseModel, StrictBool, StrictInt
 
 from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
-from dnd_board.application import breathing, declarations, exposure, underwater, volley
+from dnd_board.application import breathing, burning, declarations, exposure, underwater, volley
 from dnd_board.application.declarations import Kind
 from dnd_board.application.campaign_state import ActionPolicy, CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -352,11 +352,11 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (set_fey_sight, adjust_hand, update_sheet_level, update_exposure, update_breathing, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in (set_fey_sight, adjust_hand, update_sheet_level, update_burning, update_exposure, update_breathing, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
-        protected = bool(room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
+        protected = bool(room.burning or room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         # An own-turn readied Attack can leave ordinary strikes after its declaration is gone.
         if room.encounter:
             protected = protected or any(
@@ -409,7 +409,7 @@ def gameplay_checkpoint(endpoint):
             except HTTPException as error:
                 from dnd_board.character_sheet import RollLogEntryType
                 # Pre-declaration denials produce a blocked roll, which belongs in history.
-                blocked = ((casting or execute in (roll_sheet_attack, roll_sheet_damage, change_weapon_bond, take_dodge, take_movement_action, travel, opportunity_attack, ready_action))
+                blocked = ((casting or execute in (roll_sheet_attack, roll_sheet_damage, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action))
                            and room.roll_history
                            and room.roll_history[-1].entryType == RollLogEntryType.ROLL_BLOCKED
                            and room.roll_history[-1] not in before["roll_history"])
@@ -564,6 +564,7 @@ def encounter_operations() -> EncounterOperations:
             resolution_operations(),
         ),
         recover_resources=recover_sheet_resources,
+        burn=lambda room, sheet: burning.damage(room, sheet, action_operations()),
         finish_breath=lambda room, sheet: breathing.finish_turn(room, sheet, character_state_persistence()),
     )
 
@@ -922,6 +923,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.condition_overrides.pop(member.id, None)
     room.condition_removals.pop(member.id, None)
     room.condition_durations.pop(member.id, None)
+    room.burning.pop(member.id, None)
     room.exposures.pop(member.id, None)
     room.breathing.pop(member.id, None)
     room.underwater.pop(member.id, None)
@@ -2295,6 +2297,34 @@ async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, pl
     return {"roomId": room.id, "sheet": project_sheet(updated) if updated else None}
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/burning")
+@gameplay_checkpoint
+async def update_burning(room_id: str, sheet_id: str, playerKey: str, active: bool, revision: str | None = None):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can confirm ignition or dousing")
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    try:
+        burning.confirm(room, player, sheet, active, revision)
+    except ActionServiceError as error:
+        raise HTTPException(error.status_code, error.detail) from error
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"roomId": room.id}
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/extinguish")
+@gameplay_checkpoint
+async def extinguish_self(room_id: str, sheet_id: str, playerKey: str, revision: str,
+                          confirmed: bool, turnId: str | None = None):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(burning.extinguish(
+        room, player, sheet, revision, confirmed, turnId, action_operations(),
+    ))
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/exposure")
 @gameplay_checkpoint
 async def update_exposure(room_id: str, sheet_id: str, playerKey: str, hazard: exposure.Hazard,
@@ -2341,6 +2371,8 @@ async def update_submersion(room_id: str, sheet_id: str, playerKey: str, active:
     else:
         room.underwater.pop(sheet.tokenId, None)
     label = "Underwater · Fire resistance" if active else "Surfaced"
+    if active and room.burning.pop(sheet.id, None):
+        label += " · Fire extinguished"
     record_event(room, player, sheet.id, "environment", f"{sheet.name} · {label}")
     save_room_to_disk(room)
     await after_checkpoint(broadcast_sheet_state)(room)
@@ -2969,7 +3001,7 @@ ACTION_KINDS = {
     roll_sheet_resource_action: Kind.FEATURE, roll_sheet_ability_action: Kind.FEATURE,
     cast_table_spell: Kind.TABLE, change_area: Kind.AREA, change_conjured_weapon: Kind.CONJURED, change_repeated_attack: Kind.REPEAT, cast_protection: Kind.PROTECTION,
     cast_volley: Kind.VOLLEY, update_mark: Kind.MARK, hold_spell: Kind.READY, ready_action: Kind.READY,
-    ride_mount: Kind.RIDE, give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, resolve_fall: Kind.MOVEMENT, travel: Kind.MOVEMENT, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
+    extinguish_self: Kind.EXTINGUISH, ride_mount: Kind.RIDE, give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, resolve_fall: Kind.MOVEMENT, travel: Kind.MOVEMENT, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
     exchange_resource: Kind.EXCHANGE, unarmed_action: Kind.UNARMED,
 }
 
@@ -2994,7 +3026,13 @@ async def prepare_action(room, handler, kind, args, approved):
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
     if handler in (travel, take_movement_action, take_dodge):
         actor = directed_sheet(room, player, actor, args["directMount"], args["turnId"], args.get("bonus"))
-    if handler is ride_mount:
+    if handler is extinguish_self:
+        try:
+            label = burning.proposal(room, actor, args["revision"], args["confirmed"], args["turnId"])
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
+        mode, attack, intent = declarations.TargetMode.NONE, False, ""
+    elif handler is ride_mount:
         try:
             label, _ = riding.plan(room, player, actor, args["turnId"], args["request"], visible_sheets(room, player))
         except ActionServiceError as error:
@@ -3333,6 +3371,7 @@ def token_to_sheet(
         sheet.hp = hit_points_after_max_reductions(sheet.hp, room.max_hit_point_reductions.get(token.id, []))
         sheet.conditions = room.condition_overrides.get(token.id, sheet.conditions)
         sheet.grapples = [g for g in room.grapples if token.id in (g.sourceId, g.targetId)]
+        sheet.burning = room.burning.get(token.id)
         sheet.exposure = room.exposures.get(token.id)
         sheet.breathing = room.breathing.get(token.id)
         sheet.underwater = room.underwater.get(token.id, False)

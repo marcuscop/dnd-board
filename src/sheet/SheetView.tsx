@@ -1,3 +1,4 @@
+import { Burning } from "./Burning";
 import { WaterExposure } from "./WaterExposure";
 import { Breathing, breathLabel } from "./Breathing";
 import { RidingControl, DirectMount } from "./RidingControl";
@@ -825,6 +826,7 @@ function SheetCard({
         <p className="status">
           HP {formatHp(sheet.hp)} · AC {sheet.armorClass} · {sheet.characterClass.nameLabel} {sheet.characterClass.level}
         </p>
+        {sheet.burning && <span className="condition-pill">Burning · 1d4 Fire</span>}
         {sheet.breathing && <span className="condition-pill">{breathLabel(sheet)}</span>}
         {sheet.underwater && <span className="condition-pill">Underwater · Fire resistance</span>}
         {sheet.disengaged && <span className="condition-pill">Disengaged</span>}
@@ -1569,6 +1571,10 @@ function FullSheet({
       {circumstance}
       {isDm ? <Submersion key={sheet.id} sheet={sheet} {...markContext} /> :
         sheet.underwater && <p>Underwater · Fire resistance</p>}
+      {sheet.kind === TokenKind.CHARACTER &&
+        <Burning key={sheet.id + sheet.burning + markContext.turnId} {...markContext} sheet={sheet}
+          canAct={canRoll && (!encounter || canAct)} review={markContext.readyReview}
+          disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
       {sheet.kind === TokenKind.CHARACTER && <WaterExposure key={sheet.id} sheet={sheet} dm={isDm} {...markContext}
         disabled={markContext.disabled || markContext.loadingTurn} />}
       {isDm ? <Breathing key={sheet.id} sheet={sheet} {...markContext} inInitiative={!!encounterParticipant}

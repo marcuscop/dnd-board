@@ -123,7 +123,7 @@ export type EncounterState = {
   turnId: string;
   status: "active" | "transitioning";
   transitionBoundary?: "start" | "end" | null;
-  transitionPhase?: "endEffects" | "advance" | "startEffects" | "startTriggers" | "complete" | null;
+  transitionPhase?: "endEffects" | "advance" | "startEffects" | "startTriggers" | "startHazards" | "complete" | null;
   participantStates: {
     mountId?: string;
     controlling?: boolean;
@@ -1001,6 +1001,7 @@ export type CharacterSheet = {
   }[];
   proficiencies: string[];
   conditions: ConditionType[];
+  burning?: string;
   exposure?: { revision: string; deep: number; frigid: number };
   breathing?: { remaining: number; levels: number; revision: string };
   underwater: boolean;

@@ -239,6 +239,8 @@ def main() -> None:
         seed_hit_party(work, "controlled")
         seed_hit_party(work, "underwater")
         seed_hit_party(work, "breathing")
+        seed_hit_party(work, "burning")
+        seed_hit_party(work, "burning-spent")
         seed_hit_party(work, "exposure")
         seed_hit_party(work, "join-race")
         seed_hit_party(work, "underwater-range")

@@ -1,3 +1,4 @@
+import { Burning } from "./Burning";
 import { UnderwaterRange, rangeError } from "./UnderwaterRange";
 import { RidingControl, DirectMount } from "./RidingControl";
 import { FallControl } from "./FallControl";
@@ -11,7 +12,7 @@ import { FirstAid } from "./FirstAid";
 import { HelpControl } from "./HelpControl";
 import { DartVolley, ManualDartHint } from "./DartVolley";
 import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from "react";
-import { ReadyControl } from "./ReadyControl";
+import { ReadyControl, canTakeAction } from "./ReadyControl";
 import { DefenseHint } from "./DefenseControl";
 import { HoldSpell, ReleaseSpell } from "./HeldSpell";
 import { postJson } from "../api/client";
@@ -63,6 +64,10 @@ const slotKey = (p: Pick<Payment, "slotLevel" | "pactSlot">) => (p.pactSlot ? "p
 function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterState | null): Action[] {
   const list: Action[] = [{ id: "fall", name: "Resolve fall", terms: "falling flight flying landing water hover",
     detail: sheet.flightLoss ? sheet.flightLoss + " · check hover if flying" : "Distance and landing damage" }];
+  if (sheet.burning && (!encounter || canTakeAction(encounter, sheet.id))) {
+    list.push({ id: "extinguish", name: "Extinguish self", detail: "Action · Roll on the ground and stay Prone",
+      terms: "burning fire stop drop roll put out flames" });
+  }
   if (turnId) {
     const participant = encounter?.participantStates.find(p => p.participantId === sheet.id);
     if (participant && sheet.kind === TokenKind.CHARACTER && (participant.mountId || encounter?.currentParticipantId === sheet.id)) {
@@ -373,6 +378,9 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       : selected?.id === "ride" && props.encounter
       ? <RidingControl key={selected.id + props.turnId} {...props} encounter={props.encounter}
           review={playerKey !== "dm" && props.policy !== "automatic"} disabled={props.disabled || props.loadingTurn} done={remember} />
+      : selected?.id === "extinguish"
+      ? <Burning {...props} key={sheet.burning} done={remember} canAct={!props.encounter || canTakeAction(props.encounter, sheet.id)}
+          review={playerKey !== "dm" && props.policy === "approval"} disabled={props.disabled || props.loadingTurn} />
       : selected?.id === "fall"
       ? <FallControl key={selected.id + props.turnId} {...props} review={playerKey !== "dm" && props.policy === "approval"}
           disabled={props.disabled || props.loadingTurn} done={remember} />

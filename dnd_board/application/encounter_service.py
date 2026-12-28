@@ -48,6 +48,7 @@ class EncounterOperations:
     resolve_turn_boundary: Callable[[Room, CharacterSheet, ResolutionEventType], Awaitable[dict[str, Any]]]
     recover_resources: Callable[[Room, CharacterSheet, ResourceRecoveryTrigger], list[ResourceUpdate]]
     refresh: Callable[[Room, CharacterSheet], CharacterSheet] | None = None
+    burn: Callable[[Room, CharacterSheet], Awaitable[dict[str, Any]]] | None = None
     finish_breath: Callable[[Room, CharacterSheet], bool] | None = None
 
 
@@ -541,11 +542,22 @@ async def resume_turn_transition(
             return encounter
         if participant and operations.refresh:
             participant = operations.refresh(room, participant)
-        room.encounter = replace(encounter, transitionPhase=EncounterTransitionPhase.COMPLETE)
+        room.encounter = replace(encounter, transitionPhase=EncounterTransitionPhase.START_HAZARDS)
         operations.save(room)
         if participant is not None:
             operations.recover_resources(room, participant, ResourceRecoveryTrigger.TURN_STARTED)
             result = await operations.resolve_turn_boundary(room, participant, ResolutionEventType.TURN_STARTED)
+            if "prompt" in result or "inspiration" in result or "saveChoice" in result:
+                return room.encounter
+        encounter = room.encounter
+
+    if encounter is not None and encounter.transitionPhase == EncounterTransitionPhase.START_HAZARDS:
+        # A concentration prompt can suspend damage. Resume after this hazard.
+        room.encounter = replace(encounter, transitionPhase=EncounterTransitionPhase.COMPLETE)
+        actor = encounter.boundaryActor
+        if actor in room.burning and actor in sheets_by_id and operations.burn and operations.refresh:
+            participant = operations.refresh(room, sheets_by_id[actor])
+            result = await operations.burn(room, participant)
             if "prompt" in result or "inspiration" in result or "saveChoice" in result:
                 return room.encounter
         encounter = room.encounter

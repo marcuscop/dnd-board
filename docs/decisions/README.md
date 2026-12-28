@@ -63,3 +63,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [058 · Underwater ranged weapon attacks](058-underwater-range.md) — Phase 2, provisional
 - [059 · Holding breath and suffocation](059-breathing.md) — Phase 2, provisional
 - [060 · Deep and frigid water](060-water-exposure.md) — Phase 2, provisional
+- [061 · Burning](061-burning.md) — Phase 2, provisional
