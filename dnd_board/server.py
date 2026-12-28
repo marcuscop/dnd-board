@@ -9,6 +9,7 @@ from io import BytesIO
 from pathlib import Path
 from time import time_ns
 from typing import Any
+from uuid import uuid4
 
 from starlette.requests import HTTPConnection
 from starlette.websockets import WebSocketState
@@ -263,9 +264,10 @@ async def guard_pending_roll(connection: HTTPConnection):
             if landing and (connection.scope["endpoint"] != respond_to_resolution_prompt
                             or connection.path_params.get("prompt_id") != landing.id):
                 raise HTTPException(409, "Finish the landing check first")
-            aid = next((p for p in room.pending_resolution_prompts.values() if p.sourceRoll.firstAidTarget or p.sourceRoll.utilizeTask), None)
-            if aid and (connection.scope["endpoint"] != respond_to_resolution_prompt
-                        or connection.path_params.get("prompt_id") != aid.id):
+            check = next((p for p in room.pending_resolution_prompts.values()
+                          if p.sourceRoll.firstAidTarget or p.sourceRoll.utilizeTask or p.sourceRoll.usedFootwear), None)
+            if check and (connection.scope["endpoint"] != respond_to_resolution_prompt
+                         or connection.path_params.get("prompt_id") != check.id):
                 raise HTTPException(409, "Finish the pending check first")
             reaction = next((p for p in room.pending_resolution_prompts.values()
                              if p.sourceRoll.attackKind in (AttackKind.OPPORTUNITY, AttackKind.READIED)), None)
@@ -352,11 +354,11 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in GEAR_THROWS or execute in (set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, update_exposure, update_breathing, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in GEAR_THROWS or execute in (set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, update_exposure, update_breathing, update_submersion, change_footwear, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
-        if execute is roll_sheet_ability_check and (helping or kwargs.get("task") is not None):
+        if execute is roll_sheet_ability_check and (room.footwear or helping or kwargs.get("task") is not None):
             starts_action = True
-        protected = bool(tinderbox.active(room.encounter) or any(lighting.lamps(room)) or room.ground_hits or room.ground_oil or room.coatings or room.burning or room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
+        protected = bool(room.footwear or tinderbox.active(room.encounter) or any(lighting.lamps(room)) or room.ground_hits or room.ground_oil or room.coatings or room.burning or room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         # An own-turn readied Attack can leave ordinary strikes after its declaration is gone.
         if room.encounter:
             protected = protected or any(
@@ -441,6 +443,7 @@ def gameplay_checkpoint(endpoint):
             if (held_before - {key for key, active in room.active_concentrations.items() if active.held}
                     or hit_restrictions.active(before["encounter"]) != hit_restrictions.active(room.encounter)
                     or defenses.actors(before["encounter"]) - defenses.actors(room.encounter)
+                    or before["footwear"] != room.footwear
                     or helping != assistance.active(room.encounter)
                     or dodge.actors(before["encounter"]) - dodge.actors(room.encounter)
                     or ready.actors(before["encounter"]) - ready.actors(room.encounter)
@@ -935,6 +938,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.burning.pop(member.id, None)
     room.exposures.pop(member.id, None)
     room.breathing.pop(member.id, None)
+    room.footwear.pop(member.id, None)
     room.underwater.pop(member.id, None)
     room.damage_resistances.pop(member.id, None)
     room.damage_vulnerabilities.pop(member.id, None)
@@ -1236,7 +1240,7 @@ async def roll_sheet_ability_check(
     room_id: str, sheet_id: str, playerKey: str, ability: str,
     difficultyClass: int | None = None, skill: list[str] | None = Query(None),
     tool: list[str] | None = Query(None), task: list[int] | None = Query(None), turnId: str | None = None, intent: str = "",
-    item: str | None = None, subject: str | None = None, patch: str | None = None, revision: str | None = None,
+    wearer: str | None = None, item: str | None = None, subject: str | None = None, patch: str | None = None, revision: str | None = None,
     confirmed: bool = False, bonus: bool = False,
 ) -> dict[str, Any]:
     if task is not None:
@@ -1245,11 +1249,11 @@ async def roll_sheet_ability_check(
             raise HTTPException(409, "Finish the pending decision first")
         try:
             use = utilize.plan(room, actor, task=task, tool=tool, skill=skill, ability=ability, difficultyClass=difficultyClass,
-                               item=item, subject=subject, patch=patch, revision=revision, confirmed=confirmed, bonus=bonus, turnId=turnId)
+                               wearer=wearer, item=item, subject=subject, patch=patch, revision=revision, confirmed=confirmed, bonus=bonus, turnId=turnId)
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
         return await action_service_response(utilize.perform(room, player, actor, use, turnId, action_operations()))
-    if bonus or confirmed or any(value is not None for value in (item, subject, patch, revision)):
+    if bonus or confirmed or any(value is not None for value in (wearer, item, subject, patch, revision)):
         raise HTTPException(400, "Select a listed task")
     if skill and len(skill) > 1:
         raise HTTPException(400, "Choose only one skill")
@@ -2494,6 +2498,27 @@ async def update_breathing(room_id: str, sheet_id: str, playerKey: str, action: 
     return {"roomId": room.id}
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/footwear")
+@gameplay_checkpoint
+async def change_footwear(room_id: str, sheet_id: str, playerKey: str, revision: str, wearer: str | None = None):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can change the wearer")
+    pair = room.footwear.get(sheet.id)
+    if not checkpoint_ready(room) or not pair or pair["revision"] != revision:
+        raise HTTPException(409, "Check the footwear and pending decisions")
+    label = f"{sheet.name} · {pair['name']} · Modification removed"
+    if wearer is not None:
+        token = room.tokens.get(wearer)
+        if not token or token.kind != TokenKind.CHARACTER or wearer in room.footwear:
+            raise HTTPException(409, "Choose a character without modified footwear")
+        room.footwear[wearer] = dict(pair, revision=uuid4().hex)
+        label = f"{sheet.name} · {pair['name']} · Now worn by {token.name}"
+    del room.footwear[sheet.id]
+    record_event(room, player, sheet.id, "footwear", label)
+    return {"outcome": label}
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/underwater")
 @gameplay_checkpoint
 async def update_submersion(room_id: str, sheet_id: str, playerKey: str, active: bool):
@@ -3552,6 +3577,7 @@ def token_to_sheet(
         sheet.burning = room.burning.get(token.id)
         sheet.exposure = room.exposures.get(token.id)
         sheet.breathing = room.breathing.get(token.id)
+        sheet.footwear = room.footwear.get(token.id)
         sheet.underwater = room.underwater.get(token.id, False)
         sheet.tradeOpen = token.tradeOpen
         sheet.deathSaves = room.death_saves.get(token.id)

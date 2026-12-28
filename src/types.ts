@@ -1009,6 +1009,7 @@ export type CharacterSheet = {
   coating?: {revision: string; anchor: string; turns: number; label: string; damageType: string; bonus: number};
   exposure?: { revision: string; deep: number; frigid: number };
   breathing?: { remaining: number; levels: number; revision: string };
+  footwear?: {name:string; revision:string} | null;
   underwater: boolean;
   exhaustionLevel: number;
   protections?: string[];

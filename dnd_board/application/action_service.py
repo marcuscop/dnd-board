@@ -998,9 +998,17 @@ def consume_check_help(room: Room, sheet: CharacterSheet, skill: SkillType | Non
     return assisted
 
 
+def consume_footwear(room, sheet, ability, skill):
+    if ability == AbilityType.DEXTERITY and skill == SkillType.ACROBATICS:
+        return room.footwear.pop(sheet.id, None) is not None
+    return False
+
+
 def assisted_check(room, sheet, roller, ability, skill=None, tool=None, *, vault=False):
     assisted = consume_check_help(room, sheet, skill, tool)
-    return build_ability_check_roll_payload(sheet, roller, ability, skill, tool, assisted=assisted, vault=vault)
+    footwear = consume_footwear(room, sheet, ability, skill)
+    return build_ability_check_roll_payload(sheet, roller, ability, skill, tool, assisted=assisted, vault=vault,
+                                            footwear=footwear)
 
 
 async def finish_test(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations):
@@ -1309,6 +1317,9 @@ async def store_roll(
         await operations.broadcast_sheets(room)
         return await log_dice(room, payload, operations)
     if payload.utilizeTask:
+        if payload.footwearWearer and payload.testSucceeded:
+            from dnd_board.application.utilize import modify_footwear
+            modify_footwear(room, payload)
         if payload.ignitePatch and payload.testSucceeded:
             from dnd_board.application.ground_oil import ignite
             patch = room.ground_oil.get(payload.ignitePatch)

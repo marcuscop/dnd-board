@@ -1,6 +1,7 @@
 """SRD 5.2.1 pp. 64, 93–94, 191. Validate a listed tool task before rolling."""
 from dataclasses import dataclass
 from enum import IntEnum
+from uuid import uuid4
 
 from dnd_board.application.action_service import (
     ActionServiceError, assert_activation_allowed, assisted_check, consume_action_resources, finish_test,
@@ -31,6 +32,23 @@ class Plan:
     dc: int
     label: str
     patch: str | None
+    wearer: str | None
+    footwear: str | None
+
+
+def check_wearer(room, wearer, name):
+    token = room.tokens.get(wearer)
+    if not token or token.kind != TokenKind.CHARACTER or wearer in room.footwear:
+        raise ActionServiceError(409, "Choose a character without modified footwear")
+    if any(pair["name"].casefold() == name.casefold() for pair in room.footwear.values()):
+        raise ActionServiceError(409, "Give the pair a distinct public name")
+    return token.name
+
+
+def modify_footwear(room, roll):
+    check_wearer(room, roll.footwearWearer, roll.footwearName)
+    room.footwear[roll.footwearWearer] = {"name": roll.footwearName, "revision": uuid4().hex}
+    roll.label += " · Footwear modified"
 
 
 def sample_tool(tools):
@@ -46,7 +64,7 @@ def supplies(item, tool):
 
 
 def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subject, patch, revision,
-         confirmed, bonus, turnId, **_):
+         confirmed, bonus, turnId, wearer=None, **_):
     if not tool or len(tool) != 1 or len(task) != 1 or skill and len(skill) != 1:
         raise ActionServiceError(400, "Choose one tool, one task and at most one skill")
     selected = enum_value(ToolType, tool[0])
@@ -63,6 +81,10 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
             or room.encounter and room.encounter.status != EncounterStatus.ACTIVE):
         raise ActionServiceError(409, "Check the current turn")
     label = entry.description
+    cobbler = selected == ToolType.COBBLERS_TOOLS
+    if wearer is not None and not cobbler:
+        raise ActionServiceError(400, "Only footwear takes a wearer")
+    footwear = None
     if selected in SAMPLE_TOOLS:
         fire = selected == ToolType.ALCHEMISTS_SUPPLIES and index == Alchemy.FIRE
         items = [i for i in actor.equipment if i.id == item]
@@ -81,6 +103,9 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
             if fire and any(p.location.casefold() == name.casefold() for p in room.ground_oil.values()):
                 raise ActionServiceError(409, "Select the Oil square directly")
             label += f" · {name}"
+            if cobbler:
+                footwear = name
+                label += f" · Worn by {check_wearer(room, wearer, name)}"
     elif any(v is not None for v in (item, subject, patch, revision)) or confirmed:
         raise ActionServiceError(400, "Unexpected tool target")
     if bonus and not thief_level_three(actor.classes):
@@ -91,7 +116,7 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
         raise ActionServiceError(409, auth.reason or "Cannot use this tool now")
     timing = "Fast Hands · Bonus Action" if bonus else "Action"
     label += f" · Utilize · {timing}"
-    return Plan(selected, training, stat, cost, entry.dc, label, patch)
+    return Plan(selected, training, stat, cost, entry.dc, label, patch, wearer, footwear)
 
 
 def proposal(plan):
@@ -107,6 +132,8 @@ async def perform(room, player, actor, use, turn, operations):
     roll.testDifficultyClass = use.dc
     roll.utilizeTask = True
     roll.ignitePatch = use.patch
+    roll.footwearWearer = use.wearer
+    roll.footwearName = use.footwear
     await consume_action_resources(room, actor, player, (), roll, operations, activation=use.cost,
                                    category=ActionCategory.ITEM, turn_id=turn)
     return await finish_test(room, actor, roll, operations)

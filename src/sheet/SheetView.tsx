@@ -1,4 +1,4 @@
-import { Utilize } from "./Utilize";
+import { Footwear, Utilize } from "./Utilize";
 import { Tinderbox } from "./Tinderbox";
 import { Lighting, devices, pattern } from "./Lighting";
 import { PourOil, GroundOil } from "./GroundOil";
@@ -842,6 +842,7 @@ function SheetCard({
         {sheet.coating && <span className="condition-pill">{coatingLabel(sheet.coating)}</span>}
         {sheet.burning && <span className="condition-pill">Burning · 1d4 Fire</span>}
         {sheet.breathing && <span className="condition-pill">{breathLabel(sheet)}</span>}
+        {sheet.footwear && <span className="condition-pill">{sheet.footwear.name} · Acrobatics Advantage</span>}
         {sheet.underwater && <span className="condition-pill">Underwater · Fire resistance</span>}
         {sheet.disengaged && <span className="condition-pill">Disengaged</span>}
         {sheet.dodging && <span className="condition-pill">Dodging</span>}
@@ -1661,6 +1662,7 @@ function FullSheet({
       )}
 
       <section className="sheet-panel proactive-resource-panel">
+        {sheet.footwear && <Footwear key={sheet.footwear.revision} {...markContext} sheet={sheet} pair={sheet.footwear} />}
         <label className="proactive-dc-input">
           Skill for checks
           <select value={checkSkill} onChange={(event) => setCheckSkill(event.target.value)}>

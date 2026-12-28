@@ -1921,6 +1921,7 @@ class CharacterSheet:
     fastHands: bool = False
     coating: DamageCoating | None = None
     breathing: BreathState | None = None
+    footwear: dict[str, str] | None = None
     underwater: bool = False
     tradeOpen: bool | None = None
     challengeRating: str | None = None
@@ -2029,6 +2030,9 @@ class RollPayload:
     jumpLandingSpent: int | None = None
     utilizeTask: bool = False
     ignitePatch: str | None = None
+    usedFootwear: bool = False
+    footwearWearer: str | None = None
+    footwearName: str | None = None
     firstAidTarget: str | None = None
     checkSkill: SkillType | None = None
     checkTool: ToolType | None = None
@@ -2959,7 +2963,7 @@ def spell_casting_ability(sheet: CharacterSheet, spell: SpellEntry) -> AbilityTy
 
 def build_ability_check_roll_payload(
     sheet: CharacterSheet, roller: str, ability: AbilityType, skill: SkillType | None = None,
-    tool: ToolType | None = None, *, assisted: bool = False, vault: bool = False,
+    tool: ToolType | None = None, *, assisted: bool = False, vault: bool = False, footwear: bool = False,
 ) -> RollPayload:
     ability_score = getattr(sheet.abilityScores, enum_key(ability))
     modifier_breakdown = [RollModifierBreakdown(source=enum_label(ability), value=ability_modifier(ability_score))]
@@ -2994,10 +2998,13 @@ def build_ability_check_roll_payload(
         disadvantage_conditions=disadvantage_conditions,
         ability=ability,
         d20_test_type=D20TestType.ABILITY_CHECK,
-        extra_advantage=combined or assisted or vault,
+        extra_advantage=combined or assisted or vault or footwear,
     )
     if assisted:
         roll.label += " · Help"
+    if footwear:
+        roll.usedFootwear = True
+        roll.label += " · Modified footwear"
     roll.checkSkill = skill
     roll.checkTool = tool
     roll.toolAdvantage = combined if tool else None

@@ -12,7 +12,7 @@ from dnd_board.application.action_service import (
     _declare_spell,
     append_roll_log_entry,
     ability_check_modifier,
-    consume_check_help,
+    consume_check_help, consume_footwear,
     consume_circumstance,
     damage_save_can_succeed,
     log_blocked_roll,
@@ -1016,30 +1016,34 @@ def resolve_contested_check_for_roll(
     ]
     target_label, target_modifier, target_check = max(target_options, key=lambda option: option[1])
     source_help = consume_check_help(room, source, effect.contest.sourceCheck.skill)
+    source_shoes = consume_footwear(room, source, effect.contest.sourceCheck.ability, effect.contest.sourceCheck.skill)
     source_response = response_ability_roll(
         sheet=source,
-        advantage=source_help,
+        advantage=source_help or source_shoes,
         ability=effect.contest.sourceCheck.ability,
         action_id="contest",
-        label=source_label + (" · Help" if source_help else ""),
+        label=source_label + (" · Help" if source_help else "") + (" · Modified footwear" if source_shoes else ""),
         source_label=roll.label,
         modifier=source_modifier + max(0, roll.total),
         saving_throw_conditions=False,
         modifier_target=RollModifierEffectTarget.ABILITY_CHECK,
     )
+    source_response.usedFootwear = source_shoes
     source_response = yield source, source_response
     target_help = consume_check_help(room, target, target_check.skill)
+    target_shoes = consume_footwear(room, target, target_check.ability, target_check.skill)
     target_response = response_ability_roll(
         sheet=target,
-        advantage=target_help,
+        advantage=target_help or target_shoes,
         ability=target_check.ability,
         action_id="contest",
-        label=target_label + (" · Help" if target_help else ""),
+        label=target_label + (" · Help" if target_help else "") + (" · Modified footwear" if target_shoes else ""),
         source_label=roll.label,
         modifier=target_modifier,
         saving_throw_conditions=False,
         modifier_target=RollModifierEffectTarget.ABILITY_CHECK,
     )
+    target_response.usedFootwear = target_shoes
     target_response = yield target, target_response
     if source_response.resourcesSpent or target_response.resourcesSpent:
         roll = replace(roll, resourcesSpent=[

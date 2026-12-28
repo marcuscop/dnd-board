@@ -65,6 +65,7 @@ class CampaignRuntime:
     coatings: dict[str, DamageCoating] = field(default_factory=dict)
     burning: dict[str, str] = field(default_factory=dict)
     breathing: dict[str, BreathState] = field(default_factory=dict)
+    footwear: dict[str, dict[str, str]] = field(default_factory=dict)
     underwater: dict[str, bool] = field(default_factory=dict)
     damage_resistances: dict[str, list[DamageType]] = field(default_factory=dict)
     damage_vulnerabilities: dict[str, list[DamageType]] = field(default_factory=dict)

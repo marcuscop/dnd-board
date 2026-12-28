@@ -110,13 +110,13 @@
           "rule": "Confirm tool availability, relevance and specific prerequisites",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Decisions 071–072. Check eight carried tools and revalidate the target and hand on approval. See test_samples.py test_transfer and test_utilize.py test_stale_review. Other prerequisites and tools assisted."
+          "notes": "Decisions 071–073. Check nine carried tools and revalidate the target and hand on approval. See test_samples.py test_transfer and test_utilize.py test_stale_review. Other prerequisites and tools assisted."
         },
         {
           "rule": "Resolve individual Utilize outcomes and expiration",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Decision 071. Ground Oil ignition uses the final Alchemist’s Supplies result. Other effects and durations remain open.",
+          "notes": "Decision 071. Ground Oil ignition uses the final Alchemist’s Supplies result. Decision 073 tracks worn footwear. Other effects and durations remain open.",
           "test": "tests/test_utilize.py::test_ignite"
         },
         {
@@ -195,6 +195,27 @@
           "status": "Partial",
           "notes": "SRD p. 94. Decision 072. See utilize-source.md. The DM supplies the answer on success. Access and skill relevance confirmed at the table.",
           "test": "tests/test_samples.py::test_samples"
+        },
+        {
+          "rule": "Modify worn footwear with Cobbler’s Tools using a DC 10 Dexterity check",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 93. Decision 073. One named pair per character. Table confirms wear and access. See test_review and test_inspiration. Unequipped pairs and other wearers remain open.",
+          "test": "tests/test_footwear.py::test_modify"
+        },
+        {
+          "rule": "Grant Advantage on the wearer’s next Dexterity (Acrobatics) check and consume it even on cancellation",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 8, 93. Decision 073. Tracked pairs. See test_consume, test_movement and test_lucky for timing and rollback.",
+          "test": "tests/test_footwear.py::test_help"
+        },
+        {
+          "rule": "Preserve modified footwear through changes of wearer until the qualifying check",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "Decision 073. The DM confirms transfer and removal. Worn pairs only.",
+          "test": "tests/test_footwear.py::test_transfer"
         },
         {
           "rule": "Help a nearby ally with a proficient skill or tool, subject to GM judgment",
