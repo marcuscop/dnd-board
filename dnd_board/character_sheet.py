@@ -1802,6 +1802,19 @@ class PrintedInitiative:
 
 
 @dataclass(frozen=True)
+class GroundView:
+    id: str
+    revision: str
+    location: str
+    lit: bool
+    inside: bool
+    hit: bool
+    anchor: str | None
+    remaining: int
+    canAdvance: bool
+
+
+@dataclass(frozen=True)
 class DamageCoating:
     revision: str
     anchor: str
@@ -1894,6 +1907,8 @@ class CharacterSheet:
     knockout: Knockout | None = None
     exposure: WaterExposure | None = None
     burning: str | None = None
+    groundOil: tuple[GroundView, ...] = ()
+    fastHands: bool = False
     coating: DamageCoating | None = None
     breathing: BreathState | None = None
     underwater: bool = False
@@ -3416,7 +3431,7 @@ def condition_adjusted_speed_for_exhaustion(
     return adjusted
 
 
-def thief_jumper(classes: list[CharacterClassLevel]) -> bool:
+def thief_level_three(classes: list[CharacterClassLevel]) -> bool:
     from dnd_board.rules.classes.rogue.base import RogueSubclassType
 
     return any(c.name == ClassType.ROGUE and c.subclass == RogueSubclassType.THIEF and c.level >= 3 for c in classes)
@@ -3426,7 +3441,7 @@ def class_movement_rates(classes: list[CharacterClassLevel], equipment: list[Equ
                          authored: list[MovementRate]) -> tuple[int, list[MovementRate]]:
     # SRD pp. 59, 64. Heavy armor affects only Roving's increase to walking Speed.
     roving = any(c.name == ClassType.RANGER and c.level >= 6 for c in classes)
-    thief = thief_jumper(classes)
+    thief = thief_level_three(classes)
     armor = worn_armor(equipment)
     if roving and (armor is None or armor.armorCategory != ArmorCategory.HEAVY):
         speed += 10

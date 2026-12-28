@@ -692,8 +692,9 @@
         {
           "rule": "Apply Bonus Action timing to potion use and qualifying Thief Fast Hands activations",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Activation exceptions · pp. 64, 204"
+          "status": "Partial",
+          "notes": "SRD pp. 64, 204. Decision 067 covers Thief level 3+ pouring Oil with Utilize. Other activations and potion timing open.",
+          "test": "tests/test_ground_oil.py::test_fast_hands"
         },
         {
           "rule": "Block Knock from a Chime while wearing untrained armor before paying an action or charge",
@@ -847,15 +848,24 @@
         },
         {
           "rule": "Pour Oil on a level 5-foot square within 5 feet using Utilize",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD pp. 98–100. See oil-source.md. Separate ground use. Confirm placement and ignition separately."
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 64, 98, 191. Decision 067. See oil-source.md. DM confirms ignition separately. Geometry and ignition source remain assisted.",
+          "test": "tests/test_ground_oil.py::test_pour"
         },
         {
           "rule": "Apply 5 Fire on entering or ending a turn in lit ground Oil, at most once per turn",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD pp. 98–100. See oil-source.md. Track individual patches and expiry at the end of the turn two rounds after ignition or after 12 seconds."
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 98. Decision 067. See oil-source.md. Shared limit across patches provisional. See test_overlap_and_rest, test_shared_turn, test_coated and test_concentration.",
+          "test": "tests/test_ground_oil.py::test_entry_and_end"
+        },
+        {
+          "rule": "Expire lit ground Oil at the end of the turn two rounds later or after 12 seconds",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 98. Decision 067. See oil-source.md. DM confirms elapsed time without an anchor.",
+          "test": "tests/test_ground_oil.py::test_entry_and_end"
         },
         {
           "rule": "Track six cumulative hours of Oil fuel per Lamp or Lantern flask",

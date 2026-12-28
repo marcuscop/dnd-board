@@ -69,3 +69,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [064 · Acid](064-acid.md) — Phase 2, provisional
 - [065 · Holy Water](065-holy-water.md) — Phase 2, provisional
 - [066 · Oil coating](066-oil-coating.md) — Phase 2, provisional
+- [067 · Ground Oil](067-ground-oil.md) — Phase 2, provisional

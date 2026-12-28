@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Oil coating checkpoint review)",
+    "reviewer": "flame_checkpoint (independent ground Oil checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "19271685b6a5e7d6076b52603100f4acdd4568c3964a86922cd25f4b6d590107"
+    "digest": "578c93770d9b3317e23929756727d33d24a4146b66de6c0e963b441ec326e607"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Oil coating checkpoint review)",
+    "reviewer": "flame_checkpoint (independent ground Oil checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "163a52aa38ffbc9060c9ca182277d3320326b54d8d325c93228d994d12b7a03b"
+    "digest": "12e71a3e7b443858adc2a90adb4b3b587988cfec68bd136983a1d9aa08d4539d"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Oil coating checkpoint review)",
+    "reviewer": "flame_checkpoint (independent ground Oil checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "0952b52c5be7d3584ce5af58b83a889fdc26829893763ca157dfac1b23241678"
+    "digest": "f276378deb62d48efbdcc513df5a8e02da1129783cec78e8092097ca01384907"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Oil coating checkpoint review)",
+    "reviewer": "flame_checkpoint (independent ground Oil checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "5104e38ba859e065bbe9f26ed172a7f926385cbab3bae261373552a15b9cf26c"
+    "digest": "1531a72317c454ac8ccb97c2f655a189714f080a4462d30936c438c68973364e"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Oil coating checkpoint review)",
+    "reviewer": "flame_checkpoint (independent ground Oil checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "b45699f8e686c5424359e34d775cfd71b18ee07ecef861c9517ca7a803fefe81"
+    "digest": "e0030c2442b2a8e1275647eaac936c1dcfc7fd0205ee3e36a0c99f28dc90c8c4"
   }
 }

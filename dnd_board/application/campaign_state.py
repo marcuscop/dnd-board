@@ -37,8 +37,21 @@ class ActionPolicy(StrEnum):
     APPROVAL = "approval"
 
 
+@dataclass
+class GroundPatch:
+    revision: str
+    location: str
+    occupants: list[str] = field(default_factory=list)
+    lit: bool = False
+    anchor: str | None = None
+    litTurn: str | None = None
+    remaining: int = 2
+
+
 @dataclass(kw_only=True)
 class CampaignRuntime:
+    ground_oil: dict[str, GroundPatch] = field(default_factory=dict)
+    ground_hits: dict[str, str] = field(default_factory=dict)
     knockouts: dict[str, Knockout] = field(default_factory=dict)
     action_policy: ActionPolicy = ActionPolicy.AUTOMATIC
     merchant_open: bool = False

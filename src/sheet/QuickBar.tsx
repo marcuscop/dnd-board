@@ -1,3 +1,4 @@
+import { PourOil } from "./GroundOil";
 import { Flask, flasks, thrownGear, type Gear } from "./Flask";
 import { Burning } from "./Burning";
 import { UnderwaterRange, rangeError } from "./UnderwaterRange";
@@ -67,6 +68,7 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
   const list: Action[] = [{ id: "fall", name: "Resolve fall", terms: "falling flight flying landing water hover",
     detail: sheet.flightLoss ? sheet.flightLoss + " · check hover if flying" : "Distance and landing damage" }];
   if (sheet.kind === TokenKind.CHARACTER) {
+    if (flasks(sheet, "oil").length) list.push({id:"pour-oil", name:"Pour Oil", detail:"Utilize · Level 5-foot square", terms:"ground oil pour spill flask fast hands"});
     for (const gear of Object.keys(thrownGear) as Gear[]) {
       if (flasks(sheet, gear).length) {
         const spec = thrownGear[gear];
@@ -394,6 +396,9 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       : selected?.id === "fall"
       ? <FallControl key={selected.id + props.turnId} {...props} review={playerKey !== "dm" && props.policy === "approval"}
           disabled={props.disabled || props.loadingTurn} done={remember} />
+      : selected?.id === "pour-oil"
+      ? <PourOil {...props} key={props.turnId} done={remember} review={playerKey !== "dm" && props.policy !== "automatic"}
+          disabled={props.disabled || props.loadingTurn} />
       : selected?.gear
       ? <Flask {...props} gear={selected.gear} key={selected.gear + props.turnId} mentions={mentions} done={remember}
           review={playerKey !== "dm" && props.policy !== "automatic"} disabled={props.disabled || props.loadingTurn} />

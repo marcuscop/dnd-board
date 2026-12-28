@@ -8,7 +8,7 @@ from dnd_board.application.encounter_service import commit_action_authorization
 from dnd_board.application.history import record_event
 from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
-    RollPayload, ability_modifier, thief_jumper, AbilityType, CharacterSheet, ConditionType, MovementAction, MovementRate, SkillType, SpeedMode, SpellId, TimeEconomy,
+    RollPayload, ability_modifier, thief_level_three, AbilityType, CharacterSheet, ConditionType, MovementAction, MovementRate, SkillType, SpeedMode, SpellId, TimeEconomy,
     condition_adjusted_speed_for_exhaustion, condition_immunity_blocks,
 )
 from dnd_board.rules.shared.condition_effects import incapacitating_conditions
@@ -140,7 +140,7 @@ class Jump:
                 or self.vault and not check_only
                 or self.height_inches < 0 or self.height_inches and not high):
             raise ActionServiceError(400, "Check jump options")
-        if self.dexterity and not thief_jumper(sheet.classes):
+        if self.dexterity and not thief_level_three(sheet.classes):
             raise ActionServiceError(409, "Jumper requires Thief level 3")
         if self.approach == Approach.PAID and sheet.movementSpent < 10:
             raise ActionServiceError(409, "Record the approach first")

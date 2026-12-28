@@ -1,3 +1,4 @@
+import { PourOil, GroundOil } from "./GroundOil";
 import { Flask, thrownGear, type Gear } from "./Flask";
 import { Coating, coatingLabel } from "./Coating";
 import { Burning } from "./Burning";
@@ -828,6 +829,8 @@ function SheetCard({
         <p className="status">
           HP {formatHp(sheet.hp)} · AC {sheet.armorClass} · {sheet.characterClass.nameLabel} {sheet.characterClass.level}
         </p>
+        {sheet.groundOil?.filter(area => area.inside).map(area =>
+          <span className="condition-pill" key={area.id}>Oil · {area.location} · {area.lit ? "Lit" : "Unlit"}</span>)}
         {sheet.coating && <span className="condition-pill">{coatingLabel(sheet.coating)}</span>}
         {sheet.burning && <span className="condition-pill">Burning · 1d4 Fire</span>}
         {sheet.breathing && <span className="condition-pill">{breathLabel(sheet)}</span>}
@@ -1578,6 +1581,10 @@ function FullSheet({
       {sheet.kind === TokenKind.CHARACTER &&
         <Burning key={sheet.id + sheet.burning + markContext.turnId} {...markContext} sheet={sheet}
           canAct={canRoll && (!encounter || canAct)} review={markContext.readyReview}
+          disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
+      <GroundOil {...markContext} sheet={sheet} disabled={markContext.disabled || markContext.loadingTurn} />
+      {canRoll && sheet.kind === TokenKind.CHARACTER &&
+        <PourOil key={"pour-" + sheet.id + markContext.turnId} {...markContext} sheet={sheet} review={markContext.targetedReview}
           disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
       {sheet.coating && <Coating key={sheet.coating.revision} {...markContext} sheet={sheet} dm={isDm}
         disabled={markContext.disabled || markContext.loadingTurn} />}

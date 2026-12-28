@@ -27,6 +27,7 @@ class TurnBoundary(Enum):
 
 class EncounterTransitionPhase(Enum):
     END_EFFECTS = "endEffects"
+    END_HAZARDS = "endHazards"
     ADVANCE = "advance"
     START_EFFECTS = "startEffects"
     START_TRIGGERS = "startTriggers"

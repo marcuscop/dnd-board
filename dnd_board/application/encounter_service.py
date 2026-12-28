@@ -49,6 +49,7 @@ class EncounterOperations:
     recover_resources: Callable[[Room, CharacterSheet, ResourceRecoveryTrigger], list[ResourceUpdate]]
     refresh: Callable[[Room, CharacterSheet], CharacterSheet] | None = None
     burn: Callable[[Room, CharacterSheet], Awaitable[dict[str, Any]]] | None = None
+    ground: Callable[[Room, CharacterSheet], Awaitable[dict[str, Any]]] | None = None
     finish_breath: Callable[[Room, CharacterSheet], bool] | None = None
 
 
@@ -288,6 +289,7 @@ async def start_encounter(
     except ValueError as error:
         raise EncounterServiceError(400, str(error)) from error
     # Commit initiative recovery when the DM accepts the order, including table rolls.
+    room.ground_hits.clear()
     room.active_casts.clear()
     for entry in ordered:
         operations.recover_resources(room, sheets_by_id[entry.participantId], ResourceRecoveryTrigger.INITIATIVE)
@@ -308,6 +310,8 @@ async def start_encounter(
             for participant in room.encounter.participantStates
         ),
     )
+    if room.ground_oil:
+        await operations.broadcast_sheets(room)
     operations.save(room)
     await operations.broadcast_room(room)
     return await resume_turn_transition(room, sheets_by_id.values(), operations)
@@ -489,7 +493,7 @@ async def resume_turn_transition(
     sheets_by_id = {sheet.id: sheet for sheet in sheets}
 
     if encounter.transitionPhase == EncounterTransitionPhase.END_EFFECTS:
-        room.encounter = replace(encounter, transitionPhase=EncounterTransitionPhase.ADVANCE)
+        room.encounter = replace(encounter, transitionPhase=EncounterTransitionPhase.END_HAZARDS)
         operations.save(room)
         participant = sheets_by_id.get(encounter.boundaryActor)
         if participant is not None:
@@ -497,6 +501,16 @@ async def resume_turn_transition(
                 participant = operations.refresh(room, participant)
             operations.recover_resources(room, participant, ResourceRecoveryTrigger.TURN_ENDED)
             result = await operations.resolve_turn_boundary(room, participant, ResolutionEventType.TURN_ENDED)
+            if "prompt" in result or "inspiration" in result or "saveChoice" in result:
+                return room.encounter
+        encounter = room.encounter
+
+    if encounter is not None and encounter.transitionPhase == EncounterTransitionPhase.END_HAZARDS:
+        # Resume after the hit if a Concentration choice interrupts this boundary.
+        room.encounter = replace(encounter, transitionPhase=EncounterTransitionPhase.ADVANCE)
+        actor = sheets_by_id.get(encounter.boundaryActor)
+        if room.ground_oil and actor and operations.ground and operations.refresh:
+            result = await operations.ground(room, operations.refresh(room, actor))
             if "prompt" in result or "inspiration" in result or "saveChoice" in result:
                 return room.encounter
         encounter = room.encounter
@@ -514,6 +528,10 @@ async def resume_turn_transition(
         if index < len(mounts):
             room.encounter = replace(encounter, boundaryMount=mounts[index], transitionPhase=EncounterTransitionPhase.END_EFFECTS)
             return await resume_turn_transition(room, sheets_by_id.values(), operations)
+        if room.ground_oil or room.ground_hits:
+            from dnd_board.application.ground_oil import finish_turn
+            finish_turn(room, encounter, mounts)
+            await operations.broadcast_sheets(room)
         encounter = replace(encounter, boundaryMount=None)
         encounter = _synchronize_sheet_capacities(encounter, sheets_by_id.values())
         room.encounter = (
@@ -595,7 +613,14 @@ async def end_encounter(
         raise EncounterServiceError(409, "No encounter is active")
     if room.pending_save or room.pending_inspiration or room.pending_resolution_prompts or room.pending_effect_executions:
         raise EncounterServiceError(409, "Finish the pending resolution before ending the encounter")
+    room.ground_hits.clear()
     room.encounter = None
+    for patch in room.ground_oil.values():
+        # A later encounter has its own clock. The table tracks elapsed seconds.
+        patch.anchor = patch.litTurn = None
+        patch.revision = _new_id("oil")
+    if room.ground_oil:
+        await operations.broadcast_sheets(room)
     operations.save(room)
     await operations.broadcast_room(room)
 
