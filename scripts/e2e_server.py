@@ -115,7 +115,7 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
-    if campaign == "flask":
+    if campaign in ("acid", "flask"):
         party.members[1].sheet.askBeforeSave = True
     if campaign == "exposure":
         party.members[0].sheet.askBeforeSave = True
@@ -243,6 +243,8 @@ def main() -> None:
         seed_hit_party(work, "breathing")
         seed_hit_party(work, "burning")
         seed_hit_party(work, "flask")
+        seed_hit_party(work, "acid")
+        seed_hit_party(work, "acid-sheet")
         seed_hit_party(work, "burning-spent")
         seed_hit_party(work, "exposure")
         seed_hit_party(work, "join-race")

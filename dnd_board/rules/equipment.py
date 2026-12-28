@@ -559,6 +559,7 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.MIRROR: gear_definition(EquipmentId.MIRROR, 0.5, cost_gp(5)),
     EquipmentId.MUSICAL_INSTRUMENT: gear_definition(EquipmentId.MUSICAL_INSTRUMENT, 0, VARIABLE_COST, category=EquipmentCategory.TOOL),
     EquipmentId.NET: gear_definition(EquipmentId.NET, 3, cost_gp(1)),
+    EquipmentId.ACID: gear_definition(EquipmentId.ACID, 1, cost_gp(25)),
     EquipmentId.ALCHEMISTS_FIRE: gear_definition(EquipmentId.ALCHEMISTS_FIRE, 1, cost_gp(50)),
     EquipmentId.OIL: gear_definition(EquipmentId.OIL, 1, cost_sp(1)),
     EquipmentId.PAPER: gear_definition(EquipmentId.PAPER, 0, cost_sp(2)),

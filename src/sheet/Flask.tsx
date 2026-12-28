@@ -4,12 +4,21 @@ import { TokenKind, type CharacterSheet, type EncounterState } from "../types";
 import type { MarkContext } from "./MarkControl";
 import { Targets } from "./Targets";
 
-export function flasks(sheet: CharacterSheet) {
-  return sheet.equipment.filter(i => i.definitionId === "alchemistsFire" && i.quantity > 0 && i.slot === "carried");
+export const thrownGear = {
+  flask: {id: "alchemistsFire", path: "alchemists-fire", name: "Alchemist’s Fire", unit: "flask", target: "Flask target",
+    effect: "1d4 Fire and starts Burning", terms: "flask alchemists fire burning grenade readied attack"},
+  acid: {id: "acid", path: "acid", name: "Acid", unit: "vial", target: "Acid target",
+    effect: "2d6 Acid", terms: "acid vial readied attack"}
+};
+export type Gear = keyof typeof thrownGear;
+
+export function flasks(sheet: CharacterSheet, gear: Gear) {
+  return sheet.equipment.filter(i => i.definitionId === thrownGear[gear].id && i.quantity > 0 && i.slot === "carried");
 }
 
 type Props = MarkContext & {
   sheet: CharacterSheet;
+  gear: Gear;
   encounter?: EncounterState | null;
   review: boolean;
   done?: () => void;
@@ -21,7 +30,7 @@ export function Flask(props: Props) {
   return <ThrowForm key={timing} {...props} />;
 }
 
-function ThrowForm({ roomId, playerKey, sheet, sheets, disabled, turnId, encounter, review, reload, done, mentions }: Props) {
+function ThrowForm({ gear, roomId, playerKey, sheet, sheets, disabled, turnId, encounter, review, reload, done, mentions }: Props) {
   const [ids, pick] = useState<string[]>([]);
   const [feet, setFeet] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,7 +44,8 @@ function ThrowForm({ roomId, playerKey, sheet, sheets, disabled, turnId, encount
       state.allowances.some(a => a.resource === "action" && a.amount > 0 &&
         (!a.allowedCategories.length || a.allowedCategories.includes("attack")))));
   const [plan, setPlan] = useState(attack ? "" : plans[0]?.id ?? "");
-  const item = flasks(sheet)[0];
+  const spec = thrownGear[gear];
+  const item = flasks(sheet, gear)[0];
   if (!item) return null;
   const available = plan ? plans.some(p => p.id === plan) && state?.resources.some(r => r.resource === "reaction" && r.current > 0) : attack;
   const targets = sheets.filter(s => s.kind === TokenKind.CHARACTER &&
@@ -54,14 +64,14 @@ function ThrowForm({ roomId, playerKey, sheet, sheets, disabled, turnId, encount
     setBusy(true);
     try {
       const result = await postJson<{proposal?: object}>(
-        `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/alchemists-fire`,
+        `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/${spec.path}`,
         {playerKey, turnId}, {item: item.id, quantity: item.quantity, target: target.id, feet: distance,
           confirmed, readied: plan || undefined, finished: !!plan});
       select([]);
       show(result.proposal ? "Sent to the DM." : "Throw declared.");
       done?.();
     } catch {
-      show("Check your free hand, sight, flask, turn and remaining attacks.");
+      show(`Check your free hand, sight, ${spec.unit}, turn and remaining attacks.`);
     } finally {
       setBusy(false);
       await reload();
@@ -70,15 +80,15 @@ function ThrowForm({ roomId, playerKey, sheet, sheets, disabled, turnId, encount
   // Card buttons live outside the fieldset and would otherwise accept ignored clicks.
   if (done && (disabled || busy)) return <small role="status">{busy ? "Submitting throw…" : "Waiting for the current turn…"}</small>;
   const form = <fieldset className="roll-action-buttons" disabled={disabled || busy}>
-    <legend>Throw Alchemist’s Fire</legend>
-    <small>Spend one flask and one attack. A failed Dexterity save deals 1d4 Fire and starts Burning.</small>
+    <legend>Throw {spec.name}</legend>
+    <small>Spend one {spec.unit} and one attack. A failed Dexterity save deals {spec.effect}.</small>
     {plans.length > 0 && <label>Attack timing <select value={plan} onChange={e => { setPlan(e.target.value); confirm(false); }}>
       <option value="">Attack on my turn</option>
       {plans.map(p => <option key={p.id} value={p.id}>Reaction · {p.trigger}</option>)}
     </select></label>}
     {!available ? <small>No attack available for this timing.</small> : <>
       {done ? <Targets multi={false} creatures={targets} ids={ids} pick={select} mentions={mentions ?? []} /> :
-        <label>Flask target <select value={ids[0] ?? ""} onChange={e => select([e.target.value])}>
+        <label>{spec.target} <select value={ids[0] ?? ""} onChange={e => select([e.target.value])}>
           <option value="">Choose a character</option>
           {targets.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select></label>}
@@ -86,11 +96,11 @@ function ThrowForm({ roomId, playerKey, sheet, sheets, disabled, turnId, encount
         <label>Distance in feet <input type="number" min={0} max={20} value={feet} disabled={target.id === sheet.id}
           onChange={e => {setFeet(e.target.value); confirm(false);}} /></label>
         <label><input type="checkbox" checked={confirmed} onChange={e => confirm(e.target.checked)} />
-          {plan && "The trigger just finished. "}I have the flask ready, a free hand and a clear view and path within 20 feet.</label>
+          {plan && "The trigger just finished. "}I have the {spec.unit} ready, a free hand and a clear view and path within 20 feet.</label>
       </>}
       <button type="button" disabled={!valid} onClick={() => submit()}>{review && !plan ? "Send to DM" : "Confirm throw"}</button>
     </>}
     {message && <small role="status">{message}</small>}
   </fieldset>;
-  return done ? form : <details><summary>Throw Alchemist’s Fire</summary>{form}</details>;
+  return done ? form : <details><summary>Throw {spec.name}</summary>{form}</details>;
 }

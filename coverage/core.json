@@ -818,6 +818,41 @@
           "test": "tests/test_held.py::test_checkpoint"
         },
         {
+          "rule": "Replace one Attack action attack with a carried vial of Acid",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177. Decision 064. See acid-source.md. Even a successful save costs one vial. See test_repeat for another attack. Retrieval and special action allowances remain open.",
+          "test": "tests/test_acid.py::test_replace"
+        },
+        {
+          "rule": "Choose a visible Acid target within 20 feet and recheck the throw on approval",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177. Decision 064. See acid-source.md. Use recorded cover. See test_denial and test_stale_approval. Special senses and objects remain open.",
+          "test": "tests/test_acid.py::test_review"
+        },
+        {
+          "rule": "Resolve an Acid Dexterity save against 8 plus Dexterity modifier and proficiency bonus",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177. Decision 064. See acid-source.md. See test_replace for equality and test_damage for forced failure. Special features and objects remain open.",
+          "test": "tests/test_acid.py::test_defender_choice"
+        },
+        {
+          "rule": "Deal 2d6 Acid once on failure with no splash or ignition",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177. Decision 064. See acid-source.md. Apply defenses to the combined damage. Object thresholds and special spell interactions remain open.",
+          "test": "tests/test_acid.py::test_damage"
+        },
+        {
+          "rule": "Keep Acid damage dice with the thrower and Concentration with the defender",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177. Decision 064. See acid-source.md. See test_restart for recovery. Other reroll features remain open.",
+          "test": "tests/test_acid.py::test_inspiration"
+        },
+        {
           "rule": "Replace one Attack action attack with one carried flask of Alchemist’s Fire",
           "mode": "assisted",
           "status": "Partial",
@@ -3011,7 +3046,7 @@
           "rule": "Resolve monster Multiattack and specialized readied attack replacements",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 17–19. Decision 063 covers Alchemist’s Fire against participating characters. Monster, other item, species and familiar variants remain open.",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 17–19. Decisions 063 and 064 cover Alchemist’s Fire and Acid against participating characters. See tests/test_acid.py::test_ready. Monster, other item, species and familiar variants remain open.",
           "test": "tests/test_alchemists_fire.py::test_ready"
         },
         {

@@ -1,4 +1,4 @@
-import { Flask } from "./Flask";
+import { Flask, thrownGear, type Gear } from "./Flask";
 import { Burning } from "./Burning";
 import { WaterExposure } from "./WaterExposure";
 import { Breathing, breathLabel } from "./Breathing";
@@ -1586,8 +1586,9 @@ function FullSheet({
           disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />
       </details>}
       {canRoll && sheet.kind === TokenKind.CHARACTER &&
-        <Flask key={sheet.id + markContext.turnId} {...markContext} sheet={sheet} review={markContext.targetedReview}
-          disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
+        (Object.keys(thrownGear) as Gear[]).map(gear =>
+          <Flask key={gear + sheet.id + markContext.turnId} gear={gear} {...markContext} sheet={sheet} review={markContext.targetedReview}
+            disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />)}
       {canRoll && <FirstAid key={`aid-${sheet.id}-${encounter?.turnId}`} {...markContext} sheet={sheet}
         encounter={encounter} review={markContext.targetedReview} />}
       {canRoll && sheet.pendingChoices.length > 0 && (

@@ -63,11 +63,17 @@ def offer_save(room: Room, request: SaveRequest, resume):
 
 
 def voluntary_save(sheet: CharacterSheet, ability: AbilityType, dc: int | None, label: str) -> RollPayload:
+    return failed_save(sheet, ability, dc, label, automatic=False)
+
+
+def failed_save(sheet: CharacterSheet, ability: AbilityType, dc: int | None, label: str, *, automatic: bool) -> RollPayload:
+    reason = "Automatic failure" if automatic else "Voluntary failure"
     return RollPayload(
         id=uuid4().hex, sheetId=sheet.id, tokenId=sheet.tokenId, roller=sheet.owner,
         source=RollSource(SheetSectionType.ABILITY_SCORES, enum_key(ability), enum_key(AbilityRollType.SAVE)),
-        sourceLabel=label, label=f"{enum_label(ability)} Save · Voluntary failure",
+        sourceLabel=label, label=f"{enum_label(ability)} Save · {reason}",
         resolution=RollResolutionMode.NONE, iconUrl=None, dice=[], diceType=DiceType.D20,
         die="d20", modifier=0, modifierBreakdown=[], total=0, createdAt=time_ns(),
-        d20TestType=D20TestType.SAVING_THROW, testDifficultyClass=dc, voluntarySaveFailure=True,
+        d20TestType=D20TestType.SAVING_THROW, testDifficultyClass=dc,
+        voluntarySaveFailure=None if automatic else True, automaticSaveFailure=True if automatic else None,
     )

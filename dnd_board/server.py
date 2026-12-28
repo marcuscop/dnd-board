@@ -352,7 +352,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (set_fey_sight, adjust_hand, update_sheet_level, throw_flask, update_burning, update_exposure, update_breathing, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in (set_fey_sight, adjust_hand, update_sheet_level, throw_acid, throw_flask, update_burning, update_exposure, update_breathing, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
@@ -2323,6 +2323,16 @@ def flask_plan(room, player, actor, request, turn):
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/alchemists-fire")
 @gameplay_checkpoint
 async def throw_flask(room_id: str, sheet_id: str, playerKey: str, request: flask.Throw, turnId: str | None = None):
+    return await throw_gear(room_id, sheet_id, playerKey, request, turnId)
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/acid")
+@gameplay_checkpoint
+async def throw_acid(room_id: str, sheet_id: str, playerKey: str, request: flask.AcidThrow, turnId: str | None = None):
+    return await throw_gear(room_id, sheet_id, playerKey, request, turnId)
+
+
+async def throw_gear(room_id, sheet_id, playerKey, request, turnId):
     room, player, actor = roll_context(room_id, sheet_id, playerKey)
     if not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision first")
@@ -3039,7 +3049,7 @@ ACTION_KINDS = {
     roll_sheet_resource_action: Kind.FEATURE, roll_sheet_ability_action: Kind.FEATURE,
     cast_table_spell: Kind.TABLE, change_area: Kind.AREA, change_conjured_weapon: Kind.CONJURED, change_repeated_attack: Kind.REPEAT, cast_protection: Kind.PROTECTION,
     cast_volley: Kind.VOLLEY, update_mark: Kind.MARK, hold_spell: Kind.READY, ready_action: Kind.READY,
-    throw_flask: Kind.FLASK, extinguish_self: Kind.EXTINGUISH, ride_mount: Kind.RIDE, give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, resolve_fall: Kind.MOVEMENT, travel: Kind.MOVEMENT, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
+    throw_acid: Kind.ACID, throw_flask: Kind.FLASK, extinguish_self: Kind.EXTINGUISH, ride_mount: Kind.RIDE, give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, resolve_fall: Kind.MOVEMENT, travel: Kind.MOVEMENT, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
     exchange_resource: Kind.EXCHANGE, unarmed_action: Kind.UNARMED,
 }
 
@@ -3048,7 +3058,7 @@ def action_kind(handler, args):
     # Ending an effect or answering a reaction never opens another approval window.
     if ((handler is change_repeated_attack and args["action"] == repeated_attacks.Action.RELEASE)
             or (handler is change_conjured_weapon and args["action"] == conjured_weapons.Action.RELEASE)
-            or (handler is throw_flask and args["request"].readied is not None)
+            or (handler in (throw_flask, throw_acid) and args["request"].readied is not None)
             or isinstance(args.get("request"), ready.Respond)
             or (handler is unarmed_action and args["request"].action == unarmed.Action.RELEASE) or args.get("action") in ("end", "separated")
             or (handler is cast_table_spell and args.get("key") == "stop")):
@@ -3065,7 +3075,7 @@ async def prepare_action(room, handler, kind, args, approved):
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
     if handler in (travel, take_movement_action, take_dodge):
         actor = directed_sheet(room, player, actor, args["directMount"], args["turnId"], args.get("bonus"))
-    if handler is throw_flask:
+    if handler in (throw_flask, throw_acid):
         _, label = flask_plan(room, player, actor, args["request"], args["turnId"])
         mode, attack, intent = declarations.TargetMode.NONE, False, ""
     elif handler is extinguish_self:

@@ -1,4 +1,4 @@
-import { Flask, flasks } from "./Flask";
+import { Flask, flasks, thrownGear, type Gear } from "./Flask";
 import { Burning } from "./Burning";
 import { UnderwaterRange, rangeError } from "./UnderwaterRange";
 import { RidingControl, DirectMount } from "./RidingControl";
@@ -42,6 +42,7 @@ type Payment = SpellControlProjection["castOptions"][number];
 type Query = Record<string, string | number | undefined>;
 type Action = {
   id: string;
+  gear?: Gear;
   name: string;
   detail: string;
   terms?: string;
@@ -65,9 +66,13 @@ const slotKey = (p: Pick<Payment, "slotLevel" | "pactSlot">) => (p.pactSlot ? "p
 function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterState | null): Action[] {
   const list: Action[] = [{ id: "fall", name: "Resolve fall", terms: "falling flight flying landing water hover",
     detail: sheet.flightLoss ? sheet.flightLoss + " · check hover if flying" : "Distance and landing damage" }];
-  if (sheet.kind === TokenKind.CHARACTER && flasks(sheet).length) {
-    list.push({id: "flask", name: "Throw Alchemist’s Fire", detail: "Replace one attack · 20 ft",
-      terms: "flask alchemists fire burning grenade readied attack"});
+  if (sheet.kind === TokenKind.CHARACTER) {
+    for (const gear of Object.keys(thrownGear) as Gear[]) {
+      if (flasks(sheet, gear).length) {
+        const spec = thrownGear[gear];
+        list.push({id: gear, gear, name: "Throw " + spec.name, detail: "Replace one attack · 20 ft", terms: spec.terms});
+      }
+    }
   }
   if (sheet.burning && (!encounter || canTakeAction(encounter, sheet.id))) {
     list.push({ id: "extinguish", name: "Extinguish self", detail: "Action · Roll on the ground and stay Prone",
@@ -389,8 +394,8 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       : selected?.id === "fall"
       ? <FallControl key={selected.id + props.turnId} {...props} review={playerKey !== "dm" && props.policy === "approval"}
           disabled={props.disabled || props.loadingTurn} done={remember} />
-      : selected?.id === "flask"
-      ? <Flask {...props} key={props.turnId} mentions={mentions} done={remember}
+      : selected?.gear
+      ? <Flask {...props} gear={selected.gear} key={selected.gear + props.turnId} mentions={mentions} done={remember}
           review={playerKey !== "dm" && props.policy !== "automatic"} disabled={props.disabled || props.loadingTurn} />
       : selected?.id === "first-aid"
       ? <FirstAid key={selected.id + props.turnId} {...props} review={playerKey !== "dm" && props.policy !== "automatic"} done={remember} />

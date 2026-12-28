@@ -1086,6 +1086,7 @@ export type RollPayload = {
   checkTool?: string;
   toolAdvantage?: boolean;
   voluntarySaveFailure?: boolean;
+  automaticSaveFailure?: boolean;
   testSucceeded?: boolean;
   id: string;
   sheetId: string;

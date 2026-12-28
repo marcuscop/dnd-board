@@ -1,13 +1,14 @@
-"""Alchemist's Fire replaces an attack. SRD 5.2.1 pp. 94, 177–178."""
+"""Acid or Alchemist's Fire replaces an attack. SRD 5.2.1 pp. 94, 177–178."""
 import random
 from dataclasses import replace
 from time import time_ns
+from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from dnd_board.application import burning, ready, unarmed
 from dnd_board.application.action_service import (
-    ActionServiceError, assert_activation_allowed, consume_action_resources, finish_test, log_dice,
+    ActionServiceError, assert_activation_allowed, consume_action_resources, finish_test,
     publish_self_resolution, store_roll,
 )
 from dnd_board.application.character_state_service import apply_roll_result_flow
@@ -15,11 +16,11 @@ from dnd_board.application.history import record_event
 from dnd_board.application.inspiration import offer_inspiration
 from dnd_board.application.resolution_service import run_resolution
 from dnd_board.application.room_state import Player
-from dnd_board.application.save_choice import SaveRequest, offer_save, voluntary_save
+from dnd_board.application.save_choice import SaveRequest, failed_save, offer_save
 from dnd_board.character_sheet import (
     AbilityType, ConditionType, DamageType, DiceType, EquipmentSlot, ReadyResponse, RollPayload,
     RollResolutionMode, RollSource, SheetSectionType, TimeEconomy, TokenKind, ability_modifier,
-    active_cover_conditions, build_saving_throw_roll_payload, condition_saving_throw_forced_failure_conditions,
+    enum_key, active_cover_conditions, build_saving_throw_roll_payload, condition_saving_throw_forced_failure_conditions,
 )
 from dnd_board.rules.encounter import ActionCategory, ActivationKey, ActivationKind, authorize_activation
 from dnd_board.rules.equipment import EquipmentId
@@ -31,6 +32,8 @@ from dnd_board.rules.shared.effects import CalculationType
 
 class Throw(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    gear: ClassVar[EquipmentId] = EquipmentId.ALCHEMISTS_FIRE
+    unit: ClassVar[str] = "flask"
     item: str
     quantity: StrictInt = Field(ge=1)
     target: str
@@ -38,6 +41,11 @@ class Throw(BaseModel):
     confirmed: StrictBool
     readied: str | None = None
     finished: StrictBool = False
+
+
+class AcidThrow(Throw):
+    gear = EquipmentId.ACID
+    unit = "vial"
 
 
 KEY = ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
@@ -56,16 +64,16 @@ def validate(room, actor, target, config, request, turn):
     items = [i for i in actor.equipment if i.id == request.item]
     originals = [i for i in config.equipment or [] if i.id == request.item]
     if len(items) != 1 or len(originals) != 1 or any(
-        i.definitionId != EquipmentId.ALCHEMISTS_FIRE or i.quantity != request.quantity
+        i.definitionId != request.gear or i.quantity != request.quantity
         for i in items + originals
     ):
-        raise ActionServiceError(409, "Check the flask and quantity")
+        raise ActionServiceError(409, f"Check the {request.unit} and quantity")
     if items[0].slot != EquipmentSlot.CARRIED or unarmed.free_hands(actor) < 1:
-        raise ActionServiceError(409, "Use a carried flask and a free hand")
+        raise ActionServiceError(409, f"Use a carried {request.unit} and a free hand")
     if (not request.confirmed or ConditionType.BLINDED in set(actor.conditions) - set(actor.suppressedConditions)
             or ConditionType.FULL_COVER in active_cover_conditions(target)
             or (actor.id == target.id and request.feet)):
-        raise ActionServiceError(409, "Confirm flask access, sight, distance and clear path")
+        raise ActionServiceError(409, f"Confirm {request.unit} access, sight, distance and clear path")
     if (ConditionType.CHARMED in actor.conditions and ConditionType.CHARMED not in actor.suppressedConditions
             and any(source.targetSheetId == actor.id and source.casterSheetId == target.id
                     and source.condition == ConditionType.CHARMED
@@ -81,28 +89,31 @@ def validate(room, actor, target, config, request, turn):
     auth = authorize_activation(room.encounter, actor.id, cost, ActionCategory.ATTACK,
                                 activation_key=None if plan else KEY)
     if not auth.allowed or activation_blocking_condition(actor.conditions, cost, explicit_suppressions=actor.suppressedConditions):
-        raise ActionServiceError(409, auth.reason or "Cannot throw the flask now")
+        raise ActionServiceError(409, auth.reason or f"Cannot throw the {request.unit} now")
     payment = "Readied Attack · Reaction" if plan else "Replace one attack"
-    return f"Alchemist's Fire → {target.name} · {request.feet} ft · DC {dc(actor)} Dexterity · {payment}"
+    return f"{request.gear.value} → {target.name} · {request.feet} ft · DC {dc(actor)} Dexterity · {payment}"
 
 
 async def throw(room, player, actor, target, inventory, request, turn, label, operations):
     plan = next((p for p in actor.readied if p.id == request.readied), None)
     cost = TimeEconomy.REACTION if plan else TimeEconomy.ACTION
     key = None if plan else KEY
-    await assert_activation_allowed(room, actor, player, cost, "Alchemist's Fire", label, operations,
+    await assert_activation_allowed(room, actor, player, cost, request.gear.value, label, operations,
                                     ActionCategory.ATTACK, turn, activation_key=key)
     count = character_allocation_value(
         actor, CalculationType.ATTACKS_PER_ACTION, participant_sheets=operations.all_sheets(room),
     ) if room.encounter and room.encounter.currentParticipantId == actor.id else 1
     item = next(i for i in actor.equipment if i.id == request.item)
 
+    forced = bool(condition_saving_throw_forced_failure_conditions(target, DEX))
+
     async def decide(fail):
-        save = (voluntary_save(target, DEX, dc(actor), "Alchemist's Fire") if fail else
+        save = (failed_save(target, DEX, dc(actor), request.gear.value, automatic=forced) if fail or forced else
                 build_saving_throw_roll_payload(target, target.owner, DEX))
         save.testDifficultyClass = dc(actor)
-        save.label = f"Alchemist's Fire · DC {dc(actor)} · {save.label}"
+        save.label = f"{request.gear.value} · DC {dc(actor)} · {save.label}"
         save.flaskThrower = actor.id
+        save.flaskItem = request.gear
         spent = await consume_action_resources(
             room, actor, player, (), save, operations, activation=cost, category=ActionCategory.ATTACK,
             turn_id=turn, activation_key=key, activation_instances=1 if plan else count,
@@ -115,22 +126,25 @@ async def throw(room, player, actor, target, inventory, request, turn, label, op
         take(inventory(room, actor), item, 1)
         if item.quantity == 1:
             room.equipment_slots.get(actor.id, {}).pop(item.id, None)
-        record_event(room, player, actor.id, "inventory", f"{actor.name} · {label} · spent one flask")
+        record_event(room, player, actor.id, "inventory", f"{actor.name} · {label} · spent one {request.unit}")
         if fail or save.automaticSaveFailure:
             return await store_roll(room, save, operations)
         return await finish_test(room, target, save, operations)
 
-    if target.askBeforeSave and not condition_saving_throw_forced_failure_conditions(target, DEX):
-        return offer_save(room, SaveRequest(target, DEX, dc(actor), f"{actor.name} · Alchemist's Fire"), decide)
+    if target.askBeforeSave and not forced:
+        return offer_save(room, SaveRequest(target, DEX, dc(actor), f"{actor.name} · {request.gear.value}"), decide)
     return await decide(False)
 
 
 async def finish_save(room, save, operations):
     thrower = save.flaskThrower
-    save = replace(save, flaskThrower=None)
+    gear = save.flaskItem
+    # Keep a non-targetable result on the defender’s card without replacing
+    # an unrelated Dexterity save or re-entering the throw continuation.
+    save = replace(save, flaskThrower=None, flaskItem=None, source=replace(save.source, sourceId=enum_key(gear)))
 
     async def publish():
-        result = await log_dice(room, save, operations)
+        result = await store_roll(room, save, operations)
         await operations.broadcast_room(room)
         await operations.broadcast_sheets(room)
         return result
@@ -140,24 +154,29 @@ async def finish_save(room, save, operations):
 
     sheets = {s.id: s for s in operations.all_sheets(room)}
     actor, target = sheets[thrower], sheets[save.sheetId]
-    face = random.randint(1, 4)
+    count, die, kind = {
+        EquipmentId.ACID: (2, DiceType.D6, DamageType.ACID),
+        EquipmentId.ALCHEMISTS_FIRE: (1, DiceType.D4, DamageType.FIRE),
+    }[gear]
+    faces = [random.randint(1, die.value) for _ in range(count)]
     now = time_ns()
     damage = RollPayload(
         id=f"flask-{now}", sheetId=actor.id, tokenId=actor.tokenId, roller=actor.owner,
-        source=RollSource(SheetSectionType.DICE_ROLLER, "alchemistsFire", "damage"),
-        sourceLabel="Alchemist's Fire", resolution=RollResolutionMode.APPLY_DAMAGE,
-        label="Alchemist's Fire · 1d4 Fire", iconUrl=None, dice=[face], diceType=DiceType.D4,
-        die="d4", modifierBreakdown=[], modifier=0, total=face, createdAt=now, damageType=DamageType.FIRE,
+        source=RollSource(SheetSectionType.DICE_ROLLER, enum_key(gear), "damage"),
+        sourceLabel=gear.value, resolution=RollResolutionMode.APPLY_DAMAGE,
+        label=f"{gear.value} · {count}d{die.value} {kind.name.title()}", iconUrl=None, dice=faces, diceType=die,
+        die=f"{count if count > 1 else ''}d{die.value}", modifierBreakdown=[], modifier=0, total=sum(faces), createdAt=now, damageType=kind,
     )
 
     async def apply(kept):
         flow = apply_roll_result_flow(room, kept, target, actor, None, list(sheets.values()), operations.state_persistence)
 
         async def settle(resolution):
-            if not target.underwater and not target.burning:
-                player = Player("flask", actor.name, actor.owner, None, room.id)
-                burning.confirm(room, player, target, True, None)
-            resolution.outcome += " · Fire extinguished underwater" if target.underwater else " · Burning"
+            if gear == EquipmentId.ALCHEMISTS_FIRE:
+                if not target.underwater and not target.burning:
+                    player = Player("flask", actor.name, actor.owner, None, room.id)
+                    burning.confirm(room, player, target, True, None)
+                resolution.outcome += " · Fire extinguished underwater" if target.underwater else " · Burning"
             await publish()
             return await publish_self_resolution(room, kept, resolution, operations)
 
