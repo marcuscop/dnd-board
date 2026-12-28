@@ -46,7 +46,7 @@ export function useRoomConnection({
   pendingTokenRadiiRef
 }: RoomConnectionOptions) {
   const socketRef = useRef<WebSocket | null>(null);
-  const sheetLoadInFlightRef = useRef(false);
+  const sheetLoadInFlightRef = useRef<symbol | null>(null);
   const sheetRevision = useRef(0);
   const [players, setPlayers] = useState<PlayerSummary[]>([]);
   const [tokens, setTokens] = useState<Token[]>([]);
@@ -199,9 +199,11 @@ export function useRoomConnection({
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
   }, []);
 
-  const loadSheets = useCallback(async (showLoading = true) => {
-    if (sheetLoadInFlightRef.current) return;
-    sheetLoadInFlightRef.current = true;
+  const loadSheets = useCallback(async (showLoading = true, fresh = false) => {
+    if (sheetLoadInFlightRef.current && !fresh) return;
+    // A decision response needs a snapshot requested after that response.
+    const request = Symbol();
+    sheetLoadInFlightRef.current = request;
     const revision = sheetRevision.current;
     if (showLoading) setSheetStatus("loading");
     try {
@@ -209,7 +211,7 @@ export function useRoomConnection({
       if (!response.ok) throw new Error(await response.text());
       const body = (await response.json()) as SheetStateResponse;
       // An earlier GET must not overwrite a newer full snapshot from the socket.
-      if (revision !== sheetRevision.current) return;
+      if (request !== sheetLoadInFlightRef.current || revision !== sheetRevision.current) return;
       setLastReview(body.lastReview ?? null);
       setActionPolicy(body.actionPolicy ?? "automatic");
       setProposals(body.proposals ?? []);
@@ -225,11 +227,11 @@ export function useRoomConnection({
       setExpandedSheetId((current) => current && body.sheets.some((sheet) => sheet.id === current) ? current : null);
       setSheetStatus("idle");
     } catch (error) {
-      if (revision !== sheetRevision.current) return;
+      if (request !== sheetLoadInFlightRef.current || revision !== sheetRevision.current) return;
       console.error(error);
       setSheetStatus("error");
     } finally {
-      sheetLoadInFlightRef.current = false;
+      if (request === sheetLoadInFlightRef.current) sheetLoadInFlightRef.current = null;
     }
   }, [playerKey, roomId]);
 

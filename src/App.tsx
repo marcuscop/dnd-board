@@ -79,7 +79,7 @@ export function App() {
           reload={room.loadSheets}
         />
       ))}
-      <ResolutionPromptPanel isDm={isDm} prompts={room.resolutionPrompts} onRespond={sheetActions.respondToResolutionPrompt} />
+      <ResolutionPromptPanel isDm={isDm} prompts={room.resolutionPrompts} reload={() => room.loadSheets(false, true)} onRespond={sheetActions.respondToResolutionPrompt} />
     </RollDecisionDialog>
   );
 

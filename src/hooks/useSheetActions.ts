@@ -187,11 +187,8 @@ export function useSheetActions(options: SheetActionOptions) {
     } catch (error) {
       fail(error);
       return false;
-    } finally {
-      // Board clients do not poll. Reconcile stale replies and chained decisions.
-      await loadSheets(false);
     }
-  }, [applySheetState, fail, loadSheets, playerKey, roomId, setResolutionPrompts, setRollHistory, setRolls, setSheets]);
+  }, [applySheetState, fail, playerKey, roomId, setResolutionPrompts, setRollHistory, setRolls, setSheets]);
 
   const restSheets = useCallback(async (rest: "short" | "long", hitDice: RestHitDieSelection[] = []): Promise<boolean> => {
     try {
