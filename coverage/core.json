@@ -110,7 +110,7 @@
           "rule": "Confirm tool availability, relevance and specific prerequisites",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Decision 071. Check carried Alchemist’s Supplies and revalidate target and hand on approval. See test_utilize.py test_stale_review. Other prerequisites and tools assisted."
+          "notes": "Decisions 071–072. Check eight carried tools and revalidate the target and hand on approval. See test_samples.py test_transfer and test_utilize.py test_stale_review. Other prerequisites and tools assisted."
         },
         {
           "rule": "Resolve individual Utilize outcomes and expiration",
@@ -132,6 +132,69 @@
           "status": "Partial",
           "notes": "SRD pp. 93, 98. Decisions 067, 071. See utilize-source.md. Confirm materials, reach and off-board results. See test_ignite for rerolls.",
           "test": "tests/test_utilize.py::test_review"
+        },
+        {
+          "rule": "Detect poisoned drink using Brewer’s Supplies with a DC 15 Intelligence check",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 93. Decision 072. See utilize-source.md. The DM supplies the answer on success. Access and skill relevance confirmed at the table.",
+          "test": "tests/test_samples.py::test_samples"
+        },
+        {
+          "rule": "Identify alcohol using Brewer’s Supplies with a DC 10 Intelligence check",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 93. Decision 072. See utilize-source.md. The DM supplies the answer on success. Access and skill relevance confirmed at the table.",
+          "test": "tests/test_samples.py::test_samples"
+        },
+        {
+          "rule": "Improve food's flavor using Cook’s Utensils with a DC 10 Wisdom check",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 93. Decision 072. See utilize-source.md. Taste only. No cleansing. Access and skill relevance confirmed at the table.",
+          "test": "tests/test_samples.py::test_samples"
+        },
+        {
+          "rule": "Detect spoiled or poisoned food using Cook’s Utensils with a DC 15 Wisdom check",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 93. Decision 072. See utilize-source.md. The DM supplies the answer on success. Access and skill relevance confirmed at the table.",
+          "test": "tests/test_samples.py::test_samples"
+        },
+        {
+          "rule": "Discern what a glass object held in the past 24 hours using Glassblower’s Tools with a DC 15 Intelligence check",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 93. Decision 072. See utilize-source.md. The DM supplies the answer on success. Access and skill relevance confirmed at the table.",
+          "test": "tests/test_samples.py::test_samples"
+        },
+        {
+          "rule": "Discern what a ceramic object held in the past 24 hours using Potter’s Tools with a DC 15 Intelligence check",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 93. Decision 072. See utilize-source.md. The DM supplies the answer on success. Access and skill relevance confirmed at the table.",
+          "test": "tests/test_samples.py::test_samples"
+        },
+        {
+          "rule": "Discern a gem's value using Jeweler’s Tools with a DC 15 Intelligence check",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 93. Decision 072. See utilize-source.md. The DM supplies the answer on success. Access and skill relevance confirmed at the table.",
+          "test": "tests/test_samples.py::test_samples"
+        },
+        {
+          "rule": "Identify a plant using Herbalism Kit with a DC 10 Intelligence check",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 94. Decision 072. See utilize-source.md. The DM supplies the answer on success. Access and skill relevance confirmed at the table.",
+          "test": "tests/test_samples.py::test_samples"
+        },
+        {
+          "rule": "Detect a poisoned object using Poisoner’s Kit with a DC 10 Intelligence check",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 94. Decision 072. See utilize-source.md. The DM supplies the answer on success. Access and skill relevance confirmed at the table.",
+          "test": "tests/test_samples.py::test_samples"
         },
         {
           "rule": "Help a nearby ally with a proficient skill or tool, subject to GM judgment",

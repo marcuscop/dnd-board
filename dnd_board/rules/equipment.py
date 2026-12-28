@@ -3,7 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 import re
-from typing import TYPE_CHECKING
+
+from dnd_board.rules.shared.tool_types import ToolType
 
 from dnd_board.character_sheet import (
     ArmorCategory,
@@ -23,9 +24,6 @@ from dnd_board.character_sheet import (
     enum_label,
     enum_value,
 )
-
-if TYPE_CHECKING:
-    from dnd_board.rules.backgrounds import ToolType
 
 
 CLASS_ARMOR_TRAINING: dict[ClassType, tuple[tuple[ArmorCategory, ...], bool]] = {
@@ -68,7 +66,14 @@ class EquipmentId(Enum):
     WHIP = "Whip"
     HELM_OF_COMPREHENDING_LANGUAGES = "Helm of Comprehending Languages"
     ACID = "Acid"
-    ALCHEMISTS_SUPPLIES = "Alchemist's Supplies"
+    ALCHEMISTS_SUPPLIES = ToolType.ALCHEMISTS_SUPPLIES.value
+    BREWERS_SUPPLIES = ToolType.BREWERS_SUPPLIES.value
+    COOKS_UTENSILS = ToolType.COOKS_UTENSILS.value
+    GLASSBLOWERS_TOOLS = ToolType.GLASSBLOWERS_TOOLS.value
+    JEWELERS_TOOLS = ToolType.JEWELERS_TOOLS.value
+    POTTERS_TOOLS = ToolType.POTTERS_TOOLS.value
+    HERBALISM_KIT = ToolType.HERBALISM_KIT.value
+    POISONERS_KIT = ToolType.POISONERS_KIT.value
     ALCHEMISTS_FIRE = "Alchemist's Fire"
     ARCANE_FOCUS = "Arcane Focus"
     ARROWS = "Arrows"
@@ -147,6 +152,18 @@ class EquipmentId(Enum):
     TRAVELERS_CLOTHES = "Traveler's Clothes"
     VIAL = "Vial"
     WATERSKIN = "Waterskin"
+
+
+SAMPLE_TOOLS = {
+    ToolType.ALCHEMISTS_SUPPLIES: EquipmentId.ALCHEMISTS_SUPPLIES,
+    ToolType.BREWERS_SUPPLIES: EquipmentId.BREWERS_SUPPLIES,
+    ToolType.COOKS_UTENSILS: EquipmentId.COOKS_UTENSILS,
+    ToolType.GLASSBLOWERS_TOOLS: EquipmentId.GLASSBLOWERS_TOOLS,
+    ToolType.JEWELERS_TOOLS: EquipmentId.JEWELERS_TOOLS,
+    ToolType.POTTERS_TOOLS: EquipmentId.POTTERS_TOOLS,
+    ToolType.HERBALISM_KIT: EquipmentId.HERBALISM_KIT,
+    ToolType.POISONERS_KIT: EquipmentId.POISONERS_KIT,
+}
 
 
 class EquipmentCategory(Enum):
@@ -369,9 +386,8 @@ def equipment_item_id(equipment_id: EquipmentId, name: str | None = None) -> str
 
 
 def tool_equipment_item(tool_type: ToolType, *, quantity: int = 1) -> EquipmentItem:
-    from dnd_board.rules.shared.tool_types import ToolType
-    if tool_type == ToolType.ALCHEMISTS_SUPPLIES:
-        item = equipment_item(EquipmentId.ALCHEMISTS_SUPPLIES, quantity=quantity)
+    if tool_type in SAMPLE_TOOLS:
+        item = equipment_item(SAMPLE_TOOLS[tool_type], quantity=quantity)
         item.id = enum_key(tool_type)
         return item
     return EquipmentItem(
@@ -569,6 +585,13 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.NET: gear_definition(EquipmentId.NET, 3, cost_gp(1)),
     EquipmentId.ACID: gear_definition(EquipmentId.ACID, 1, cost_gp(25)),
     EquipmentId.ALCHEMISTS_SUPPLIES: gear_definition(EquipmentId.ALCHEMISTS_SUPPLIES, 8, cost_gp(50), category=EquipmentCategory.TOOL),
+    EquipmentId.BREWERS_SUPPLIES: gear_definition(EquipmentId.BREWERS_SUPPLIES, 9, cost_gp(20), category=EquipmentCategory.TOOL),
+    EquipmentId.COOKS_UTENSILS: gear_definition(EquipmentId.COOKS_UTENSILS, 8, cost_gp(1), category=EquipmentCategory.TOOL),
+    EquipmentId.GLASSBLOWERS_TOOLS: gear_definition(EquipmentId.GLASSBLOWERS_TOOLS, 5, cost_gp(30), category=EquipmentCategory.TOOL),
+    EquipmentId.JEWELERS_TOOLS: gear_definition(EquipmentId.JEWELERS_TOOLS, 2, cost_gp(25), category=EquipmentCategory.TOOL),
+    EquipmentId.POTTERS_TOOLS: gear_definition(EquipmentId.POTTERS_TOOLS, 3, cost_gp(10), category=EquipmentCategory.TOOL),
+    EquipmentId.HERBALISM_KIT: gear_definition(EquipmentId.HERBALISM_KIT, 3, cost_gp(5), category=EquipmentCategory.TOOL),
+    EquipmentId.POISONERS_KIT: gear_definition(EquipmentId.POISONERS_KIT, 2, cost_gp(50), category=EquipmentCategory.TOOL),
     EquipmentId.ALCHEMISTS_FIRE: gear_definition(EquipmentId.ALCHEMISTS_FIRE, 1, cost_gp(50)),
     EquipmentId.OIL: gear_definition(EquipmentId.OIL, 1, cost_sp(1)),
     EquipmentId.PAPER: gear_definition(EquipmentId.PAPER, 0, cost_sp(2)),

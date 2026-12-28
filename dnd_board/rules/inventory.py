@@ -9,7 +9,7 @@ from dnd_board.character_sheet import (
     EquipmentItem, EquipmentSlot, EquipmentType, Purse, WeaponProperty, enum_key, enum_label,
 )
 from dnd_board.rules.encounter import ActionCategory
-from dnd_board.rules.equipment import EquipmentDefinition, EquipmentId, equipment_definition, equipment_item
+from dnd_board.rules.equipment import SAMPLE_TOOLS, EquipmentDefinition, EquipmentId, equipment_definition, equipment_item
 from dnd_board.rules.shared.effects import WeaponAttackModification, WeaponAttackOption, WeaponAttackOptionId
 
 
@@ -38,7 +38,7 @@ STOCK = {
     EquipmentId.TINDERBOX: Stock(),
     EquipmentId.HOLY_WATER: Stock(),
     EquipmentId.ALCHEMISTS_FIRE: Stock(),
-    EquipmentId.ALCHEMISTS_SUPPLIES: Stock(),
+    **{key: Stock() for key in SAMPLE_TOOLS.values()},
     EquipmentId.RATIONS: Stock(Use.CONSUME),
     EquipmentId.HEALERS_KIT: Stock(Use.STABILIZE, 10),
     EquipmentId.CHIME_OF_OPENING: Stock(Use.KNOCK, 10, ActionCategory.MAGIC),

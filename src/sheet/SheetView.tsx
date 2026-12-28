@@ -1685,7 +1685,7 @@ function FullSheet({
         </label>
         {selectedTool && selectedTool.tasks.length > 0 &&
           <Utilize {...markContext} sheet={sheet} tool={selectedTool} skill={checkSkill}
-            review={selectedTool.id === "alchemistsSupplies" ? markContext.targetedReview : markContext.readyReview}
+            review={selectedTool.requiresSample ? markContext.targetedReview : markContext.readyReview}
             disabled={!canRoll || markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
         <label className="proactive-dc-input">
           Check or save DC

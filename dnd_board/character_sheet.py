@@ -1953,11 +1953,12 @@ class CharacterSheet:
 
     @api_field
     def checkTools(self) -> list[dict[str, Any]]:
+        from dnd_board.rules.equipment import SAMPLE_TOOLS
         from dnd_board.rules.tools import tool_definition, utilize_actions
 
         trained = self.trained_tools
         return [dict(id=enum_key(tool), name=tool.value, trained=tool in trained,
-                     ability=tool_definition(tool).ability, tasks=utilize_actions(tool))
+                     ability=tool_definition(tool).ability, tasks=utilize_actions(tool), requiresSample=tool in SAMPLE_TOOLS)
                 for tool in SELECTABLE_TOOL_TYPES]
 
 

@@ -11,7 +11,7 @@ from dnd_board.character_sheet import (
     enum_key, enum_label, enum_value, thief_level_three,
 )
 from dnd_board.rules.encounter import ActionCategory, EncounterStatus, authorize_activation
-from dnd_board.rules.equipment import EquipmentId
+from dnd_board.rules.equipment import SAMPLE_TOOLS
 from dnd_board.rules.shared.condition_effects import activation_blocking_condition
 from dnd_board.rules.shared.tool_types import SELECTABLE_TOOL_TYPES, ToolType
 from dnd_board.rules.tools import tool_definition, utilize_actions
@@ -33,15 +33,16 @@ class Plan:
     patch: str | None
 
 
-def is_alchemy(tools):
-    return bool(tools and enum_value(ToolType, tools[0]) == ToolType.ALCHEMISTS_SUPPLIES)
+def sample_tool(tools):
+    selected = enum_value(ToolType, tools[0]) if tools else None
+    return selected if selected in SAMPLE_TOOLS else None
 
 
-def supplies(item):
+def supplies(item, tool):
     # Background gear in older saves uses the canonical tool id without a catalog definition.
     return (item.slot == EquipmentSlot.CARRIED and item.quantity > 0 and item.itemType == EquipmentType.GEAR
-            and (item.definitionId == EquipmentId.ALCHEMISTS_SUPPLIES or
-                 item.definitionId is None and item.id == enum_key(ToolType.ALCHEMISTS_SUPPLIES)))
+            and (item.definitionId == SAMPLE_TOOLS[tool] or
+                 item.definitionId is None and item.id == enum_key(tool)))
 
 
 def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subject, patch, revision,
@@ -62,21 +63,22 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
             or room.encounter and room.encounter.status != EncounterStatus.ACTIVE):
         raise ActionServiceError(409, "Check the current turn")
     label = entry.description
-    if selected == ToolType.ALCHEMISTS_SUPPLIES:
+    if selected in SAMPLE_TOOLS:
+        fire = selected == ToolType.ALCHEMISTS_SUPPLIES and index == Alchemy.FIRE
         items = [i for i in actor.equipment if i.id == item]
-        if (actor.kind != TokenKind.CHARACTER or not confirmed or len(items) != 1 or not supplies(items[0])
+        if (actor.kind != TokenKind.CHARACTER or not confirmed or len(items) != 1 or not supplies(items[0], selected)
                 or free_hands(actor) < 1):
             raise ActionServiceError(409, "Confirm the carried supplies, access, free hand and task requirements")
         if patch is not None:
             area = room.ground_oil.get(patch)
-            if (index != Alchemy.FIRE or subject is not None or not area or area.lit or area.revision != revision):
+            if (not fire or subject is not None or not area or area.lit or area.revision != revision):
                 raise ActionServiceError(409, "Check the Oil square")
             label += f" · Ground Oil · {area.location}"
         else:
             name = (subject or "").strip()
             if not 1 <= len(name) <= 80 or revision is not None:
-                raise ActionServiceError(400, "Name the substance or fire")
-            if index == Alchemy.FIRE and any(p.location.casefold() == name.casefold() for p in room.ground_oil.values()):
+                raise ActionServiceError(400, "Name the sample or fire")
+            if fire and any(p.location.casefold() == name.casefold() for p in room.ground_oil.values()):
                 raise ActionServiceError(409, "Select the Oil square directly")
             label += f" · {name}"
     elif any(v is not None for v in (item, subject, patch, revision)) or confirmed:

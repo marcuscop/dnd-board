@@ -411,7 +411,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
           disabled={props.disabled || props.loadingTurn} done={remember} />
       : selected?.utilize
       ? <Utilize {...props} tool={selected.utilize} done={remember}
-          review={playerKey !== "dm" && (props.policy === "approval" || (props.policy === "adjudication" && selected.utilize.id === "alchemistsSupplies"))}
+          review={playerKey !== "dm" && (props.policy === "approval" || (props.policy === "adjudication" && selected.utilize.requiresSample))}
           disabled={props.disabled || props.loadingTurn} />
       : selected?.id === "tinderbox"
       ? <Tinderbox {...props} done={remember} review={playerKey !== "dm" && props.policy !== "automatic"}

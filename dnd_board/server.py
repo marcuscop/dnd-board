@@ -3159,8 +3159,10 @@ def action_kind(handler, args):
             or (handler is unarmed_action and args["request"].action == unarmed.Action.RELEASE) or args.get("action") in ("end", "separated")
             or (handler is cast_table_spell and args.get("key") == "stop")):
         return None
-    if handler is roll_sheet_ability_check and args.get("task") is not None and utilize.is_alchemy(args.get("tool")):
-        return Kind.ALCHEMY
+    if handler is roll_sheet_ability_check and args.get("task") is not None:
+        tool = utilize.sample_tool(args.get("tool"))
+        if tool:
+            return Kind.ALCHEMY if tool == utilize.ToolType.ALCHEMISTS_SUPPLIES else Kind.SAMPLE
     return ACTION_KINDS.get(handler)
 
 
