@@ -1,3 +1,4 @@
+import { useMapConsultation } from "./MapConsultation";
 import { Utilize } from "./Utilize";
 import { Tinderbox, hasTinderbox } from "./Tinderbox";
 import { Lighting, devices } from "./Lighting";
@@ -190,7 +191,7 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
   for (const skill of sheet.skills) {
     list.push({ id: "skill/" + skill.name, name: cleanName(skill.name), check: true,
       detail: shortAbilityName(skill.ability) + " · Skill check " + formatSigned(skill.modifier),
-      terms: skill.ability, path: "rolls/ability-check", params: { skill: skill.name, ability: skill.ability } });
+      terms: skill.name === "survival" ? "wisdom map wayfinding" : skill.ability, path: "rolls/ability-check", params: { skill: skill.name, ability: skill.ability } });
   }
   for (const save of sheet.savingThrows) {
     const name = cleanName(save.ability);
@@ -528,6 +529,7 @@ function composerRequest(entry: Action, payment: Payment | undefined, effect: nu
 function Composer(props: Props & { request: OpenRequest; entry: Action; mentions: string[]; done: () => void; close: () => void }) {
   const { sheet, sheets, entry, playerKey, turnId, encounter, disabled, mentions } = props;
   const { spell, attack } = entry;
+  const map = useMapConsultation(sheet, entry.id === "skill/survival", "Skill check");
   const preset = props.request;
   const participant = encounter?.participantStates.find(p => p.participantId === sheet.id);
   const usedSlot = participant?.interactionUsages.some(u => u.resource === "spellSlot" && u.turnId === turnId);
@@ -594,6 +596,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     (props.policy === "adjudication" && (hasTargets || hand || entry.id.startsWith("escape/"))));
   const requiredConfirmation = interpose ? "interpose" : targets[0];
   const invalid = entry.reason ||
+    (map.invalid && "Choose a current Map and confirm wayfinding") ||
     (bounds && (!targets.length ? "Choose a target for the underwater attack" : rangeError(bounds, feet))) ||
     (remote && (!requiredConfirmation || requiredConfirmation !== confirmedTarget || props.loadingTurn) && "Choose a creature and confirm placement") ||
     (disabled && "Finish the pending decision before declaring another action") ||
@@ -613,7 +616,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     setError("");
     try {
       await postJson(`/api/rooms/${encode(props.roomId)}/sheet/${encode(sheet.id)}/${path}`, {
-        playerKey, turnId, ...params, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
+        playerKey, turnId, ...params, ...map.params, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
         targets: targets.length ? JSON.stringify(targets) : undefined, intent: intent.trim() || undefined
       });
     } catch (reason) {
@@ -648,6 +651,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
       </button>
     </> : <>
       <fieldset disabled={busy || disabled || (remote && props.loadingTurn)}>
+        {map.control}
         {entry.check && <label>Difficulty class (optional)
           <input type="number" inputMode="numeric" placeholder="No DC" value={dc} min={0}
             data-initial onChange={e => setDc(e.target.value)} />

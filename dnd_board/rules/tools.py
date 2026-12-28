@@ -16,18 +16,19 @@ class ToolCategory(Enum):
 
 
 @dataclass(frozen=True)
-class ArtisanWork:
+class ToolWork:
     subject: str
     detail: str | None = None
     choices: tuple[str, ...] = ()
     requirement: str | None = None
+    guidance: str | None = None
 
 
 @dataclass(frozen=True)
 class ToolUtilizeAction:
     description: str
     dc: int
-    work: ArtisanWork | None = None
+    work: ToolWork | None = None
 
 
 @dataclass(frozen=True)
@@ -103,19 +104,21 @@ TOOL_DEFINITIONS: dict[ToolType, ToolDefinition] = {
     ToolType.BREWERS_SUPPLIES: artisan_tool(ToolType.BREWERS_SUPPLIES, AbilityType.INTELLIGENCE, 9, cost_gp(20), (ToolUtilizeAction("Detect poisoned drink", 15), ToolUtilizeAction("Identify alcohol", 10)), ("Antitoxin",)),
     ToolType.CALLIGRAPHERS_SUPPLIES: artisan_tool(ToolType.CALLIGRAPHERS_SUPPLIES, AbilityType.DEXTERITY, 5, cost_gp(10), (ToolUtilizeAction("Write text with impressive flourishes that guard against forgery", 15),), ("Ink", "Spell Scroll")),
     ToolType.CARPENTERS_TOOLS: artisan_tool(ToolType.CARPENTERS_TOOLS, AbilityType.STRENGTH, 6, cost_gp(8), (ToolUtilizeAction("Seal or pry open a door or container", 20),), ("Club", "Greatclub", "Quarterstaff", "Barrel", "Chest", "Ladder", "Pole", "Portable Ram", "Torch")),
-    ToolType.CARTOGRAPHERS_TOOLS: artisan_tool(ToolType.CARTOGRAPHERS_TOOLS, AbilityType.WISDOM, 6, cost_gp(15), (ToolUtilizeAction("Draft a map of a small area", 15),), ("Map",)),
+    ToolType.CARTOGRAPHERS_TOOLS: artisan_tool(ToolType.CARTOGRAPHERS_TOOLS, AbilityType.WISDOM, 6, cost_gp(15), (ToolUtilizeAction("Draft a map of a small area", 15, ToolWork(
+        "Public area name", requirement="The area is small.",
+        guidance="The DM supplies map details and judges accuracy. A draft does not automatically grant a bonus.")),), ("Map",)),
     ToolType.COBBLERS_TOOLS: artisan_tool(ToolType.COBBLERS_TOOLS, AbilityType.DEXTERITY, 5, cost_gp(5), (ToolUtilizeAction("Modify footwear to grant Advantage on the wearer's next Dexterity (Acrobatics) check", 10),), ("Climber's Kit",)),
     ToolType.COOKS_UTENSILS: artisan_tool(ToolType.COOKS_UTENSILS, AbilityType.WISDOM, 8, cost_gp(1), (ToolUtilizeAction("Improve food's flavor", 10), ToolUtilizeAction("Detect spoiled or poisoned food", 15)), ("Rations",)),
     ToolType.GLASSBLOWERS_TOOLS: artisan_tool(ToolType.GLASSBLOWERS_TOOLS, AbilityType.INTELLIGENCE, 5, cost_gp(30), (ToolUtilizeAction("Discern what a glass object held in the past 24 hours", 15),), ("Glass Bottle", "Magnifying Glass", "Spyglass", "Vial")),
     ToolType.JEWELERS_TOOLS: artisan_tool(ToolType.JEWELERS_TOOLS, AbilityType.INTELLIGENCE, 2, cost_gp(25), (ToolUtilizeAction("Discern a gem's value", 15),), ("Arcane Focus", "Holy Symbol")),
-    ToolType.LEATHERWORKERS_TOOLS: artisan_tool(ToolType.LEATHERWORKERS_TOOLS, AbilityType.DEXTERITY, 5, cost_gp(5), (ToolUtilizeAction("Add a design to a leather item", 10, ArtisanWork("Leather item", "Design")),), ("Sling", "Whip", "Hide Armor", "Leather Armor", "Studded Leather Armor", "Backpack", "Crossbow Bolt Case", "Map or Scroll Case", "Parchment", "Pouch", "Quiver", "Waterskin")),
-    ToolType.MASONS_TOOLS: artisan_tool(ToolType.MASONS_TOOLS, AbilityType.STRENGTH, 8, cost_gp(10), (ToolUtilizeAction("Chisel a symbol or hole in stone", 10, ArtisanWork("Stone surface", "Chisel", ("Symbol", "Hole"))),), ("Block and Tackle",)),
-    ToolType.PAINTERS_SUPPLIES: artisan_tool(ToolType.PAINTERS_SUPPLIES, AbilityType.WISDOM, 5, cost_gp(10), (ToolUtilizeAction("Paint a recognizable image of something you've seen", 10, ArtisanWork("Subject of painting", requirement="The painter has seen this subject.")),), ("Druidic Focus", "Holy Symbol")),
+    ToolType.LEATHERWORKERS_TOOLS: artisan_tool(ToolType.LEATHERWORKERS_TOOLS, AbilityType.DEXTERITY, 5, cost_gp(5), (ToolUtilizeAction("Add a design to a leather item", 10, ToolWork("Leather item", "Design")),), ("Sling", "Whip", "Hide Armor", "Leather Armor", "Studded Leather Armor", "Backpack", "Crossbow Bolt Case", "Map or Scroll Case", "Parchment", "Pouch", "Quiver", "Waterskin")),
+    ToolType.MASONS_TOOLS: artisan_tool(ToolType.MASONS_TOOLS, AbilityType.STRENGTH, 8, cost_gp(10), (ToolUtilizeAction("Chisel a symbol or hole in stone", 10, ToolWork("Stone surface", "Chisel", ("Symbol", "Hole"))),), ("Block and Tackle",)),
+    ToolType.PAINTERS_SUPPLIES: artisan_tool(ToolType.PAINTERS_SUPPLIES, AbilityType.WISDOM, 5, cost_gp(10), (ToolUtilizeAction("Paint a recognizable image of something you've seen", 10, ToolWork("Subject of painting", requirement="The painter has seen this subject.")),), ("Druidic Focus", "Holy Symbol")),
     ToolType.POTTERS_TOOLS: artisan_tool(ToolType.POTTERS_TOOLS, AbilityType.INTELLIGENCE, 3, cost_gp(10), (ToolUtilizeAction("Discern what a ceramic object held in the past 24 hours", 15),), ("Jug", "Lamp")),
     ToolType.SMITHS_TOOLS: artisan_tool(ToolType.SMITHS_TOOLS, AbilityType.STRENGTH, 8, cost_gp(20), (ToolUtilizeAction("Pry open a door or container", 20),), ("Any Melee weapon except Club, Greatclub, Quarterstaff, and Whip", "Medium armor except Hide", "Heavy armor", "Ball Bearings", "Bucket", "Caltrops", "Chain", "Crowbar", "Firearm Bullets", "Grappling Hook", "Iron Pot", "Iron Spikes", "Sling Bullets")),
     ToolType.TINKERS_TOOLS: artisan_tool(ToolType.TINKERS_TOOLS, AbilityType.DEXTERITY, 10, cost_gp(50), (ToolUtilizeAction("Assemble a Tiny item composed of scrap, which falls apart in 1 minute", 20),), ("Musket", "Pistol", "Bell", "Bullseye Lantern", "Flask", "Hooded Lantern", "Hunting Trap", "Lock", "Manacles", "Mirror", "Shovel", "Signal Whistle", "Tinderbox")),
-    ToolType.WEAVERS_TOOLS: artisan_tool(ToolType.WEAVERS_TOOLS, AbilityType.DEXTERITY, 5, cost_gp(1), (ToolUtilizeAction("Mend a tear in clothing", 10, ArtisanWork("Torn garment")), ToolUtilizeAction("Sew a Tiny design", 10, ArtisanWork("Fabric or garment", "Design", requirement="The design is Tiny."))), ("Padded Armor", "Basket", "Bedroll", "Blanket", "Fine Clothes", "Net", "Robe", "Rope", "Sack", "String", "Tent", "Traveler's Clothes")),
-    ToolType.WOODCARVERS_TOOLS: artisan_tool(ToolType.WOODCARVERS_TOOLS, AbilityType.DEXTERITY, 5, cost_gp(1), (ToolUtilizeAction("Carve a pattern in wood", 10, ArtisanWork("Wooden object", "Pattern")),), ("Club", "Greatclub", "Quarterstaff", "Ranged weapons except Pistol, Musket, and Sling", "Arcane Focus", "Arrows", "Bolts", "Druidic Focus", "Ink Pen", "Needles")),
+    ToolType.WEAVERS_TOOLS: artisan_tool(ToolType.WEAVERS_TOOLS, AbilityType.DEXTERITY, 5, cost_gp(1), (ToolUtilizeAction("Mend a tear in clothing", 10, ToolWork("Torn garment")), ToolUtilizeAction("Sew a Tiny design", 10, ToolWork("Fabric or garment", "Design", requirement="The design is Tiny."))), ("Padded Armor", "Basket", "Bedroll", "Blanket", "Fine Clothes", "Net", "Robe", "Rope", "Sack", "String", "Tent", "Traveler's Clothes")),
+    ToolType.WOODCARVERS_TOOLS: artisan_tool(ToolType.WOODCARVERS_TOOLS, AbilityType.DEXTERITY, 5, cost_gp(1), (ToolUtilizeAction("Carve a pattern in wood", 10, ToolWork("Wooden object", "Pattern")),), ("Club", "Greatclub", "Quarterstaff", "Ranged weapons except Pistol, Musket, and Sling", "Arcane Focus", "Arrows", "Bolts", "Druidic Focus", "Ink Pen", "Needles")),
     ToolType.DISGUISE_KIT: other_tool(ToolType.DISGUISE_KIT, AbilityType.CHARISMA, 3, cost_gp(25), (ToolUtilizeAction("Apply makeup", 10),), ("Costume",)),
     ToolType.FORGERY_KIT: other_tool(ToolType.FORGERY_KIT, AbilityType.DEXTERITY, 5, cost_gp(15), (ToolUtilizeAction("Mimic 10 or fewer words of someone else's handwriting", 15), ToolUtilizeAction("Duplicate a wax seal", 20))),
     ToolType.GAMING_SET: ToolDefinition(ToolType.GAMING_SET, ToolCategory.GAMING_SET, AbilityType.WISDOM, None, VARIABLE_COST, (ToolUtilizeAction("Discern whether someone is cheating", 10), ToolUtilizeAction("Win the game", 20)), hasVariants=True),
@@ -135,7 +138,11 @@ TOOL_DEFINITIONS: dict[ToolType, ToolDefinition] = {
     ToolType.PAN_FLUTE: musical_instrument(ToolType.PAN_FLUTE, 2, cost_gp(12)),
     ToolType.SHAWM: musical_instrument(ToolType.SHAWM, 1, cost_gp(2)),
     ToolType.VIOL: musical_instrument(ToolType.VIOL, 1, cost_gp(30)),
-    ToolType.NAVIGATORS_TOOLS: other_tool(ToolType.NAVIGATORS_TOOLS, AbilityType.WISDOM, 2, cost_gp(25), (ToolUtilizeAction("Plot a course", 10), ToolUtilizeAction("Determine position by stargazing", 15))),
+    ToolType.NAVIGATORS_TOOLS: other_tool(ToolType.NAVIGATORS_TOOLS, AbilityType.WISDOM, 2, cost_gp(25), (ToolUtilizeAction("Plot a course", 10, ToolWork(
+        "Public course name", guidance="Use a public label. The DM provides the route on success.")),
+        ToolUtilizeAction("Determine position by stargazing", 15, ToolWork(
+            "Public observation name", requirement="The stars are visible for this observation.",
+            guidance="Use a public label. The DM reveals your position on success.")))),
     ToolType.POISONERS_KIT: other_tool(ToolType.POISONERS_KIT, AbilityType.INTELLIGENCE, 2, cost_gp(50), (ToolUtilizeAction("Detect a poisoned object", 10),), ("Basic Poison",)),
     ToolType.THIEVES_TOOLS: other_tool(ToolType.THIEVES_TOOLS, AbilityType.DEXTERITY, 1, cost_gp(25), (ToolUtilizeAction("Pick a lock", 15), ToolUtilizeAction("Disarm a trap", 15))),
 }

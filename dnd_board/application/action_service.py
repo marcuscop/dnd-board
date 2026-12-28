@@ -887,19 +887,7 @@ async def create_spell_simple_action(
     )
 
 
-async def create_ability_score_action(
-    room: Room,
-    player: Player,
-    sheet: CharacterSheet,
-    ability_key: str,
-    operations: ActionOperations,
-    *,
-    saving_throw: bool = False,
-    skill_key: str | None = None,
-    tool_key: str | None = None,
-    turn_id: str | None = None,
-    difficulty_class: int | None = None,
-) -> dict[str, Any]:
+def validate_ability_roll(ability_key, skill_key, tool_key, difficulty_class, saving_throw=False):
     ability = enum_value(AbilityType, ability_key)
     if ability is None:
         raise ActionServiceError(404, "Ability not found")
@@ -911,6 +899,24 @@ async def create_ability_score_action(
         raise ActionServiceError(400, "Choose a valid skill for an ability check")
     if difficulty_class is not None and not 1 <= difficulty_class <= 99:
         raise ActionServiceError(400, "Difficulty Class must be between 1 and 99")
+    return ability, skill, tool
+
+
+async def create_ability_score_action(
+    room: Room,
+    player: Player,
+    sheet: CharacterSheet,
+    ability_key: str,
+    operations: ActionOperations,
+    *,
+    saving_throw: bool = False,
+    skill_key: str | None = None,
+    tool_key: str | None = None,
+    check_bonus: RollModifierBreakdown | None = None,
+    turn_id: str | None = None,
+    difficulty_class: int | None = None,
+) -> dict[str, Any]:
+    ability, skill, tool = validate_ability_roll(ability_key, skill_key, tool_key, difficulty_class, saving_throw)
     if saving_throw:
         async def decide(fail: bool):
             if fail:
@@ -924,7 +930,7 @@ async def create_ability_score_action(
         if sheet.askBeforeSave and not condition_saving_throw_forced_failure_conditions(sheet, ability):
             return offer_save(room, SaveRequest(sheet, ability, difficulty_class, "Saving throw"), decide)
         return await decide(False)
-    payload = assisted_check(room, sheet, player.player_key, ability, skill, tool)
+    payload = assisted_check(room, sheet, player.player_key, ability, skill, tool, check_bonus=check_bonus)
     payload.testDifficultyClass = difficulty_class
     return await finish_test(room, sheet, payload, operations)
 
@@ -1005,11 +1011,11 @@ def consume_footwear(room, sheet, ability, skill):
     return False
 
 
-def assisted_check(room, sheet, roller, ability, skill=None, tool=None, *, vault=False):
+def assisted_check(room, sheet, roller, ability, skill=None, tool=None, *, vault=False, check_bonus=None):
     assisted = consume_check_help(room, sheet, skill, tool)
     footwear = consume_footwear(room, sheet, ability, skill)
     return build_ability_check_roll_payload(sheet, roller, ability, skill, tool, assisted=assisted, vault=vault,
-                                            footwear=footwear)
+                                            footwear=footwear, check_bonus=check_bonus)
 
 
 async def finish_test(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations):

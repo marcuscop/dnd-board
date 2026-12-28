@@ -160,7 +160,7 @@ export type EncounterState = {
   }[];
 };
 
-export type AbilityCheckRequest = { skill?: string } & (
+export type AbilityCheckRequest = { skill?: string; mapItem?: string; wayfinding?: boolean } & (
   | { ability: string; difficultyClass?: number; tool?: string; task?: never }
   | { ability: AbilityType; difficultyClass: number; tool: string; task: number }
 );
@@ -869,7 +869,7 @@ export type CharacterSheet = {
     tasks: {
       description: string;
       dc: number;
-      work?: {subject: string; detail?: string; choices: string[]; requirement?: string};
+      work?: {subject: string; detail?: string; choices: string[]; requirement?: string; guidance?: string};
     }[];
   }[];
   passiveChecks: Record<string, number>;

@@ -2038,6 +2038,7 @@ class RollPayload:
     utilizeTask: bool = False
     ignitePatch: str | None = None
     usedFootwear: bool = False
+    usedCheckBonus: bool = False
     footwearWearer: str | None = None
     footwearName: str | None = None
     scrapName: str | None = None
@@ -2972,6 +2973,7 @@ def spell_casting_ability(sheet: CharacterSheet, spell: SpellEntry) -> AbilityTy
 def build_ability_check_roll_payload(
     sheet: CharacterSheet, roller: str, ability: AbilityType, skill: SkillType | None = None,
     tool: ToolType | None = None, *, assisted: bool = False, vault: bool = False, footwear: bool = False,
+    check_bonus: RollModifierBreakdown | None = None,
 ) -> RollPayload:
     ability_score = getattr(sheet.abilityScores, enum_key(ability))
     modifier_breakdown = [RollModifierBreakdown(source=enum_label(ability), value=ability_modifier(ability_score))]
@@ -2979,6 +2981,9 @@ def build_ability_check_roll_payload(
     bindings = [enum_label(value) for value in (skill, tool) if value is not None]
     if bindings:
         label += f" ({' + '.join(bindings)})"
+    if check_bonus:
+        modifier_breakdown.append(check_bonus)
+        label += f" · {check_bonus.source} {check_bonus.value:+d}"
     # Use only the selected ability. A second proficiency grants advantage,
     # while expertise still supplies the single largest proficiency bonus.
     training = ProficiencyLevel.NONE
@@ -3008,6 +3013,7 @@ def build_ability_check_roll_payload(
         d20_test_type=D20TestType.ABILITY_CHECK,
         extra_advantage=combined or assisted or vault or footwear,
     )
+    roll.usedCheckBonus = check_bonus is not None
     if assisted:
         roll.label += " · Help"
     if footwear:

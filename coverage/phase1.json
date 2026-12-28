@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent artist and artisan checkpoint review)",
+    "reviewer": "flame_checkpoint (independent navigation checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "8537b2d6efacf56d08e82ad874723bb5132a3ede0a94d0bf3955ccb23be74c0f"
+    "digest": "45d1bdd4b08d122a10ff686a7cb3dbffefa409cb2aeeae0d6ec92aaf2a41066f"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent artist and artisan checkpoint review)",
+    "reviewer": "flame_checkpoint (independent navigation checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "7280bdf0a4d9b84d16450700023422531bd0de84514bbe61437f11d202badf73"
+    "digest": "46bab478f6cdfe197d7be24d068bb553ac39babbc8c2c74b811a877dd0177769"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent artist and artisan checkpoint review)",
+    "reviewer": "flame_checkpoint (independent navigation checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "a1c50cb3508b9fcc6a4d70ea6b2e863d7510a3c153e2c0dc41d17e5885f6a6b0"
+    "digest": "0ff97fc23a42a1a343ac90e5828359b827417d95d78b1164ba7aed48ecdaa079"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent artist and artisan checkpoint review)",
+    "reviewer": "flame_checkpoint (independent navigation checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "bf68378449678501c18f9b6323ce27a7d2c988d209b50280391e3523b59a83e6"
+    "digest": "1a13ea9ddfce08cb5ab9db0fe2b9de5961e7552b50ae8eace7a7f4b5498a0ffe"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent artist and artisan checkpoint review)",
+    "reviewer": "flame_checkpoint (independent navigation checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "2986e377598d69cc65806d6d2f9c30e0e153e966cdeedd2e917463f1f1f4845b"
+    "digest": "c7c960ab7d620ad4fd41df0869a2293745678e31decc7cec9b23eaf2c377f908"
   }
 }
