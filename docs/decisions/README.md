@@ -73,3 +73,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [068 · Lamps and Lanterns](068-lighting.md) — Phase 2, provisional
 - [069 · Candles and Torches](069-candles-torches.md) — Phase 2, provisional
 - [070 · Tinderbox fires](070-tinderbox.md) — Phase 2, provisional
+- [071 · Tool tasks and Alchemist’s Supplies](071-tool-utilize.md) — Phase 2, provisional

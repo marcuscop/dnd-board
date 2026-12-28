@@ -2026,6 +2026,8 @@ class RollPayload:
     ridingSave: bool | None = None
     fallFeet: int | None = None
     jumpLandingSpent: int | None = None
+    utilizeTask: bool = False
+    ignitePatch: str | None = None
     firstAidTarget: str | None = None
     checkSkill: SkillType | None = None
     checkTool: ToolType | None = None

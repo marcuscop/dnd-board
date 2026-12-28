@@ -68,6 +68,7 @@ class EquipmentId(Enum):
     WHIP = "Whip"
     HELM_OF_COMPREHENDING_LANGUAGES = "Helm of Comprehending Languages"
     ACID = "Acid"
+    ALCHEMISTS_SUPPLIES = "Alchemist's Supplies"
     ALCHEMISTS_FIRE = "Alchemist's Fire"
     ARCANE_FOCUS = "Arcane Focus"
     ARROWS = "Arrows"
@@ -368,6 +369,11 @@ def equipment_item_id(equipment_id: EquipmentId, name: str | None = None) -> str
 
 
 def tool_equipment_item(tool_type: ToolType, *, quantity: int = 1) -> EquipmentItem:
+    from dnd_board.rules.shared.tool_types import ToolType
+    if tool_type == ToolType.ALCHEMISTS_SUPPLIES:
+        item = equipment_item(EquipmentId.ALCHEMISTS_SUPPLIES, quantity=quantity)
+        item.id = enum_key(tool_type)
+        return item
     return EquipmentItem(
         id=enum_key(tool_type),
         name=enum_label(tool_type),
@@ -562,6 +568,7 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.MUSICAL_INSTRUMENT: gear_definition(EquipmentId.MUSICAL_INSTRUMENT, 0, VARIABLE_COST, category=EquipmentCategory.TOOL),
     EquipmentId.NET: gear_definition(EquipmentId.NET, 3, cost_gp(1)),
     EquipmentId.ACID: gear_definition(EquipmentId.ACID, 1, cost_gp(25)),
+    EquipmentId.ALCHEMISTS_SUPPLIES: gear_definition(EquipmentId.ALCHEMISTS_SUPPLIES, 8, cost_gp(50), category=EquipmentCategory.TOOL),
     EquipmentId.ALCHEMISTS_FIRE: gear_definition(EquipmentId.ALCHEMISTS_FIRE, 1, cost_gp(50)),
     EquipmentId.OIL: gear_definition(EquipmentId.OIL, 1, cost_sp(1)),
     EquipmentId.PAPER: gear_definition(EquipmentId.PAPER, 0, cost_sp(2)),

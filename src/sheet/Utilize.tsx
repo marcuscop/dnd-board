@@ -1,0 +1,103 @@
+import { useState } from "react";
+import { postJson } from "../api/client";
+import type { CharacterSheet, EncounterState } from "../types";
+import type { MarkContext } from "./MarkControl";
+import { cleanName } from "./sheetUtils";
+
+type Props = MarkContext & {
+  sheet: CharacterSheet;
+  encounter?: EncounterState | null;
+  tool: CharacterSheet["checkTools"][number];
+  skill?: string;
+  review: boolean;
+  done?: () => void;
+};
+
+export function Utilize(props: Props) {
+  const {sheet, tool, turnId, skill} = props;
+  const kit = sheet.equipment.find(i => i.slot === "carried" && i.quantity > 0 && i.itemType === "gear" &&
+    (i.definitionId === "alchemistsSupplies" || (!i.definitionId && i.id === "alchemistsSupplies")));
+  const alchemy = tool.id === "alchemistsSupplies";
+  const key = JSON.stringify([sheet.id, tool.id, turnId, skill, sheet.fastHands, alchemy && kit?.id,
+    alchemy && sheet.groundOil?.map(p => p.revision)]);
+  return <TaskForm key={key} {...props} alchemy={alchemy} kit={kit?.id} />;
+}
+
+function TaskForm({sheet, encounter, tool, skill, review, done, turnId, playerKey, roomId, reload, disabled, alchemy, kit}:
+  Props & {alchemy:boolean; kit?:string}) {
+  const [selectedSkill, chooseSkill] = useState("");
+  const [index, choose] = useState(0);
+  const [target, select] = useState("");
+  const [subject, name] = useState("");
+  const [confirmed, confirm] = useState(false);
+  const [bonus, fast] = useState(false);
+  const [busy, wait] = useState(false);
+  const [status, show] = useState("");
+  const squares = sheet.groundOil?.filter(p => !p.lit) ?? [];
+  const patch = alchemy && index === 1 ? squares.find(p => p.id === target) : undefined;
+  const actor = encounter?.participantStates.find(p => p.participantId === sheet.id);
+  const resource = bonus ? "bonusAction" : "action";
+  const available = !encounter || (encounter.status === "active" && encounter.currentParticipantId === sheet.id &&
+    (actor?.resources.some(r => r.resource === resource && r.current > 0) ||
+     actor?.allowances.some(g => g.resource === resource && (!g.allowedCategories.length || g.allowedCategories.includes("item")))));
+
+  async function submit(task: number) {
+    wait(true);
+    show("");
+    try {
+      const result = await postJson<{proposal?:object}>(
+        `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/rolls/ability-check`,
+        {playerKey, turnId, ability:tool.ability, tool:tool.id, task, difficultyClass:tool.tasks[task].dc,
+          skill:(skill ?? selectedSkill) || undefined, bonus, confirmed, item:alchemy ? kit : undefined,
+          subject:alchemy && !patch ? subject.trim() : undefined, patch:patch?.id, revision:patch?.revision});
+      show(result.proposal ? "Sent to the DM." : "");
+      confirm(false);
+      done?.();
+    } catch {
+      show("Check the task, tool, target and available action.");
+    } finally {
+      wait(false);
+      await reload();
+    }
+  }
+
+  return <fieldset className="tool-tasks" disabled={disabled || busy}>
+    <legend>{done && tool.name + " · "}Utilize · {bonus ? "Bonus Action" : "1 Action"}</legend>
+    <small>Confirm with the DM that the tool is available, applies to the task and meets any special requirements.</small>
+    {skill === undefined && <label>Applicable skill <select value={selectedSkill}
+      onChange={e => { chooseSkill(e.target.value); confirm(false); }}>
+      <option value="">No skill</option>
+      {sheet.skills.map(s => <option key={s.name} value={s.name}>{cleanName(s.name)} · {cleanName(s.proficiency)}</option>)}
+    </select></label>}
+    {sheet.fastHands && <label><input type="checkbox" checked={bonus} onChange={e => fast(e.target.checked)} />
+      Fast Hands · Bonus Action</label>}
+    {alchemy && <>
+      {!kit && <small>Carry Alchemist’s Supplies to perform these tasks.</small>}
+      <label>Alchemy task <select value={index} onChange={e => {
+        choose(Number(e.target.value)); select(""); name(""); confirm(false);
+      }}>
+        {tool.tasks.map((t,i) => <option key={i} value={i}>{t.description}</option>)}
+      </select></label>
+      {index === 1 && !!squares.length && <label>Fire target <select value={target}
+        onChange={e => { select(e.target.value); confirm(false); }}>
+        <option value="">Other fire</option>
+        {squares.map(p => <option key={p.id} value={p.id}>Ground Oil · {p.location}</option>)}
+      </select></label>}
+      {!patch && <label>{index === 0 ? "Public sample name" : "Public fire name"}
+        <input value={subject} maxLength={80} onChange={e => { name(e.target.value); confirm(false); }} /></label>}
+      <small>{index === 0 ? "The DM reveals what you learn." : patch ?
+        "Success lights this Oil square without immediate damage." : "The DM handles the fire on success."}</small>
+      <label><input type="checkbox" checked={confirmed} onChange={e => confirm(e.target.checked)} />
+        Confirm access, free hand, materials and skill relevance.</label>
+    </>}
+    <div className="tool-task-buttons">
+      {tool.tasks.map((t, i) => (!alchemy || index === i) && <button type="button" key={i}
+        disabled={!available || (alchemy && (!kit || !confirmed || (!patch && !subject.trim())))}
+        onClick={() => submit(i)}>
+        {review && "Send to DM · "}{t.description} · {cleanName(tool.ability)} DC {t.dc}
+      </button>)}
+    </div>
+    {!alchemy && <small>The DM resolves the effects of each task.</small>}
+    {status && <small role="status">{status}</small>}
+  </fieldset>;
+}

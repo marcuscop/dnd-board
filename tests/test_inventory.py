@@ -25,7 +25,7 @@ def command(client, action, who="dm", status=200, **args):
 
 
 def test_stock_and_change():
-    assert {k.name: price(k, 1) for k in STOCK if k != EquipmentId.CHIME_OF_OPENING} == {"DAGGER": 200, "ACID": 2500, "OIL": 10, "LAMP": 50, "CANDLES": 1, "TORCHES": 1, "HOODED_LANTERN": 500, "BULLSEYE_LANTERN": 1000, "TINDERBOX": 50, "HOLY_WATER": 2500, "ALCHEMISTS_FIRE": 5000, "RATIONS": 50, "HEALERS_KIT": 500}
+    assert {k.name: price(k, 1) for k in STOCK if k != EquipmentId.CHIME_OF_OPENING} == {"DAGGER": 200, "ACID": 2500, "OIL": 10, "LAMP": 50, "CANDLES": 1, "TORCHES": 1, "HOODED_LANTERN": 500, "BULLSEYE_LANTERN": 1000, "TINDERBOX": 50, "HOLY_WATER": 2500, "ALCHEMISTS_FIRE": 5000, "ALCHEMISTS_SUPPLIES": 5000, "RATIONS": 50, "HEALERS_KIT": 500}
     assert balance(change(129)) == 129
     assert vars(change(129)) == dict(gold=1, silver=2, copper=9)
     with pytest.raises(ValueError):

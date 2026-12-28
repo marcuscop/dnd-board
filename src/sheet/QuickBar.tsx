@@ -1,3 +1,4 @@
+import { Utilize } from "./Utilize";
 import { Tinderbox, hasTinderbox } from "./Tinderbox";
 import { Lighting, devices } from "./Lighting";
 import { PourOil } from "./GroundOil";
@@ -45,6 +46,7 @@ type Payment = SpellControlProjection["castOptions"][number];
 type Query = Record<string, string | number | undefined>;
 type Action = {
   id: string;
+  utilize?: CharacterSheet["checkTools"][number];
   gear?: Gear;
   name: string;
   detail: string;
@@ -200,6 +202,11 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
       path: "rolls/saving-throw", params: { ability: save.ability } });
   }
   for (const tool of sheet.checkTools) {
+    if (tool.tasks.length && sheet.kind === TokenKind.CHARACTER) list.push({
+      id: "utilize/" + tool.id, name: "Utilize · " + tool.name, utilize: tool,
+      detail: tool.tasks.map(t => t.description).join(" · "),
+      terms: "fast hands " + tool.tasks.map(t => t.description).join(" ")
+    });
     list.push({ id: "tool/" + tool.id, name: tool.name, check: true, terms: "tool check",
       detail: cleanName(tool.ability) + " · " + (tool.trained ? "Trained" : "Untrained"),
       path: "rolls/ability-check", params: { ability: tool.ability, tool: tool.id } });
@@ -402,6 +409,10 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       : selected?.id === "fall"
       ? <FallControl key={selected.id + props.turnId} {...props} review={playerKey !== "dm" && props.policy === "approval"}
           disabled={props.disabled || props.loadingTurn} done={remember} />
+      : selected?.utilize
+      ? <Utilize {...props} tool={selected.utilize} done={remember}
+          review={playerKey !== "dm" && (props.policy === "approval" || (props.policy === "adjudication" && selected.utilize.id === "alchemistsSupplies"))}
+          disabled={props.disabled || props.loadingTurn} />
       : selected?.id === "tinderbox"
       ? <Tinderbox {...props} done={remember} review={playerKey !== "dm" && props.policy !== "automatic"}
           disabled={props.disabled || props.loadingTurn} />

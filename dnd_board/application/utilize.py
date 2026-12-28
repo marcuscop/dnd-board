@@ -1,0 +1,110 @@
+"""SRD 5.2.1 pp. 64, 93–94, 191. Validate a listed tool task before rolling."""
+from dataclasses import dataclass
+from enum import IntEnum
+
+from dnd_board.application.action_service import (
+    ActionServiceError, assert_activation_allowed, assisted_check, consume_action_resources, finish_test,
+)
+from dnd_board.application.unarmed import free_hands
+from dnd_board.character_sheet import (
+    AbilityType, EquipmentSlot, EquipmentType, SkillType, TimeEconomy, TokenKind,
+    enum_key, enum_label, enum_value, thief_level_three,
+)
+from dnd_board.rules.encounter import ActionCategory, EncounterStatus, authorize_activation
+from dnd_board.rules.equipment import EquipmentId
+from dnd_board.rules.shared.condition_effects import activation_blocking_condition
+from dnd_board.rules.shared.tool_types import SELECTABLE_TOOL_TYPES, ToolType
+from dnd_board.rules.tools import tool_definition, utilize_actions
+
+
+class Alchemy(IntEnum):
+    IDENTIFY = 0
+    FIRE = 1
+
+
+@dataclass(frozen=True)
+class Plan:
+    tool: ToolType
+    skill: SkillType | None
+    ability: AbilityType
+    cost: TimeEconomy
+    dc: int
+    label: str
+    patch: str | None
+
+
+def is_alchemy(tools):
+    return bool(tools and enum_value(ToolType, tools[0]) == ToolType.ALCHEMISTS_SUPPLIES)
+
+
+def supplies(item):
+    # Background gear in older saves uses the canonical tool id without a catalog definition.
+    return (item.slot == EquipmentSlot.CARRIED and item.quantity > 0 and item.itemType == EquipmentType.GEAR
+            and (item.definitionId == EquipmentId.ALCHEMISTS_SUPPLIES or
+                 item.definitionId is None and item.id == enum_key(ToolType.ALCHEMISTS_SUPPLIES)))
+
+
+def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subject, patch, revision,
+         confirmed, bonus, turnId, **_):
+    if not tool or len(tool) != 1 or len(task) != 1 or skill and len(skill) != 1:
+        raise ActionServiceError(400, "Choose one tool, one task and at most one skill")
+    selected = enum_value(ToolType, tool[0])
+    training = enum_value(SkillType, skill[0]) if skill else None
+    tasks = utilize_actions(selected) if selected in SELECTABLE_TOOL_TYPES else ()
+    index = task[0]
+    if not 0 <= index < len(tasks) or skill and not training:
+        raise ActionServiceError(400, "Check the tool task and skill")
+    entry = tasks[index]
+    stat = tool_definition(selected).ability
+    if enum_value(AbilityType, ability) != stat or difficultyClass not in (None, entry.dc):
+        raise ActionServiceError(400, "Use the listed ability and DC")
+    if (turnId != (room.encounter.turnId if room.encounter else None)
+            or room.encounter and room.encounter.status != EncounterStatus.ACTIVE):
+        raise ActionServiceError(409, "Check the current turn")
+    label = entry.description
+    if selected == ToolType.ALCHEMISTS_SUPPLIES:
+        items = [i for i in actor.equipment if i.id == item]
+        if (actor.kind != TokenKind.CHARACTER or not confirmed or len(items) != 1 or not supplies(items[0])
+                or free_hands(actor) < 1):
+            raise ActionServiceError(409, "Confirm the carried supplies, access, free hand and task requirements")
+        if patch is not None:
+            area = room.ground_oil.get(patch)
+            if (index != Alchemy.FIRE or subject is not None or not area or area.lit or area.revision != revision):
+                raise ActionServiceError(409, "Check the Oil square")
+            label += f" · Ground Oil · {area.location}"
+        else:
+            name = (subject or "").strip()
+            if not 1 <= len(name) <= 80 or revision is not None:
+                raise ActionServiceError(400, "Name the substance or fire")
+            if index == Alchemy.FIRE and any(p.location.casefold() == name.casefold() for p in room.ground_oil.values()):
+                raise ActionServiceError(409, "Select the Oil square directly")
+            label += f" · {name}"
+    elif any(v is not None for v in (item, subject, patch, revision)) or confirmed:
+        raise ActionServiceError(400, "Unexpected tool target")
+    if bonus and not thief_level_three(actor.classes):
+        raise ActionServiceError(409, "Fast Hands requires Thief level 3")
+    cost = TimeEconomy.BONUS_ACTION if bonus else TimeEconomy.ACTION
+    auth = authorize_activation(room.encounter, actor.id, cost, ActionCategory.ITEM)
+    if not auth.allowed or activation_blocking_condition(actor.conditions, cost, explicit_suppressions=actor.suppressedConditions):
+        raise ActionServiceError(409, auth.reason or "Cannot use this tool now")
+    timing = "Fast Hands · Bonus Action" if bonus else "Action"
+    label += f" · Utilize · {timing}"
+    return Plan(selected, training, stat, cost, entry.dc, label, patch)
+
+
+def proposal(plan):
+    skill = f" + {enum_label(plan.skill)}" if plan.skill else ""
+    return f"{plan.tool.value} · {plan.label} · {enum_label(plan.ability)}{skill} DC {plan.dc}"
+
+
+async def perform(room, player, actor, use, turn, operations):
+    await assert_activation_allowed(room, actor, player, use.cost, use.tool.value, use.label, operations,
+                                    category=ActionCategory.ITEM, turn_id=turn)
+    roll = assisted_check(room, actor, player.player_key, use.ability, use.skill, use.tool)
+    roll.label = f"{use.label} · {roll.label}"
+    roll.testDifficultyClass = use.dc
+    roll.utilizeTask = True
+    roll.ignitePatch = use.patch
+    await consume_action_resources(room, actor, player, (), roll, operations, activation=use.cost,
+                                   category=ActionCategory.ITEM, turn_id=turn)
+    return await finish_test(room, actor, roll, operations)

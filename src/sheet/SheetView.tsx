@@ -1,3 +1,4 @@
+import { Utilize } from "./Utilize";
 import { Tinderbox } from "./Tinderbox";
 import { Lighting, devices, pattern } from "./Lighting";
 import { PourOil, GroundOil } from "./GroundOil";
@@ -1553,11 +1554,6 @@ function FullSheet({
   );
   const actionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "action");
   const canAct = canRoll && !!encounter && canTakeAction(encounter, sheet.id);
-  const extraItemAction = encounterParticipant?.allowances.some(grant =>
-    grant.resource === "action" && (!grant.allowedCategories.length || grant.allowedCategories.includes("item"))
-  );
-  const canUtilize = canRoll && (!encounter ||
-    (encounter.currentParticipantId === sheet.id && ((actionBudget?.current ?? 0) > 0 || !!extraItemAction)));
   const bonusActionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "bonusAction");
   const reactionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "reaction");
 
@@ -1687,35 +1683,10 @@ function FullSheet({
             ))}
           </select>
         </label>
-        {selectedTool && (
-          <div className="tool-tasks">
-            <small>Confirm with the DM that the tool is available, applies to the task and meets any special requirements.</small>
-            {selectedTool.tasks.length > 0 && (
-              <>
-                <strong>Utilize · 1 Action</strong>
-                <div className="tool-task-buttons">
-                  {selectedTool.tasks.map((task, index) => (
-                    <button
-                      key={index}
-                      type="button"
-                      disabled={!canUtilize}
-                      onClick={() => onRollAbilityCheck(sheet, {
-                        ability: selectedTool.ability,
-                        difficultyClass: task.dc,
-                        skill: checkSkill || undefined,
-                        tool: selectedTool.id,
-                        task: index,
-                      })}
-                    >
-                      {task.description} · {cleanName(selectedTool.ability)} DC {task.dc}
-                    </button>
-                  ))}
-                </div>
-                <small>The DM resolves the effects of each task.</small>
-              </>
-            )}
-          </div>
-        )}
+        {selectedTool && selectedTool.tasks.length > 0 &&
+          <Utilize {...markContext} sheet={sheet} tool={selectedTool} skill={checkSkill}
+            review={selectedTool.id === "alchemistsSupplies" ? markContext.targetedReview : markContext.readyReview}
+            disabled={!canRoll || markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
         <label className="proactive-dc-input">
           Check or save DC
           <input

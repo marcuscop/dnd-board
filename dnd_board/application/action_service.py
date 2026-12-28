@@ -896,7 +896,6 @@ async def create_ability_score_action(
     saving_throw: bool = False,
     skill_key: str | None = None,
     tool_key: str | None = None,
-    task_index: int | None = None,
     turn_id: str | None = None,
     difficulty_class: int | None = None,
 ) -> dict[str, Any]:
@@ -911,21 +910,6 @@ async def create_ability_score_action(
         raise ActionServiceError(400, "Choose a valid skill for an ability check")
     if difficulty_class is not None and not 1 <= difficulty_class <= 99:
         raise ActionServiceError(400, "Difficulty Class must be between 1 and 99")
-    task = None
-    if task_index is not None:
-        from dnd_board.rules.tools import tool_definition, utilize_actions
-
-        tasks = utilize_actions(tool) if tool else ()
-        if tool is None or not 0 <= task_index < len(tasks):
-            raise ActionServiceError(400, "Select a listed task for this tool")
-        task = tasks[task_index]
-        if ability != tool_definition(tool).ability or difficulty_class not in (None, task.dc):
-            raise ActionServiceError(400, "Use the listed ability and DC for this task")
-        difficulty_class = task.dc
-        await assert_activation_allowed(
-            room, sheet, player, TimeEconomy.ACTION, tool.value, task.description, operations,
-            category=ActionCategory.ITEM, turn_id=turn_id,
-        )
     if saving_throw:
         async def decide(fail: bool):
             if fail:
@@ -940,12 +924,6 @@ async def create_ability_score_action(
             return offer_save(room, SaveRequest(sheet, ability, difficulty_class, "Saving throw"), decide)
         return await decide(False)
     payload = assisted_check(room, sheet, player.player_key, ability, skill, tool)
-    if task is not None:
-        payload.label = f"{task.description} · {payload.label}"
-        await consume_action_resources(
-            room, sheet, player, (), payload, operations,
-            activation=TimeEconomy.ACTION, category=ActionCategory.ITEM, turn_id=turn_id,
-        )
     payload.testDifficultyClass = difficulty_class
     return await finish_test(room, sheet, payload, operations)
 
@@ -1327,6 +1305,17 @@ async def store_roll(
     if payload.jumpLandingSpent is not None:
         from dnd_board.application.movement import land
         land(room, payload, operations)
+        await operations.broadcast_room(room)
+        await operations.broadcast_sheets(room)
+        return await log_dice(room, payload, operations)
+    if payload.utilizeTask:
+        if payload.ignitePatch and payload.testSucceeded:
+            from dnd_board.application.ground_oil import ignite
+            patch = room.ground_oil.get(payload.ignitePatch)
+            if not patch or patch.lit:
+                raise ActionServiceError(409, "Check the Oil square")
+            ignite(room, patch)
+            payload.label += " · Oil lit"
         await operations.broadcast_room(room)
         await operations.broadcast_sheets(room)
         return await log_dice(room, payload, operations)

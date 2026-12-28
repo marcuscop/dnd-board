@@ -21,7 +21,7 @@ from pydantic import BaseModel, StrictBool, StrictInt
 
 from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
-from dnd_board.application import breathing, burning, declarations, exposure, flask, ground_oil, lighting, tinderbox, underwater, volley
+from dnd_board.application import breathing, burning, declarations, exposure, flask, ground_oil, lighting, tinderbox, underwater, utilize, volley
 from dnd_board.application.declarations import Kind
 from dnd_board.application.campaign_state import ActionPolicy, CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -263,10 +263,10 @@ async def guard_pending_roll(connection: HTTPConnection):
             if landing and (connection.scope["endpoint"] != respond_to_resolution_prompt
                             or connection.path_params.get("prompt_id") != landing.id):
                 raise HTTPException(409, "Finish the landing check first")
-            aid = next((p for p in room.pending_resolution_prompts.values() if p.sourceRoll.firstAidTarget), None)
+            aid = next((p for p in room.pending_resolution_prompts.values() if p.sourceRoll.firstAidTarget or p.sourceRoll.utilizeTask), None)
             if aid and (connection.scope["endpoint"] != respond_to_resolution_prompt
                         or connection.path_params.get("prompt_id") != aid.id):
-                raise HTTPException(409, "Finish the first aid check first")
+                raise HTTPException(409, "Finish the pending check first")
             reaction = next((p for p in room.pending_resolution_prompts.values()
                              if p.sourceRoll.attackKind in (AttackKind.OPPORTUNITY, AttackKind.READIED)), None)
             if reaction and (connection.scope["endpoint"] != respond_to_resolution_prompt
@@ -354,7 +354,7 @@ def gameplay_checkpoint(endpoint):
         )
         starts_action = casting or execute in GEAR_THROWS or execute in (set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, update_exposure, update_breathing, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
-        if helping and execute is roll_sheet_ability_check:
+        if execute is roll_sheet_ability_check and (helping or kwargs.get("task") is not None):
             starts_action = True
         protected = bool(tinderbox.active(room.encounter) or any(lighting.lamps(room)) or room.ground_hits or room.ground_oil or room.coatings or room.burning or room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         # An own-turn readied Attack can leave ordinary strikes after its declaration is gone.
@@ -1235,17 +1235,29 @@ async def roll_sheet_spell_effect(room_id: str, sheet_id: str, spell_id: str, pl
 async def roll_sheet_ability_check(
     room_id: str, sheet_id: str, playerKey: str, ability: str,
     difficultyClass: int | None = None, skill: list[str] | None = Query(None),
-    tool: list[str] | None = Query(None), task: list[int] | None = Query(None), turnId: str | None = None, intent: str = ""
+    tool: list[str] | None = Query(None), task: list[int] | None = Query(None), turnId: str | None = None, intent: str = "",
+    item: str | None = None, subject: str | None = None, patch: str | None = None, revision: str | None = None,
+    confirmed: bool = False, bonus: bool = False,
 ) -> dict[str, Any]:
+    if task is not None:
+        room, player, actor = roll_context(room_id, sheet_id, playerKey)
+        if not checkpoint_ready(room):
+            raise HTTPException(409, "Finish the pending decision first")
+        try:
+            use = utilize.plan(room, actor, task=task, tool=tool, skill=skill, ability=ability, difficultyClass=difficultyClass,
+                               item=item, subject=subject, patch=patch, revision=revision, confirmed=confirmed, bonus=bonus, turnId=turnId)
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
+        return await action_service_response(utilize.perform(room, player, actor, use, turnId, action_operations()))
+    if bonus or confirmed or any(value is not None for value in (item, subject, patch, revision)):
+        raise HTTPException(400, "Select a listed task")
     if skill and len(skill) > 1:
         raise HTTPException(400, "Choose only one skill")
     if tool and len(tool) > 1:
         raise HTTPException(400, "Choose only one tool")
-    if task and len(task) > 1:
-        raise HTTPException(400, "Choose only one task per Utilize action")
     return await create_ability_check_roll(
         room_id, sheet_id, playerKey, ability, difficultyClass, skill[0] if skill else None,
-        tool[0] if tool else None, task[0] if task else None, turnId,
+        tool[0] if tool else None, turnId,
     )
 
 
@@ -3147,6 +3159,8 @@ def action_kind(handler, args):
             or (handler is unarmed_action and args["request"].action == unarmed.Action.RELEASE) or args.get("action") in ("end", "separated")
             or (handler is cast_table_spell and args.get("key") == "stop")):
         return None
+    if handler is roll_sheet_ability_check and args.get("task") is not None and utilize.is_alchemy(args.get("tool")):
+        return Kind.ALCHEMY
     return ACTION_KINDS.get(handler)
 
 
@@ -3159,7 +3173,13 @@ async def prepare_action(room, handler, kind, args, approved):
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
     if handler in (travel, take_movement_action, take_dodge):
         actor = directed_sheet(room, player, actor, args["directMount"], args["turnId"], args.get("bonus"))
-    if handler is use_tinderbox:
+    if handler is roll_sheet_ability_check and args.get("task") is not None:
+        try:
+            label = utilize.proposal(utilize.plan(room, actor, **args))
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
+        mode, attack, intent = declarations.TargetMode.NONE, False, ""
+    elif handler is use_tinderbox:
         try:
             label = tinderbox.plan(room, actor, args["request"], args["turnId"])
         except ActionServiceError as error:
@@ -3749,7 +3769,7 @@ async def create_spell_condition_roll(room_id: str, sheet_id: str, player_key: s
 async def create_ability_check_roll(
     room_id: str, sheet_id: str, player_key: str, ability_key: str,
     difficulty_class: int | None = None, skill: str | None = None, tool: str | None = None,
-    task: int | None = None, turn_id: str | None = None,
+    turn_id: str | None = None,
 ) -> dict[str, Any]:
     room, player, sheet = roll_context(room_id, sheet_id, player_key)
     return await action_service_response(
@@ -3761,7 +3781,6 @@ async def create_ability_check_roll(
             action_operations(),
             skill_key=skill,
             tool_key=tool,
-            task_index=task,
             turn_id=turn_id,
             difficulty_class=difficulty_class,
         )

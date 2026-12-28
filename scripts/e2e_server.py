@@ -115,6 +115,10 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
+    if campaign == "alchemy":
+        from dnd_board.character_sheet import ProficiencyLevel
+        party.members[0].abilityScores = AbilityScores(14, 10, 10, 30, 10, 16)
+        party.members[0].sheet.baseSkills = {"arcana": ProficiencyLevel.EXPERTISE}
     if campaign == "holy-water":
         from dnd_board.character_sheet import CreatureType
         party.members[1].sheet.creatureTypes = [CreatureType.UNDEAD]
@@ -247,6 +251,7 @@ def main() -> None:
         seed_hit_party(work, "burning")
         seed_hit_party(work, "flask")
         seed_hit_party(work, "acid")
+        seed_hit_party(work, "alchemy")
         seed_hit_party(work, "tinderbox")
         seed_hit_party(work, "torch")
         seed_hit_party(work, "lighting")

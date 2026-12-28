@@ -257,6 +257,10 @@ def test_all_reviewed_tool_tasks(roll):
         ("charisma", [10], "disguiseKit"),
         ("charisma", [10, 15], "bagpipes drum dulcimer flute lute lyre horn panFlute shawm viol"),
     ]
+    from dnd_board.rules.equipment import tool_equipment_item
+    from dnd_board.rules.shared.tool_types import ToolType
+    kit = tool_equipment_item(ToolType.ALCHEMISTS_SUPPLIES)
+    server.get_or_create_room("audit-d20").party.members[0].sheet.equipment = [kit]
     response = TestClient(server.app).get("/api/rooms/audit-d20/sheet/player-1?playerKey=player-1")
     options = response.json()["sheet"]["checkTools"]
     expected = {key: (ability, dcs) for ability, dcs, keys in groups for key in keys.split()}
@@ -267,6 +271,7 @@ def test_all_reviewed_tool_tasks(roll):
         assert tool["ability"] == ability
         assert [task["dc"] for task in tool["tasks"]] == dcs
         for index, dc in enumerate(dcs):
-            result = roll(ability, tool=tool["id"], task=index)
+            target = dict(item=kit.id, subject="Sample", confirmed=True) if tool["id"] == "alchemistsSupplies" else {}
+            result = roll(ability, tool=tool["id"], task=index, **target)
             assert result["testDifficultyClass"] == dc
             assert result["label"].startswith(tool["tasks"][index]["description"])
