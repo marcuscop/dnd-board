@@ -171,8 +171,7 @@ def clear_progression_runtime_state(
     room.temporary_hit_points.pop(member_id, None)
     room.max_hit_point_increases.pop(member_id, None)
     room.max_hit_point_reductions.pop(member_id, None)
-    if member_id not in room.breathing:
-        room.exhaustion_levels.pop(member_id, None)
+    # Exhaustion belongs to the creature and survives changes to class levels.
     room.condition_overrides.pop(member_id, None)
     room.condition_durations.pop(member_id, None)
     room.condition_removals.pop(member_id, None)

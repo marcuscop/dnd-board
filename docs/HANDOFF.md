@@ -8,6 +8,10 @@ Run `npm run test:local` after each batch. Once local checks and independent rev
 
 ## Current work
 
+Phase 2 · [Water exposure](decisions/060-water-exposure.md). Compare the [inventory](../coverage/reviews/underwater-source.md) and [review](../coverage/reviews/exposure-review.md). The DM records elapsed minutes on a character sheet. Keep the two clocks independent. Apply ordinary Exhaustion only after the final failed save. Class-level changes preserve all Exhaustion levels.
+
+**Provisional assumptions.** The table confirms whole minutes, continuous exposure, depth, adaptation and ordering. Stop at the next save boundary. End exposure resets the selected timer. Assets remain outside this workflow.
+
 Phase 2 · [Holding breath and suffocation](decisions/059-breathing.md). Compare the [inventory](../coverage/reviews/underwater-source.md) and [review](../coverage/reviews/breathing-review.md). The DM sets breathing separately from submersion. Turns advance the timer in initiative. Elsewhere the DM reports elapsed rounds. Track suffocation levels through saves and recovery.
 
 **Provisional assumptions.** Count the allowance once per round at the creature’s turn end. Start charging on the next affected turn after the allowance expires. Apply other scheduled end effects first. Reduce suffocation levels first on a general reduction. Keep fractional rounds, specific abilities and simultaneous ordering open.
@@ -20,7 +24,7 @@ Phase 2 · [Submersion and melee weapons](decisions/057-submersion.md). Compare 
 
 **Provisional assumptions.** The DM judges partial immersion. Count a Swim Speed even when current movement is unavailable. Classify Simple and Martial weapons by equipped definition. Track the location through rests, level changes and encounters. Leave unclassified attacks, the specific monster exceptions and targets without sheets open.
 
-GitHub Actions for 7130e03 passed the backend and failed one Chromium check. The riding status matched both the badge and a closing dialog legend. This batch waits for closure and selects the badge. GitHub verified both jobs on b75a72b and f9d2840. Check the new dev SHA when resuming.
+GitHub Actions for 7130e03 passed the backend and failed one Chromium check. The riding status matched both the badge and a closing dialog legend. This batch waits for closure and selects the badge. GitHub verified both jobs on b75a72b and f9d2840. Check a6c0b0a and the new dev SHA when resuming.
 
 Phase 2 · [Controlled mounts](decisions/056-controlled-mounts.md). Compare the [inventory](../coverage/reviews/mount-source.md) and [review](../coverage/reviews/controlled-review.md). Confirm training when mounting. Use Direct mount in the rider’s quick bar or sheet to travel, Dash, Disengage or Dodge with the mount’s own resources. Its owner or DM handles private decisions and death saves. Reviewed GitHub Actions for ee6c8ac, 1e43f80 and aee295f, all passed.
 
@@ -164,7 +168,7 @@ Independent reviewer **review** checked decisions 002 and 021, the slotless inve
 
 ## Next batch
 
-1. Continue the [underwater inventory](../coverage/reviews/underwater-source.md) with Deep Water and Frigid Water on p. 195. Keep their Exhaustion separate from suffocation. Keep Burning, specific Fire exceptions, special breathing capabilities and unclassified weapons open. Preserve DM adjudication. Keep private assets separate until creatures can be distinguished from objects. Follow 035 for inline targeting and review. Keep situational attack modifiers, objects, special defenses and other spell forms open. Keep remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
+1. Continue the [underwater inventory](../coverage/reviews/underwater-source.md) with Burning on p. 178. Use the [independent Burning inventory](../coverage/reviews/burning-source.md) frozen with 060 to reconcile triggers, timing, extinguishing choices and exceptions. Compare the differing Difficult Terrain readings in the underwater and climb inventories against 052 before changing movement costs. Keep specific Fire exceptions, special breathing capabilities and unclassified weapons open. Preserve DM adjudication. Keep private assets separate until creatures can be distinguished from objects. Follow 035 for inline targeting and review. Keep situational attack modifiers, objects, special defenses and other spell forms open. Keep remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
 2. Keep BL-01, 07–08 and 11–16 open for progression, focus enforcement, weapon transformations, dependent attacks and the broader item rules. Campaign authors currently supply invocation choices, unique equipment IDs, magicWeapon and attunedTo. Separate the mounted Lance exception, Loading and Light follow-ups from the direct attack evidence. Review these against the original source before expanding coverage.
 3. Reconcile the remaining action, combat, condition and rest inventories in both directions. Follow the three-role process, run the linked evidence and both audits. Run campaign verification at the phase boundary. Only open a dev-to-main PR after independent review and phase audit pass.
 

@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent breathing checkpoint review)",
+    "reviewer": "flame_checkpoint (independent water exposure checkpoint review)",
     "date": "2026-12-27",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "4d61d3446fb0fa19b66f3a0cefdffd2d922e079a58103da45a0c0e7dde9ee91d"
+    "digest": "1e903f4c95f0d202a817d42d6fcbf27f4ad85eb883a927a9b861bba9159002e0"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent breathing checkpoint review)",
+    "reviewer": "flame_checkpoint (independent water exposure checkpoint review)",
     "date": "2026-12-27",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "7416fc6e6b2ec2c8c30a633653af5d71be0013cf13ed3d055459cb1381d23bf3"
+    "digest": "89e62785d3765dc4987a5301b03b6af52707dd3747bbb4883d6b3f522b7e876d"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent breathing checkpoint review)",
+    "reviewer": "flame_checkpoint (independent water exposure checkpoint review)",
     "date": "2026-12-27",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "429bf57f44b76242074b43c9ab8d8977afc61d91212e72cd733998017cbddcff"
+    "digest": "544c615ddf5597bc700e54a4bc6c5b60a81f2cf5af0c9e4b9ce10a378a7d3559"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent breathing checkpoint review)",
+    "reviewer": "flame_checkpoint (independent water exposure checkpoint review)",
     "date": "2026-12-27",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "ac76e4e54f830c324e9790f536bbb6fe98439514fac3e7eadc74289074c64bca"
+    "digest": "1f2dc0c643d68c247b9341b635277950bc59ae8920cba6eabfa0b0b4371ed4a9"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent breathing checkpoint review)",
+    "reviewer": "flame_checkpoint (independent water exposure checkpoint review)",
     "date": "2026-12-27",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "bda3cc0fa4d5269d7e5d89b1da15220c65659a9551ae1e4c60e9482e68d521db"
+    "digest": "747812ff82d4c45bf30c2592bd8e992c6215ef8b45072cfe734b9234498b2332"
   }
 }

@@ -115,6 +115,8 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
+    if campaign == "exposure":
+        party.members[0].sheet.askBeforeSave = True
     if campaign in ("underwater-range", "underwater-ready", "underwater-spell"):
         from dataclasses import replace
         from dnd_board.rules.equipment import EquipmentId, equipment_item
@@ -237,6 +239,7 @@ def main() -> None:
         seed_hit_party(work, "controlled")
         seed_hit_party(work, "underwater")
         seed_hit_party(work, "breathing")
+        seed_hit_party(work, "exposure")
         seed_hit_party(work, "join-race")
         seed_hit_party(work, "underwater-range")
         seed_hit_party(work, "underwater-ready")

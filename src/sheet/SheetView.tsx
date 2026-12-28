@@ -1,3 +1,4 @@
+import { WaterExposure } from "./WaterExposure";
 import { Breathing, breathLabel } from "./Breathing";
 import { RidingControl, DirectMount } from "./RidingControl";
 import { FallControl } from "./FallControl";
@@ -1568,6 +1569,8 @@ function FullSheet({
       {circumstance}
       {isDm ? <Submersion key={sheet.id} sheet={sheet} {...markContext} /> :
         sheet.underwater && <p>Underwater · Fire resistance</p>}
+      {sheet.kind === TokenKind.CHARACTER && <WaterExposure key={sheet.id} sheet={sheet} dm={isDm} {...markContext}
+        disabled={markContext.disabled || markContext.loadingTurn} />}
       {isDm ? <Breathing key={sheet.id} sheet={sheet} {...markContext} inInitiative={!!encounterParticipant}
         disabled={markContext.disabled || markContext.loadingTurn} /> : sheet.breathing && <p>{breathLabel(sheet)}</p>}
       {canRoll && <details>

@@ -1802,6 +1802,13 @@ class PrintedInitiative:
 
 
 @dataclass(frozen=True)
+class WaterExposure:
+    revision: str
+    deep: int = 0
+    frigid: int = 0
+
+
+@dataclass(frozen=True)
 class BreathState:
     revision: str
     remaining: int
@@ -1872,6 +1879,7 @@ class CharacterSheet:
     spellDamageTraits: list[SpellDamageTrait] = field(default_factory=list)
     deathSaves: DeathSaves | None = None
     knockout: Knockout | None = None
+    exposure: WaterExposure | None = None
     breathing: BreathState | None = None
     underwater: bool = False
     tradeOpen: bool | None = None
@@ -1972,6 +1980,7 @@ class RollPayload:
     proactiveResource: ResourceId | None = None
     testDifficultyClass: int | None = None
     dieReplacements: list[DieReplacement] | None = None
+    exposureAfterSave: WaterExposure | None = None
     ridingSave: bool | None = None
     fallFeet: int | None = None
     jumpLandingSpent: int | None = None

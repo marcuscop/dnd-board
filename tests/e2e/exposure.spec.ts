@@ -1,0 +1,36 @@
+import { expect, test } from "@playwright/test";
+
+test("DM records overlapping exposure while the player chooses a saving throw", async ({page, context}) => {
+  const player = await context.newPage();
+  await player.goto("/exposure/player=player-1/sheet");
+  await page.goto("/exposure/player=dm/sheet");
+  for (const view of [page, player]) await view.getByRole("button", {name: "Open Rose"}).click();
+  const summary = page.locator("summary").filter({hasText: /^Water exposure/});
+  await summary.click();
+  const form = page.getByRole("group", {name: "Record elapsed time"});
+  const minutes = form.getByLabel("Elapsed minutes");
+  const submit = form.getByRole("button", {name: "Record time"});
+  await minutes.fill("60");
+  await form.getByLabel("Depth in feet").fill("100");
+  await expect(submit).toBeDisabled();
+  await form.getByLabel("Depth in feet").fill("101");
+  await submit.click();
+  const choice = player.getByRole("region", {name: "Saving throw for Rose"});
+  await expect(choice).toContainText("DC 10");
+  await choice.getByRole("button", {name: "Fail without rolling"}).click();
+  await expect(summary).toContainText("Deep water · 60 min");
+  await form.getByRole("combobox").selectOption("frigid");
+  await minutes.fill("12");
+  await expect(submit).toBeDisabled();
+  await minutes.fill("11");
+  await form.getByLabel("Naturally adapted").check();
+  await submit.click();
+  await expect(form.locator("..")).toContainText("automatic success");
+  const sheet = player.getByLabel("Rose character sheet");
+  await expect(sheet).toContainText("Deep water · 60 min · Frigid water · 11 min");
+  await expect(sheet.getByRole("button", {name: "Record time"})).toHaveCount(0);
+  await form.getByRole("button", {name: "End exposure"}).click();
+  await expect(sheet).not.toContainText("Frigid water");
+  await expect(sheet).toContainText("Deep water · 60 min");
+  await expect(sheet.getByText("Exhaustion", {exact: true}).locator("..").locator("strong")).toHaveText("1");
+});

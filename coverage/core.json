@@ -4711,7 +4711,7 @@
       ]
     },
     "Rests and time": {
-      "reference": "SRD 5.2.1 · pp. 12–13, 17–18, 22–23, 25, 54, 59, 71, 85, 102–106, 180–185, 187, 189, 191–194, 242, 257",
+      "reference": "SRD 5.2.1 · pp. 12–13, 17–18, 22–23, 25, 54, 59, 71, 85, 102–106, 180–185, 187, 189, 191–195, 242, 257",
       "audited": false,
       "requirements": [
         {
@@ -4891,6 +4891,27 @@
           "rule": "Apply DC 10 Constitution for some food below half and automatic Exhaustion daily from day five without food, restricting removal until fully fed",
           "mode": "unsupported",
           "status": "Unverified"
+        },
+        {
+          "rule": "After each hour swimming in water over 100 feet deep, save Constitution DC 10 or gain one Exhaustion unless the swimmer has a Swim Speed",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 195. DM records qualifying minutes under 060. See test_exemptions and test_interrupt. Simultaneous ordering and untyped assets remain open.",
+          "test": "tests/test_exposure.py::test_depth"
+        },
+        {
+          "rule": "After Constitution score minutes immersed in frigid water, save Constitution DC 10 each additional minute or gain one Exhaustion",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 195. DM records continuous immersion under 060. See test_mixed for recovery. Simultaneous ordering and untyped assets remain open.",
+          "test": "tests/test_exposure.py::test_frigid"
+        },
+        {
+          "rule": "Automatically succeed against frigid water with Cold resistance, Cold immunity or natural adaptation to ice-cold water",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 195. Use current defenses and DM confirmation of natural adaptation under 060. Untyped assets and special traits remain open.",
+          "test": "tests/test_exposure.py::test_exemptions"
         },
         {
           "rule": "Hold breath for 1 plus Constitution modifier minutes with a minimum of 30 seconds",

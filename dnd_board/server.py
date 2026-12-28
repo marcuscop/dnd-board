@@ -21,7 +21,7 @@ from pydantic import BaseModel, StrictBool, StrictInt
 
 from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
-from dnd_board.application import breathing, declarations, underwater, volley
+from dnd_board.application import breathing, declarations, exposure, underwater, volley
 from dnd_board.application.declarations import Kind
 from dnd_board.application.campaign_state import ActionPolicy, CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -254,6 +254,10 @@ async def guard_pending_roll(connection: HTTPConnection):
         if room and room.pending_save and connection.scope["endpoint"] != respond_to_save:
             raise HTTPException(409, "Finish the pending decision first")
         if room:
+            hazard = next((p for p in room.pending_resolution_prompts.values() if p.sourceRoll.exposureAfterSave), None)
+            if hazard and (connection.scope["endpoint"] != respond_to_resolution_prompt
+                           or connection.path_params.get("prompt_id") != hazard.id):
+                raise HTTPException(409, "Finish the water exposure save first")
             landing = next((p for p in room.pending_resolution_prompts.values()
                             if p.sourceRoll.ridingSave or p.sourceRoll.jumpLandingSpent is not None or p.sourceRoll.fallFeet is not None), None)
             if landing and (connection.scope["endpoint"] != respond_to_resolution_prompt
@@ -348,7 +352,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (set_fey_sight, adjust_hand, update_sheet_level, update_breathing, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in (set_fey_sight, adjust_hand, update_sheet_level, update_exposure, update_breathing, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
@@ -918,6 +922,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.condition_overrides.pop(member.id, None)
     room.condition_removals.pop(member.id, None)
     room.condition_durations.pop(member.id, None)
+    room.exposures.pop(member.id, None)
     room.breathing.pop(member.id, None)
     room.underwater.pop(member.id, None)
     room.damage_resistances.pop(member.id, None)
@@ -2290,6 +2295,20 @@ async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, pl
     return {"roomId": room.id, "sheet": project_sheet(updated) if updated else None}
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/exposure")
+@gameplay_checkpoint
+async def update_exposure(room_id: str, sheet_id: str, playerKey: str, hazard: exposure.Hazard,
+                          minutes: int, revision: str, depth: int | None = None, adapted: bool = False):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can confirm water exposure")
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(exposure.record(
+        room, player, sheet, hazard, minutes, revision, depth, adapted, action_operations(),
+    ))
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/breathing")
 @gameplay_checkpoint
 async def update_breathing(room_id: str, sheet_id: str, playerKey: str, action: breathing.Action,
@@ -3314,6 +3333,7 @@ def token_to_sheet(
         sheet.hp = hit_points_after_max_reductions(sheet.hp, room.max_hit_point_reductions.get(token.id, []))
         sheet.conditions = room.condition_overrides.get(token.id, sheet.conditions)
         sheet.grapples = [g for g in room.grapples if token.id in (g.sourceId, g.targetId)]
+        sheet.exposure = room.exposures.get(token.id)
         sheet.breathing = room.breathing.get(token.id)
         sheet.underwater = room.underwater.get(token.id, False)
         sheet.tradeOpen = token.tradeOpen
