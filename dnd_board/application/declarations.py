@@ -6,7 +6,7 @@ from typing import Any, Awaitable, Callable
 from uuid import uuid4
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict, StrictBool
+from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt
 
 from dnd_board.application import arcane_hand
 from dnd_board.application.action_service import ActionServiceError, find_attack, find_spell
@@ -51,6 +51,7 @@ class TargetMode(StrEnum):
 class Ruling(BaseModel):
     model_config = ConfigDict(extra="forbid")
     targets: list[str] | None = None
+    distanceFeet: StrictInt | None = None
     withinFiveFeet: StrictBool | None = None
     defenderSeesAttacker: StrictBool | None = None
 
@@ -68,11 +69,13 @@ class Proposal:
     intent: str
     attack: bool
     eligible: list[str]
+    ranges: tuple[int, int] | None = None
     id: str = field(default_factory=lambda: uuid4().hex)
 
     def public(self):
         return dict(id=self.id, actor=self.actor, label=self.label, mode=self.mode,
-                    targets=self.targets, eligible=self.eligible, intent=self.intent, attack=self.attack)
+                    targets=self.targets, eligible=self.eligible, intent=self.intent, attack=self.attack,
+                    **(dict(ranges=self.ranges, distanceFeet=self.arguments["distanceFeet"]) if self.ranges else {}))
 
 
 @dataclass
@@ -82,6 +85,7 @@ class Selection:
     close: bool
     sees: bool | None
     roll_id: str | None = None
+    distanceFeet: int | None = None
     # A readied volley binds one independent roll to each preselected recipient.
     defenseChecked: set[str] = field(default_factory=set)
     projectiles: list[tuple[str, RollPayload]] = field(default_factory=list)

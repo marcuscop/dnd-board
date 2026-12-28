@@ -47,6 +47,7 @@ export function useRoomConnection({
 }: RoomConnectionOptions) {
   const socketRef = useRef<WebSocket | null>(null);
   const sheetLoadInFlightRef = useRef(false);
+  const sheetRevision = useRef(0);
   const [players, setPlayers] = useState<PlayerSummary[]>([]);
   const [tokens, setTokens] = useState<Token[]>([]);
   const [connection, setConnection] = useState<ConnectionState>("connecting");
@@ -91,6 +92,7 @@ export function useRoomConnection({
       if (socket !== socketRef.current) return;
       socket.send(JSON.stringify({
         type: "join_room",
+        includeSheets: true,
         roomId,
         playerName: formatPlayerName(requestedPlayerKey),
         playerKey: requestedPlayerKey
@@ -165,6 +167,8 @@ export function useRoomConnection({
           });
           return;
         case "sheet_state":
+          sheetRevision.current++;
+          setSheetStatus("idle");
           setLastReview(message.lastReview ?? null);
           setActionPolicy(message.actionPolicy ?? "automatic");
           setProposals(message.proposals ?? []);
@@ -198,11 +202,14 @@ export function useRoomConnection({
   const loadSheets = useCallback(async (showLoading = true) => {
     if (sheetLoadInFlightRef.current) return;
     sheetLoadInFlightRef.current = true;
+    const revision = sheetRevision.current;
     if (showLoading) setSheetStatus("loading");
     try {
       const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/sheet?playerKey=${encodeURIComponent(playerKey)}`);
       if (!response.ok) throw new Error(await response.text());
       const body = (await response.json()) as SheetStateResponse;
+      // An earlier GET must not overwrite a newer full snapshot from the socket.
+      if (revision !== sheetRevision.current) return;
       setLastReview(body.lastReview ?? null);
       setActionPolicy(body.actionPolicy ?? "automatic");
       setProposals(body.proposals ?? []);
@@ -218,6 +225,7 @@ export function useRoomConnection({
       setExpandedSheetId((current) => current && body.sheets.some((sheet) => sheet.id === current) ? current : null);
       setSheetStatus("idle");
     } catch (error) {
+      if (revision !== sheetRevision.current) return;
       console.error(error);
       setSheetStatus("error");
     } finally {

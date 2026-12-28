@@ -136,6 +136,14 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
                 if attack.activeSpellConditions:
                     options.extend(data.get("weaponAttackOptions", []))
                 data["weaponAttackOptions"] = options
+    if sheet.underwater:
+        from dnd_board.application.underwater import limits
+        for attack, data in zip(sheet.attacks, projected["attacks"]):
+            options = [*data.get("weaponAttackOptions", []), *data.get("readyOptions", [])]
+            keys = {"", *(o["id"] for o in options)}
+            ranges = {key: bounds for key in keys if (bounds := limits(sheet, attack, key or None))}
+            if ranges:
+                data["underwaterRanges"] = ranges
     projected["stock"] = catalog()
     projected["equipment"] = [
         {

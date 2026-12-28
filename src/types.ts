@@ -535,6 +535,7 @@ export type ResourceCost = {
 };
 
 export type AttackAction = {
+  underwaterRanges?: Record<string, [number, number]>;
   id: string;
   name: string;
   ability: AbilityType;
@@ -1145,6 +1146,7 @@ export type RollPayload = {
   };
   criticalHit?: boolean;
   attackHit?: boolean;
+  automaticMiss?: boolean;
   resolvedDamageIndices?: number[];
   containsAttack?: boolean;
   d20TestType?: D20TestType;
@@ -1281,6 +1283,8 @@ export type ServerMessage =
 
 export type ActionPolicy = "automatic" | "approval" | "adjudication";
 export type Proposal = {
+  ranges?: [number, number];
+  distanceFeet?: number;
   id: string;
   actor: string;
   label: string;

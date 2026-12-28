@@ -21,7 +21,7 @@ from pydantic import BaseModel, StrictBool, StrictInt
 
 from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
-from dnd_board.application import declarations, volley
+from dnd_board.application import declarations, underwater, volley
 from dnd_board.application.declarations import Kind
 from dnd_board.application.campaign_state import ActionPolicy, CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -929,7 +929,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/attack")
 @gameplay_checkpoint
-async def roll_sheet_attack(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "") -> dict[str, Any]:
+async def roll_sheet_attack(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "", distanceFeet: int | None = None) -> dict[str, Any]:
     return await create_attack_roll(room_id, sheet_id, playerKey, attackId, weaponOption, turnId)
 
 
@@ -1184,7 +1184,7 @@ async def roll_sheet_spell_attack(room_id: str, sheet_id: str, spell_id: str, pl
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/weapon-attack")
 @gameplay_checkpoint
-async def roll_sheet_bound_weapon_attack(room_id: str, sheet_id: str, spell_id: str, playerKey: str, equipmentInstanceId: str, effectIndex: int = 0, choiceIndex: int | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "") -> dict[str, Any]:
+async def roll_sheet_bound_weapon_attack(room_id: str, sheet_id: str, spell_id: str, playerKey: str, equipmentInstanceId: str, effectIndex: int = 0, choiceIndex: int | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "", distanceFeet: int | None = None) -> dict[str, Any]:
     return await create_bound_weapon_spell_roll(room_id, sheet_id, playerKey, spell_id, effectIndex, equipmentInstanceId, choiceIndex, turnId)
 
 
@@ -1578,7 +1578,7 @@ async def roll_sheet_resource_action(room_id: str, sheet_id: str, resource_id: s
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/abilities/{ability_id}/rolls/{action_id}")
 @gameplay_checkpoint
-async def roll_sheet_ability_action(room_id: str, sheet_id: str, ability_id: str, action_id: str, playerKey: str, turnId: str | None = None, intent: str = "") -> dict[str, Any]:
+async def roll_sheet_ability_action(room_id: str, sheet_id: str, ability_id: str, action_id: str, playerKey: str, turnId: str | None = None, intent: str = "", targets: str | None = None, distanceFeet: int | None = None) -> dict[str, Any]:
     return await create_ability_roll(room_id, sheet_id, playerKey, ability_id, action_id, turnId)
 
 
@@ -2615,6 +2615,9 @@ async def handle_message(player: Player, message: dict[str, Any]) -> None:
             str(message.get("playerName", "Player")),
             str(message.get("playerKey", "")),
         )
+        # Cover changes made between the initial HTTP snapshot and joining.
+        if message.get("includeSheets") is True and (room := get_player_room(player)):
+            await send(player, sheet_state_message(room, player))
         return
 
     room = get_player_room(player)
@@ -2946,7 +2949,9 @@ def action_kind(handler, args):
 
 async def prepare_action(room, handler, kind, args, approved):
     raw = args.get("targets") if "intent" in args else None
-    if kind != Kind.REPEAT and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
+    weapon_attack = handler in (roll_sheet_attack, roll_sheet_bound_weapon_attack, roll_sheet_ability_action)
+    check_range = weapon_attack and (room.underwater.get(sanitize_identifier(args["sheet_id"])) or args.get("distanceFeet") is not None)
+    if not check_range and kind != Kind.REPEAT and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
         return None, None
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
     if handler in (travel, take_movement_action, take_dodge):
@@ -3028,12 +3033,36 @@ async def prepare_action(room, handler, kind, args, approved):
         if not ids or not args["confirmed"]:
             raise HTTPException(409, "Choose a target and confirm melee reach")
         visible = {key: sheet for key, sheet in visible.items() if public_subject(room, key)}
+    ability_weapon = handler is roll_sheet_ability_action and next(
+        (a for a in actor.attacks if a.id == args["action_id"] and underwater.limits(actor, a)), None)
+    if ability_weapon:
+        mode, attack = declarations.TargetMode.SINGLE, True
     declarations.validate_targets(mode, ids, actor.id, visible)
     if kind == Kind.REPEAT and args.get("hand"):
         try:
             arcane_hand.check_target(actor, args["hand"], visible.get(ids[0]) if ids else None, bool(args.get("castKey")))
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
+    ranges = None
+    feet = args.get("distanceFeet")
+    if (weapon_attack and (check_range or (approved and approved[0].ranges))
+            and (handler is not roll_sheet_ability_action or ability_weapon)):
+        try:
+            weapon = ability_weapon or declarations.find_attack(actor, args["attackId"] if kind == Kind.ATTACK else args["equipmentInstanceId"])
+            if handler is roll_sheet_bound_weapon_attack:
+                label += f" · {weapon.name}"
+            ranges = underwater.limits(actor, weapon, args.get("weaponOption"))
+            if approved and ranges != approved[0].ranges:
+                raise HTTPException(409, "Weapon range changed. Declare again")
+            if ruling.distanceFeet is not None:
+                feet = ruling.distanceFeet
+            elif approved and ranges and ids != approved[0].targets:
+                raise HTTPException(409, "Confirm distance for the new target")
+            underwater.check(ranges, feet, ids, ruling.withinFiveFeet)
+        except (ActionServiceError, ValueError) as error:
+            raise HTTPException(409, str(error)) from error
+        if ranges:
+            ruling.withinFiveFeet = feet <= 5
     requires = declarations.needs_ruling(attack, visible.get(ids[0]) if ids else None, ruling)
     current = declarations.turn(room)
     if approved:
@@ -3049,7 +3078,7 @@ async def prepare_action(room, handler, kind, args, approved):
         if any(p.actor == actor.id for p in room.proposals.values()):
             raise HTTPException(409, "Withdraw your pending action before proposing another")
         proposal = declarations.Proposal(actor.id, player.player_key, current, handler, dict(args),
-                                         label, mode, ids, intent, attack, list(visible))
+                                         label, mode, ids, intent, attack, list(visible), ranges=ranges)
         room.last_review.pop(proposal.owner, None)
         room.proposals[proposal.id] = proposal
         await broadcast_sheet_state(room)
@@ -3057,7 +3086,7 @@ async def prepare_action(room, handler, kind, args, approved):
     if ids and not checkpoint_ready(room):
         raise HTTPException(409, "Finish the current decision first")
     selection = declarations.Selection(actor.id, list(ids), bool(ruling.withinFiveFeet),
-                                         ruling.defenderSeesAttacker) if ids else None
+                                         ruling.defenderSeesAttacker, distanceFeet=feet) if ids else None
     return None, selection
 
 

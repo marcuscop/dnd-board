@@ -834,7 +834,7 @@ def continue_effect_resolution(
                 ),
                 damageSaveSucceeded=advanced.rollOutcome == RollOutcome.SUCCESS,
             )
-        prompt = resolution_prompt_for_effect_event(
+        prompt = None if node_roll.automaticMiss and advanced.eventType == ResolutionEventType.ATTACK_ROLLED else resolution_prompt_for_effect_event(
             pending.roll,
             event_roll,
             current_target,
@@ -918,8 +918,13 @@ def resolve_roll_or_prompt(
         if not defense_checked and not (room.selection and target.id in room.selection.defenseChecked):
             if prompt := defenses.offer(target, roll, roll, room.encounter):
                 return prompt
-    roll = assistance.apply_attack(room, roll, source, target)
-    working_roll = attack_roll_with_target_condition_modifiers(roll, target, source)
+    if roll.automaticMiss:
+        # Resolve the miss branch and attack-triggered effects (including Light)
+        # without drawing modifier dice or consuming a pending Help benefit.
+        working_roll = roll
+    else:
+        roll = assistance.apply_attack(room, roll, source, target)
+        working_roll = attack_roll_with_target_condition_modifiers(roll, target, source)
     if source and working_roll.inspirationAtTarget:
         working_roll = yield source, replace(working_roll, inspirationAtTarget=False)
     elif source and working_roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS:

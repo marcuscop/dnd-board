@@ -1949,6 +1949,7 @@ class RollPayload:
     criticalHit: bool | None = None
     # Only set on a resolved attack, after reactions and target modifiers.
     attackHit: bool | None = None
+    automaticMiss: bool = False
     resolvedDamageIndices: list[int] | None = None
     criticalMinimum: int = 20
     defenderSeesAttacker: bool | None = None
@@ -2335,13 +2336,15 @@ def impeded_underwater(sheet: CharacterSheet, action: AttackAction) -> bool:
     """SRD p. 16. Use the selected weapon mode before adding secondary effects."""
     from dnd_board.rules.equipment import WeaponTrainingCategory, equipment_definition
 
-    if not sheet.underwater or action.attackRange != AttackRangeType.MELEE:
-        return False
-    if action.damageType == DamageType.PIERCING or any(rate.mode == SpeedMode.SWIM for rate in sheet.specialSpeeds):
+    if not sheet.underwater:
         return False
     item = attack_equipment_item(sheet, action)
     definition = equipment_definition(item.definitionId) if item and item.definitionId else None
-    return bool(definition and definition.weaponTraining in (WeaponTrainingCategory.SIMPLE, WeaponTrainingCategory.MARTIAL))
+    if not definition or definition.weaponTraining not in (WeaponTrainingCategory.SIMPLE, WeaponTrainingCategory.MARTIAL):
+        return False
+    if action.attackRange == AttackRangeType.RANGED or action.attackType == AttackActionType.THROWN_WEAPON:
+        return True
+    return action.damageType != DamageType.PIERCING and not any(rate.mode == SpeedMode.SWIM for rate in sheet.specialSpeeds)
 
 
 def build_attack_roll_payload(

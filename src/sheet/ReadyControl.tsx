@@ -1,3 +1,4 @@
+import { UnderwaterRange } from "./UnderwaterRange";
 import { useCardTargets } from "./Targets";
 import { useState } from "react";
 import { postJson } from "../api/client";
@@ -142,35 +143,38 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
     && encounter.participantStates.some(p => p.participantId === s.id));
   useCardTargets(disabled ? [] : targets, [targetId], id => {
     setTarget(id === targetId ? "" : id);
-    setOption("");
+    setOption(""); setFeet("");
   });
   const target = targets.find(s => s.id === targetId);
   const attacks = sheet.attacks.filter(a => a.readyEligible);
   const weapon = attacks.find(a => "attack-" + a.id === choice);
+  const [feet, setFeet] = useState("");
+  const bounds = weapon?.underwaterRanges?.[option || weapon?.readyOptions?.[0]?.id || ""];
   const control = ["grapple", "prone", "push"].includes(choice) ? choice : undefined;
   const needsDm = playerKey !== "dm" && weapon && (target?.dodging || target?.attackNeedsDistance);
   const checkDistance = weapon && (weapon.attackRange === "ranged" || weapon.attackType === "thrownWeapon" ||
     weapon.properties?.includes("reach") || weapon.properties?.includes("thrown") || target?.attackNeedsDistance);
 
-  return <form onReset={() => { setTarget(""); setChoice(""); setOption(""); ignore(); }} onSubmit={event => {
+  return <form onReset={() => { setTarget(""); setChoice(""); setOption(""); setFeet(""); ignore(); }} onSubmit={event => {
     event.preventDefault();
     if (!target || (!weapon && !control) || needsDm) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     void submit({ id: plan.id, finished: data.has("finished"), attack: {
       target: target.id, attackId: weapon?.id, control, weaponOption: data.get("weaponOption"),
-      confirmed: data.has("confirmed"), withinFiveFeet: !checkDistance || data.get("close") === "yes",
+      confirmed: data.has("confirmed"), distanceFeet: bounds ? Number(feet) : undefined,
+      withinFiveFeet: bounds ? Number(feet) <= 5 : !checkDistance || data.get("close") === "yes",
       defenderSeesAttacker: data.has("sight") ? data.get("sight") === "yes" : undefined,
       sizeAllowed: data.has("size"),
     } }, form);
   }}>
     <fieldset disabled={disabled} className="roll-action-buttons">
       <legend>Attack when {plan.trigger} · expires at your next turn</legend>
-      <label>Target <select data-initial required value={target?.id ?? ""} onChange={e => { setTarget(e.target.value); setOption(""); }}>
+      <label>Target <select data-initial required value={target?.id ?? ""} onChange={e => { setTarget(e.target.value); setOption(""); setFeet(""); }}>
         <option value="">Choose a creature</option>
         {targets.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select></label>
-      <label>Attack <select required value={weapon || control ? choice : ""} onChange={e => { setChoice(e.target.value); setOption(""); }}>
+      <label>Attack <select required value={weapon || control ? choice : ""} onChange={e => { setChoice(e.target.value); setOption(""); setFeet(""); }}>
         <option value="">Choose an attack</option>
         {attacks.map(a => <option key={a.id} value={"attack-" + a.id}>{a.name} · {a.attackRangeLabel}</option>)}
         <option value="grapple">Grapple · free hand · 5 ft</option>
@@ -179,12 +183,13 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
       </select></label>
       {needsDm ? <p>Ask the DM to resolve this attack from your sheet and confirm distance or sight.</p>
         : target && (weapon || control) && <div key={[target.id, choice, target.dodging, target.attackNeedsDistance].join("/")}>
-          {weapon?.readyOptions?.length ? <label>Weapon option <select name="weaponOption" onChange={e => setOption(e.target.value)}>
+          {weapon?.readyOptions?.length ? <label>Weapon option <select name="weaponOption" onChange={e => { setOption(e.target.value); setFeet(""); }}>
             {weapon.readyOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select></label> : null}
           <div key={option} className="roll-action-buttons">
             {control && <label><input type="checkbox" name="size" required /> Target is at most one size larger.</label>}
-            {checkDistance && <label>Within 5 feet? <select required name="close" defaultValue="">
+            {bounds && <UnderwaterRange bounds={bounds} value={feet} change={setFeet} />}
+            {!bounds && checkDistance && <label>Within 5 feet? <select required name="close" defaultValue="">
               <option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option>
             </select></label>}
             {weapon && target.dodging && <label>Can {target.name} see the attacker? <select name="sight" required defaultValue="">

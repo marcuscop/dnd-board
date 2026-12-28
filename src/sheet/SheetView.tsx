@@ -1365,7 +1365,9 @@ function SheetAbilityList({
                     <button
                       disabled={!canRoll || Boolean(resource && resource.currentUses === 0)}
                       key={`${control.effectIndex ?? 0}:${control.attackId}`}
-                      onClick={() => onRollResourceAction(sheet, ability.id, control.attackId!)}
+                      onClick={() => sheet.attacks.find(a => a.id === control.attackId)?.underwaterRanges?.[""]
+                        ? openQuickAction({ sheetId: sheet.id, abilityKey: "ability/" + ability.id + "/" + control.attackId })
+                        : onRollResourceAction(sheet, ability.id, control.attackId!)}
                     >
                       {control.label}
                     </button>
@@ -1930,7 +1932,9 @@ function FullSheet({
             <button
               disabled={!canRoll || !attack.available}
               title={attack.unavailableReason}
-              onClick={() => onRollAttack(sheet, attack.id, weaponOption)}
+              onClick={() => attack.underwaterRanges?.[weaponOption ?? ""]
+                ? openQuickAction({ sheetId: sheet.id, attackId: attack.id, weaponOption })
+                : onRollAttack(sheet, attack.id, weaponOption)}
             >
               Attack
             </button>
@@ -2257,7 +2261,11 @@ function SheetSpellList({
                               <button disabled={!spellCanRoll} onClick={() => onRollSpellEffect(sheet, castKey(), effectIndex, selectedSlotLevel, choiceIndex)}>{action.label}</button>
                             )}
                             {action.kind === "boundWeaponAttack" && action.attackId && (
-                              <button disabled={!spellCanRoll} onClick={() => onRollBoundWeaponSpell(sheet, castKey(), effectIndex, action.attackId!, choiceIndex)}>{action.label}</button>
+                              <button disabled={!spellCanRoll} onClick={() =>
+                                sheet.attacks.find(a => a.id === action.attackId)?.underwaterRanges?.[""]
+                                  ? openQuickAction({ sheetId: sheet.id, castKey: spell.castKey, cost: payment,
+                                      quicken: selected, boundWeapon: action.attackId, choice: choiceIndex })
+                                  : onRollBoundWeaponSpell(sheet, castKey(), effectIndex, action.attackId!, choiceIndex)}>{action.label}</button>
                             )}
                             {action.kind === "boundWeaponEffect" && action.attackId && (
                               <button disabled={!spellCanRoll} onClick={() => onRollSpellEffect(sheet, castKey(), effectIndex, selectedSlotLevel, choiceIndex, action.attackId!)}>{action.label}</button>

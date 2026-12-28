@@ -1,3 +1,4 @@
+import { UnderwaterRange, rangeError } from "./UnderwaterRange";
 import { useState } from "react";
 import { postJson } from "../api/client";
 import type { ActionPolicy, CharacterSheet, Proposal } from "../types";
@@ -63,11 +64,13 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
   const [sees, setSees] = useState("");
   const find = (id: string) => sheets.find(s => s.id === id);
   const target = find(targets[0]);
-  const distance = p.attack && target?.attackNeedsDistance;
+  const [feet, setFeet] = useState(String(p.distanceFeet ?? ""));
+  const distance = !p.ranges && p.attack && target?.attackNeedsDistance;
   const sight = p.attack && target?.dodging;
   const editable = p.mode === "single" || p.mode === "area";
   return <article aria-label="Pending action">
     <strong>{find(p.actor)?.name} · {p.label}</strong>
+    {p.ranges && <p>Underwater · proposed distance {p.distanceFeet} ft</p>}
     {p.intent && <p>{p.intent}</p>}
     {editable && <p>Proposed targets · {p.targets.map(id => find(id)?.name ?? id).join(", ") || "Choose later by dragging"}</p>}
     {dm ? <fieldset disabled={busy}>
@@ -77,8 +80,9 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
       {editable && <div>{sheets.filter(s => p.eligible.includes(s.id)).map(s => <button type="button" key={s.id} aria-pressed={targets.includes(s.id)}
         onClick={() => {
           select(targets.includes(s.id) ? targets.filter(t => t !== s.id) : p.mode === "area" ? [...targets, s.id] : [s.id]);
-          setClose(""); setSees("");
+          setClose(""); setSees(""); setFeet("");
         }}>{s.name}</button>)}</div>}
+      {p.ranges && <UnderwaterRange bounds={p.ranges} value={feet} change={setFeet} />}
       {distance && <small>Measure from the attacker, including the caster of a remote spell.
         Prone grants Advantage within 5 feet and Disadvantage farther away.</small>}
       {distance && <label>Within five feet? <select value={close} onChange={e => setClose(e.target.value)}>
@@ -87,8 +91,8 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
       {sight && <label>Defender sees attacker? <select value={sees} onChange={e => setSees(e.target.value)}>
         <option value="">Choose</option><option>Yes</option><option>No</option>
       </select></label>}
-      <button disabled={!!((p.targets.length && !targets.length) || (distance && !close) || (sight && !sees))}
-        onClick={() => decide("approve", { targets, withinFiveFeet: distance ? close === "Yes" : undefined,
+      <button disabled={!!((p.ranges && rangeError(p.ranges, feet)) || (p.targets.length && !targets.length) || (distance && !close) || (sight && !sees))}
+        onClick={() => decide("approve", { targets, distanceFeet: p.ranges ? Number(feet) : undefined, withinFiveFeet: distance ? close === "Yes" : undefined,
           defenderSeesAttacker: sight ? sees === "Yes" : undefined })}>Approve</button>
       <button onClick={() => decide("decline")}>Decline</button>
     </fieldset> : <div>Awaiting DM review <button disabled={busy} onClick={() => decide("withdraw")}>Withdraw</button></div>}

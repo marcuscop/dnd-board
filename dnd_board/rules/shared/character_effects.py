@@ -1454,7 +1454,7 @@ def attack_scores_critical(roll: RollPayload, *, hit: bool = False) -> bool:
 
 
 def attack_hits(roll: RollPayload, armor_class: int) -> bool:
-    return attack_scores_critical(roll) or (resolved_d20(roll) != 1 and roll.total >= armor_class)
+    return not roll.automaticMiss and (attack_scores_critical(roll) or (resolved_d20(roll) != 1 and roll.total >= armor_class))
 
 
 def direct_damage_effect_at(mechanics: FeatureMechanics, effect_index: int) -> DamageEffect | None:

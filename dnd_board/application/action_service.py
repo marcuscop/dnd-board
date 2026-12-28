@@ -495,6 +495,9 @@ async def _create_attack_action_for(
         for option in attack.weaponAttackOptions or []
     ):
         raise ActionServiceError(400, "Invalid weapon attack option")
+    from dnd_board.application import underwater
+
+    missed = None if damage_only else underwater.selected_miss(room, sheet, player, attack, weapon_option)
     label = "Damage Roll" if damage_only else "Attack Roll"
     activation = None if damage_only else attack.activation
     attack_activation_key = ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
@@ -511,11 +514,12 @@ async def _create_attack_action_for(
         activation_key=attack_activation_key,
     )
     try:
-        payload = (
-            build_damage_roll_payload(sheet, player.player_key, attack, weapon_option)
-            if damage_only
-            else build_combined_attack_roll_payload(sheet, player.player_key, attack, weapon_option)
-        )
+        if missed:
+            payload = missed
+        elif damage_only:
+            payload = build_damage_roll_payload(sheet, player.player_key, attack, weapon_option)
+        else:
+            payload = build_combined_attack_roll_payload(sheet, player.player_key, attack, weapon_option)
     except ValueError as error:
         raise ActionServiceError(400, str(error)) from error
     await consume_action_resources(
@@ -574,6 +578,10 @@ async def create_bound_weapon_ability_action(
         turn_id,
         activation_key=ActivationKey(ActivationKind.ATTACK_ACTION, "attack"),
     )
+    from dnd_board.application import underwater
+
+    attack = next(candidate for candidate in sheet.attacks if candidate.id == attack_id)
+    missed = underwater.selected_miss(room, sheet, player, attack, None)
     try:
         payload = build_bound_weapon_attack_payload(
             sheet,
@@ -585,10 +593,10 @@ async def create_bound_weapon_ability_action(
             source=RollSource(SheetSectionType.ABILITIES, entry.id, f"weapon-attack-{effect_index}"),
             source_label=entry.name,
             label=entry.name,
+            automatic_miss=missed,
         )
     except ValueError as error:
         raise ActionServiceError(400, str(error)) from error
-    attack = next(candidate for candidate in sheet.attacks if candidate.id == attack_id)
     resource_costs = (
         *((ResourceCost(entry.resourceId),) if entry.resourceId is not None else ()),
         *attack.resourceCosts,
@@ -675,6 +683,12 @@ async def create_bound_weapon_spell_action(
         turn_id,
     )
     await assert_spell_cast_allowed(room, sheet, player, spell, operations, None)
+    from dnd_board.application import underwater
+
+    missed = None
+    if sheet.underwater:
+        weapon = find_attack(sheet, equipment_instance_id)
+        missed = underwater.selected_miss(room, sheet, player, weapon, None)
     try:
         payload = build_bound_weapon_spell_attack_payload(
             sheet,
@@ -683,6 +697,7 @@ async def create_bound_weapon_spell_action(
             effect_index,
             equipment_instance_id,
             choice_index,
+            automatic_miss=missed,
         )
     except ValueError as error:
         await log_blocked_roll(
@@ -1190,6 +1205,8 @@ async def store_outgoing_roll(
     payload: RollPayload,
     operations: ActionOperations,
 ) -> dict[str, Any]:
+    if payload.automaticMiss:
+        return await finalize_outgoing_roll(room, sheet, payload, operations)
     consume_circumstance(room, sheet, payload)
 
     async def resume(chosen: RollPayload):
@@ -1908,6 +1925,10 @@ async def offer_spell_interrupt(
 ) -> bool:
     # Declines apply only to this declaration. Spent Reactions and reserved
     # payments apply across the entire chain, even outside initiative.
+    if payload.automaticMiss:
+        # A countered spell never reaches its weapon attack.
+        payload = replace(payload, label=payload.sourceLabel, attackHit=None, automaticMiss=False,
+                          resolution=RollResolutionMode.NONE)
     candidate = spell_interrupt_prompt(
         payload, sheet, ignored | unavailable, operations.all_sheets(room), room.encounter,
     )

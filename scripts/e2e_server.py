@@ -115,6 +115,21 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
+    if campaign in ("underwater-range", "underwater-ready", "underwater-spell"):
+        from dataclasses import replace
+        from dnd_board.rules.equipment import EquipmentId, equipment_item
+        from dnd_board.character_sheet import EquipmentSlot
+        party.members[0].sheet.equipment = [
+            replace(equipment_item(EquipmentId.DAGGER), slot=EquipmentSlot.MAIN_HAND, inventoryManaged=True)
+        ]
+        if campaign == "underwater-spell":
+            from dnd_board.rules.spells import wizard_spell_entry, SpellId
+            caster = party.members[0].sheet
+            caster.classes = [CharacterClassLevel(ClassType.FIGHTER, 1), CharacterClassLevel(ClassType.WIZARD, 3)]
+            caster.spells = [wizard_spell_entry(SpellId.TRUE_STRIKE)]
+            caster.equipment = [
+                replace(equipment_item(EquipmentId.SHORTBOW), slot=EquipmentSlot.TWO_HANDS, inventoryManaged=True)
+            ]
     if campaign in ("timed-hits", "spell-knockout", "declare", "review", "projectiles", "volley", "volley-review"):
         from copy import deepcopy
         from dnd_board.rules.spells import wizard_spell_entry, SpellId
@@ -221,6 +236,10 @@ def main() -> None:
         seed_hit_party(work, "thief-jump")
         seed_hit_party(work, "controlled")
         seed_hit_party(work, "underwater")
+        seed_hit_party(work, "join-race")
+        seed_hit_party(work, "underwater-range")
+        seed_hit_party(work, "underwater-ready")
+        seed_hit_party(work, "underwater-spell")
         seed_hit_party(work, "ride")
         seed_hit_party(work, "fall")
         seed_hit_party(work, "jump")

@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent submersion checkpoint review)",
+    "reviewer": "flame_checkpoint (independent underwater ranged attacks checkpoint review)",
     "date": "2026-12-27",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "bf48c3362391e96bc9848e84d271b4100ec3747f056bcad7b35a202b3eae7249"
+    "digest": "59bebe486f5b25f6ad65896445bac24054329dc6c61298cda35b8d20c62d41f1"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent submersion checkpoint review)",
+    "reviewer": "flame_checkpoint (independent underwater ranged attacks checkpoint review)",
     "date": "2026-12-27",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "067d662f234534a8dcdf3dfe9d5da1eac542d599f6dd924fc0ecb2546b2a3c7a"
+    "digest": "87b0b2b42c2f7e462c966401d80ea0ccaec1975cb58fc8afdb5507d098c9769a"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent submersion checkpoint review)",
+    "reviewer": "flame_checkpoint (independent underwater ranged attacks checkpoint review)",
     "date": "2026-12-27",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "764316732c9c77c74085795e89b7b8e0c1647c4250fbed41a17ddb3818cf4ed0"
+    "digest": "ecb1da84302d36deb5b62247d8547adb3f2cc8a8b1f40c4367fb8677e6d31807"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent submersion checkpoint review)",
+    "reviewer": "flame_checkpoint (independent underwater ranged attacks checkpoint review)",
     "date": "2026-12-27",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "80c611195196a187111fc811655e644251bddb079468d72e312a308d9108b7b9"
+    "digest": "0e7b029875237d435ca736b694a4c4859ccf730e4d49718f685ecc3a7c862038"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent submersion checkpoint review)",
+    "reviewer": "flame_checkpoint (independent underwater ranged attacks checkpoint review)",
     "date": "2026-12-27",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "b0139ac3cf9799fbeff70165d9dbe27d89dd397b843dd0e2f90864cdd57c93d4"
+    "digest": "d7065ebd7f3317f451ebb7d7b57ba7fb59de59c82c51733b8ab5020309ef753b"
   }
 }

@@ -1,3 +1,4 @@
+import { UnderwaterRange, rangeError } from "./UnderwaterRange";
 import { RidingControl, DirectMount } from "./RidingControl";
 import { FallControl } from "./FallControl";
 import { steps, TravelControl, type Step } from "./TravelControl";
@@ -48,6 +49,7 @@ type Action = {
   step?: Step;
   readyAttack?: "declare" | "respond";
   release?: boolean;
+  boundWeapon?: string;
   attack?: CharacterSheet["attacks"][number];
   path?: string;
   params?: Query;
@@ -142,6 +144,7 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
       list.push({ id: "ability/" + a.id + "/" + b.key, name: a.name,
         detail: [b.label, a.activationLabel, pool && pool.currentUses + "/" + pool.maxUses + " left"].filter(Boolean).join(" · "),
         terms: "feature ability " + a.source,
+        boundWeapon: a.controls.find(c => c.kind === "boundWeaponAttack" && c.attackId === b.key)?.attackId,
         reason: pool && !pool.currentUses ? "No uses left" : undefined,
         path: "abilities/" + encode(a.id) + "/rolls/" + encode(b.key) });
     }
@@ -211,6 +214,9 @@ function writeList(key: string, value: string[]) {
 }
 
 type OpenRequest = {
+  abilityKey?: string;
+  boundWeapon?: string;
+  choice?: number;
   query?: string;
   sheetId: string;
   attackId?: string;
@@ -286,7 +292,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
   const [query, setQuery] = useState(request.query ?? "");
   const [cursor, setCursor] = useState(0);
   const [active, choose] = useState(request.attackId ? "attack/" + request.attackId
-    : request.castKey ? "spell/" + request.castKey : "");
+    : request.castKey ? "spell/" + request.castKey : request.abilityKey ?? "");
   const catalog = useMemo(() => actions(sheet, props.turnId, props.encounter), [sheet, props.turnId, props.encounter]);
   const [text, ...mentions] = query.split("@");
   const term = compact(text);
@@ -489,8 +495,9 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   });
   const payment = payments.find(p => slotKey(p) === cost);
   const buttons = payment?.actions ?? spell?.controls.actions ?? [];
-  const [effect, selectEffect] = useState(0);
-  const [choice, selectChoice] = useState<number>();
+  const [effect, selectEffect] = useState(() => preset.castKey === spell?.castKey && preset.boundWeapon
+    ? Math.max(0, buttons.findIndex(b => b.attackId === preset.boundWeapon)) : 0);
+  const [choice, selectChoice] = useState<number | undefined>(preset.castKey === spell?.castKey ? preset.choice : undefined);
   const button = buttons[effect];
   const choiceIndex = choice ?? button?.choices[0]?.index;
   const paid = parts.find(p => slotKey(p) === cost && p.effectIndex === (button?.effectIndex ?? 0)
@@ -514,7 +521,10 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const [mode, selectMode] = useState<HandMode>("fist");
   const hand = spell?.id === "bigbySHand";
   const interpose = hand && mode === "interpose";
-  const hasTargets = !interpose && (!!attack || (!!spell && (spellAttack || multi || spell.targeting.rangeType !== "self")));
+  const boundId = entry.boundWeapon ?? (button?.kind === "boundWeaponAttack" ? button.attackId : undefined);
+  const bounds = attack?.underwaterRanges?.[weapon ?? ""] ??
+    (boundId ? sheet.attacks.find(a => a.id === boundId)?.underwaterRanges?.[""] : undefined);
+  const hasTargets = !interpose && (!!bounds || !!attack || (!!spell && (spellAttack || multi || spell.targeting.rangeType !== "self")));
   const creatures = sheets.filter(s => s.kind === TokenKind.CHARACTER || s.tradeOpen != null);
   const [targets, pick] = useState(() => {
     const matches = mentions.flatMap(mention => {
@@ -524,6 +534,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     return hasTargets && (multi || matches.length <= 1) ? [...new Set(matches)] : [];
   });
 
+  const [feet, setFeet] = useState("");
   const remote = !!spell?.repeatedAttack?.opening;
   const [confirmedTarget, confirmTarget] = useState("");
   const [manual, setManual] = useState(false);
@@ -534,6 +545,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     (props.policy === "adjudication" && (hasTargets || hand || entry.id.startsWith("escape/"))));
   const requiredConfirmation = interpose ? "interpose" : targets[0];
   const invalid = entry.reason ||
+    (bounds && (!targets.length ? "Choose a target for the underwater attack" : rangeError(bounds, feet))) ||
     (remote && (!requiredConfirmation || requiredConfirmation !== confirmedTarget || props.loadingTurn) && "Choose a creature and confirm placement") ||
     (disabled && "Finish the pending decision before declaring another action") ||
     (spell && !payment && (spell.controls.requiresSpellSlot || (free && (cost !== "0" || !spellResource?.currentUses))) && "Choose an available payment") ||
@@ -552,7 +564,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     setError("");
     try {
       await postJson(`/api/rooms/${encode(props.roomId)}/sheet/${encode(sheet.id)}/${path}`, {
-        playerKey, turnId, ...params, hand: hand ? mode : undefined,
+        playerKey, turnId, ...params, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
         targets: targets.length ? JSON.stringify(targets) : undefined, intent: intent.trim() || undefined
       });
     } catch (reason) {
@@ -592,7 +604,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
             data-initial onChange={e => setDc(e.target.value)} />
         </label>}
         {attack?.weaponAttackOptions && attack.weaponAttackOptions.length > 1 && <label>Attack option
-          <select value={weapon} onChange={e => selectWeapon(e.target.value)}>
+          <select value={weapon} onChange={e => { selectWeapon(e.target.value); setFeet(""); }}>
             {attack.weaponAttackOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select>
         </label>}
@@ -618,7 +630,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
           checked={quicken} onChange={e => setQuicken(e.target.checked)} />
           Quickened Spell · {spell.quickened.amount} Sorcery Points</label>}
         {buttons.length > 1 && <label>Effect
-          <select value={effect} onChange={e => { selectEffect(Number(e.target.value)); selectChoice(undefined); selectInstance(undefined); }}>
+          <select value={effect} onChange={e => { selectEffect(Number(e.target.value)); selectChoice(undefined); selectInstance(undefined); setFeet(""); }}>
             {buttons.map((action, index) => <option key={index} value={index}>{action.label}</option>)}
           </select>
         </label>}
@@ -640,7 +652,8 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
         {!volley && hasTargets && <small>Check range, clear path, required sight and cover at the table.
           {multi && " Describe the origin and include everyone affected, even allies."}</small>}
         {remote && props.loadingTurn && <small role="status">Loading the current turn…</small>}
-        {!volley && hasTargets && !(remote && props.loadingTurn) && <Targets multi={multi} creatures={creatures} ids={targets} pick={ids => { pick(ids); confirmTarget(""); }} mentions={mentions} />}
+        {!volley && hasTargets && !(remote && props.loadingTurn) && <Targets multi={multi} creatures={creatures} ids={targets} pick={ids => { pick(ids); confirmTarget(""); setFeet(""); }} mentions={mentions} />}
+        {bounds && <UnderwaterRange bounds={bounds} value={feet} change={setFeet} />}
         {remote && <label><input type="checkbox" disabled={!requiredConfirmation}
           checked={!!confirmedTarget && confirmedTarget === requiredConfirmation}
           onChange={e => confirmTarget(e.target.checked ? requiredConfirmation : "")} />
@@ -652,7 +665,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
             placeholder="Describe what you want to do…" />
         </label>}
       </fieldset>
-      {!volley && !remote && hasTargets && !targets.length && <small>Leave targets empty for the DM to assign the roll.</small>}
+      {!volley && !remote && !bounds && hasTargets && !targets.length && <small>Leave targets empty for the DM to assign the roll.</small>}
       {review && <small>The DM will review your declaration before it resolves.</small>}
       {(invalid || error) && <small role="alert">{invalid || error}</small>}
       {volley ? <DartVolley key={[spell.castKey, cost, quicken, turnId, button.instanceCount].join("/")}

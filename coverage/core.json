@@ -3386,8 +3386,9 @@
         {
           "rule": "Apply underwater ranged weapon Disadvantage within normal range and automatic miss beyond it",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "status": "Partial",
+          "notes": "SRD pp. 15–16, 90. Confirm distance for catalog weapons and thrown modes under 058. Check test_review, test_readied, test_inspiration, test_bond, test_true_strike and test_light. Improvised and unclassified weapons, alternate ranges and special miss effects remain open.",
+          "test": "tests/test_underwater_range.py::test_range"
         },
         {
           "rule": "Grant Fire resistance underwater",
@@ -3880,7 +3881,7 @@
           "rule": "Adjudicate Flame Blade components, lighting, noncreature targets and exceptional visibility",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Flame Blade inventory §§2–3, 7–9. The table confirms components and reach, tracks light, and handles total cover, unseen attacks and underwater Fire resistance. Object and location targeting remain open.",
+          "notes": "Flame Blade inventory §§2–3, 7–9. The table confirms components and reach, tracks light, and handles total cover and unseen attacks. Shared damage applies underwater Fire resistance under 057. Object and location targeting remain open.",
           "test": "tests/test_flame_blade.py::test_denials"
         },
         {
