@@ -168,6 +168,7 @@ class DamageDefenseType(Enum):
 
 @dataclass(frozen=True)
 class CharacterRuntimeSnapshot:
+    underwater: bool
     hitPoints: HitPoints
     conditions: tuple[ConditionType, ...]
     suppressedConditions: tuple[ConditionType, ...]

@@ -1071,6 +1071,7 @@ def _ability_check_spec(sheet: CharacterSheet, check: AbilityCheck) -> tuple[str
 
 def character_runtime_snapshot(sheet: CharacterSheet) -> CharacterRuntimeSnapshot:
     return CharacterRuntimeSnapshot(
+        underwater=sheet.underwater,
         hitPoints=sheet.hp,
         conditions=tuple(sheet.conditions),
         suppressedConditions=tuple(sheet.suppressedConditions),

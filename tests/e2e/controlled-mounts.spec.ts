@@ -15,7 +15,8 @@ test("direct a trained mount on the riding turn and refresh only on the next sha
   await dialog.getByLabel(/trained to accept/).check();
   await dialog.getByLabel(/Within 5 ft/).check();
   await dialog.getByRole("button", { name: "Mount", exact: true }).click();
-  await expect(page.getByText("Riding Guard · controlled", { exact: true })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".condition-pill").filter({ hasText: /^Riding Guard · controlled$/ })).toBeVisible();
   const queue = page.locator(".encounter-queue li");
   await expect(queue).toHaveCount(1);
   await expect(queue).toContainText("Rose+ Guard");

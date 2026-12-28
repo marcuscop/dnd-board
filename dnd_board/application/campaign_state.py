@@ -48,6 +48,7 @@ class CampaignRuntime:
     condition_overrides: dict[str, list[ConditionType]] = field(default_factory=dict)
     condition_durations: dict[str, dict[ConditionType, ConditionDuration]] = field(default_factory=dict)
     condition_removals: dict[str, dict[ConditionType, ConditionRemovalSave]] = field(default_factory=dict)
+    underwater: dict[str, bool] = field(default_factory=dict)
     damage_resistances: dict[str, list[DamageType]] = field(default_factory=dict)
     damage_vulnerabilities: dict[str, list[DamageType]] = field(default_factory=dict)
     damage_immunities: dict[str, list[DamageType]] = field(default_factory=dict)

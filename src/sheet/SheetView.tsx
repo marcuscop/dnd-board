@@ -823,6 +823,7 @@ function SheetCard({
         <p className="status">
           HP {formatHp(sheet.hp)} · AC {sheet.armorClass} · {sheet.characterClass.nameLabel} {sheet.characterClass.level}
         </p>
+        {sheet.underwater && <span className="condition-pill">Underwater · Fire resistance</span>}
         {sheet.disengaged && <span className="condition-pill">Disengaged</span>}
         {sheet.dodging && <span className="condition-pill">Dodging</span>}
         {Object.keys(sheet.feyFearSources ?? {}).length > 0 && <span className="condition-pill">
@@ -964,6 +965,30 @@ function ConditionPanel({
       </div>
     </section>
   );
+}
+
+function Submersion({ sheet, roomId, playerKey, reload, disabled }: MarkContext & { sheet: CharacterSheet }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  async function update() {
+    setSaving(true);
+    setError("");
+    try {
+      const params = new URLSearchParams({ playerKey, active: String(!sheet.underwater) });
+      const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/underwater?${params}`, { method: "POST" });
+      if (!response.ok) setError((await response.json()).detail);
+      await reload();
+    } catch {
+      setError("Could not confirm submersion. Refresh the sheet.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  return <div>
+    <label><input type="checkbox" disabled={disabled || saving} checked={sheet.underwater} onChange={update} /> Underwater</label>
+    {sheet.underwater && <span className="condition-pill">Fire resistance</span>}
+    {error && <p role="alert">{error}</p>}
+  </div>;
 }
 
 function DamageDefensePanel({
@@ -1537,6 +1562,8 @@ function FullSheet({
         </div>
       </div>
       {circumstance}
+      {isDm ? <Submersion key={sheet.id} sheet={sheet} {...markContext} /> :
+        sheet.underwater && <p>Underwater · Fire resistance</p>}
       {canRoll && <details>
         <summary>Resolve fall{sheet.flightLoss && " · if flying, check hover (" + sheet.flightLoss + ")"}</summary>
         <FallControl key={sheet.id + markContext.turnId} {...markContext} sheet={sheet} review={markContext.readyReview}

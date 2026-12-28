@@ -28,6 +28,7 @@ export enum D20TestType {
 export enum D20DisadvantageSource {
   SURPRISE = "surprise",
   HEAVY_WEAPON = "heavyWeapon",
+  UNDERWATER = "underwater",
   UNTRAINED_ARMOR = "untrainedArmor"
 }
 
@@ -999,6 +1000,7 @@ export type CharacterSheet = {
   }[];
   proficiencies: string[];
   conditions: ConditionType[];
+  underwater: boolean;
   exhaustionLevel: number;
   protections?: string[];
   temporaryOffer?: number;

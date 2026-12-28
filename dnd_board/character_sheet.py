@@ -133,6 +133,7 @@ class D20DisadvantageSource(Enum):
     SURPRISE = "Surprise"
     UNTRAINED_ARMOR = "Untrained armor"
     HEAVY_WEAPON = "Heavy weapon"
+    UNDERWATER = "Underwater"
 
 
 class UIStringFormatter:
@@ -1863,6 +1864,7 @@ class CharacterSheet:
     spellDamageTraits: list[SpellDamageTrait] = field(default_factory=list)
     deathSaves: DeathSaves | None = None
     knockout: Knockout | None = None
+    underwater: bool = False
     tradeOpen: bool | None = None
     challengeRating: str | None = None
     printedInitiative: PrintedInitiative | None = None
@@ -2329,6 +2331,19 @@ def build_character_sheet(
     return sheet
 
 
+def impeded_underwater(sheet: CharacterSheet, action: AttackAction) -> bool:
+    """SRD p. 16. Use the selected weapon mode before adding secondary effects."""
+    from dnd_board.rules.equipment import WeaponTrainingCategory, equipment_definition
+
+    if not sheet.underwater or action.attackRange != AttackRangeType.MELEE:
+        return False
+    if action.damageType == DamageType.PIERCING or any(rate.mode == SpeedMode.SWIM for rate in sheet.specialSpeeds):
+        return False
+    item = attack_equipment_item(sheet, action)
+    definition = equipment_definition(item.definitionId) if item and item.definitionId else None
+    return bool(definition and definition.weaponTraining in (WeaponTrainingCategory.SIMPLE, WeaponTrainingCategory.MARTIAL))
+
+
 def build_attack_roll_payload(
     sheet: CharacterSheet,
     roller: str,
@@ -2351,6 +2366,8 @@ def build_attack_roll_payload(
     advantage_conditions = condition_outgoing_attack_advantage_conditions(sheet)
     disadvantage_conditions = condition_outgoing_attack_disadvantage_conditions(sheet)
     disadvantage_sources = armor_training_disadvantage_sources(sheet, action.ability)
+    if impeded_underwater(sheet, action):
+        disadvantage_sources.append(D20DisadvantageSource.UNDERWATER)
     if WeaponProperty.HEAVY in (action.properties or []):
         score = sheet.abilityScores.strength if action.weaponCategory == WeaponCategory.MELEE else sheet.abilityScores.dexterity
         if score < 13:
@@ -4091,6 +4108,7 @@ def unique_conditions(conditions: list[ConditionType]) -> list[ConditionType]:
 
 def resolved_damage_total_and_outcome(roll: RollPayload, target: CharacterSheet, source: CharacterSheet | None = None) -> tuple[int, str]:
     save_halved = bool(roll.damageSaveSucceeded and roll.damageSaveOutcome == SpellSaveOutcome.HALF_DAMAGE)
+    divisor = 2 if save_halved else 1
     if roll.damageComponents:
         outcomes = []
         total = 0
@@ -4098,9 +4116,8 @@ def resolved_damage_total_and_outcome(roll: RollPayload, target: CharacterSheet,
             damage_reduction = active_damage_reduction_roll(component.damageType, target)
             trait = spell_damage_trait(source, component.damageType) if roll.source.section == SheetSectionType.SPELLS else None
             ignores_resistance = trait.ignoresResistance if trait is not None else False
-            adjusted_damage = damage_after_defenses(max(0, component.total), component.damageType, target, damage_reduction, ignores_resistance=ignores_resistance)
-            if save_halved:
-                adjusted_damage //= 2
+            adjusted_damage = damage_after_defenses(max(0, component.total) // divisor, component.damageType, target,
+                                                     damage_reduction, ignores_resistance=ignores_resistance)
             total += adjusted_damage
             outcomes.append(damage_component_outcome(component.total, adjusted_damage, component.damageType, target, damage_reduction, save_halved, ignores_resistance))
         return total, f"deals {total} damage ({'; '.join(outcomes)})"
@@ -4108,9 +4125,8 @@ def resolved_damage_total_and_outcome(roll: RollPayload, target: CharacterSheet,
     damage_reduction = active_damage_reduction_roll(roll.damageType, target)
     trait = spell_damage_trait(source, roll.damageType) if roll.source.section == SheetSectionType.SPELLS else None
     ignores_resistance = trait.ignoresResistance if trait is not None else False
-    adjusted_damage = damage_after_defenses(max(0, roll.total), roll.damageType, target, damage_reduction, ignores_resistance=ignores_resistance)
-    if save_halved:
-        adjusted_damage //= 2
+    adjusted_damage = damage_after_defenses(max(0, roll.total) // divisor, roll.damageType, target,
+                                             damage_reduction, ignores_resistance=ignores_resistance)
     return adjusted_damage, damage_outcome(roll.total, adjusted_damage, roll.damageType, target, damage_reduction, save_halved, ignores_resistance=ignores_resistance)
 
 
@@ -4153,7 +4169,12 @@ def damage_after_defenses(damage: int, damage_type: DamageType | None, target: C
 
 
 def effective_damage_resistances(target: CharacterSheet) -> set[DamageType]:
-    return set(effective_damage_resistance_list(target))
+    # Environmental resistance belongs to the recipient at resolution. Keep it
+    # out of the editable defenses so surfacing never modifies another grant.
+    resistances = set(effective_damage_resistance_list(target))
+    if target.underwater:
+        resistances.add(DamageType.FIRE)
+    return resistances
 
 
 def effective_damage_resistance_list(target: CharacterSheet) -> list[DamageType]:

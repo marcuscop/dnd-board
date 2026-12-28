@@ -348,7 +348,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (set_fey_sight, adjust_hand, update_sheet_level, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in (set_fey_sight, adjust_hand, update_sheet_level, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
@@ -917,6 +917,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.condition_overrides.pop(member.id, None)
     room.condition_removals.pop(member.id, None)
     room.condition_durations.pop(member.id, None)
+    room.underwater.pop(member.id, None)
     room.damage_resistances.pop(member.id, None)
     room.damage_vulnerabilities.pop(member.id, None)
     room.damage_immunities.pop(member.id, None)
@@ -2287,6 +2288,27 @@ async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, pl
     return {"roomId": room.id, "sheet": project_sheet(updated) if updated else None}
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/underwater")
+@gameplay_checkpoint
+async def update_submersion(room_id: str, sheet_id: str, playerKey: str, active: bool):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can confirm submersion")
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    if active == sheet.underwater:
+        raise HTTPException(409, "Submersion already changed. Refresh the sheet")
+    if active:
+        room.underwater[sheet.tokenId] = True
+    else:
+        room.underwater.pop(sheet.tokenId, None)
+    label = "Underwater · Fire resistance" if active else "Surfaced"
+    record_event(room, player, sheet.id, "environment", f"{sheet.name} · {label}")
+    save_room_to_disk(room)
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"roomId": room.id, "underwater": active}
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/exhaustion")
 @gameplay_checkpoint
 async def update_sheet_exhaustion(room_id: str, sheet_id: str, playerKey: str, level: int) -> dict[str, Any]:
@@ -3244,6 +3266,7 @@ def token_to_sheet(
         sheet.hp = hit_points_after_max_reductions(sheet.hp, room.max_hit_point_reductions.get(token.id, []))
         sheet.conditions = room.condition_overrides.get(token.id, sheet.conditions)
         sheet.grapples = [g for g in room.grapples if token.id in (g.sourceId, g.targetId)]
+        sheet.underwater = room.underwater.get(token.id, False)
         sheet.tradeOpen = token.tradeOpen
         sheet.deathSaves = room.death_saves.get(token.id)
         sheet.knockout = room.knockouts.get(token.id)

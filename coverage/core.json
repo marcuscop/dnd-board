@@ -3379,8 +3379,9 @@
         {
           "rule": "Apply underwater melee weapon Disadvantage unless swimming speed or Piercing damage qualifies",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "status": "Partial",
+          "notes": "SRD pp. 15–16, 183, 191. Apply Disadvantage on catalog melee weapons using attacker submersion, Swim Speed and the selected mode. See test_opportunity for cancellation. Unclassified weapons and improvised attacks require adjudication under 057.",
+          "test": "tests/test_underwater.py::test_melee"
         },
         {
           "rule": "Apply underwater ranged weapon Disadvantage within normal range and automatic miss beyond it",
@@ -3391,8 +3392,9 @@
         {
           "rule": "Grant Fire resistance underwater",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "status": "Partial",
+          "notes": "SRD pp. 16–17, 281, 308. DM confirms submersion per sheet. Check resistance at damage resolution. See test_order, test_defense_edit and test_save_spell. Specific Dragon Turtle and Steam Mephit exceptions and objects without sheets remain open under decision 057.",
+          "test": "tests/test_underwater.py::test_recipient_at_resolution"
         },
         {
           "rule": "Select a legal creature, object or location before determining modifiers",

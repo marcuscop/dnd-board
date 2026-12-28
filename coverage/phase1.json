@@ -58,15 +58,15 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent controlled mounts checkpoint review)",
-    "date": "2026-12-26",
+    "reviewer": "flame_checkpoint (independent submersion checkpoint review)",
+    "date": "2026-12-27",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "1dd3cf22456506e2289910e816db858836d975c66ee3e520a41e5e4debabe92e"
+    "digest": "bf48c3362391e96bc9848e84d271b4100ec3747f056bcad7b35a202b3eae7249"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,15 +163,15 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent controlled mounts checkpoint review)",
-    "date": "2026-12-26",
+    "reviewer": "flame_checkpoint (independent submersion checkpoint review)",
+    "date": "2026-12-27",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "a8f5019ede7b756e184763fe9176a59e21a24bf0702c6aabc6ff44cb26447ef6"
+    "digest": "067d662f234534a8dcdf3dfe9d5da1eac542d599f6dd924fc0ecb2546b2a3c7a"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,15 +214,15 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent controlled mounts checkpoint review)",
-    "date": "2026-12-26",
+    "reviewer": "flame_checkpoint (independent submersion checkpoint review)",
+    "date": "2026-12-27",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "067e6568ce53ca3b96e504f1aabcf4d5f23402f55449e5beae198fa153e801b9"
+    "digest": "764316732c9c77c74085795e89b7b8e0c1647c4250fbed41a17ddb3818cf4ed0"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,8 +301,8 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent controlled mounts checkpoint review)",
-    "date": "2026-12-26",
+    "reviewer": "flame_checkpoint (independent submersion checkpoint review)",
+    "date": "2026-12-27",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "411115de23370fc50ce146dc03cafc1f582cc0d4ad5d0479dd9bd2240ae57f6d"
+    "digest": "80c611195196a187111fc811655e644251bddb079468d72e312a308d9108b7b9"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,14 +354,14 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent controlled mounts checkpoint review)",
-    "date": "2026-12-26",
+    "reviewer": "flame_checkpoint (independent submersion checkpoint review)",
+    "date": "2026-12-27",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "900524f22c7d362590fe4d36705ec1093019d0005fdd2b24265fc4b41578dd14"
+    "digest": "b0139ac3cf9799fbeff70165d9dbe27d89dd397b843dd0e2f90864cdd57c93d4"
   }
 }

@@ -220,6 +220,7 @@ def main() -> None:
         seed_hit_party(work, "thief-climb")
         seed_hit_party(work, "thief-jump")
         seed_hit_party(work, "controlled")
+        seed_hit_party(work, "underwater")
         seed_hit_party(work, "ride")
         seed_hit_party(work, "fall")
         seed_hit_party(work, "jump")
