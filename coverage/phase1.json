@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent footwear checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Tinker’s Tools checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "12a210f6eb9fc4a286dd8a9dbe7e9acdff79404d8c1e2e8614eacb357baff8a9"
+    "digest": "053867b34a89ec1fff7b5e1261f07efc76d6f5cf2f8cdecea3a674aca3ac9294"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent footwear checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Tinker’s Tools checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "8f26aa31be6b35a9a873eb7d04326185cf45e178e61214a80614b81bc5f25683"
+    "digest": "a51d5b93b4268b72be6bff3c7ead26e966fd3fd2a309ca7a283b3c42a0b7a3c7"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent footwear checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Tinker’s Tools checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "1186668a17287abf4dcc95dc6939cacf74f2e05cfdc6636546775d97db9fda20"
+    "digest": "b8655cd7ed38c522439340d1498b2b74ba2cd4d82c707f1e6fc4d6cca0ba9e7a"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent footwear checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Tinker’s Tools checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "47ff7309b5479ae8d0262329700a45b638b00976f64c2a00fb1e7a58a976513c"
+    "digest": "466c6dded5199cfbfee4fc6aae0331079317058ea8f898805814bb25600607e8"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent footwear checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Tinker’s Tools checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "b2c7f3ba7003e7715aabe30306104cd3ce1ef081d23877d0e9271e8fd913a3d7"
+    "digest": "3ab6b088927fae8b8039dd304525f5350483b2eaba7bd088d168f5d467837f74"
   }
 }

@@ -27,7 +27,7 @@ from dnd_board.character_sheet import (
     TokenKind,
     D20TestType, condition_d20_roll, d20_sources, matching_circumstance,
     AbilityType,
-    CharacterSheet,
+    CharacterSheet, PartyMemberSheet,
     ConditionType,
     DiceType,
     DamageType,
@@ -115,6 +115,7 @@ if TYPE_CHECKING:
 @dataclass(frozen=True)
 class ActionOperations:
     all_sheets: Callable[[Room], list[CharacterSheet]]
+    inventory: Callable[[Room, str], PartyMemberSheet]
     state_persistence: CharacterStatePersistence
     save: Callable[[Room], None]
     broadcast: Callable[[Room, dict[str, Any]], Awaitable[None]]
@@ -1317,6 +1318,10 @@ async def store_roll(
         await operations.broadcast_sheets(room)
         return await log_dice(room, payload, operations)
     if payload.utilizeTask:
+        if payload.scrapName and payload.testSucceeded:
+            from dnd_board.application.scrap import assemble
+            assemble(operations.inventory(room, payload.sheetId), payload.scrapName)
+            payload.label += " · Assembled for 1 minute"
         if payload.footwearWearer and payload.testSucceeded:
             from dnd_board.application.utilize import modify_footwear
             modify_footwear(room, payload)

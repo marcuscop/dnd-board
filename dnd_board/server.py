@@ -22,7 +22,7 @@ from pydantic import BaseModel, StrictBool, StrictInt
 
 from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
-from dnd_board.application import breathing, burning, declarations, exposure, flask, ground_oil, lighting, tinderbox, underwater, utilize, volley
+from dnd_board.application import breathing, burning, declarations, exposure, flask, ground_oil, lighting, scrap, tinderbox, underwater, utilize, volley
 from dnd_board.application.declarations import Kind
 from dnd_board.application.campaign_state import ActionPolicy, CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -358,7 +358,7 @@ def gameplay_checkpoint(endpoint):
         helping = assistance.active(room.encounter)
         if execute is roll_sheet_ability_check and (room.footwear or helping or kwargs.get("task") is not None):
             starts_action = True
-        protected = bool(room.footwear or tinderbox.active(room.encounter) or any(lighting.lamps(room)) or room.ground_hits or room.ground_oil or room.coatings or room.burning or room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
+        protected = bool(any(scrap.active(room)) or room.footwear or tinderbox.active(room.encounter) or any(lighting.lamps(room)) or room.ground_hits or room.ground_oil or room.coatings or room.burning or room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         # An own-turn readied Attack can leave ordinary strikes after its declaration is gone.
         if room.encounter:
             protected = protected or any(
@@ -511,6 +511,7 @@ def character_state_persistence() -> CharacterStatePersistence:
 
 def action_operations() -> ActionOperations:
     return ActionOperations(
+        inventory=member_inventory,
         broadcast_sheets=after_checkpoint(broadcast_sheet_state),
         all_sheets=all_room_sheets,
         state_persistence=character_state_persistence(),
@@ -558,10 +559,16 @@ def board_operations() -> BoardOperations:
     )
 
 
+def elapse_items(room, seconds):
+    lights_changed = lighting.tick(room, seconds)
+    return scrap.tick(room, seconds, normalize_party_member_id) or lights_changed
+
+
 def encounter_operations() -> EncounterOperations:
     from dnd_board.application.resource_service import recover_sheet_resources
 
     return EncounterOperations(
+        elapse_items=elapse_items,
         refresh=lambda room, sheet: token_to_sheet(room.tokens[sheet.tokenId], room.id, room.hit_points.get(sheet.tokenId)),
         broadcast_sheets=after_checkpoint(broadcast_sheet_state),
         save=save_room_to_disk,
@@ -1957,7 +1964,8 @@ async def complete_room_rest(
     # Rollback can replace the pending rest while an Inspiration callback holds its prior copy.
     if room.pending_rest and room.pending_rest.id == pending_rest.id:
         room.pending_rest = None
-    lighting.tick(room, 8 * 3600 if rest_type == RestType.LONG_REST else 3600)
+    seconds = 8 * 3600 if rest_type == RestType.LONG_REST else 3600
+    elapse_items(room, seconds)
     room.ground_hits.clear()
     room.ground_oil = {key: patch for key, patch in room.ground_oil.items() if not patch.lit}
     room.coatings.clear()
@@ -2137,7 +2145,7 @@ async def update_sheet_equipment_slot(room_id: str, sheet_id: str, item_id: str,
     equipment_slot = enum_value(EquipmentSlot, slot)
     if equipment_slot is None:
         raise HTTPException(status_code=400, detail="Invalid equipment slot")
-    if equipment_slot not in valid_equipment_slots(item):
+    if item.scrap or equipment_slot not in valid_equipment_slots(item):
         raise HTTPException(status_code=400, detail="Invalid slot for equipment item")
 
     if not checkpoint_ready(room):
@@ -2329,8 +2337,12 @@ async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, pl
 
 
 def flask_inventory(room, actor):
+    return member_inventory(room, actor.id)
+
+
+def member_inventory(room, sheet_id):
     member = next((m for i, m in enumerate(room.party.members if room.party else [], 1)
-                   if normalize_party_member_id(m.id, f"player-{i}") == actor.id), None)
+                   if normalize_party_member_id(m.id, f"player-{i}") == sheet_id), None)
     if not member or not member.sheet:
         raise HTTPException(404, "Choose a saved party member")
     return member.sheet

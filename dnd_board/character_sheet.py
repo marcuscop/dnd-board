@@ -1582,6 +1582,12 @@ class SpellEntry:
 
 
 @dataclass(frozen=True)
+class ScrapState:
+    seconds: int
+    revision: str
+
+
+@dataclass(frozen=True)
 class LampState:
     seconds: int = 0
     lit: bool = False
@@ -1606,6 +1612,7 @@ class EquipmentItem:
     charges: int | None = None
     inventoryManaged: bool = False
     lamp: LampState | None = None
+    scrap: ScrapState | None = None
     magicWeapon: bool = False
     attunedTo: str | None = None
     conjuredBy: str | None = None
@@ -2033,6 +2040,7 @@ class RollPayload:
     usedFootwear: bool = False
     footwearWearer: str | None = None
     footwearName: str | None = None
+    scrapName: str | None = None
     firstAidTarget: str | None = None
     checkSkill: SkillType | None = None
     checkTool: ToolType | None = None
@@ -5116,6 +5124,7 @@ def typed_json_registry() -> dict[str, type[Any]]:
             EquipmentType,
             EquipmentItem,
             LampState,
+            ScrapState,
             FightingStyleType,
             FighterSubclassType,
             RogueAbilityType,

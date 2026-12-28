@@ -1,5 +1,7 @@
 """Apply a validated inventory command to a staged party and runtime."""
 from enum import Enum
+from uuid import uuid4
+from dataclasses import replace
 
 from pydantic import BaseModel, StrictInt
 
@@ -16,6 +18,7 @@ class Operation(str, Enum):
     BUY = "buy"
     GRANT = "grant"
     GIVE = "give"
+    ELAPSE = "elapse"
     USE = "use"
 
 
@@ -25,11 +28,12 @@ class Command(BaseModel):
     item: str = ""
     target: str = ""
     objectName: str = ""
+    revision: str = ""
     merchant: str = ""
     turnId: str | None = None
 
 
-DM_ONLY = {Operation.SET, Operation.GRANT}
+DM_ONLY = {Operation.SET, Operation.GRANT, Operation.ELAPSE}
 
 
 def can_act(sheet):
@@ -84,17 +88,27 @@ def apply(room, cmd, source, target, members, participants):
             return f"{source.name} paid {target.name} {count} CP"
 
     item = next((i for i in source.equipment if i.id == cmd.item), None)
-    if not item or not item.inventoryManaged or item.definitionId not in STOCK:
+    if not item or not item.inventoryManaged or (not item.scrap and item.definitionId not in STOCK):
         raise ValueError("Choose an inventory item")
-    stock = STOCK[item.definitionId]
+    if action == Operation.ELAPSE:
+        from dnd_board.application.scrap import elapse
+        if room.encounter or not item.scrap or cmd.revision != item.scrap.revision or count > 60:
+            raise ValueError("Check the item and elapsed time outside initiative")
+        original = next(i for i in owner.equipment if i.id == item.id)
+        return f"{source.name} · {elapse(owner, original, count)}"
     if action == Operation.GIVE:
         moved = take(owner, item, count)
+        if moved.scrap:
+            moved.scrap = replace(moved.scrap, revision=uuid4().hex)
         if any(i.id == moved.id for i in target.equipment):
             raise ValueError("Duplicate item")
         recipient.equipment = [*(recipient.equipment or []), moved]
         if count == item.quantity:
             room.equipment_slots.get(source.id, {}).pop(item.id, None)
         return f"{source.name} gave {target.name} {count} × {item.name}"
+    if item.scrap:
+        raise ValueError("Resolve the Tiny item at the table")
+    stock = STOCK[item.definitionId]
     if stock.use == Use.CONSUME:
         if room.encounter:
             raise ValueError("Finish the encounter before eating")

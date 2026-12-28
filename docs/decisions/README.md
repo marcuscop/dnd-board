@@ -76,3 +76,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [071 · Tool tasks and Alchemist’s Supplies](071-tool-utilize.md) — Phase 2, provisional
 - [072 · Food, drink and object checks](072-sample-tools.md) — Phase 2, provisional
 - [073 · Cobbler’s Tools](073-cobblers-tools.md) — Phase 2, provisional
+- [074 · Tinker’s Tools](074-tinkers-tools.md) — Phase 2, provisional

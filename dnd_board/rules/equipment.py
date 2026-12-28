@@ -68,6 +68,7 @@ class EquipmentId(Enum):
     ACID = "Acid"
     ALCHEMISTS_SUPPLIES = ToolType.ALCHEMISTS_SUPPLIES.value
     BREWERS_SUPPLIES = ToolType.BREWERS_SUPPLIES.value
+    TINKERS_TOOLS = ToolType.TINKERS_TOOLS.value
     COBBLERS_TOOLS = ToolType.COBBLERS_TOOLS.value
     COOKS_UTENSILS = ToolType.COOKS_UTENSILS.value
     GLASSBLOWERS_TOOLS = ToolType.GLASSBLOWERS_TOOLS.value
@@ -156,6 +157,7 @@ class EquipmentId(Enum):
 
 
 SAMPLE_TOOLS = {
+    ToolType.TINKERS_TOOLS: EquipmentId.TINKERS_TOOLS,
     ToolType.COBBLERS_TOOLS: EquipmentId.COBBLERS_TOOLS,
     ToolType.ALCHEMISTS_SUPPLIES: EquipmentId.ALCHEMISTS_SUPPLIES,
     ToolType.BREWERS_SUPPLIES: EquipmentId.BREWERS_SUPPLIES,
@@ -588,6 +590,7 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.ACID: gear_definition(EquipmentId.ACID, 1, cost_gp(25)),
     EquipmentId.ALCHEMISTS_SUPPLIES: gear_definition(EquipmentId.ALCHEMISTS_SUPPLIES, 8, cost_gp(50), category=EquipmentCategory.TOOL),
     EquipmentId.BREWERS_SUPPLIES: gear_definition(EquipmentId.BREWERS_SUPPLIES, 9, cost_gp(20), category=EquipmentCategory.TOOL),
+    EquipmentId.TINKERS_TOOLS: gear_definition(EquipmentId.TINKERS_TOOLS, 10, cost_gp(50), category=EquipmentCategory.TOOL),
     EquipmentId.COBBLERS_TOOLS: gear_definition(EquipmentId.COBBLERS_TOOLS, 5, cost_gp(5), category=EquipmentCategory.TOOL),
     EquipmentId.COOKS_UTENSILS: gear_definition(EquipmentId.COOKS_UTENSILS, 8, cost_gp(1), category=EquipmentCategory.TOOL),
     EquipmentId.GLASSBLOWERS_TOOLS: gear_definition(EquipmentId.GLASSBLOWERS_TOOLS, 5, cost_gp(30), category=EquipmentCategory.TOOL),

@@ -34,6 +34,7 @@ class Plan:
     patch: str | None
     wearer: str | None
     footwear: str | None
+    scrap: str | None
 
 
 def check_wearer(room, wearer, name):
@@ -85,6 +86,7 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
     if wearer is not None and not cobbler:
         raise ActionServiceError(400, "Only footwear takes a wearer")
     footwear = None
+    scrap = None
     if selected in SAMPLE_TOOLS:
         fire = selected == ToolType.ALCHEMISTS_SUPPLIES and index == Alchemy.FIRE
         items = [i for i in actor.equipment if i.id == item]
@@ -103,6 +105,8 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
             if fire and any(p.location.casefold() == name.casefold() for p in room.ground_oil.values()):
                 raise ActionServiceError(409, "Select the Oil square directly")
             label += f" · {name}"
+            if selected == ToolType.TINKERS_TOOLS:
+                scrap = name
             if cobbler:
                 footwear = name
                 label += f" · Worn by {check_wearer(room, wearer, name)}"
@@ -116,7 +120,7 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
         raise ActionServiceError(409, auth.reason or "Cannot use this tool now")
     timing = "Fast Hands · Bonus Action" if bonus else "Action"
     label += f" · Utilize · {timing}"
-    return Plan(selected, training, stat, cost, entry.dc, label, patch, wearer, footwear)
+    return Plan(selected, training, stat, cost, entry.dc, label, patch, wearer, footwear, scrap)
 
 
 def proposal(plan):
@@ -134,6 +138,7 @@ async def perform(room, player, actor, use, turn, operations):
     roll.ignitePatch = use.patch
     roll.footwearWearer = use.wearer
     roll.footwearName = use.footwear
+    roll.scrapName = use.scrap
     await consume_action_resources(room, actor, player, (), roll, operations, activation=use.cost,
                                    category=ActionCategory.ITEM, turn_id=turn)
     return await finish_test(room, actor, roll, operations)

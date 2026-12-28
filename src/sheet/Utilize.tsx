@@ -35,6 +35,7 @@ function TaskForm({sheet, sheets, encounter, tool, skill, review, done, turnId, 
   const [busy, wait] = useState(false);
   const [status, show] = useState("");
   const squares = sheet.groundOil?.filter(p => !p.lit) ?? [];
+  const tinker = tool.id === "tinkersTools";
   const cobbler = tool.id === "cobblersTools";
   const candidates = sheets.filter(s => s.kind === TokenKind.CHARACTER && !s.footwear);
   const wearer = cobbler ? candidates.find(s => s.id === target) : undefined;
@@ -88,7 +89,7 @@ function TaskForm({sheet, sheets, encounter, tool, skill, review, done, turnId, 
         <option value="">Choose a wearer</option>
         {candidates.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select></label>}
-      {!cobbler && <label>{alchemy ? "Alchemy task" : "Tool task"} <select value={index} onChange={e => {
+      {!cobbler && !tinker && <label>{alchemy ? "Alchemy task" : "Tool task"} <select value={index} onChange={e => {
         choose(Number(e.target.value)); select(""); name(""); confirm(false);
       }}>
         {tool.tasks.map((t,i) => <option key={i} value={i}>{t.description}</option>)}
@@ -98,14 +99,16 @@ function TaskForm({sheet, sheets, encounter, tool, skill, review, done, turnId, 
         <option value="">Other fire</option>
         {squares.map(p => <option key={p.id} value={p.id}>Ground Oil · {p.location}</option>)}
       </select></label>}
-      {!patch && <label>{cobbler ? "Public footwear name" : fire ? "Public fire name" : "Public sample name"}
+      {!patch && <label>{tinker ? "Public Tiny item name" : cobbler ? "Public footwear name" : fire ? "Public fire name" : "Public sample name"}
         <input value={subject} maxLength={80} onChange={e => { name(e.target.value); confirm(false); }} /></label>}
-      <small>{cobbler ? "Confirm the pair is worn and within reach. Only one modified pair per wearer." : !fire ? (tool.id === "cooksUtensils" && index === 0 ?
+      <small>{tinker ? "Success adds a Tiny item to Inventory for one minute. Agree on its function with the DM." :
+        cobbler ? "Confirm the pair is worn and within reach. Only one modified pair per wearer." : !fire ? (tool.id === "cooksUtensils" && index === 0 ?
         "Success improves flavor only. It does not make unsafe food safe." :
         "Use a public name only. On success the DM tells you what you learn.") : patch ?
         "Success lights this Oil square without immediate damage." : "The DM handles the fire on success."}</small>
       <label><input type="checkbox" checked={confirmed} onChange={e => confirm(e.target.checked)} />
-        Confirm access, free hand, materials and skill relevance.</label>
+        {tinker ? "Confirm available scrap, Tiny size, access, free hand and skill relevance." :
+          "Confirm access, free hand, materials and skill relevance."}</label>
     </>}
     <div className="tool-task-buttons">
       {tool.tasks.map((t, i) => (!tool.requiresSample || index === i) && <button type="button" key={i}

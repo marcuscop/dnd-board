@@ -115,6 +115,11 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
+    if campaign == "tinkering":
+        party.members[0].abilityScores = AbilityScores(14, 30, 10, 10, 10, 16)
+        from dnd_board.character_sheet import ProficiencyLevel
+        party.members[0].sheet.proficiencyBonus = 5
+        party.members[0].sheet.baseSkills = {"sleightOfHand": ProficiencyLevel.EXPERTISE}
     if campaign == "footwear":
         party.members[0].abilityScores = AbilityScores(14, 30, 10, 10, 10, 16)
     if campaign == "alchemy":
@@ -253,6 +258,7 @@ def main() -> None:
         seed_hit_party(work, "burning")
         seed_hit_party(work, "flask")
         seed_hit_party(work, "acid")
+        seed_hit_party(work, "tinkering")
         seed_hit_party(work, "footwear")
         seed_hit_party(work, "alchemy")
         seed_hit_party(work, "samples")

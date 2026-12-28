@@ -842,6 +842,8 @@ function SheetCard({
         {sheet.coating && <span className="condition-pill">{coatingLabel(sheet.coating)}</span>}
         {sheet.burning && <span className="condition-pill">Burning · 1d4 Fire</span>}
         {sheet.breathing && <span className="condition-pill">{breathLabel(sheet)}</span>}
+        {sheet.equipment.filter(i => i.scrap).map(i =>
+          <span className="condition-pill" key={i.id}>{i.name} · {i.scrap?.seconds}s left</span>)}
         {sheet.footwear && <span className="condition-pill">{sheet.footwear.name} · Acrobatics Advantage</span>}
         {sheet.underwater && <span className="condition-pill">Underwater · Fire resistance</span>}
         {sheet.disengaged && <span className="condition-pill">Disengaged</span>}

@@ -1032,6 +1032,7 @@ export type CharacterSheet = {
     id: string;
     definitionId?: string;
     charges?: number;
+    scrap?: {seconds:number; revision:string};
     lamp?: {seconds:number; lit:boolean; lowered:boolean; revision:string};
     inventoryManaged?: boolean;
     magicWeapon?: boolean;
