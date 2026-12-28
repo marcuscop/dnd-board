@@ -1,3 +1,4 @@
+import { Tinderbox, hasTinderbox } from "./Tinderbox";
 import { Lighting, devices } from "./Lighting";
 import { PourOil } from "./GroundOil";
 import { Flask, flasks, thrownGear, type Gear } from "./Flask";
@@ -69,6 +70,8 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
   const list: Action[] = [{ id: "fall", name: "Resolve fall", terms: "falling flight flying landing water hover",
     detail: sheet.flightLoss ? sheet.flightLoss + " · check hover if flying" : "Distance and landing damage" }];
   if (sheet.kind === TokenKind.CHARACTER) {
+    if (hasTinderbox(sheet, encounter)) list.push({id:"tinderbox", name:"Tinderbox", detail:"Light ground Oil or start a fire",
+      terms:"kindle fire oil ignition ignite exposed fuel light campfire"});
     if (devices(sheet).length) list.push({id:"lighting", name:"Lighting", detail:"Manage portable lights",
       terms:"oil fuel fill lamp lantern hooded bullseye raise lower tinderbox light ignite extinguish fast hands snuff " + devices(sheet).map(i => i.name).join(" ")});
     if (flasks(sheet, "oil").length) list.push({id:"pour-oil", name:"Pour Oil", detail:"Utilize · Level 5-foot square", terms:"ground oil pour spill flask fast hands"});
@@ -399,6 +402,9 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       : selected?.id === "fall"
       ? <FallControl key={selected.id + props.turnId} {...props} review={playerKey !== "dm" && props.policy === "approval"}
           disabled={props.disabled || props.loadingTurn} done={remember} />
+      : selected?.id === "tinderbox"
+      ? <Tinderbox {...props} done={remember} review={playerKey !== "dm" && props.policy !== "automatic"}
+          disabled={props.disabled || props.loadingTurn} />
       : selected?.id === "lighting"
       ? <Lighting {...props} key={props.turnId} done={remember} review={playerKey !== "dm" && props.policy === "approval"}
           disabled={props.disabled || props.loadingTurn} />

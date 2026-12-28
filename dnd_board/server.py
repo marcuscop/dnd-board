@@ -21,7 +21,7 @@ from pydantic import BaseModel, StrictBool, StrictInt
 
 from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
-from dnd_board.application import breathing, burning, declarations, exposure, flask, ground_oil, lighting, underwater, volley
+from dnd_board.application import breathing, burning, declarations, exposure, flask, ground_oil, lighting, tinderbox, underwater, volley
 from dnd_board.application.declarations import Kind
 from dnd_board.application.campaign_state import ActionPolicy, CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -352,11 +352,11 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in GEAR_THROWS or execute in (set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, dry_coating, update_burning, update_exposure, update_breathing, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in GEAR_THROWS or execute in (set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, update_exposure, update_breathing, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
-        protected = bool(any(lighting.lamps(room)) or room.ground_hits or room.ground_oil or room.coatings or room.burning or room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
+        protected = bool(tinderbox.active(room.encounter) or any(lighting.lamps(room)) or room.ground_hits or room.ground_oil or room.coatings or room.burning or room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         # An own-turn readied Attack can leave ordinary strikes after its declaration is gone.
         if room.encounter:
             protected = protected or any(
@@ -2354,6 +2354,15 @@ async def throw_oil(room_id: str, sheet_id: str, playerKey: str, request: flask.
     return await throw_gear(room_id, sheet_id, playerKey, request, turnId)
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/tinderbox")
+@gameplay_checkpoint
+async def use_tinderbox(room_id: str, sheet_id: str, playerKey: str, request: tinderbox.Command, turnId: str | None = None):
+    room, player, actor = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room) or room.pending_rest:
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(tinderbox.use(room, player, actor, request, turnId, action_operations()))
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/lighting")
 @gameplay_checkpoint
 async def change_light(room_id: str, sheet_id: str, playerKey: str, request: lighting.Command, turnId: str | None = None):
@@ -3114,6 +3123,7 @@ ACTION_KINDS = {
     **GEAR_THROWS,
     pour_oil: Kind.POUR,
     change_light: Kind.LIGHTING,
+    use_tinderbox: Kind.TINDERBOX,
     roll_sheet_attack: Kind.ATTACK, roll_sheet_damage: Kind.DAMAGE,
     roll_sheet_spell_attack: Kind.SPELL_ATTACK, roll_sheet_bound_weapon_attack: Kind.SPELL_ATTACK,
     roll_sheet_spell_damage: Kind.SPELL, roll_sheet_spell_healing: Kind.SPELL,
@@ -3131,6 +3141,7 @@ def action_kind(handler, args):
     # Ending an effect or answering a reaction never opens another approval window.
     if ((handler is change_repeated_attack and args["action"] == repeated_attacks.Action.RELEASE)
             or (handler is change_conjured_weapon and args["action"] == conjured_weapons.Action.RELEASE)
+            or (handler is use_tinderbox and args["request"].fire == tinderbox.Fire.STOP)
             or (handler in GEAR_THROWS and args["request"].readied is not None)
             or isinstance(args.get("request"), ready.Respond)
             or (handler is unarmed_action and args["request"].action == unarmed.Action.RELEASE) or args.get("action") in ("end", "separated")
@@ -3148,7 +3159,13 @@ async def prepare_action(room, handler, kind, args, approved):
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
     if handler in (travel, take_movement_action, take_dodge):
         actor = directed_sheet(room, player, actor, args["directMount"], args["turnId"], args.get("bonus"))
-    if handler is change_light:
+    if handler is use_tinderbox:
+        try:
+            label = tinderbox.plan(room, actor, args["request"], args["turnId"])
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
+        mode, attack, intent = declarations.TargetMode.NONE, False, ""
+    elif handler is change_light:
         try:
             label = lighting.plan(room, actor, flask_inventory(room, actor), args["request"], args["turnId"], is_dm(player))[-1]
         except ActionServiceError as error:

@@ -83,6 +83,8 @@ def encounter_to_dict(encounter: EncounterState | None) -> dict[str, Any] | None
         "participantStates": [
             {
                 "participantId": participant.participantId,
+                **({"kindling": dict(id=participant.kindling.id, location=participant.kindling.location,
+                                    turns=participant.kindling.turns)} if participant.kindling else {}),
                 **({"controlling": True} if participant.controlling else {}),
                 **({"mountId": participant.mountId} if participant.mountId else {}),
                 "attackHelp": [dict(id=h.id, target=h.target, allies=list(h.allies)) for h in participant.attackHelp],

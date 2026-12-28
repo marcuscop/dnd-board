@@ -126,6 +126,13 @@ def finish_turn(room, encounter, mounts):
     room.ground_hits.clear()
 
 
+def ignite(room, patch):
+    patch.lit = True
+    patch.anchor = room.encounter.currentParticipantId if room.encounter else None
+    patch.litTurn = room.encounter.turnId if room.encounter else None
+    patch.revision = uuid4().hex
+
+
 async def change(room, player, sheet, request, turn, operations):
     check_turn(room, sheet, turn)
     patch = room.ground_oil.get(request.patch)
@@ -140,9 +147,7 @@ async def change(room, player, sheet, request, turn, operations):
         patch.occupants.remove(sheet.id)
         label = f"{sheet.name} left"
     elif action == Action.LIGHT and not patch.lit:
-        patch.lit = True
-        patch.anchor = room.encounter.currentParticipantId if room.encounter else None
-        patch.litTurn = turn
+        ignite(room, patch)
         label = "Ignition confirmed"
     elif action == Action.REMOVE:
         del room.ground_oil[request.patch]
@@ -156,7 +161,8 @@ async def change(room, player, sheet, request, turn, operations):
         label = "New turn confirmed for all ground Oil"
     else:
         raise ActionServiceError(409, "Check the patch, position and timing")
-    patch.revision = uuid4().hex
+    if action != Action.LIGHT:
+        patch.revision = uuid4().hex
     record_event(room, player, sheet.id, "environment", f"Ground Oil · {patch.location} · {label}")
     if action in (Action.ENTER, Action.END) and patch.lit:
         result = await hit(room, sheet, operations, patch)

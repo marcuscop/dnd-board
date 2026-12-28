@@ -163,6 +163,14 @@ class CheckHelp:
 
 
 @dataclass(frozen=True)
+class Kindling:
+    id: str
+    item: str
+    location: str
+    turns: int = 10
+
+
+@dataclass(frozen=True)
 class EncounterParticipantState:
     participantId: str
     resources: tuple[ResourceState, ...]
@@ -186,6 +194,7 @@ class EncounterParticipantState:
     mountId: str | None = None
     controlling: bool = False
     directedRound: int | None = None
+    kindling: Kindling | None = None
     directedTurn: str | None = None
 
 
@@ -520,6 +529,8 @@ def participant_state_after_turn_start(
         dodging=False,
         hitDefense=None,
         opportunityBlocked=False,
+        kindling=replace(participant.kindling, turns=participant.kindling.turns - 1)
+        if participant.kindling and participant.kindling.turns else participant.kindling,
         healingBlockedThisTurn=participant.healingBlockedNextTurn,
         healingBlockedNextTurn=(),
         attackHelp=(),

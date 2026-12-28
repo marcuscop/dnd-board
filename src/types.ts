@@ -125,6 +125,7 @@ export type EncounterState = {
   transitionBoundary?: "start" | "end" | null;
   transitionPhase?: "endEffects" | "advance" | "startEffects" | "startTriggers" | "startHazards" | "complete" | null;
   participantStates: {
+    kindling?: {id: string; location: string; turns: number};
     mountId?: string;
     controlling?: boolean;
     attackHelp: { id: string; target: string; allies: string[] }[];

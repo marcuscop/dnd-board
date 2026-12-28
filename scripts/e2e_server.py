@@ -247,6 +247,7 @@ def main() -> None:
         seed_hit_party(work, "burning")
         seed_hit_party(work, "flask")
         seed_hit_party(work, "acid")
+        seed_hit_party(work, "tinderbox")
         seed_hit_party(work, "torch")
         seed_hit_party(work, "lighting")
         seed_hit_party(work, "ground-oil")

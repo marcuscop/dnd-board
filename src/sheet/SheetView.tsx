@@ -1,3 +1,4 @@
+import { Tinderbox } from "./Tinderbox";
 import { Lighting, devices, pattern } from "./Lighting";
 import { PourOil, GroundOil } from "./GroundOil";
 import { Flask, thrownGear, type Gear } from "./Flask";
@@ -539,6 +540,9 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
               const mountId = rider?.mountId;
               const mount = mountId && partySheets.find(s => s.id === mountId);
               return !expandedSheet && <>
+                {rider?.kindling && <span className="condition-pill">
+                  Kindling · {rider.kindling.location} · {rider.kindling.turns ? rider.kindling.turns + " turns left" : "Ready to finish"}
+                </span>}
                 {mount && <span className="condition-pill">Riding {mount.name} · {rider?.controlling ? "controlled" : "independent"}</span>}
                 {quickBar(sheet)}
               </>;
@@ -1587,6 +1591,9 @@ function FullSheet({
           disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
       {canRoll && sheet.kind === TokenKind.CHARACTER &&
         <Lighting key={"lighting-" + sheet.id + markContext.turnId} {...markContext} sheet={sheet} review={markContext.readyReview}
+          disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
+      {canRoll && sheet.kind === TokenKind.CHARACTER &&
+        <Tinderbox {...markContext} sheet={sheet} review={markContext.targetedReview}
           disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
       <GroundOil {...markContext} sheet={sheet} disabled={markContext.disabled || markContext.loadingTurn} />
       {canRoll && sheet.kind === TokenKind.CHARACTER &&

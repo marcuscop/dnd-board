@@ -868,6 +868,27 @@
           "test": "tests/test_ground_oil.py::test_entry_and_end"
         },
         {
+          "rule": "Light other exposed fuel with a Tinderbox as a Bonus Action",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 98–100. Decision 070. See light-source.md and oil-source.md. Confirm reach and fuel. Other named fires are recorded in history.",
+          "test": "tests/test_tinderbox.py::test_exposed"
+        },
+        {
+          "rule": "Light a confirmed exposed ground Oil square with a Tinderbox",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 98–100. Decision 070. See light-source.md and oil-source.md. Check the exact square and share decision 067 ignition and expiry. See test_review.",
+          "test": "tests/test_tinderbox.py::test_light"
+        },
+        {
+          "rule": "Spend one minute lighting any other fire with a Tinderbox",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 98–100. Decision 070. See light-source.md and oil-source.md. Ten subsequent starts and confirmation. See test_stop and test_outside. Interruptions and elapsed time outside initiative are table rulings.",
+          "test": "tests/test_tinderbox.py::test_minute"
+        },
+        {
           "rule": "Burn a Candle for one hour with 5 feet of bright light and 5 more of dim light",
           "mode": "assisted",
           "status": "Partial",
