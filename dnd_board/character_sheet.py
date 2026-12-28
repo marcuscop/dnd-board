@@ -1801,6 +1801,14 @@ class PrintedInitiative:
     score: int
 
 
+@dataclass(frozen=True)
+class BreathState:
+    revision: str
+    remaining: int
+    levels: int = 0
+    lastRound: str | None = None
+
+
 @dataclass
 class CharacterSheet:
     id: str
@@ -1864,6 +1872,7 @@ class CharacterSheet:
     spellDamageTraits: list[SpellDamageTrait] = field(default_factory=list)
     deathSaves: DeathSaves | None = None
     knockout: Knockout | None = None
+    breathing: BreathState | None = None
     underwater: bool = False
     tradeOpen: bool | None = None
     challengeRating: str | None = None

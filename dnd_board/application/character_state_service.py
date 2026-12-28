@@ -759,6 +759,14 @@ def update_condition_state(
     return sheet_id
 
 
+def _reduce_suffocation(room, actor, decrease):
+    from uuid import uuid4
+
+    state = room.breathing.get(actor)
+    if state and state.levels and decrease > 0:
+        room.breathing[actor] = replace(state, levels=max(0, state.levels - decrease), revision=uuid4().hex)
+
+
 def update_exhaustion_state(
     room: Room,
     sheet: CharacterSheet,
@@ -767,6 +775,7 @@ def update_exhaustion_state(
 ) -> str:
     next_level = min(6, max(0, level))
     sheet_id = sheet.tokenId
+    _reduce_suffocation(room, sheet_id, sheet.exhaustionLevel - next_level)
     if next_level:
         room.exhaustion_levels[sheet_id] = next_level
     else:
@@ -779,13 +788,13 @@ def update_exhaustion_state(
         room.knockouts.pop(sheet_id, None)
         next_conditions = normalize_conditions([*next_conditions, ConditionType.DEAD])
     room.condition_overrides[sheet_id] = next_conditions
-    if next_level >= 6 and (active := room.active_concentrations.get(sheet_id)) and active.timed:
+    if next_level >= 6 and sheet_id in room.active_concentrations:
         clear_active_concentration(room, sheet_id, persistence)
     if next_level:
         room.condition_durations.setdefault(sheet_id, {})[ConditionType.EXHAUSTION] = ConditionDuration.MANUAL
     else:
         room.condition_durations.setdefault(sheet_id, {}).pop(ConditionType.EXHAUSTION, None)
-    persistence.persist_conditions(room.id, sheet.id, next_conditions)
+    persistence.persist_conditions(room.id, sheet.id, room.condition_overrides[sheet_id])
     persistence.save_room(room)
     return sheet_id
 
@@ -807,6 +816,7 @@ def _reset_exhaustion(
 ) -> None:
     current_level = room.exhaustion_levels.get(sheet.tokenId, sheet.exhaustionLevel)
     next_level = max(0, current_level - 1)
+    _reduce_suffocation(room, sheet.tokenId, current_level - next_level)
     if next_level > 0:
         room.exhaustion_levels[sheet.tokenId] = next_level
     else:

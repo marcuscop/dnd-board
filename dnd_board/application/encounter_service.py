@@ -48,6 +48,7 @@ class EncounterOperations:
     resolve_turn_boundary: Callable[[Room, CharacterSheet, ResolutionEventType], Awaitable[dict[str, Any]]]
     recover_resources: Callable[[Room, CharacterSheet, ResourceRecoveryTrigger], list[ResourceUpdate]]
     refresh: Callable[[Room, CharacterSheet], CharacterSheet] | None = None
+    finish_breath: Callable[[Room, CharacterSheet], bool] | None = None
 
 
 class EncounterServiceError(Exception):
@@ -500,7 +501,13 @@ async def resume_turn_transition(
         encounter = room.encounter
 
     if encounter is not None and encounter.transitionPhase == EncounterTransitionPhase.ADVANCE:
-        _reconcile_turn_durations(room, encounter.boundaryActor, TurnBoundary.END)
+        actor = encounter.boundaryActor
+        if actor in room.breathing and actor in sheets_by_id and operations.finish_breath and operations.refresh:
+            participant = operations.refresh(room, sheets_by_id[actor])
+            if operations.finish_breath(room, participant):
+                sheets_by_id[actor] = operations.refresh(room, participant)
+                await operations.broadcast_sheets(room)
+        _reconcile_turn_durations(room, actor, TurnBoundary.END)
         mounts = _directed_this_turn(encounter)
         index = mounts.index(encounter.boundaryMount) + 1 if encounter.boundaryMount in mounts else 0
         if index < len(mounts):

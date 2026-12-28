@@ -21,7 +21,7 @@ from pydantic import BaseModel, StrictBool, StrictInt
 
 from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
-from dnd_board.application import declarations, underwater, volley
+from dnd_board.application import breathing, declarations, underwater, volley
 from dnd_board.application.declarations import Kind
 from dnd_board.application.campaign_state import ActionPolicy, CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -348,11 +348,11 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (set_fey_sight, adjust_hand, update_sheet_level, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in (set_fey_sight, adjust_hand, update_sheet_level, update_breathing, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
-        protected = bool(hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
+        protected = bool(room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         # An own-turn readied Attack can leave ordinary strikes after its declaration is gone.
         if room.encounter:
             protected = protected or any(
@@ -373,9 +373,9 @@ def gameplay_checkpoint(endpoint):
                         affected.add(r.sheetId)
                         protected = protected or bool(r.pendingEffect or r.containsAttack or r.areaStrike
                                                       or r.casterOnly or r.blockedByDefense)
-            if execute is update_sheet_condition and enum_value(ConditionType, kwargs.get("condition")) == ConditionType.PRONE:
+            if execute is update_sheet_condition and enum_value(ConditionType, kwargs.get("condition")) in (ConditionType.PRONE, ConditionType.EXHAUSTION):
                 protected = True
-            starts_action = execute is roll_sheet_death_saving_throw or protected or bool(room.party and any(
+            starts_action = execute in (roll_sheet_death_saving_throw, update_sheet_exhaustion) or protected or bool(room.party and any(
                 m.sheet and m.sheet.pactWeaponId and normalize_party_member_id(m.id, f"player-{i}") in affected
                 for i, m in enumerate(room.party.members, 1)
             ))
@@ -560,6 +560,7 @@ def encounter_operations() -> EncounterOperations:
             resolution_operations(),
         ),
         recover_resources=recover_sheet_resources,
+        finish_breath=lambda room, sheet: breathing.finish_turn(room, sheet, character_state_persistence()),
     )
 
 
@@ -917,6 +918,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.condition_overrides.pop(member.id, None)
     room.condition_removals.pop(member.id, None)
     room.condition_durations.pop(member.id, None)
+    room.breathing.pop(member.id, None)
     room.underwater.pop(member.id, None)
     room.damage_resistances.pop(member.id, None)
     room.damage_vulnerabilities.pop(member.id, None)
@@ -2288,6 +2290,23 @@ async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, pl
     return {"roomId": room.id, "sheet": project_sheet(updated) if updated else None}
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/breathing")
+@gameplay_checkpoint
+async def update_breathing(room_id: str, sheet_id: str, playerKey: str, action: breathing.Action,
+                           revision: str | None = None, rounds: int = 1):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can confirm breathing")
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    try:
+        breathing.change(room, player, sheet, action, revision, rounds, character_state_persistence())
+    except ActionServiceError as error:
+        raise HTTPException(error.status_code, error.detail) from error
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"roomId": room.id}
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/underwater")
 @gameplay_checkpoint
 async def update_submersion(room_id: str, sheet_id: str, playerKey: str, active: bool):
@@ -3295,6 +3314,7 @@ def token_to_sheet(
         sheet.hp = hit_points_after_max_reductions(sheet.hp, room.max_hit_point_reductions.get(token.id, []))
         sheet.conditions = room.condition_overrides.get(token.id, sheet.conditions)
         sheet.grapples = [g for g in room.grapples if token.id in (g.sourceId, g.targetId)]
+        sheet.breathing = room.breathing.get(token.id)
         sheet.underwater = room.underwater.get(token.id, False)
         sheet.tradeOpen = token.tradeOpen
         sheet.deathSaves = room.death_saves.get(token.id)

@@ -4893,9 +4893,18 @@
           "status": "Unverified"
         },
         {
+          "rule": "Hold breath for 1 plus Constitution modifier minutes with a minimum of 30 seconds",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 13, 189. See 059 and test_shared_turn. DM adjudicates fractions and special breathing traits.",
+          "test": "tests/test_breathing.py::test_duration"
+        },
+        {
           "rule": "Gain Exhaustion at each suffocating turn end and clear only those levels on breathing",
-          "mode": "unsupported",
-          "status": "Unverified"
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 181, 187, 189. See 059, test_mixed, test_death and test_two_suffocating_turns. Specific causes and simultaneous ordering remain open.",
+          "test": "tests/test_breathing.py::test_choking"
         },
         {
           "rule": "Apply Sewer Plague penalties to Hit Dice, Long Rest HP and Exhaustion independently of dawn saves",

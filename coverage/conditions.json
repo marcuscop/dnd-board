@@ -107,9 +107,10 @@
       },
       {
         "rule": "Track cause-specific removal constraints and Short Rest exceptions",
-        "mode": "unsupported",
-        "status": "Unverified",
-        "notes": "See Rests and time for deprivation, suffocation, disease and Tireless."
+        "mode": "assisted",
+        "status": "Partial",
+        "test": "tests/test_breathing.py::test_mixed",
+        "notes": "Under 059, preserve unrelated levels through suffocation recovery and reduce suffocation levels first on Long Rest. See Rests and time for deprivation, disease and Tireless."
       }
     ]
   },

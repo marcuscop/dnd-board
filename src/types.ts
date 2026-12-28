@@ -1001,6 +1001,7 @@ export type CharacterSheet = {
   }[];
   proficiencies: string[];
   conditions: ConditionType[];
+  breathing?: { remaining: number; levels: number; revision: string };
   underwater: boolean;
   exhaustionLevel: number;
   protections?: string[];

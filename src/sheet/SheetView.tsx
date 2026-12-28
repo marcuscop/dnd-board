@@ -1,3 +1,4 @@
+import { Breathing, breathLabel } from "./Breathing";
 import { RidingControl, DirectMount } from "./RidingControl";
 import { FallControl } from "./FallControl";
 import { RepeatedAttack } from "./RepeatedAttack";
@@ -823,6 +824,7 @@ function SheetCard({
         <p className="status">
           HP {formatHp(sheet.hp)} · AC {sheet.armorClass} · {sheet.characterClass.nameLabel} {sheet.characterClass.level}
         </p>
+        {sheet.breathing && <span className="condition-pill">{breathLabel(sheet)}</span>}
         {sheet.underwater && <span className="condition-pill">Underwater · Fire resistance</span>}
         {sheet.disengaged && <span className="condition-pill">Disengaged</span>}
         {sheet.dodging && <span className="condition-pill">Dodging</span>}
@@ -1566,6 +1568,8 @@ function FullSheet({
       {circumstance}
       {isDm ? <Submersion key={sheet.id} sheet={sheet} {...markContext} /> :
         sheet.underwater && <p>Underwater · Fire resistance</p>}
+      {isDm ? <Breathing key={sheet.id} sheet={sheet} {...markContext} inInitiative={!!encounterParticipant}
+        disabled={markContext.disabled || markContext.loadingTurn} /> : sheet.breathing && <p>{breathLabel(sheet)}</p>}
       {canRoll && <details>
         <summary>Resolve fall{sheet.flightLoss && " · if flying, check hover (" + sheet.flightLoss + ")"}</summary>
         <FallControl key={sheet.id + markContext.turnId} {...markContext} sheet={sheet} review={markContext.readyReview}
