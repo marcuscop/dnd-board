@@ -25,7 +25,36 @@ def command(client, action, who="dm", status=200, **args):
 
 
 def test_stock_and_change():
-    assert {k.name: price(k, 1) for k in STOCK if k != EquipmentId.CHIME_OF_OPENING} == {"DAGGER": 200, "ACID": 2500, "OIL": 10, "LAMP": 50, "CANDLES": 1, "TORCHES": 1, "HOODED_LANTERN": 500, "BULLSEYE_LANTERN": 1000, "TINDERBOX": 50, "HOLY_WATER": 2500, "ALCHEMISTS_FIRE": 5000, "ALCHEMISTS_SUPPLIES": 5000, "BREWERS_SUPPLIES": 2000, "TINKERS_TOOLS": 5000, "COBBLERS_TOOLS": 500, "COOKS_UTENSILS": 100, "GLASSBLOWERS_TOOLS": 3000, "JEWELERS_TOOLS": 2500, "POTTERS_TOOLS": 1000, "HERBALISM_KIT": 500, "POISONERS_KIT": 5000, "RATIONS": 50, "HEALERS_KIT": 500}
+    assert {k.name: price(k, 1) for k in STOCK if k != EquipmentId.CHIME_OF_OPENING} == {
+        "ACID": 2500,
+        "ALCHEMISTS_FIRE": 5000,
+        "ALCHEMISTS_SUPPLIES": 5000,
+        "BREWERS_SUPPLIES": 2000,
+        "BULLSEYE_LANTERN": 1000,
+        "CANDLES": 1,
+        "COBBLERS_TOOLS": 500,
+        "COOKS_UTENSILS": 100,
+        "DAGGER": 200,
+        "GLASSBLOWERS_TOOLS": 3000,
+        "HEALERS_KIT": 500,
+        "HERBALISM_KIT": 500,
+        "HOLY_WATER": 2500,
+        "HOODED_LANTERN": 500,
+        "JEWELERS_TOOLS": 2500,
+        "LAMP": 50,
+        "LEATHERWORKERS_TOOLS": 500,
+        "MASONS_TOOLS": 1000,
+        "OIL": 10,
+        "PAINTERS_SUPPLIES": 1000,
+        "POISONERS_KIT": 5000,
+        "POTTERS_TOOLS": 1000,
+        "RATIONS": 50,
+        "TINDERBOX": 50,
+        "TINKERS_TOOLS": 5000,
+        "TORCHES": 1,
+        "WEAVERS_TOOLS": 100,
+        "WOODCARVERS_TOOLS": 100,
+    }
     assert balance(change(129)) == 129
     assert vars(change(129)) == dict(gold=1, silver=2, copper=9)
     with pytest.raises(ValueError):

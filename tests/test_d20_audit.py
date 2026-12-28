@@ -271,6 +271,11 @@ def test_all_reviewed_tool_tasks(roll):
         assert [task["dc"] for task in tool["tasks"]] == dcs
         for index, dc in enumerate(dcs):
             target = dict(item=tool["id"], subject="Sample", confirmed=True) if tool["requiresSample"] else {}
+            if work := tool["tasks"][index].get("work"):
+                if work.get("detail"):
+                    target["detail"] = "Symbol" if work["choices"] else "Star"
+                if work.get("requirement"):
+                    target["qualified"] = True
             if tool["id"] == "cobblersTools":
                 target["wearer"] = "player-1"
             result = roll(ability, tool=tool["id"], task=index, **target)

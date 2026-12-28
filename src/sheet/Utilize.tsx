@@ -30,6 +30,9 @@ function TaskForm({sheet, sheets, encounter, tool, skill, review, done, turnId, 
   const [index, choose] = useState(0);
   const [target, select] = useState("");
   const [subject, name] = useState("");
+  const [detail, setDetail] = useState("");
+  const [qualified, qualify] = useState(false);
+  const work = tool.tasks[index]?.work;
   const [confirmed, confirm] = useState(false);
   const [bonus, fast] = useState(false);
   const [busy, wait] = useState(false);
@@ -53,6 +56,16 @@ function TaskForm({sheet, sheets, encounter, tool, skill, review, done, turnId, 
     (actor?.resources.some(r => r.resource === resource && r.current > 0) ||
      actor?.allowances.some(g => g.resource === resource && (!g.allowedCategories.length || g.allowedCategories.includes("item")))));
 
+  function resetConfirmation() {
+    qualify(false);
+    confirm(false);
+  }
+
+  const subjectLabel = work?.subject ?? (tinker ? "Public Tiny item name" : cobbler ? "Public footwear name" :
+    fire ? "Public fire name" : "Public sample name");
+  const missingDetail = !!work?.detail && !detail.trim();
+  const missingRequirement = !!work?.requirement && !qualified;
+
   async function submit(task: number) {
     wait(true);
     show("");
@@ -61,9 +74,10 @@ function TaskForm({sheet, sheets, encounter, tool, skill, review, done, turnId, 
         `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/rolls/ability-check`,
         {playerKey, turnId, ability:tool.ability, tool:tool.id, task, difficultyClass:tool.tasks[task].dc,
           skill:(skill ?? selectedSkill) || undefined, bonus, confirmed, item:tool.requiresSample ? kit : undefined,
+          detail:work?.detail ? detail.trim() : undefined, qualified:work?.requirement ? qualified : undefined,
           wearer:wearer?.id, subject:tool.requiresSample && !patch ? subject.trim() : undefined, patch:patch?.id, revision:patch?.revision});
       show(result.proposal ? "Sent to the DM." : "");
-      confirm(false);
+      resetConfirmation();
       done?.();
     } catch {
       show("Check the task, tool, target and available action.");
@@ -89,8 +103,8 @@ function TaskForm({sheet, sheets, encounter, tool, skill, review, done, turnId, 
         <option value="">Choose a wearer</option>
         {candidates.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select></label>}
-      {!cobbler && !tinker && <label>{alchemy ? "Alchemy task" : "Tool task"} <select value={index} onChange={e => {
-        choose(Number(e.target.value)); select(""); name(""); confirm(false);
+      {tool.tasks.length > 1 && <label>{alchemy ? "Alchemy task" : "Tool task"} <select value={index} onChange={e => {
+        choose(Number(e.target.value)); select(""); name(""); setDetail(""); resetConfirmation();
       }}>
         {tool.tasks.map((t,i) => <option key={i} value={i}>{t.description}</option>)}
       </select></label>}
@@ -99,9 +113,18 @@ function TaskForm({sheet, sheets, encounter, tool, skill, review, done, turnId, 
         <option value="">Other fire</option>
         {squares.map(p => <option key={p.id} value={p.id}>Ground Oil · {p.location}</option>)}
       </select></label>}
-      {!patch && <label>{tinker ? "Public Tiny item name" : cobbler ? "Public footwear name" : fire ? "Public fire name" : "Public sample name"}
-        <input value={subject} maxLength={80} onChange={e => { name(e.target.value); confirm(false); }} /></label>}
-      <small>{tinker ? "Success adds a Tiny item to Inventory for one minute. Agree on its function with the DM." :
+      {!patch && <label>{subjectLabel}
+        <input value={subject} maxLength={80} onChange={e => { name(e.target.value); resetConfirmation(); }} /></label>}
+      {work?.detail && <label>{work.detail}
+        {work.choices.length ? <select value={detail} onChange={e => { setDetail(e.target.value); resetConfirmation(); }}>
+          <option value="">Choose one</option>
+          {work.choices.map(choice => <option key={choice}>{choice}</option>)}
+        </select> : <input value={detail} maxLength={80} onChange={e => { setDetail(e.target.value); resetConfirmation(); }} />}
+      </label>}
+      {work?.requirement && <label><input type="checkbox" checked={qualified} onChange={e => qualify(e.target.checked)} />
+        {work.requirement}</label>}
+      <small>{work ? "Describe the work publicly. The DM applies the result to the scene." :
+        tinker ? "Success adds a Tiny item to Inventory for one minute. Agree on its function with the DM." :
         cobbler ? "Confirm the pair is worn and within reach. Only one modified pair per wearer." : !fire ? (tool.id === "cooksUtensils" && index === 0 ?
         "Success improves flavor only. It does not make unsafe food safe." :
         "Use a public name only. On success the DM tells you what you learn.") : patch ?
@@ -112,7 +135,7 @@ function TaskForm({sheet, sheets, encounter, tool, skill, review, done, turnId, 
     </>}
     <div className="tool-task-buttons">
       {tool.tasks.map((t, i) => (!tool.requiresSample || index === i) && <button type="button" key={i}
-        disabled={!available || (cobbler && !wearer) || (tool.requiresSample && (!kit || !confirmed || (!patch && !subject.trim())))}
+        disabled={!available || missingDetail || missingRequirement || (cobbler && !wearer) || (tool.requiresSample && (!kit || !confirmed || (!patch && !subject.trim())))}
         onClick={() => submit(i)}>
         {review && "Send to DM · "}{t.description} · {cleanName(tool.ability)} DC {t.dc}
       </button>)}

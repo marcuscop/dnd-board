@@ -68,6 +68,11 @@ class EquipmentId(Enum):
     ACID = "Acid"
     ALCHEMISTS_SUPPLIES = ToolType.ALCHEMISTS_SUPPLIES.value
     BREWERS_SUPPLIES = ToolType.BREWERS_SUPPLIES.value
+    LEATHERWORKERS_TOOLS = ToolType.LEATHERWORKERS_TOOLS.value
+    MASONS_TOOLS = ToolType.MASONS_TOOLS.value
+    PAINTERS_SUPPLIES = ToolType.PAINTERS_SUPPLIES.value
+    WEAVERS_TOOLS = ToolType.WEAVERS_TOOLS.value
+    WOODCARVERS_TOOLS = ToolType.WOODCARVERS_TOOLS.value
     TINKERS_TOOLS = ToolType.TINKERS_TOOLS.value
     COBBLERS_TOOLS = ToolType.COBBLERS_TOOLS.value
     COOKS_UTENSILS = ToolType.COOKS_UTENSILS.value
@@ -157,6 +162,11 @@ class EquipmentId(Enum):
 
 
 SAMPLE_TOOLS = {
+    ToolType.LEATHERWORKERS_TOOLS: EquipmentId.LEATHERWORKERS_TOOLS,
+    ToolType.MASONS_TOOLS: EquipmentId.MASONS_TOOLS,
+    ToolType.PAINTERS_SUPPLIES: EquipmentId.PAINTERS_SUPPLIES,
+    ToolType.WEAVERS_TOOLS: EquipmentId.WEAVERS_TOOLS,
+    ToolType.WOODCARVERS_TOOLS: EquipmentId.WOODCARVERS_TOOLS,
     ToolType.TINKERS_TOOLS: EquipmentId.TINKERS_TOOLS,
     ToolType.COBBLERS_TOOLS: EquipmentId.COBBLERS_TOOLS,
     ToolType.ALCHEMISTS_SUPPLIES: EquipmentId.ALCHEMISTS_SUPPLIES,
@@ -590,6 +600,11 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.ACID: gear_definition(EquipmentId.ACID, 1, cost_gp(25)),
     EquipmentId.ALCHEMISTS_SUPPLIES: gear_definition(EquipmentId.ALCHEMISTS_SUPPLIES, 8, cost_gp(50), category=EquipmentCategory.TOOL),
     EquipmentId.BREWERS_SUPPLIES: gear_definition(EquipmentId.BREWERS_SUPPLIES, 9, cost_gp(20), category=EquipmentCategory.TOOL),
+    EquipmentId.LEATHERWORKERS_TOOLS: gear_definition(EquipmentId.LEATHERWORKERS_TOOLS, 5, cost_gp(5), category=EquipmentCategory.TOOL),
+    EquipmentId.MASONS_TOOLS: gear_definition(EquipmentId.MASONS_TOOLS, 8, cost_gp(10), category=EquipmentCategory.TOOL),
+    EquipmentId.PAINTERS_SUPPLIES: gear_definition(EquipmentId.PAINTERS_SUPPLIES, 5, cost_gp(10), category=EquipmentCategory.TOOL),
+    EquipmentId.WEAVERS_TOOLS: gear_definition(EquipmentId.WEAVERS_TOOLS, 5, cost_gp(1), category=EquipmentCategory.TOOL),
+    EquipmentId.WOODCARVERS_TOOLS: gear_definition(EquipmentId.WOODCARVERS_TOOLS, 5, cost_gp(1), category=EquipmentCategory.TOOL),
     EquipmentId.TINKERS_TOOLS: gear_definition(EquipmentId.TINKERS_TOOLS, 10, cost_gp(50), category=EquipmentCategory.TOOL),
     EquipmentId.COBBLERS_TOOLS: gear_definition(EquipmentId.COBBLERS_TOOLS, 5, cost_gp(5), category=EquipmentCategory.TOOL),
     EquipmentId.COOKS_UTENSILS: gear_definition(EquipmentId.COOKS_UTENSILS, 8, cost_gp(1), category=EquipmentCategory.TOOL),

@@ -866,7 +866,11 @@ export type CharacterSheet = {
     trained: boolean;
     ability: AbilityType;
     requiresSample: boolean;
-    tasks: { description: string; dc: number }[];
+    tasks: {
+      description: string;
+      dc: number;
+      work?: {subject: string; detail?: string; choices: string[]; requirement?: string};
+    }[];
   }[];
   passiveChecks: Record<string, number>;
   pendingChoices: ProgressionChoice[];

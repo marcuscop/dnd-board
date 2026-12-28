@@ -65,7 +65,7 @@ def supplies(item, tool):
 
 
 def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subject, patch, revision,
-         confirmed, bonus, turnId, wearer=None, **_):
+         confirmed, bonus, turnId, wearer=None, detail=None, qualified=False, **_):
     if not tool or len(tool) != 1 or len(task) != 1 or skill and len(skill) != 1:
         raise ActionServiceError(400, "Choose one tool, one task and at most one skill")
     selected = enum_value(ToolType, tool[0])
@@ -82,6 +82,11 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
             or room.encounter and room.encounter.status != EncounterStatus.ACTIVE):
         raise ActionServiceError(409, "Check the current turn")
     label = entry.description
+    work = entry.work
+    if qualified != bool(work and work.requirement):
+        raise ActionServiceError(400, "Check the task's specific requirements")
+    if detail is not None and not (work and work.detail):
+        raise ActionServiceError(400, "Unexpected task detail")
     cobbler = selected == ToolType.COBBLERS_TOOLS
     if wearer is not None and not cobbler:
         raise ActionServiceError(400, "Only footwear takes a wearer")
@@ -101,10 +106,20 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
         else:
             name = (subject or "").strip()
             if not 1 <= len(name) <= 80 or revision is not None:
-                raise ActionServiceError(400, "Name the sample or fire")
+                raise ActionServiceError(400, "Name the subject of the task")
             if fire and any(p.location.casefold() == name.casefold() for p in room.ground_oil.values()):
                 raise ActionServiceError(409, "Select the Oil square directly")
-            label += f" · {name}"
+            if work:
+                label += f" · {work.subject} · {name}"
+                if work.detail:
+                    value = (detail or "").strip()
+                    if not 1 <= len(value) <= 80 or (work.choices and value not in work.choices):
+                        raise ActionServiceError(400, "Check the design or task choice")
+                    label += f" · {work.detail} · {value}"
+                if work.requirement:
+                    label += f" · {work.requirement}"
+            else:
+                label += f" · {name}"
             if selected == ToolType.TINKERS_TOOLS:
                 scrap = name
             if cobbler:

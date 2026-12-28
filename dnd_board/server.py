@@ -1247,6 +1247,7 @@ async def roll_sheet_ability_check(
     room_id: str, sheet_id: str, playerKey: str, ability: str,
     difficultyClass: int | None = None, skill: list[str] | None = Query(None),
     tool: list[str] | None = Query(None), task: list[int] | None = Query(None), turnId: str | None = None, intent: str = "",
+    detail: str | None = None, qualified: bool = False,
     wearer: str | None = None, item: str | None = None, subject: str | None = None, patch: str | None = None, revision: str | None = None,
     confirmed: bool = False, bonus: bool = False,
 ) -> dict[str, Any]:
@@ -1256,12 +1257,11 @@ async def roll_sheet_ability_check(
             raise HTTPException(409, "Finish the pending decision first")
         try:
             use = utilize.plan(room, actor, task=task, tool=tool, skill=skill, ability=ability, difficultyClass=difficultyClass,
-                               wearer=wearer, item=item, subject=subject, patch=patch, revision=revision, confirmed=confirmed, bonus=bonus, turnId=turnId)
+                               detail=detail, qualified=qualified, wearer=wearer, item=item, subject=subject,
+                               patch=patch, revision=revision, confirmed=confirmed, bonus=bonus, turnId=turnId)
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
         return await action_service_response(utilize.perform(room, player, actor, use, turnId, action_operations()))
-    if bonus or confirmed or any(value is not None for value in (wearer, item, subject, patch, revision)):
-        raise HTTPException(400, "Select a listed task")
     if skill and len(skill) > 1:
         raise HTTPException(400, "Choose only one skill")
     if tool and len(tool) > 1:
@@ -3204,6 +3204,10 @@ def action_kind(handler, args):
 
 
 async def prepare_action(room, handler, kind, args, approved):
+    if handler is roll_sheet_ability_check and args.get("task") is None:
+        if (args.get("bonus") or args.get("confirmed") or args.get("qualified")
+                or any(args.get(key) is not None for key in ("detail", "wearer", "item", "subject", "patch", "revision"))):
+            raise HTTPException(400, "Select a listed task")
     raw = args.get("targets") if "intent" in args else None
     weapon_attack = handler in (roll_sheet_attack, roll_sheet_bound_weapon_attack, roll_sheet_ability_action)
     check_range = weapon_attack and (room.underwater.get(sanitize_identifier(args["sheet_id"])) or args.get("distanceFeet") is not None)
