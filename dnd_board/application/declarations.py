@@ -108,7 +108,7 @@ def describe(kind: Kind, sheet: CharacterSheet, args: dict):
     detail = ""
     try:
         if kind in (Kind.ATTACK, Kind.DAMAGE):
-            weapon = find_attack(sheet, args["attackId"])
+            weapon = find_attack(sheet, args["attackId"], damage_only=kind == Kind.DAMAGE)
             detail, mode, attack = weapon.name, TargetMode.SINGLE, kind == Kind.ATTACK
         elif kind == Kind.REPEAT:
             if not args["confirmed"]:

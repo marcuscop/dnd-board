@@ -34,7 +34,7 @@ class Strike(BaseModel):
 
 def eligible(sheet: CharacterSheet, attack: AttackAction, kind: AttackKind) -> bool:
     if kind == AttackKind.OPPORTUNITY and (
-        attack.attackRange != AttackRangeType.MELEE or attack.attackType == AttackActionType.THROWN_WEAPON
+        attack.attackRange != AttackRangeType.MELEE or attack.attackType in (AttackActionType.THROWN_WEAPON, AttackActionType.TORCH)
     ):
         return False
     effects = attack.mechanics.activatedEffects if attack.mechanics else []

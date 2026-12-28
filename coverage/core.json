@@ -868,6 +868,34 @@
           "test": "tests/test_ground_oil.py::test_entry_and_end"
         },
         {
+          "rule": "Burn a Candle for one hour with 5 feet of bright light and 5 more of dim light",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 14–16, 95–96, 100. Decision 069. See light-source.md. See torch.spec.ts. Visibility and elapsed time assisted.",
+          "test": "tests/test_torch.py::test_burn"
+        },
+        {
+          "rule": "Burn a Torch for one hour with 20 feet of bright light and 20 more of dim light",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 14–16, 95–96, 100. Decision 069. See light-source.md. See test_burn and torch.spec.ts. Assisted visibility and expiry outside initiative.",
+          "test": "tests/test_torch.py::test_transfer_expiry"
+        },
+        {
+          "rule": "Light one Candle or Torch with a Tinderbox using a Bonus Action",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 14–16, 95–96, 100. Decision 069. See light-source.md. See test_stack for individual units. Snuff timing and interrupted burns provisional.",
+          "test": "tests/test_torch.py::test_timing"
+        },
+        {
+          "rule": "Use a Torch as a Simple Melee weapon during the Attack action for fixed 1 Fire on a hit",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 14–16, 95–96, 100. Decision 069. See light-source.md. Lit prerequisite provisional. See test_review_and_coating, test_opportunity, test_readied and test_inspiration.",
+          "test": "tests/test_torch.py::test_attack"
+        },
+        {
           "rule": "Track six cumulative hours of Oil fuel per Lamp or Lantern flask",
           "mode": "assisted",
           "status": "Partial",
@@ -3900,8 +3928,9 @@
         {
           "rule": "Apply the attacking ability modifier to rolled weapon damage and omit it from fixed damage unless explicitly granted",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+          "status": "Partial",
+          "notes": "SRD pp. 16–18, 100. Decision 069. Torch covers fixed Fire. Other attack types and explicit grants require separate review.",
+          "test": "tests/test_torch.py::test_attack"
         },
         {
           "rule": "Use the spell’s listed damage dice and modifiers",

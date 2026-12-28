@@ -1051,6 +1051,7 @@ class AttackActionType(Enum):
     STANDARD = auto()
     UNARMED_STRIKE = auto()
     THROWN_WEAPON = auto()
+    TORCH = auto()
 
 
 class DiceType(Enum):
@@ -2312,6 +2313,16 @@ def build_character_sheet(
     attacks = sheet_config.attacks if sheet_config and sheet_config.attacks else default_attacks(kind)
     from dnd_board.rules.inventory import sheet_weapon_attacks
     attacks = default_feat_attacks(classes, equipment, list(sheet_weapon_attacks(attacks, equipment, ability_scores)), configured_feats)
+    from dnd_board.rules.equipment import EquipmentId
+    for item in equipment:
+        if (item.definitionId == EquipmentId.TORCHES and item.quantity == 1 and item.lamp and item.lamp.lit
+                and item.slot in (EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND)
+                and not any(a.id == item.id for a in attacks)):
+            attacks.append(AttackAction(
+                item.id, "Torch", AbilityType.STRENGTH, 0, DiceType.D4, damageType=DamageType.FIRE,
+                attackType=AttackActionType.TORCH, damageBonus=1,
+                damageAbilityModifier=AttackDamageAbilityModifierMode.EXCLUDED,
+            ))
     if not any(attack.attackType == AttackActionType.UNARMED_STRIKE for attack in attacks):
         # A zero count represents flat damage. No damage die is rolled, doubled or rerolled.
         attacks.append(AttackAction(
@@ -2399,7 +2410,9 @@ def impeded_underwater(sheet: CharacterSheet, action: AttackAction) -> bool:
         return False
     item = attack_equipment_item(sheet, action)
     definition = equipment_definition(item.definitionId) if item and item.definitionId else None
-    if not definition or definition.weaponTraining not in (WeaponTrainingCategory.SIMPLE, WeaponTrainingCategory.MARTIAL):
+    if action.attackType != AttackActionType.TORCH and (
+        not definition or definition.weaponTraining not in (WeaponTrainingCategory.SIMPLE, WeaponTrainingCategory.MARTIAL)
+    ):
         return False
     if action.attackRange == AttackRangeType.RANGED or action.attackType == AttackActionType.THROWN_WEAPON:
         return True
@@ -2495,16 +2508,16 @@ def build_damage_roll_payload(
         modifier_breakdown.append(RollModifierBreakdown(source=enum_label(action.ability), value=ability_bonus))
     elif action.damageAbilityModifier == AttackDamageAbilityModifierMode.NEGATIVE_ONLY and ability_bonus < 0:
         modifier_breakdown.append(RollModifierBreakdown(source=enum_label(action.ability), value=ability_bonus))
-    modifier_breakdown.extend(damage_roll_modifier_breakdown(
-        sheet.classes,
-        sheet.features,
-        sheet.equipment,
-        action,
-        ability_modifier(ability_score),
-    ))
+    # A Torch deals a fixed amount, so damage-roll modifiers have no roll to modify.
+    fixed_torch = action.attackType == AttackActionType.TORCH
+    if not fixed_torch:
+        modifier_breakdown.extend(damage_roll_modifier_breakdown(
+            sheet.classes, sheet.features, sheet.equipment, action, ability_modifier(ability_score),
+        ))
     if action.damageBonus:
         modifier_breakdown.append(RollModifierBreakdown(source=f"{action.name} Damage Bonus", value=action.damageBonus))
-    modifier_breakdown.extend(active_roll_modifier_breakdown(sheet, RollModifierEffectTarget.DAMAGE_ROLL))
+    if not fixed_torch:
+        modifier_breakdown.extend(active_roll_modifier_breakdown(sheet, RollModifierEffectTarget.DAMAGE_ROLL))
     modifier = sum(part.value for part in modifier_breakdown)
     from dnd_board.rules.shared.effects import DiceAmount
 
@@ -2521,7 +2534,7 @@ def build_damage_roll_payload(
         modifier_breakdown.append(RollModifierBreakdown(source="Great Weapon Fighting", value=0, description="Treated weapon damage dice of 1 or 2 as 3."))
     modifier += static_bonus
     damage_total = sum(dice) + modifier
-    minimum_damage = active_minimum_modifier(sheet, RollModifierEffectTarget.DAMAGE_ROLL)
+    minimum_damage = None if fixed_torch else active_minimum_modifier(sheet, RollModifierEffectTarget.DAMAGE_ROLL)
     # A replacement die can make a previously unnecessary floor apply.
     if minimum_damage is None and (modifier < 0 or any(part.dice for part in modifier_breakdown)):
         minimum_damage = ("Minimum damage", 0)
@@ -2649,6 +2662,10 @@ def attack_is_proficient(sheet: CharacterSheet, action: AttackAction) -> bool:
         f.mechanics and f.mechanics.proficientWeaponId == action.id for f in sheet.features
     ):
         return True
+    if action.attackType == AttackActionType.TORCH:
+        from dnd_board.rules.equipment import WeaponTrainingCategory
+        from dnd_board.rules.feats import has_weapon_proficiency
+        return has_weapon_proficiency(sheet, WeaponTrainingCategory.SIMPLE)
     training = catalog_weapon_proficiency(sheet, action)
     return action.proficient if training is None else training
 
@@ -2676,7 +2693,7 @@ def weapon_attack_is_wielded(sheet: CharacterSheet, action: AttackAction) -> boo
 def attack_requires_wielded_weapon(sheet: CharacterSheet, action: AttackAction) -> bool:
     if action.attackType == AttackActionType.UNARMED_STRIKE:
         return False
-    return any(
+    return action.attackType == AttackActionType.TORCH or any(
         item.itemType == EquipmentType.WEAPON and item.id == action.id
         for item in sheet.equipment
     )
@@ -2689,7 +2706,7 @@ def attack_equipment_item(sheet: CharacterSheet, action: AttackAction) -> Equipm
         (
             item
             for item in sheet.equipment
-            if item.itemType == EquipmentType.WEAPON
+            if (item.itemType == EquipmentType.WEAPON or action.attackType == AttackActionType.TORCH and item.lamp and item.lamp.lit)
             and item.id == action.id
             and item.slot in {EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND, EquipmentSlot.TWO_HANDS}
         ),

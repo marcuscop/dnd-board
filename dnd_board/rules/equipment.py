@@ -322,6 +322,8 @@ def valid_equipment_slots(item: EquipmentItem) -> set[EquipmentSlot]:
         return {EquipmentSlot.CARRIED, definition.wornSlot}
     if item.itemType == EquipmentType.ARMOR:
         return {EquipmentSlot.CARRIED, EquipmentSlot.ARMOR}
+    if item.definitionId == EquipmentId.TORCHES and item.quantity == 1:
+        return {EquipmentSlot.CARRIED, EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND}
     if item.itemType == EquipmentType.SHIELD:
         return {EquipmentSlot.CARRIED, EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND}
     if item.itemType != EquipmentType.WEAPON:

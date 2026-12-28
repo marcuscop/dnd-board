@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent lighting checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Candle and Torch checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "f3bc95f2a0f66442003fed4498bf8f4b0ecc623fc9a8cc617a842cfb3acc9623"
+    "digest": "a6f3c32f15f6945abb92a88d049e8e2b2d521cef8270c17b1bf176ffee1cec1f"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent lighting checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Candle and Torch checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "2b828f3ee6ddf3ab14e0c18c413758a6bd377758676b13706e4d357328864205"
+    "digest": "9f44cb86c89c6b9e05f2bd238f8f210136cf7981384973f4208b08310e898651"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent lighting checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Candle and Torch checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "ec344fe68c7ebaff9cac4afdea1e90d6139eec124c52d11a5c0eb58d9a773a11"
+    "digest": "6593903f3d7055e78e8d856a5f3b3c9a1b1708eb6a81a5f37907026cf9db67c2"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent lighting checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Candle and Torch checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "ec03804c5cfadd6d9c6e3cac0f31d6f5a1eff9a9bc5da28416912f6bc621c1fa"
+    "digest": "a321a6687f97af21cce25dfc78bc1c50db94d6e40b3006feb1aa4dbc0c1a7043"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent lighting checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Candle and Torch checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "baeb7b4c6f7afa5fa6747b3e85c7b320f8e86685c006ceef476997266e8447fd"
+    "digest": "1f77b4963ca4360bc8577fc08913cfd32701af2dc6f4185b55f2f491ded6ce48"
   }
 }

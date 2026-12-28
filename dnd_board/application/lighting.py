@@ -15,7 +15,8 @@ from dnd_board.rules.equipment import EquipmentId as Gear
 from dnd_board.rules.inventory import take
 from dnd_board.rules.shared.condition_effects import activation_blocking_condition
 
-DEVICES = (Gear.LAMP, Gear.HOODED_LANTERN, Gear.BULLSEYE_LANTERN)
+SOLID = (Gear.CANDLES, Gear.TORCHES)
+DEVICES = SOLID + (Gear.LAMP, Gear.HOODED_LANTERN, Gear.BULLSEYE_LANTERN)
 CAPACITY = 6 * 3600
 
 
@@ -28,6 +29,7 @@ class Action(StrEnum):
     ELAPSE = "elapse"
     IGNITE = "externalLight"
     OUT = "externalOut"
+    SNUFF_SOLID = "snuff"
 
 
 DM_ACTIONS = (Action.ELAPSE, Action.IGNITE, Action.OUT)
@@ -39,6 +41,7 @@ class Command(BaseModel):
     revision: str
     action: Action
     confirmed: StrictBool
+    count: StrictInt = Field(default=1, ge=1)
     oil: str | None = None
     quantity: StrictInt | None = Field(default=None, ge=1)
     seconds: StrictInt | None = Field(default=None, ge=1, le=CAPACITY)
@@ -46,8 +49,12 @@ class Command(BaseModel):
 
 
 def lamps(room):
-    for member in room.party.members if room.party else []:
-        for item in member.sheet.equipment or [] if member.sheet else []:
+    if not room.party:
+        return
+    for member in room.party.members:
+        if not member.sheet:
+            continue
+        for item in member.sheet.equipment or []:
             if item.definitionId in DEVICES and item.lamp and item.lamp.lit:
                 yield item
 
@@ -75,8 +82,9 @@ def pair(actor, config, key):
     saved = [i for i in config.equipment or [] if i.id == key]
     require(len(visible) == len(saved) == 1)
     item, original = visible[0], saved[0]
+    held = item.definitionId == Gear.TORCHES and item.slot in (EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND)
     require(item.definitionId == original.definitionId and item.quantity == original.quantity
-            and item.lamp == original.lamp and item.slot == EquipmentSlot.CARRIED)
+            and item.lamp == original.lamp and (held or item.slot == EquipmentSlot.CARRIED))
     return item, original
 
 
@@ -88,15 +96,17 @@ def plan(room, actor, config, cmd, turn, dm):
     require(turn == (room.encounter.turnId if room.encounter else None)
             and (not room.encounter or room.encounter.status == EncounterStatus.ACTIVE))
     item, original = pair(actor, config, cmd.item)
-    require(item.definitionId in DEVICES and item.quantity == 1)
-    state = item.lamp or LampState()
+    solid = item.definitionId in SOLID
+    require(item.definitionId in DEVICES and item.quantity == cmd.count)
+    require(item.quantity == 1 or solid and not item.lamp and item.slot == EquipmentSlot.CARRIED)
+    state = item.lamp or LampState(seconds=3600 if solid else 0)
     require(state.revision == cmd.revision)
     require((action == Action.ELAPSE) == (cmd.seconds is not None))
     require(action == Action.FILL or cmd.oil is None and cmd.quantity is None)
     require(not cmd.bonus or action == Action.SNUFF and thief_level_three(actor.classes))
     oil = cost = None
     if action == Action.FILL:
-        require(not state.lit and not state.seconds and cmd.oil and cmd.quantity)
+        require(not solid and not state.lit and not state.seconds and cmd.oil and cmd.quantity)
         oil, _ = pair(actor, config, cmd.oil)
         require(oil.definitionId == Gear.OIL and oil.quantity == cmd.quantity)
         state = replace(state, seconds=CAPACITY)
@@ -109,12 +119,12 @@ def plan(room, actor, config, cmd, turn, dm):
             cost = TimeEconomy.BONUS_ACTION
         state = replace(state, lit=True)
         label = "Light with Tinderbox" if cost else "External ignition"
-    elif action in (Action.SNUFF, Action.OUT):
-        require(state.lit)
+    elif action in (Action.SNUFF, Action.SNUFF_SOLID, Action.OUT):
+        require(state.lit and (action == Action.OUT or solid == (action == Action.SNUFF_SOLID)))
         if action == Action.SNUFF:
             cost = TimeEconomy.BONUS_ACTION if cmd.bonus else TimeEconomy.ACTION
         state = replace(state, lit=False)
-        label = "Extinguish" if cost else "External extinction"
+        label = "External extinction" if action == Action.OUT else "Extinguish"
     elif action in (Action.LOWER, Action.RAISE):
         require(item.definitionId == Gear.HOODED_LANTERN and state.lowered != (action == Action.LOWER))
         cost = TimeEconomy.BONUS_ACTION
@@ -125,7 +135,7 @@ def plan(room, actor, config, cmd, turn, dm):
         state = burn(state, cmd.seconds)
         label = f"Burn for {cmd.seconds} seconds"
     if action not in DM_ACTIONS:
-        require(free_hands(actor) > 0, "Confirm access and a free hand")
+        require(free_hands(actor) > 0 or action == Action.SNUFF_SOLID and item.slot != EquipmentSlot.CARRIED, "Confirm access and a free hand")
         timing = cost or TimeEconomy.ACTION
         require(not activation_blocking_condition(actor.conditions, timing, explicit_suppressions=actor.suppressedConditions))
         if room.encounter:
@@ -150,8 +160,12 @@ async def change(room, player, actor, config, cmd, turn, dm, operations):
         take(config, oil, 1)
         if oil.quantity == 1:
             room.equipment_slots.get(actor.id, {}).pop(oil.id, None)
+    if device.quantity > 1:
+        # Only the ignited unit gets a clock. Preserve the original stack ID.
+        device = take(config, device, 1)
+        config.equipment.append(device)
     device.lamp = state
-    record_event(room, player, actor.id, "inventory", f"{actor.name} · {label} · {state.seconds} s of Oil left")
+    record_event(room, player, actor.id, "inventory", f"{actor.name} · {label} · {state.seconds} s of burn time left")
     await operations.broadcast_room(room)
     await operations.broadcast_sheets(room)
     return {"roomId": room.id, "outcome": label}

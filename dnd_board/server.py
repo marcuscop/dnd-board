@@ -363,8 +363,9 @@ def gameplay_checkpoint(endpoint):
                 action.key.kind == ActivationKind.ATTACK_ACTION
                 for state in room.encounter.participantStates for action in state.activeActions
             )
-        if execute in (start_room_encounter, edit_room_encounter, advance_room_encounter, end_room_encounter, unarmed_action,
-                       rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
+        if execute in (rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
+            starts_action = True
+        if execute in (start_room_encounter, edit_room_encounter, advance_room_encounter, end_room_encounter, unarmed_action):
             riding_active = room.encounter and any(s.mountId or s.directedRound is not None for s in room.encounter.participantStates)
             starts_action = protected or bool(riding_active or movement.actors(room.encounter) or ready.actors(room.encounter))
         if execute in (roll_sheet_resource_action, roll_sheet_ability_action,
@@ -2144,6 +2145,7 @@ async def update_sheet_equipment_slot(room_id: str, sheet_id: str, item_id: str,
     room.ongoing_effects = staged.ongoing_effects
     room.events = staged.events
     await broadcast_room_state(room)
+    await broadcast_sheet_state(room)
     updated = get_visible_sheet(room, player, sheet.id)
     return {"roomId": room.id, "sheet": project_sheet(updated) if updated else project_sheet(sheet)}
 

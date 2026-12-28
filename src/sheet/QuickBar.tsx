@@ -69,8 +69,8 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
   const list: Action[] = [{ id: "fall", name: "Resolve fall", terms: "falling flight flying landing water hover",
     detail: sheet.flightLoss ? sheet.flightLoss + " · check hover if flying" : "Distance and landing damage" }];
   if (sheet.kind === TokenKind.CHARACTER) {
-    if (devices(sheet).length) list.push({id:"lighting", name:"Lighting", detail:"Lamp and lantern controls",
-      terms:"oil fuel fill lamp lantern hooded bullseye raise lower tinderbox light ignite extinguish fast hands"});
+    if (devices(sheet).length) list.push({id:"lighting", name:"Lighting", detail:"Manage portable lights",
+      terms:"oil fuel fill lamp lantern hooded bullseye raise lower tinderbox light ignite extinguish fast hands snuff " + devices(sheet).map(i => i.name).join(" ")});
     if (flasks(sheet, "oil").length) list.push({id:"pour-oil", name:"Pour Oil", detail:"Utilize · Level 5-foot square", terms:"ground oil pour spill flask fast hands"});
     for (const gear of Object.keys(thrownGear) as Gear[]) {
       if (flasks(sheet, gear).length) {

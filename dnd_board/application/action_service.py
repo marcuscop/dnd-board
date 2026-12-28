@@ -22,6 +22,7 @@ from dnd_board.application.room_state import Player, Room
 from dnd_board.rules.shared.tool_types import SELECTABLE_TOOL_TYPES, ToolType
 from dnd_board.character_sheet import (
     ActivationTiming,
+    AttackActionType,
     AbilityRollType,
     TokenKind,
     D20TestType, condition_d20_roll, d20_sources, matching_circumstance,
@@ -460,7 +461,7 @@ async def create_attack_action(
     weapon_option: str | None = None,
     turn_id: str | None = None,
 ) -> dict[str, Any]:
-    attack = find_attack(sheet, attack_id)
+    attack = find_attack(sheet, attack_id, damage_only=damage_only)
     if weapon_option and weapon_option.startswith("bond-"):
         from dnd_board.application.weapon_bonds import select_attack
         attack = select_attack(sheet, attack, weapon_option)
@@ -1758,7 +1759,7 @@ def clear_conditions_after_event(
     return True
 
 
-def find_attack(sheet: CharacterSheet, attack_id: str):
+def find_attack(sheet: CharacterSheet, attack_id: str, *, damage_only: bool = False):
     sanitized = sanitize_identifier(attack_id)
     attack = next(
         (candidate for candidate in sheet.attacks if sanitize_identifier(candidate.id) == sanitized),
@@ -1768,6 +1769,8 @@ def find_attack(sheet: CharacterSheet, attack_id: str):
         attack = sheet.attacks[0]
     if attack is None:
         raise ActionServiceError(404, "Attack not found")
+    if damage_only and attack.attackType == AttackActionType.TORCH:
+        raise ActionServiceError(409, "Resolve Torch damage with the Attack action")
     return attack
 
 

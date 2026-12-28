@@ -31,6 +31,8 @@ STOCK = {
     EquipmentId.ACID: Stock(),
     EquipmentId.OIL: Stock(),
     EquipmentId.LAMP: Stock(),
+    EquipmentId.CANDLES: Stock(),
+    EquipmentId.TORCHES: Stock(),
     EquipmentId.HOODED_LANTERN: Stock(),
     EquipmentId.BULLSEYE_LANTERN: Stock(),
     EquipmentId.TINDERBOX: Stock(),
