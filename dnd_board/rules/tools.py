@@ -102,7 +102,8 @@ TOOL_DEFINITIONS: dict[ToolType, ToolDefinition] = {
     ToolType.ARTISANS_TOOLS: ToolDefinition(ToolType.ARTISANS_TOOLS, ToolCategory.ARTISAN, AbilityType.INTELLIGENCE, None, VARIABLE_COST, hasVariants=True),
     ToolType.ALCHEMISTS_SUPPLIES: artisan_tool(ToolType.ALCHEMISTS_SUPPLIES, AbilityType.INTELLIGENCE, 8, cost_gp(50), (ToolUtilizeAction("Identify a substance", 15), ToolUtilizeAction("Start a fire", 15)), ("Acid", "Alchemist's Fire", "Component Pouch", "Oil", "Paper", "Perfume")),
     ToolType.BREWERS_SUPPLIES: artisan_tool(ToolType.BREWERS_SUPPLIES, AbilityType.INTELLIGENCE, 9, cost_gp(20), (ToolUtilizeAction("Detect poisoned drink", 15), ToolUtilizeAction("Identify alcohol", 10)), ("Antitoxin",)),
-    ToolType.CALLIGRAPHERS_SUPPLIES: artisan_tool(ToolType.CALLIGRAPHERS_SUPPLIES, AbilityType.DEXTERITY, 5, cost_gp(10), (ToolUtilizeAction("Write text with impressive flourishes that guard against forgery", 15),), ("Ink", "Spell Scroll")),
+    ToolType.CALLIGRAPHERS_SUPPLIES: artisan_tool(ToolType.CALLIGRAPHERS_SUPPLIES, AbilityType.DEXTERITY, 5, cost_gp(10), (ToolUtilizeAction("Write text with impressive flourishes that guard against forgery", 15, ToolWork(
+        "Public document label", guidance="Keep the text private. The DM judges how the flourishes guard against forgery.")),), ("Ink", "Spell Scroll")),
     ToolType.CARPENTERS_TOOLS: artisan_tool(ToolType.CARPENTERS_TOOLS, AbilityType.STRENGTH, 6, cost_gp(8), (ToolUtilizeAction("Seal or pry open a door or container", 20, ToolWork(
         "Public object name", "Operation", ("Seal door", "Seal container", "Pry open door", "Pry open container"),
         guidance="The DM handles object state and special protections. This does not pick locks or deal damage.")),), ("Club", "Greatclub", "Quarterstaff", "Barrel", "Chest", "Ladder", "Pole", "Portable Ram", "Torch")),
@@ -124,7 +125,12 @@ TOOL_DEFINITIONS: dict[ToolType, ToolDefinition] = {
     ToolType.WEAVERS_TOOLS: artisan_tool(ToolType.WEAVERS_TOOLS, AbilityType.DEXTERITY, 5, cost_gp(1), (ToolUtilizeAction("Mend a tear in clothing", 10, ToolWork("Torn garment")), ToolUtilizeAction("Sew a Tiny design", 10, ToolWork("Fabric or garment", "Design", requirement="The design is Tiny."))), ("Padded Armor", "Basket", "Bedroll", "Blanket", "Fine Clothes", "Net", "Robe", "Rope", "Sack", "String", "Tent", "Traveler's Clothes")),
     ToolType.WOODCARVERS_TOOLS: artisan_tool(ToolType.WOODCARVERS_TOOLS, AbilityType.DEXTERITY, 5, cost_gp(1), (ToolUtilizeAction("Carve a pattern in wood", 10, ToolWork("Wooden object", "Pattern")),), ("Club", "Greatclub", "Quarterstaff", "Ranged weapons except Pistol, Musket, and Sling", "Arcane Focus", "Arrows", "Bolts", "Druidic Focus", "Ink Pen", "Needles")),
     ToolType.DISGUISE_KIT: other_tool(ToolType.DISGUISE_KIT, AbilityType.CHARISMA, 3, cost_gp(25), (ToolUtilizeAction("Apply makeup", 10),), ("Costume",)),
-    ToolType.FORGERY_KIT: other_tool(ToolType.FORGERY_KIT, AbilityType.DEXTERITY, 5, cost_gp(15), (ToolUtilizeAction("Mimic 10 or fewer words of someone else's handwriting", 15), ToolUtilizeAction("Duplicate a wax seal", 20))),
+    ToolType.FORGERY_KIT: other_tool(ToolType.FORGERY_KIT, AbilityType.DEXTERITY, 5, cost_gp(15), (ToolUtilizeAction("Mimic 10 or fewer words of someone else's handwriting", 15, ToolWork(
+        "Public document label", "Word count", tuple(str(n) for n in range(1, 11)),
+        requirement="This copies someone else’s handwriting.",
+        guidance="Keep the text private. Agree on the word count with the DM. Copying a seal takes a separate action.")),
+        ToolUtilizeAction("Duplicate a wax seal", 20, ToolWork(
+            "Public seal label", guidance="Keep seal details private. The DM decides whether the copy convinces anyone.")))),
     ToolType.GAMING_SET: ToolDefinition(ToolType.GAMING_SET, ToolCategory.GAMING_SET, AbilityType.WISDOM, None, VARIABLE_COST, (ToolUtilizeAction("Discern whether someone is cheating", 10), ToolUtilizeAction("Win the game", 20)), hasVariants=True),
     ToolType.DICE_SET: gaming_set(ToolType.DICE_SET, cost_sp(1)),
     ToolType.DRAGONCHESS_SET: gaming_set(ToolType.DRAGONCHESS_SET, cost_gp(1)),
