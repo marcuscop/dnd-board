@@ -107,7 +107,7 @@ def seed_hit_party(work: Path, campaign: str) -> None:
     party = PartyManifest(members=[
         PartyMemberConfig(
             id="player-1", name="Rose", maxHp=40, abilityScores=AbilityScores(14, 10, 10, 10, 10, 16),
-            sheet=PartyMemberSheet(classes=[CharacterClassLevel(ClassType.RANGER if campaign == "mark" else ClassType.PALADIN, 5)],
+            sheet=PartyMemberSheet(classes=[CharacterClassLevel(ClassType.RANGER if campaign in ("mark", "concentration-inspiration") else ClassType.PALADIN, 5)],
                 attacks=[AttackAction("blade", "Blade", AbilityType.STRENGTH, 1, DiceType.D6, toHitBonus=20)]),
         ),
         PartyMemberConfig(
@@ -266,6 +266,7 @@ def main() -> None:
         seed_hit_party(work, "lightning")
         seed_hit_party(work, "flame-blade")
         seed_hit_party(work, "mark")
+        seed_hit_party(work, "concentration-inspiration")
         seed_hit_party(work, "pact-mark")
         seed_training_party(work, "feat-training")
         seed_training_party(work, "unarmed")

@@ -133,7 +133,14 @@
       "mode": "automated",
       "status": "Partial",
       "test": "tests/test_server.py::test_post_roll_inspiration_rerolls_one_eligible_die_and_spends_once",
-      "notes": "Post-roll choice covers sheet and some nested rolls. Damage-triggered Concentration saves, including Burning under 061, still resolve without the Inspiration choice. Review feature-specific dice before signing off any-die coverage."
+      "notes": "Post-roll choice covers sheet and some nested rolls. See 062 for damage-triggered Concentration saves, including Burning. Review feature-specific dice before signing off any-die coverage."
+    },
+    {
+      "rule": "Offer Heroic Inspiration on a rolled damage-triggered Concentration save before applying the result",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_concentration_inspiration.py::test_decision",
+      "notes": "SRD pp. 8, 179, 183. See 062, test_pair, test_modifier, test_before_roll and test_multiple_hits for either d20, modifier dice, temporary HP and successive choices."
     },
     {
       "rule": "Let the DM award Heroic Inspiration and limit each PC to one use",

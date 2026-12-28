@@ -372,6 +372,7 @@ def gameplay_checkpoint(endpoint):
                        resolve_roll, roll_sheet_attack, roll_sheet_damage):
             affected = {sanitize_identifier(kwargs.get("targetSheetId") or ""), sanitize_identifier(kwargs.get("sheet_id") or "")}
             if execute is resolve_roll:
+                protected = protected or bool(affected.intersection(room.active_concentrations))
                 for r in room.pending_rolls.values():
                     if r.id == sanitize_identifier(kwargs.get("roll_id") or ""):
                         affected.add(r.sheetId)

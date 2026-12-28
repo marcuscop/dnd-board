@@ -263,6 +263,9 @@ def test_one_ruling_cannot_modify_both_spell_and_concentration(spell_save):
     room.active_concentrations["player-2"] = ActiveConcentration("player-2", SpellId.BLESS, "Bless", [])
     choice = cast([5, 9, 2], ConditionType.FRIGHTENED)["inspiration"]
     result = client.post(f"{url}/inspiration/{choice['id']}?playerKey=player-2").json()
+    assert result["pendingInspiration"][0]["label"] == "Concentration Save · 5 vs DC 10"
+    second = result["pendingInspiration"][0]["id"]
+    result = client.post(f"{url}/inspiration/{second}?playerKey=player-2").json()
     responses = result["resolution"]["responseRolls"]
     assert sorted(r["dice"] for r in responses) == [[2], [5, 9]]
     assert sum(bool(r.get("circumstance")) for r in responses) == 1

@@ -4358,9 +4358,10 @@
         },
         {
           "rule": "Make a Constitution save on damage while concentrating with DC half damage rounded down, minimum 10 and maximum 30",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+          "mode": "automated",
+          "status": "Partial",
+          "test": "tests/test_concentration_inspiration.py::test_before_roll",
+          "notes": "SRD pp. 16–18, 179, 183. See 062, test_no_roll, test_modifier, test_multiple_hits and test_save_state.py::test_concentration_dc_limits_and_rounding. Compound damage and healing, grouping and exceptional protections remain open."
         },
         {
           "rule": "End Concentration on a failed save, new concentration, Incapacitated, death or voluntary release without an action",
