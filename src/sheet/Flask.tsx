@@ -7,6 +7,8 @@ import { Targets } from "./Targets";
 export const thrownGear = {
   flask: {id: "alchemistsFire", path: "alchemists-fire", name: "Alchemist’s Fire", unit: "flask", target: "Flask target",
     effect: "1d4 Fire and starts Burning", terms: "flask alchemists fire burning grenade readied attack"},
+  holyWater: {id: "holyWater", path: "holy-water", name: "Holy Water", unit: "flask", target: "Holy Water target",
+    effect: "2d8 Radiant only to Fiends and Undead", terms: "holy water flask radiant fiend undead readied attack"},
   acid: {id: "acid", path: "acid", name: "Acid", unit: "vial", target: "Acid target",
     effect: "2d6 Acid", terms: "acid vial readied attack"}
 };

@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Acid checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Holy Water checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "285ddae2e7adef94ad1fbc6b0944960da3bfec6c14c7a7348ef6070ff9521ef4"
+    "digest": "a69c6190369c7344114ac731ee3ceadf3cb60b2dcb64a7f32238c01661ab34c2"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Acid checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Holy Water checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "86f064ab7fb9fc19b12b21199c8f4074722b8bff98573bd461d706ca86422f23"
+    "digest": "febaa7760673a0f295dc7a25c2d5a9a0030d48ec221e14f3940216a45b3da318"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Acid checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Holy Water checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "f81f74cdd0965626fbc43476174ba446ab38e4e8d89acd3c5fef8f9bc4336155"
+    "digest": "646e70378a5ee3eec4bbb3e8a0fb74e59df31134ef0643285b0e2e9a5121069d"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Acid checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Holy Water checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "c49b0a0c576ec4c6f41c80dfa4f2970e144dbc679cdf04d4426cb5d459323938"
+    "digest": "c488fc13fee7bd492a1c017097bf719f54e6b09c9f87c87065d0e0e367f8894a"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent Acid checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Holy Water checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "0470ade65b9a100357f4065fb1297bd0d5243e60336906c0e4af6b4d959eae79"
+    "digest": "57d2209a8e3c3748ca124da3d14ab5f3fdf611722d10919d8df569f034481f6a"
   }
 }

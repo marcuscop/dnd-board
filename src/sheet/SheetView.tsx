@@ -1560,6 +1560,7 @@ function FullSheet({
             <p className="status">
               {sheet.characterClass.nameLabel} {sheet.characterClass.level}
               {metadata ? ` · ${metadata}` : ""}
+              {isDm && sheet.creatureTypes.length > 0 && <span> · Creature type · {sheet.creatureTypes.map(t => cleanName(t)).join(", ")}</span>}
             </p>
             {canRoll && (pendingRolls.length > 0 || resolvedRolls.length > 0) && (
               <button className="clear-rolls-button" onClick={() => onClearSheetRolls(sheet)} type="button">

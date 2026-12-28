@@ -29,6 +29,7 @@ class Stock:
 STOCK = {
     EquipmentId.DAGGER: Stock(),
     EquipmentId.ACID: Stock(),
+    EquipmentId.HOLY_WATER: Stock(),
     EquipmentId.ALCHEMISTS_FIRE: Stock(),
     EquipmentId.RATIONS: Stock(Use.CONSUME),
     EquipmentId.HEALERS_KIT: Stock(Use.STABILIZE, 10),

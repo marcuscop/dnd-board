@@ -63,7 +63,7 @@
   },
   "batches": {
     "Actions and timing": {
-      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105 · Monsters pp. 254, 318 · Fighter p. 48 · Marilith p. 306 · Knock pp. 143–144 · Items pp. 64, 92, 94–95, 177, 204–206, 215, 220, 226, 239, 244 · Slot exceptions pp. 26, 54, 58, 65–67, 72–74, 78, 88, 117, 120, 125, 187",
+      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105 · Monsters pp. 254, 318 · Fighter p. 48 · Marilith p. 306 · Knock pp. 143–144 · Items pp. 64, 92, 94–95, 97, 177, 204–206, 215, 220, 226, 239, 244 · Slot exceptions pp. 26, 54, 58, 65–67, 72–74, 78, 88, 117, 120, 125, 187",
       "audited": false,
       "requirements": [
         {
@@ -816,6 +816,34 @@
           "status": "Complete",
           "notes": "SRD pp. 48, 105–106, 120–121, 140, 179, 186–187. Decision 034. See held-source.md 6, 8–10. See test_damage for failed and successful saves, test_competing_reaction for voluntary loss.",
           "test": "tests/test_held.py::test_checkpoint"
+        },
+        {
+          "rule": "Spend a Holy Water flask to replace one Attack action attack",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 95, 97, 177, 179. Decision 065. See holy-water-source.md. Spend on success and failure. See test_authored_stack for repeat use. Retrieval and special allowances remain open.",
+          "test": "tests/test_holy_water.py::test_attack"
+        },
+        {
+          "rule": "Choose a visible creature within 20 feet for Holy Water and recheck on approval",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 95, 97, 177, 179. Decision 065. See holy-water-source.md. See test_denial and test_stale_approval. Use recorded cover. Special senses and non-character targets remain open.",
+          "test": "tests/test_holy_water.py::test_review"
+        },
+        {
+          "rule": "Resolve the Holy Water Dexterity save against 8 plus Dexterity modifier and proficiency bonus for every target type",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 95, 97, 177, 179. Decision 065. See holy-water-source.md. See test_attack for DC equality and test_unaffected for voluntary failure. Exceptional save features remain open.",
+          "test": "tests/test_holy_water.py::test_defender_choice"
+        },
+        {
+          "rule": "Deal 2d8 Radiant on a failed Holy Water save only to Fiends and Undead",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 95, 97, 177, 179. Decision 065. See holy-water-source.md. See test_defenses for dual types, immunity, resistance and vulnerability and test_inspiration for rerolls. Monster exceptions remain open.",
+          "test": "tests/test_holy_water.py::test_types"
         },
         {
           "rule": "Replace one Attack action attack with a carried vial of Acid",
@@ -3046,7 +3074,7 @@
           "rule": "Resolve monster Multiattack and specialized readied attack replacements",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 17–19. Decisions 063 and 064 cover Alchemist’s Fire and Acid against participating characters. See tests/test_acid.py::test_ready. Monster, other item, species and familiar variants remain open.",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 17–19. Decisions 063–065 cover Alchemist’s Fire, Acid and Holy Water against participating characters. See tests/test_acid.py::test_ready and tests/test_holy_water.py::test_ready. Monster, other item, species and familiar variants remain open.",
           "test": "tests/test_alchemists_fire.py::test_ready"
         },
         {

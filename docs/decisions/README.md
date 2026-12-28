@@ -67,3 +67,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [062 · Heroic Inspiration on Concentration saves](062-concentration-inspiration.md) — Phase 2, provisional
 - [063 · Alchemist’s Fire](063-alchemists-fire.md) — Phase 2, provisional
 - [064 · Acid](064-acid.md) — Phase 2, provisional
+- [065 · Holy Water](065-holy-water.md) — Phase 2, provisional

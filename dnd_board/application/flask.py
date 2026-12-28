@@ -1,4 +1,4 @@
-"""Acid or Alchemist's Fire replaces an attack. SRD 5.2.1 pp. 94, 177–178."""
+"""Thrown gear that replaces an attack. SRD 5.2.1 pp. 94, 97, 177–179."""
 import random
 from dataclasses import replace
 from time import time_ns
@@ -18,7 +18,7 @@ from dnd_board.application.resolution_service import run_resolution
 from dnd_board.application.room_state import Player
 from dnd_board.application.save_choice import SaveRequest, failed_save, offer_save
 from dnd_board.character_sheet import (
-    AbilityType, ConditionType, DamageType, DiceType, EquipmentSlot, ReadyResponse, RollPayload,
+    AbilityType, ConditionType, CreatureType, DamageType, DiceType, EquipmentSlot, ReadyResponse, RollPayload,
     RollResolutionMode, RollSource, SheetSectionType, TimeEconomy, TokenKind, ability_modifier,
     enum_key, active_cover_conditions, build_saving_throw_roll_payload, condition_saving_throw_forced_failure_conditions,
 )
@@ -41,6 +41,10 @@ class Throw(BaseModel):
     confirmed: StrictBool
     readied: str | None = None
     finished: StrictBool = False
+
+
+class HolyWaterThrow(Throw):
+    gear = EquipmentId.HOLY_WATER
 
 
 class AcidThrow(Throw):
@@ -154,7 +158,13 @@ async def finish_save(room, save, operations):
 
     sheets = {s.id: s for s in operations.all_sheets(room)}
     actor, target = sheets[thrower], sheets[save.sheetId]
+    # The type restriction applies to damage, never to targeting or the save.
+    if gear == EquipmentId.HOLY_WATER and not {CreatureType.FIEND, CreatureType.UNDEAD}.intersection(target.creatureTypes):
+        save.label += " · No damage"
+        return await publish()
+
     count, die, kind = {
+        EquipmentId.HOLY_WATER: (2, DiceType.D8, DamageType.RADIANT),
         EquipmentId.ACID: (2, DiceType.D6, DamageType.ACID),
         EquipmentId.ALCHEMISTS_FIRE: (1, DiceType.D4, DamageType.FIRE),
     }[gear]
