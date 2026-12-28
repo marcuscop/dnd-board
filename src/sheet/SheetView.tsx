@@ -1,4 +1,5 @@
 import { Flask, thrownGear, type Gear } from "./Flask";
+import { Coating, coatingLabel } from "./Coating";
 import { Burning } from "./Burning";
 import { WaterExposure } from "./WaterExposure";
 import { Breathing, breathLabel } from "./Breathing";
@@ -827,6 +828,7 @@ function SheetCard({
         <p className="status">
           HP {formatHp(sheet.hp)} · AC {sheet.armorClass} · {sheet.characterClass.nameLabel} {sheet.characterClass.level}
         </p>
+        {sheet.coating && <span className="condition-pill">{coatingLabel(sheet.coating)}</span>}
         {sheet.burning && <span className="condition-pill">Burning · 1d4 Fire</span>}
         {sheet.breathing && <span className="condition-pill">{breathLabel(sheet)}</span>}
         {sheet.underwater && <span className="condition-pill">Underwater · Fire resistance</span>}
@@ -1571,15 +1573,17 @@ function FullSheet({
         </div>
       </div>
       {circumstance}
-      {isDm ? <Submersion key={sheet.id} sheet={sheet} {...markContext} /> :
+      {isDm ? <Submersion key={"Submersion-" + sheet.id} sheet={sheet} {...markContext} /> :
         sheet.underwater && <p>Underwater · Fire resistance</p>}
       {sheet.kind === TokenKind.CHARACTER &&
         <Burning key={sheet.id + sheet.burning + markContext.turnId} {...markContext} sheet={sheet}
           canAct={canRoll && (!encounter || canAct)} review={markContext.readyReview}
           disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
-      {sheet.kind === TokenKind.CHARACTER && <WaterExposure key={sheet.id} sheet={sheet} dm={isDm} {...markContext}
+      {sheet.coating && <Coating key={sheet.coating.revision} {...markContext} sheet={sheet} dm={isDm}
         disabled={markContext.disabled || markContext.loadingTurn} />}
-      {isDm ? <Breathing key={sheet.id} sheet={sheet} {...markContext} inInitiative={!!encounterParticipant}
+      {sheet.kind === TokenKind.CHARACTER && <WaterExposure key={"WaterExposure-" + sheet.id} sheet={sheet} dm={isDm} {...markContext}
+        disabled={markContext.disabled || markContext.loadingTurn} />}
+      {isDm ? <Breathing key={"Breathing-" + sheet.id} sheet={sheet} {...markContext} inInitiative={!!encounterParticipant}
         disabled={markContext.disabled || markContext.loadingTurn} /> : sheet.breathing && <p>{breathLabel(sheet)}</p>}
       {canRoll && <details>
         <summary>Resolve fall{sheet.flightLoss && " · if flying, check hover (" + sheet.flightLoss + ")"}</summary>
@@ -2109,7 +2113,7 @@ function SheetSpellList({
         disabled={markContext.disabled || markContext.pendingProposal}
         key={[markContext.turnId, repeated.startedAt, repeated.revision].join("/")} />}
       {missingPreparation(sheet) && <ConjuredWeapon {...markContext} sheet={sheet} />}
-      <TableCasting key={sheet.id} {...markContext} sheet={sheet} slotUsed={slotCastUsed} quickened={usedQuickened} />
+      <TableCasting key={"TableCasting-" + sheet.id} {...markContext} sheet={sheet} slotUsed={slotCastUsed} quickened={usedQuickened} />
       {sheet.spells.length > 0 && <div className="spell-list">
         {sheet.spells.map((spell) => {
           const resource = spell.resourceId ? sheet.resources.find((candidate) => candidate.resource === spell.resourceId) : undefined;

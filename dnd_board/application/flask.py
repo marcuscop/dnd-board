@@ -1,8 +1,9 @@
-"""Thrown gear that replaces an attack. SRD 5.2.1 pp. 94, 97, 177–179."""
+"""Thrown gear that replaces an attack. SRD 5.2.1 pp. 94, 97–98, 177–179."""
 import random
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from time import time_ns
 from typing import ClassVar
+from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
@@ -18,7 +19,7 @@ from dnd_board.application.resolution_service import run_resolution
 from dnd_board.application.room_state import Player
 from dnd_board.application.save_choice import SaveRequest, failed_save, offer_save
 from dnd_board.character_sheet import (
-    AbilityType, ConditionType, CreatureType, DamageType, DiceType, EquipmentSlot, ReadyResponse, RollPayload,
+    AbilityType, ConditionType, CreatureType, DamageCoating, DamageType, DiceType, EquipmentSlot, ReadyResponse, RollPayload,
     RollResolutionMode, RollSource, SheetSectionType, TimeEconomy, TokenKind, ability_modifier,
     enum_key, active_cover_conditions, build_saving_throw_roll_payload, condition_saving_throw_forced_failure_conditions,
 )
@@ -28,6 +29,25 @@ from dnd_board.rules.inventory import take
 from dnd_board.rules.shared.character_effects import character_allocation_value
 from dnd_board.rules.shared.condition_effects import activation_blocking_condition
 from dnd_board.rules.shared.effects import CalculationType
+
+
+@dataclass(frozen=True)
+class ThrowEffect:
+    kind: DamageType
+    dice: tuple[int, DiceType] | None = None
+    targets: tuple[CreatureType, ...] = ()
+    ignites: bool = False
+    needs_sight: bool = True
+    coating_bonus: int = 0
+    coating_turns: int = 0
+
+
+EFFECTS = {
+    EquipmentId.ALCHEMISTS_FIRE: ThrowEffect(DamageType.FIRE, (1, DiceType.D4), ignites=True),
+    EquipmentId.ACID: ThrowEffect(DamageType.ACID, (2, DiceType.D6)),
+    EquipmentId.HOLY_WATER: ThrowEffect(DamageType.RADIANT, (2, DiceType.D8), (CreatureType.FIEND, CreatureType.UNDEAD)),
+    EquipmentId.OIL: ThrowEffect(DamageType.FIRE, needs_sight=False, coating_bonus=5, coating_turns=10),
+}
 
 
 class Throw(BaseModel):
@@ -41,6 +61,10 @@ class Throw(BaseModel):
     confirmed: StrictBool
     readied: str | None = None
     finished: StrictBool = False
+
+
+class OilThrow(Throw):
+    gear = EquipmentId.OIL
 
 
 class HolyWaterThrow(Throw):
@@ -74,10 +98,11 @@ def validate(room, actor, target, config, request, turn):
         raise ActionServiceError(409, f"Check the {request.unit} and quantity")
     if items[0].slot != EquipmentSlot.CARRIED or unarmed.free_hands(actor) < 1:
         raise ActionServiceError(409, f"Use a carried {request.unit} and a free hand")
-    if (not request.confirmed or ConditionType.BLINDED in set(actor.conditions) - set(actor.suppressedConditions)
+    blind = ConditionType.BLINDED in set(actor.conditions) - set(actor.suppressedConditions)
+    if (not request.confirmed or (EFFECTS[request.gear].needs_sight and blind)
             or ConditionType.FULL_COVER in active_cover_conditions(target)
             or (actor.id == target.id and request.feet)):
-        raise ActionServiceError(409, f"Confirm {request.unit} access, sight, distance and clear path")
+        raise ActionServiceError(409, f"Confirm {request.unit} access, distance and clear path")
     if (ConditionType.CHARMED in actor.conditions and ConditionType.CHARMED not in actor.suppressedConditions
             and any(source.targetSheetId == actor.id and source.casterSheetId == target.id
                     and source.condition == ConditionType.CHARMED
@@ -158,16 +183,23 @@ async def finish_save(room, save, operations):
 
     sheets = {s.id: s for s in operations.all_sheets(room)}
     actor, target = sheets[thrower], sheets[save.sheetId]
+    effect = EFFECTS[gear]
+    if effect.coating_bonus:
+        # Use the active turn for readied throws and the thrower outside initiative.
+        anchor = room.encounter.currentParticipantId if room.encounter else thrower
+        room.coatings[target.id] = DamageCoating(
+            uuid4().hex, anchor, effect.coating_turns, gear.value, effect.kind, effect.coating_bonus,
+        )
+        save.label += f" · Coated in {gear.value} for 1 minute"
+        return await publish()
+
     # The type restriction applies to damage, never to targeting or the save.
-    if gear == EquipmentId.HOLY_WATER and not {CreatureType.FIEND, CreatureType.UNDEAD}.intersection(target.creatureTypes):
+    if effect.targets and not set(effect.targets).intersection(target.creatureTypes):
         save.label += " · No damage"
         return await publish()
 
-    count, die, kind = {
-        EquipmentId.HOLY_WATER: (2, DiceType.D8, DamageType.RADIANT),
-        EquipmentId.ACID: (2, DiceType.D6, DamageType.ACID),
-        EquipmentId.ALCHEMISTS_FIRE: (1, DiceType.D4, DamageType.FIRE),
-    }[gear]
+    count, die = effect.dice
+    kind = effect.kind
     faces = [random.randint(1, die.value) for _ in range(count)]
     now = time_ns()
     damage = RollPayload(
@@ -182,7 +214,7 @@ async def finish_save(room, save, operations):
         flow = apply_roll_result_flow(room, kept, target, actor, None, list(sheets.values()), operations.state_persistence)
 
         async def settle(resolution):
-            if gear == EquipmentId.ALCHEMISTS_FIRE:
+            if effect.ignites:
                 if not target.underwater and not target.burning:
                     player = Player("flask", actor.name, actor.owner, None, room.id)
                     burning.confirm(room, player, target, True, None)

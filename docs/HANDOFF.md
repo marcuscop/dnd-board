@@ -8,6 +8,10 @@ Run `npm run test:local` after each batch. Once local checks and independent rev
 
 ## Current work
 
+Phase 2 · [Oil coating](decisions/066-oil-coating.md). Compare the [inventory](../coverage/reviews/oil-source.md) and [review](../coverage/reviews/oil-review.md). Throw Oil at a known character within 20 feet, without requiring sight. Failure coats the target for one minute. No immediate damage, ground patch or automatic Burning.
+
+**Provisional assumptions.** Refresh one coating. Count ten subsequent starts of the active actor’s turn. The DM confirms drying outside initiative or when the anchor is absent. Check actual Fire damage before adding 5 to the same damage event ahead of defenses. Repeated events can trigger again.
+
 Phase 2 · [Holy Water](decisions/065-holy-water.md). Compare the [inventory](../coverage/reviews/holy-water-source.md) and [review](../coverage/reviews/holy-water-review.md). Every selected character saves. Only Fiends and Undead take 2d8 Radiant on failure.
 
 **Provisional assumptions.** Continue 063–064’s handling and repeat-use ruling. Use authored creature types and the existing Humanoid default. The DM reviews targeting and geometry. Leave assets, monster traits and noncombat uses open.
@@ -18,7 +22,7 @@ Phase 2 · [Acid](decisions/064-acid.md). Compare the [inventory](../coverage/re
 
 Phase 2 · [Alchemist’s Fire](decisions/063-alchemists-fire.md). Compare the [inventory](../coverage/reviews/alchemists-fire-source.md) and [review](../coverage/reviews/alchemists-fire-review.md). Select a character via quick bar or sheet, replace one attack, charge one flask and resolve the defender’s Dexterity save before the thrower’s damage roll. Apply Burning on failure unless submerged.
 
-**Provisional assumptions.** Require a free hand. Confirm retrieval, sight and path at the table. Allow another flask for each remaining attack. See 064 for repeat use with Acid. Keep object handling, untyped assets, Oil and exceptional allowances open.
+**Provisional assumptions.** Require a free hand. Confirm retrieval, sight and path at the table. Allow another flask for each remaining attack. See 064 for repeat use with Acid. Keep object handling, untyped assets and exceptional allowances open. See 066 for Oil coating.
 
 Phase 2 · [Heroic Inspiration on Concentration saves](decisions/062-concentration-inspiration.md). Compare the [inventory](../coverage/reviews/concentration-inspiration-source.md) and [review](../coverage/reviews/concentration-inspiration-review.md). Resolve the owner's choice before applying damage or losing Concentration. Roll general saving throw bonuses and penalties alongside Concentration modifiers. Show the pending total and DC.
 
@@ -44,7 +48,7 @@ Phase 2 · [Submersion and melee weapons](decisions/057-submersion.md). Compare 
 
 **Provisional assumptions.** The DM judges partial immersion. Count a Swim Speed even when current movement is unavailable. Classify Simple and Martial weapons by equipped definition. Track the location through rests, level changes and encounters. Leave unclassified attacks, the specific monster exceptions and targets without sheets open.
 
-GitHub Actions for 7130e03 passed the backend and failed one Chromium check. The riding status matched both the badge and a closing dialog legend. This batch waits for closure and selects the badge. GitHub verified both jobs on b75a72b and f9d2840. GitHub also passed a6c0b0a and b4e651c. 489b41f passed. 66e6b65 and 034a398 passed. Check 40a5c4c and the new dev SHA when resuming.
+GitHub Actions for 7130e03 passed the backend and failed one Chromium check. The riding status matched both the badge and a closing dialog legend. This batch waits for closure and selects the badge. GitHub verified both jobs on b75a72b and f9d2840. GitHub also passed a6c0b0a and b4e651c. 489b41f passed. 66e6b65 and 034a398 passed. 40a5c4c passed. Check 1dd4c4e and the new dev SHA when resuming.
 
 Phase 2 · [Controlled mounts](decisions/056-controlled-mounts.md). Compare the [inventory](../coverage/reviews/mount-source.md) and [review](../coverage/reviews/controlled-review.md). Confirm training when mounting. Use Direct mount in the rider’s quick bar or sheet to travel, Dash, Disengage or Dodge with the mount’s own resources. Its owner or DM handles private decisions and death saves. Reviewed GitHub Actions for ee6c8ac, 1e43f80 and aee295f, all passed.
 
@@ -188,7 +192,7 @@ Independent reviewer **review** checked decisions 002 and 021, the slotless inve
 
 ## Next batch
 
-1. Continue Phase 2 with Oil coating (SRD p. 98). Compare the [Oil inventory](../coverage/reviews/oil-source.md) with 061 and 063–065. Oil does not specify the same sight prerequisite. Reconcile repeated Fire triggers, overlapping coatings, mitigation order, round and out-of-combat expiry before implementation. Audit ground use and fuel separately. Keep the rest of Phase 3 on hold. Compare the differing Difficult Terrain readings in the underwater and climb inventories against 052 before changing movement costs. Keep specific Fire exceptions, special breathing capabilities and unclassified weapons open. Preserve DM adjudication. Keep private assets separate until creatures can be distinguished from objects. Follow 035 for inline targeting and review. Keep situational attack modifiers, objects, special defenses and other spell forms open. Keep remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
+1. Continue Phase 2 with ground Oil (SRD p. 98). Compare the [Oil inventory](../coverage/reviews/oil-source.md) and 066. Preserve table rulings on placement, ignition, entry and expiry. Audit Utilize, once-per-turn damage and interaction with coatings. Leave fuel for a separate light-source batch. Keep the rest of Phase 3 on hold. Compare the differing Difficult Terrain readings in the underwater and climb inventories against 052 before changing movement costs. Keep specific Fire exceptions, special breathing capabilities and unclassified weapons open. Preserve DM adjudication. Keep private assets separate until creatures can be distinguished from objects. Follow 035 for inline targeting and review. Keep situational attack modifiers, objects, special defenses and other spell forms open. Keep remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
 2. Keep BL-01, 07–08 and 11–16 open for progression, focus enforcement, weapon transformations, dependent attacks and the broader item rules. Campaign authors currently supply invocation choices, unique equipment IDs, magicWeapon and attunedTo. Separate the mounted Lance exception, Loading and Light follow-ups from the direct attack evidence. Review these against the original source before expanding coverage.
 3. Reconcile the remaining action, combat, condition and rest inventories in both directions. Follow the three-role process, run the linked evidence and both audits. Run campaign verification at the phase boundary. Only open a dev-to-main PR after independent review and phase audit pass.
 

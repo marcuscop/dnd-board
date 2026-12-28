@@ -6,11 +6,13 @@ import { Targets } from "./Targets";
 
 export const thrownGear = {
   flask: {id: "alchemistsFire", path: "alchemists-fire", name: "Alchemist’s Fire", unit: "flask", target: "Flask target",
-    effect: "1d4 Fire and starts Burning", terms: "flask alchemists fire burning grenade readied attack"},
+    effect: "deals 1d4 Fire and starts Burning", terms: "flask alchemists fire burning grenade readied attack"},
   holyWater: {id: "holyWater", path: "holy-water", name: "Holy Water", unit: "flask", target: "Holy Water target",
-    effect: "2d8 Radiant only to Fiends and Undead", terms: "holy water flask radiant fiend undead readied attack"},
+    effect: "deals 2d8 Radiant only to Fiends and Undead", terms: "holy water flask radiant fiend undead readied attack"},
+  oil: {id: "oil", path: "oil", name: "Oil", unit: "flask", target: "Oil target",
+    effect: "coats the target for 1 minute. Fire damage triggers +5 Fire before defenses", terms: "oil flask coat douse fire readied attack"},
   acid: {id: "acid", path: "acid", name: "Acid", unit: "vial", target: "Acid target",
-    effect: "2d6 Acid", terms: "acid vial readied attack"}
+    effect: "deals 2d6 Acid", terms: "acid vial readied attack"}
 };
 export type Gear = keyof typeof thrownGear;
 
@@ -73,7 +75,7 @@ function ThrowForm({ gear, roomId, playerKey, sheet, sheets, disabled, turnId, e
       show(result.proposal ? "Sent to the DM." : "Throw declared.");
       done?.();
     } catch {
-      show(`Check your free hand, sight, ${spec.unit}, turn and remaining attacks.`);
+      show(`Check your free hand, path, ${spec.unit}, turn and remaining attacks.`);
     } finally {
       setBusy(false);
       await reload();
@@ -83,7 +85,7 @@ function ThrowForm({ gear, roomId, playerKey, sheet, sheets, disabled, turnId, e
   if (done && (disabled || busy)) return <small role="status">{busy ? "Submitting throw…" : "Waiting for the current turn…"}</small>;
   const form = <fieldset className="roll-action-buttons" disabled={disabled || busy}>
     <legend>Throw {spec.name}</legend>
-    <small>Spend one {spec.unit} and one attack. A failed Dexterity save deals {spec.effect}.</small>
+    <small>Spend one {spec.unit} and one attack. A failed Dexterity save {spec.effect}.</small>
     {plans.length > 0 && <label>Attack timing <select value={plan} onChange={e => { setPlan(e.target.value); confirm(false); }}>
       <option value="">Attack on my turn</option>
       {plans.map(p => <option key={p.id} value={p.id}>Reaction · {p.trigger}</option>)}
@@ -98,7 +100,7 @@ function ThrowForm({ gear, roomId, playerKey, sheet, sheets, disabled, turnId, e
         <label>Distance in feet <input type="number" min={0} max={20} value={feet} disabled={target.id === sheet.id}
           onChange={e => {setFeet(e.target.value); confirm(false);}} /></label>
         <label><input type="checkbox" checked={confirmed} onChange={e => confirm(e.target.checked)} />
-          {plan && "The trigger just finished. "}I have the {spec.unit} ready, a free hand and a clear view and path within 20 feet.</label>
+          {plan && "The trigger just finished. "}I have the {spec.unit} ready, a free hand and {gear === "oil" ? "a known target and clear path" : "a clear view and path"} within 20 feet.</label>
       </>}
       <button type="button" disabled={!valid} onClick={() => submit()}>{review && !plan ? "Send to DM" : "Confirm throw"}</button>
     </>}

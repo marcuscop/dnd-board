@@ -527,6 +527,17 @@ async def resume_turn_transition(
 
     if encounter is not None and encounter.transitionPhase == EncounterTransitionPhase.START_EFFECTS:
         room.encounter = replace(encounter, transitionPhase=EncounterTransitionPhase.START_TRIGGERS)
+        ticking = [key for key, item in room.coatings.items() if item.anchor == encounter.boundaryActor]
+        for target_id in ticking:
+            coating = room.coatings[target_id]
+            if coating.turns <= 1:
+                del room.coatings[target_id]
+            else:
+                room.coatings[target_id] = replace(coating, turns=coating.turns - 1)
+            if target_id in sheets_by_id:
+                sheets_by_id[target_id] = replace(sheets_by_id[target_id], coating=room.coatings.get(target_id))
+        if ticking and operations.broadcast_sheets:
+            await operations.broadcast_sheets(room)
         participant = sheets_by_id.get(encounter.boundaryActor)
         if participant is not None and offer_turn_award(room, participant):
             return room.encounter

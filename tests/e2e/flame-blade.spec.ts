@@ -52,8 +52,9 @@ test("evoke on Self and choose a melee target only for the Magic action", async 
   await expect(dialog.getByRole("button", { name: "End Concentration" })).toBeEnabled();
   await expect(dialog.getByRole("button", { name: "Let go" })).toBeEnabled();
   await expect(dialog.getByLabel("Find a target")).toHaveCount(0);
+  // The socket can render the edited sheet before the HTTP intercept finishes.
+  await page.unrouteAll({ behavior: "wait" });
   edited = false;
-  await page.unroute(sheetUrl);
   await page.reload();
   await select();
   await expect(dialog).toContainText("Level 3 · In hand");

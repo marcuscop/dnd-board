@@ -352,11 +352,11 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in GEAR_THROWS or execute in (set_fey_sight, adjust_hand, update_sheet_level, update_burning, update_exposure, update_breathing, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in GEAR_THROWS or execute in (set_fey_sight, adjust_hand, update_sheet_level, dry_coating, update_burning, update_exposure, update_breathing, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
-        protected = bool(room.burning or room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
+        protected = bool(room.coatings or room.burning or room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         # An own-turn readied Attack can leave ordinary strikes after its declaration is gone.
         if room.encounter:
             protected = protected or any(
@@ -928,6 +928,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.condition_overrides.pop(member.id, None)
     room.condition_removals.pop(member.id, None)
     room.condition_durations.pop(member.id, None)
+    room.coatings.pop(member.id, None)
     room.burning.pop(member.id, None)
     room.exposures.pop(member.id, None)
     room.breathing.pop(member.id, None)
@@ -1936,6 +1937,7 @@ async def complete_room_rest(
             await log_action_note(room, source, player, prompt.label, summary, DiceType.D20, [], action_operations())
     if room.pending_rest is pending_rest:
         room.pending_rest = None
+    room.coatings.clear()
     room.active_casts.clear()
     for caster, active in list(room.active_concentrations.items()):
         if active.timed:
@@ -2336,6 +2338,26 @@ async def throw_acid(room_id: str, sheet_id: str, playerKey: str, request: flask
 @gameplay_checkpoint
 async def throw_holy_water(room_id: str, sheet_id: str, playerKey: str, request: flask.HolyWaterThrow, turnId: str | None = None):
     return await throw_gear(room_id, sheet_id, playerKey, request, turnId)
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/oil")
+@gameplay_checkpoint
+async def throw_oil(room_id: str, sheet_id: str, playerKey: str, request: flask.OilThrow, turnId: str | None = None):
+    return await throw_gear(room_id, sheet_id, playerKey, request, turnId)
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/dry-coating")
+@gameplay_checkpoint
+async def dry_coating(room_id: str, sheet_id: str, playerKey: str, revision: str):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can confirm elapsed time")
+    if not checkpoint_ready(room) or not sheet.coating or sheet.coating.revision != revision:
+        raise HTTPException(409, "Check the current coating and pending choices")
+    del room.coatings[sheet.id]
+    record_event(room, player, sheet.id, "environment", f"{sheet.name} · {sheet.coating.label} dried")
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"roomId": room.id}
 
 
 async def throw_gear(room_id, sheet_id, playerKey, request, turnId):
@@ -3046,7 +3068,7 @@ def room_state_message(room: Room) -> dict[str, Any]:
 
 # Registered endpoints remain the single implementation of their gameplay rules.
 # FastAPI has parsed their arguments before the checkpoint sees a proposal.
-GEAR_THROWS = {throw_flask: Kind.FLASK, throw_acid: Kind.ACID, throw_holy_water: Kind.HOLY_WATER}
+GEAR_THROWS = {throw_oil: Kind.OIL, throw_flask: Kind.FLASK, throw_acid: Kind.ACID, throw_holy_water: Kind.HOLY_WATER}
 ACTION_KINDS = {
     **GEAR_THROWS,
     roll_sheet_attack: Kind.ATTACK, roll_sheet_damage: Kind.DAMAGE,
@@ -3431,6 +3453,7 @@ def token_to_sheet(
         sheet.hp = hit_points_after_max_reductions(sheet.hp, room.max_hit_point_reductions.get(token.id, []))
         sheet.conditions = room.condition_overrides.get(token.id, sheet.conditions)
         sheet.grapples = [g for g in room.grapples if token.id in (g.sourceId, g.targetId)]
+        sheet.coating = room.coatings.get(token.id)
         sheet.burning = room.burning.get(token.id)
         sheet.exposure = room.exposures.get(token.id)
         sheet.breathing = room.breathing.get(token.id)

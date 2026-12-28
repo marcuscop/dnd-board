@@ -36,6 +36,7 @@ class Kind(StrEnum):
     FIRST_AID = "First aid"
     HELP = "Help"
     HOLY_WATER = "Holy Water"
+    OIL = "Oil"
     ACID = "Acid"
     FLASK = "Alchemist's Fire"
     EXTINGUISH = "Extinguish self"
@@ -248,6 +249,6 @@ def needs_review(policy, kind, mode):
     return policy == ActionPolicy.APPROVAL or (
         policy == ActionPolicy.ADJUDICATION and (
             mode in (TargetMode.SINGLE, TargetMode.AREA)
-            or kind in (Kind.HOLY_WATER, Kind.ACID, Kind.FLASK, Kind.REPEAT, Kind.VOLLEY, Kind.PROTECTION, Kind.MARK, Kind.AREA, Kind.FIRST_AID, Kind.RIDE, Kind.HELP, Kind.UNARMED)
+            or kind in (Kind.OIL, Kind.HOLY_WATER, Kind.ACID, Kind.FLASK, Kind.REPEAT, Kind.VOLLEY, Kind.PROTECTION, Kind.MARK, Kind.AREA, Kind.FIRST_AID, Kind.RIDE, Kind.HELP, Kind.UNARMED)
         )
     )

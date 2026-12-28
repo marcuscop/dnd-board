@@ -63,7 +63,7 @@
   },
   "batches": {
     "Actions and timing": {
-      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105 · Monsters pp. 254, 318 · Fighter p. 48 · Marilith p. 306 · Knock pp. 143–144 · Items pp. 64, 92, 94–95, 97, 177, 204–206, 215, 220, 226, 239, 244 · Slot exceptions pp. 26, 54, 58, 65–67, 72–74, 78, 88, 117, 120, 125, 187",
+      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105 · Monsters pp. 254, 318 · Fighter p. 48 · Marilith p. 306 · Knock pp. 143–144 · Items pp. 64, 92, 94–95, 97–100, 177, 204–206, 215, 220, 226, 239, 244 · Slot exceptions pp. 26, 54, 58, 65–67, 72–74, 78, 88, 117, 120, 125, 187",
       "audited": false,
       "requirements": [
         {
@@ -818,6 +818,52 @@
           "test": "tests/test_held.py::test_checkpoint"
         },
         {
+          "rule": "Throw one Oil flask in place of one attack against a creature or object within 20 feet",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 13, 15–17, 98, 177. Decision 066. See oil-source.md. No explicit sight requirement. See test_denial and test_review for cover and fixed target review. Objects, special allowances and handling remain open.",
+          "test": "tests/test_oil.py::test_attack"
+        },
+        {
+          "rule": "Coat a target on a failed Oil Dexterity save against 8 plus Dexterity modifier and proficiency bonus",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 13, 15–17, 98, 177. Decision 066. See oil-source.md. No immediate damage or ignition. See test_attack for equality. Objects and exceptional saves remain open.",
+          "test": "tests/test_oil.py::test_choice"
+        },
+        {
+          "rule": "Dry an Oil coating after a minute",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 13, 15–17, 98, 177. Decision 066. See oil-source.md. See test_ready, test_rest and test_refresh_and_dry for timing. DM tracks time outside initiative. Refresh and anchor provisional.",
+          "test": "tests/test_oil.py::test_expiry"
+        },
+        {
+          "rule": "Apply 5 extra Fire damage when a coated target takes Fire damage before drying",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 13, 15–17, 98, 177. Decision 066. See oil-source.md. See test_damage, test_components and test_spell. Repeated triggers and grouping provisional. Objects and thresholds open.",
+          "test": "tests/test_oil.py::test_repeated_fire"
+        },
+        {
+          "rule": "Pour Oil on a level 5-foot square within 5 feet using Utilize",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 98–100. See oil-source.md. Separate ground use. Confirm placement and ignition separately."
+        },
+        {
+          "rule": "Apply 5 Fire on entering or ending a turn in lit ground Oil, at most once per turn",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 98–100. See oil-source.md. Track individual patches and expiry at the end of the turn two rounds after ignition or after 12 seconds."
+        },
+        {
+          "rule": "Track six cumulative hours of Oil fuel per Lamp or Lantern flask",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 98–100. See oil-source.md. Track extinguishing with Utilize, relighting, remaining fuel and Tinderbox timing."
+        },
+        {
           "rule": "Spend a Holy Water flask to replace one Attack action attack",
           "mode": "assisted",
           "status": "Partial",
@@ -905,7 +951,7 @@
           "rule": "Deal 1d4 Fire and start Burning on a failed Alchemist’s Fire save",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "SRD pp. 94–95, 177–178. Decision 063. See alchemists-fire-source.md. Apply defenses, ignition at zero damage and submersion. Oil and objects remain open.",
+          "notes": "SRD pp. 94–95, 177–178. Decision 063. See alchemists-fire-source.md. Apply defenses, ignition at zero damage and submersion. Decision 066 covers coated characters in tests/test_oil.py::test_repeated_fire. Objects remain open.",
           "test": "tests/test_alchemists_fire.py::test_defenses"
         },
         {
@@ -3074,7 +3120,7 @@
           "rule": "Resolve monster Multiattack and specialized readied attack replacements",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 17–19. Decisions 063–065 cover Alchemist’s Fire, Acid and Holy Water against participating characters. See tests/test_acid.py::test_ready and tests/test_holy_water.py::test_ready. Monster, other item, species and familiar variants remain open.",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 17–19. Decisions 063–066 cover Alchemist’s Fire, Acid, Holy Water and Oil against participating characters. See tests/test_oil.py::test_ready. See tests/test_acid.py::test_ready and tests/test_holy_water.py::test_ready. Monster, other item, species and familiar variants remain open.",
           "test": "tests/test_alchemists_fire.py::test_ready"
         },
         {

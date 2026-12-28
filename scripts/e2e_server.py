@@ -118,7 +118,7 @@ def seed_hit_party(work: Path, campaign: str) -> None:
     if campaign == "holy-water":
         from dnd_board.character_sheet import CreatureType
         party.members[1].sheet.creatureTypes = [CreatureType.UNDEAD]
-    if campaign in ("acid", "flask", "holy-water"):
+    if campaign in ("acid", "flask", "holy-water", "oil"):
         party.members[1].sheet.askBeforeSave = True
     if campaign == "exposure":
         party.members[0].sheet.askBeforeSave = True
@@ -247,6 +247,7 @@ def main() -> None:
         seed_hit_party(work, "burning")
         seed_hit_party(work, "flask")
         seed_hit_party(work, "acid")
+        seed_hit_party(work, "oil")
         seed_hit_party(work, "holy-water")
         seed_hit_party(work, "holy-water-sheet")
         seed_hit_party(work, "acid-sheet")

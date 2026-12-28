@@ -1002,6 +1002,7 @@ export type CharacterSheet = {
   proficiencies: string[];
   conditions: ConditionType[];
   burning?: string;
+  coating?: {revision: string; anchor: string; turns: number; label: string; damageType: string; bonus: number};
   exposure?: { revision: string; deep: number; frigid: number };
   breathing?: { remaining: number; levels: number; revision: string };
   underwater: boolean;

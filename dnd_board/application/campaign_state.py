@@ -7,7 +7,7 @@ from functools import cache
 from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 
-from dnd_board.character_sheet import AbilityType, BreathState, WaterExposure, ConditionDuration, ConditionType, DamageType, EquipmentSlot, Grapple
+from dnd_board.character_sheet import AbilityType, BreathState, DamageCoating, WaterExposure, ConditionDuration, ConditionType, DamageType, EquipmentSlot, Grapple
 from dnd_board.rules.encounter import ActiveActionActivation, EncounterState
 from dnd_board.rules.dying import DeathSaves, Knockout
 from dnd_board.rules.shared.resources import ResourceId
@@ -49,6 +49,7 @@ class CampaignRuntime:
     condition_durations: dict[str, dict[ConditionType, ConditionDuration]] = field(default_factory=dict)
     condition_removals: dict[str, dict[ConditionType, ConditionRemovalSave]] = field(default_factory=dict)
     exposures: dict[str, WaterExposure] = field(default_factory=dict)
+    coatings: dict[str, DamageCoating] = field(default_factory=dict)
     burning: dict[str, str] = field(default_factory=dict)
     breathing: dict[str, BreathState] = field(default_factory=dict)
     underwater: dict[str, bool] = field(default_factory=dict)

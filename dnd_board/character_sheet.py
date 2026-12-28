@@ -1802,6 +1802,19 @@ class PrintedInitiative:
 
 
 @dataclass(frozen=True)
+class DamageCoating:
+    revision: str
+    anchor: str
+    turns: int
+    label: str
+    damageType: DamageType
+    bonus: int
+
+    def outcome(self) -> str:
+        return f" · {self.label} +{self.bonus} {enum_label(self.damageType)} before defenses"
+
+
+@dataclass(frozen=True)
 class WaterExposure:
     revision: str
     deep: int = 0
@@ -1881,6 +1894,7 @@ class CharacterSheet:
     knockout: Knockout | None = None
     exposure: WaterExposure | None = None
     burning: str | None = None
+    coating: DamageCoating | None = None
     breathing: BreathState | None = None
     underwater: bool = False
     tradeOpen: bool | None = None
@@ -4133,25 +4147,38 @@ def unique_conditions(conditions: list[ConditionType]) -> list[ConditionType]:
 def resolved_damage_total_and_outcome(roll: RollPayload, target: CharacterSheet, source: CharacterSheet | None = None) -> tuple[int, str]:
     save_halved = bool(roll.damageSaveSucceeded and roll.damageSaveOutcome == SpellSaveOutcome.HALF_DAMAGE)
     divisor = 2 if save_halved else 1
-    if roll.damageComponents:
-        outcomes = []
-        total = 0
-        for component in roll.damageComponents:
-            damage_reduction = active_damage_reduction_roll(component.damageType, target)
-            trait = spell_damage_trait(source, component.damageType) if roll.source.section == SheetSectionType.SPELLS else None
-            ignores_resistance = trait.ignoresResistance if trait is not None else False
-            adjusted_damage = damage_after_defenses(max(0, component.total) // divisor, component.damageType, target,
-                                                     damage_reduction, ignores_resistance=ignores_resistance)
-            total += adjusted_damage
-            outcomes.append(damage_component_outcome(component.total, adjusted_damage, component.damageType, target, damage_reduction, save_halved, ignores_resistance))
-        return total, f"deals {total} damage ({'; '.join(outcomes)})"
+    outcomes = []
+    total = 0
+    applied = False
+    for part in roll.damageComponents or [roll]:
+        reduction = active_damage_reduction_roll(part.damageType, target)
+        trait = spell_damage_trait(source, part.damageType) if roll.source.section == SheetSectionType.SPELLS else None
+        ignores = trait.ignoresResistance if trait is not None else False
+        amount, extra = damage_with_coating(
+            max(0, part.total) // divisor, part.damageType, target, reduction, ignores, applied,
+        )
+        applied = applied or bool(extra)
+        total += amount
+        describe = damage_component_outcome if roll.damageComponents else damage_outcome
+        raw = part.total + (extra.bonus if extra else 0)
+        outcomes.append(describe(raw, amount, part.damageType, target, reduction, save_halved,
+                                 ignores_resistance=ignores) + (extra.outcome() if extra else ""))
+    if not roll.damageComponents:
+        return total, outcomes[0]
+    return total, f"deals {total} damage ({'; '.join(outcomes)})"
 
-    damage_reduction = active_damage_reduction_roll(roll.damageType, target)
-    trait = spell_damage_trait(source, roll.damageType) if roll.source.section == SheetSectionType.SPELLS else None
-    ignores_resistance = trait.ignoresResistance if trait is not None else False
-    adjusted_damage = damage_after_defenses(max(0, roll.total) // divisor, roll.damageType, target,
-                                             damage_reduction, ignores_resistance=ignores_resistance)
-    return adjusted_damage, damage_outcome(roll.total, adjusted_damage, roll.damageType, target, damage_reduction, save_halved, ignores_resistance=ignores_resistance)
+
+def damage_with_coating(amount: int, kind: DamageType | None, target: CharacterSheet, reduction: int,
+                        ignores_resistance: bool, applied: bool) -> tuple[int, DamageCoating | None]:
+    # Check the trigger without the bonus. Reuse the same reduction roll, then
+    # mitigate the combined amount once. Never create a second damage event.
+    base = damage_after_defenses(amount, kind, target, reduction, ignores_resistance=ignores_resistance)
+    coating = target.coating
+    if applied or not base or not coating or kind != coating.damageType:
+        return base, None
+    combined = damage_after_defenses(amount + coating.bonus, kind, target, reduction,
+                                      ignores_resistance=ignores_resistance)
+    return combined, coating
 
 
 def target_creature_type_matches(roll: RollPayload, target: CharacterSheet) -> bool:
