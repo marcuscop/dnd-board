@@ -21,7 +21,7 @@ from pydantic import BaseModel, StrictBool, StrictInt
 
 from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
-from dnd_board.application import breathing, burning, declarations, exposure, flask, ground_oil, underwater, volley
+from dnd_board.application import breathing, burning, declarations, exposure, flask, ground_oil, lighting, underwater, volley
 from dnd_board.application.declarations import Kind
 from dnd_board.application.campaign_state import ActionPolicy, CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -352,11 +352,11 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in GEAR_THROWS or execute in (set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, dry_coating, update_burning, update_exposure, update_breathing, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in GEAR_THROWS or execute in (set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, dry_coating, update_burning, update_exposure, update_breathing, update_submersion, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if helping and execute is roll_sheet_ability_check:
             starts_action = True
-        protected = bool(room.ground_hits or room.ground_oil or room.coatings or room.burning or room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
+        protected = bool(any(lighting.lamps(room)) or room.ground_hits or room.ground_oil or room.coatings or room.burning or room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         # An own-turn readied Attack can leave ordinary strikes after its declaration is gone.
         if room.encounter:
             protected = protected or any(
@@ -1937,8 +1937,10 @@ async def complete_room_rest(
             if summary is None:
                 summary = queue_excess(room, source, sheets)
             await log_action_note(room, source, player, prompt.label, summary, DiceType.D20, [], action_operations())
-    if room.pending_rest is pending_rest:
+    # Rollback can replace the pending rest while an Inspiration callback holds its prior copy.
+    if room.pending_rest and room.pending_rest.id == pending_rest.id:
         room.pending_rest = None
+    lighting.tick(room, 8 * 3600 if rest_type == RestType.LONG_REST else 3600)
     room.ground_hits.clear()
     room.ground_oil = {key: patch for key, patch in room.ground_oil.items() if not patch.lit}
     room.coatings.clear()
@@ -2312,14 +2314,14 @@ def flask_inventory(room, actor):
     member = next((m for i, m in enumerate(room.party.members if room.party else [], 1)
                    if normalize_party_member_id(m.id, f"player-{i}") == actor.id), None)
     if not member or not member.sheet:
-        raise HTTPException(404, "Choose a saved thrower")
+        raise HTTPException(404, "Choose a saved party member")
     return member.sheet
 
 
 def flask_plan(room, player, actor, request, turn):
     target = get_visible_sheet(room, player, request.target)
     if not target:
-        raise HTTPException(404, "Choose a saved thrower and visible target")
+        raise HTTPException(404, "Choose a saved party member and visible target")
     try:
         return target, flask.validate(room, actor, target, flask_inventory(room, actor), request, turn)
     except ActionServiceError as error:
@@ -2348,6 +2350,17 @@ async def throw_holy_water(room_id: str, sheet_id: str, playerKey: str, request:
 @gameplay_checkpoint
 async def throw_oil(room_id: str, sheet_id: str, playerKey: str, request: flask.OilThrow, turnId: str | None = None):
     return await throw_gear(room_id, sheet_id, playerKey, request, turnId)
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/lighting")
+@gameplay_checkpoint
+async def change_light(room_id: str, sheet_id: str, playerKey: str, request: lighting.Command, turnId: str | None = None):
+    room, player, actor = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room) or room.pending_rest:
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(lighting.change(
+        room, player, actor, flask_inventory(room, actor), request, turnId, is_dm(player), action_operations(),
+    ))
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/pour-oil")
@@ -3098,6 +3111,7 @@ GEAR_THROWS = {throw_oil: Kind.OIL, throw_flask: Kind.FLASK, throw_acid: Kind.AC
 ACTION_KINDS = {
     **GEAR_THROWS,
     pour_oil: Kind.POUR,
+    change_light: Kind.LIGHTING,
     roll_sheet_attack: Kind.ATTACK, roll_sheet_damage: Kind.DAMAGE,
     roll_sheet_spell_attack: Kind.SPELL_ATTACK, roll_sheet_bound_weapon_attack: Kind.SPELL_ATTACK,
     roll_sheet_spell_damage: Kind.SPELL, roll_sheet_spell_healing: Kind.SPELL,
@@ -3132,7 +3146,13 @@ async def prepare_action(room, handler, kind, args, approved):
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
     if handler in (travel, take_movement_action, take_dodge):
         actor = directed_sheet(room, player, actor, args["directMount"], args["turnId"], args.get("bonus"))
-    if handler is pour_oil:
+    if handler is change_light:
+        try:
+            label = lighting.plan(room, actor, flask_inventory(room, actor), args["request"], args["turnId"], is_dm(player))[-1]
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
+        mode, attack, intent = declarations.TargetMode.NONE, False, ""
+    elif handler is pour_oil:
         try:
             label = ground_oil.plan(room, actor, flask_inventory(room, actor), args["request"], args["turnId"])[0]
         except ActionServiceError as error:

@@ -539,6 +539,10 @@ async def resume_turn_transition(
             if encounter.pendingOrder is not None
             else transition_encounter(encounter, _new_id("turn"))
         )
+        if room.encounter.round > encounter.round:
+            from dnd_board.application.lighting import tick
+            if tick(room, 6):
+                await operations.broadcast_sheets(room)
         operations.save(room)
         await operations.broadcast_room(room)
         encounter = room.encounter

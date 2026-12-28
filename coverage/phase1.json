@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent ground Oil checkpoint review)",
+    "reviewer": "flame_checkpoint (independent lighting checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "578c93770d9b3317e23929756727d33d24a4146b66de6c0e963b441ec326e607"
+    "digest": "f3bc95f2a0f66442003fed4498bf8f4b0ecc623fc9a8cc617a842cfb3acc9623"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent ground Oil checkpoint review)",
+    "reviewer": "flame_checkpoint (independent lighting checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "12e71a3e7b443858adc2a90adb4b3b587988cfec68bd136983a1d9aa08d4539d"
+    "digest": "2b828f3ee6ddf3ab14e0c18c413758a6bd377758676b13706e4d357328864205"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent ground Oil checkpoint review)",
+    "reviewer": "flame_checkpoint (independent lighting checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "f276378deb62d48efbdcc513df5a8e02da1129783cec78e8092097ca01384907"
+    "digest": "ec344fe68c7ebaff9cac4afdea1e90d6139eec124c52d11a5c0eb58d9a773a11"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -301,7 +301,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent ground Oil checkpoint review)",
+    "reviewer": "flame_checkpoint (independent lighting checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +311,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "1531a72317c454ac8ccb97c2f655a189714f080a4462d30936c438c68973364e"
+    "digest": "ec03804c5cfadd6d9c6e3cac0f31d6f5a1eff9a9bc5da28416912f6bc621c1fa"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +354,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent ground Oil checkpoint review)",
+    "reviewer": "flame_checkpoint (independent lighting checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +362,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "e0030c2442b2a8e1275647eaac936c1dcfc7fd0205ee3e36a0c99f28dc90c8c4"
+    "digest": "baeb7b4c6f7afa5fa6747b3e85c7b320f8e86685c006ceef476997266e8447fd"
   }
 }

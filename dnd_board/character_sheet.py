@@ -1580,6 +1580,14 @@ class SpellEntry:
         return enum_label(self.status.reset)
 
 
+@dataclass(frozen=True)
+class LampState:
+    seconds: int = 0
+    lit: bool = False
+    lowered: bool = False
+    revision: str = ""
+
+
 @dataclass
 class EquipmentItem:
     id: str
@@ -1596,6 +1604,7 @@ class EquipmentItem:
     armorClassBonus: int = 0
     charges: int | None = None
     inventoryManaged: bool = False
+    lamp: LampState | None = None
     magicWeapon: bool = False
     attunedTo: str | None = None
     conjuredBy: str | None = None
@@ -5079,6 +5088,7 @@ def typed_json_registry() -> dict[str, type[Any]]:
             EquipmentSlot,
             EquipmentType,
             EquipmentItem,
+            LampState,
             FightingStyleType,
             FighterSubclassType,
             RogueAbilityType,

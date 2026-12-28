@@ -36,6 +36,7 @@ class Kind(StrEnum):
     FIRST_AID = "First aid"
     HELP = "Help"
     HOLY_WATER = "Holy Water"
+    LIGHTING = "Lighting"
     POUR = "Pour Oil"
     OIL = "Oil"
     ACID = "Acid"

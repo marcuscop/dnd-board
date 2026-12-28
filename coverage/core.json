@@ -693,7 +693,7 @@
           "rule": "Apply Bonus Action timing to potion use and qualifying Thief Fast Hands activations",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "SRD pp. 64, 204. Decision 067 covers Thief level 3+ pouring Oil with Utilize. Other activations and potion timing open.",
+          "notes": "SRD pp. 64, 204. Decisions 067–068 cover Thief level 3+ pouring Oil and extinguishing lamps. See test_lighting.py test_thief. Other activations and potion timing open.",
           "test": "tests/test_ground_oil.py::test_fast_hands"
         },
         {
@@ -869,9 +869,31 @@
         },
         {
           "rule": "Track six cumulative hours of Oil fuel per Lamp or Lantern flask",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD pp. 98–100. See oil-source.md. Track extinguishing with Utilize, relighting, remaining fuel and Tinderbox timing."
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 64, 98–100. Decision 068. See light-source.md. See test_transfer, test_rest and test_interrupted_rest. Elapsed seconds assisted, completed round and rest timing provisional.",
+          "test": "tests/test_lighting.py::test_fuel"
+        },
+        {
+          "rule": "Light or relight a fueled Lamp or Lantern with a Tinderbox as a Bonus Action",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 64, 98–100. Decision 068. See light-source.md. Other ignition sources and external effects need DM confirmation.",
+          "test": "tests/test_lighting.py::test_round"
+        },
+        {
+          "rule": "Extinguish burning Oil with Utilize or qualifying Fast Hands and preserve remaining fuel",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 64, 98–100. Decision 068. See light-source.md. See test_round and test_fuel. Includes relighting.",
+          "test": "tests/test_lighting.py::test_thief"
+        },
+        {
+          "rule": "Raise or lower a Hooded Lantern hood as a Bonus Action while retaining its flame",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 64, 98–100. Decision 068. See light-source.md. See lighting.spec.ts for Dim Light and the other two device patterns. Visibility and cone geometry assisted.",
+          "test": "tests/test_lighting.py::test_round"
         },
         {
           "rule": "Spend a Holy Water flask to replace one Attack action attack",
