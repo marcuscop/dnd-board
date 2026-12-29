@@ -1,0 +1,9 @@
+# Initiative recovery · 2026-12-29
+
+Compare the [inventory](initiative-features-source.md) frozen in e50c3f6 with [089](../../docs/decisions/089-initiative-recovery.md), the [combat rules](../core.json) and [Boon of Fate](../manifest.json). SRD 5.2.1 pp. 87–88, 184, 187.
+
+- [Recovery](../../tests/test_initiative_recovery.py) covers rolled and scored Initiative, active combat, late entrants, full balances, repeated rolls, invalid submissions, both rests and reload. During Inspiration, keep the roster pending and reject corrections. Force failed writes on direct rolls, table rolls and the last reroll decision. Check rollback, successful retry and reload. [Boon timing](../../tests/test_general_feats.py) separates Initiative, start of turn and Long Rest.
+- [Table rolls](../../tests/e2e/initiative-recovery.spec.ts) confirms a physical roll, checks the player’s balance and tests spending before Start. [Swaps](../../tests/e2e/initiative-features.spec.ts) checks that the DM cannot hide outstanding confirmations through an exchange. [Knockout](../../tests/test_knockout.py) tests interruption only for actual rollers. Typed totals alone have no effect.
+- Keep the broader Initiative requirement Partial. The assisted 2d4 change after a qualifying D20 Test, optional recovery, other classes, magic items, extra turns and general rest interruption need separate reviews. No phase sign-off.
+
+On 2026-12-29 flame_review cleared 140 focused tests and probed simultaneous decisions, privacy and draft rollback. Review found the Alert swap could hide pending confirmations. The reviewer cleared the revised controls and all eight recovery tests. The implementer ran Chromium. flame_checkpoint cleared the five signed reviews after 238 checks including five independent probes, then 46 follow-up checks. Both confirmed the existing write guard prevents balance corrections during Inspiration.

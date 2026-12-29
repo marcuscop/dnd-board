@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from uuid import uuid4
 
-from pydantic import BaseModel, StrictBool
+from pydantic import BaseModel, StrictBool, StrictInt
 
 from dnd_board.application.room_state import Room
 from dnd_board.character_sheet import CharacterSheet, ConditionType
@@ -38,6 +38,21 @@ class InitiativeDraft:
     available: set[str]
 
 
+class TableRolls(BaseModel, extra="forbid"):
+    tableTotals: dict[str, StrictInt]
+    rolled: list[str]
+    turnId: str | None = None
+
+    def results(self, room: Room, sheets: dict[str, CharacterSheet]) -> list[dict]:
+        if self.turnId != (room.encounter.turnId if room.encounter else None):
+            raise ValueError("Reopen setup to record rolls for the current turn")
+        if (not self.rolled or len(set(self.rolled)) != len(self.rolled)
+                or not set(self.rolled) <= self.tableTotals.keys() <= sheets.keys()):
+            raise ValueError("Select the combatants who rolled and check their totals")
+        return [dict(participantId=key, total=value, tableRoll=key in self.rolled)
+                for key, value in self.tableTotals.items()]
+
+
 class Exchange(BaseModel):
     holder: str
     ally: str
@@ -50,12 +65,12 @@ class ExchangedOrder(BaseModel):
     swaps: list[Exchange]
 
 
-def finish_roll(room: Room, sheets: dict[str, CharacterSheet], results: list[dict]) -> None:
+def finish_roll(room: Room, sheets: dict[str, CharacterSheet], results: list[dict], rolled: set[str]) -> None:
     room.initiative_draft = None
     if room.encounter:
         return
     totals = {row["participantId"]: row["total"] for row in results}
-    available = {key for key in totals if eligible(sheets[key])}
+    available = {key for key in rolled if eligible(sheets[key])}
     holders = {key for key in available if swap_source(sheets[key])}
     if not holders or len(available) < 2:
         return

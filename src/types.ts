@@ -102,6 +102,8 @@ export type Asset = {
 };
 
 export type InitiativeResult = {
+  tableRoll?: boolean;
+  recovered?: string[];
   swap?: { draft: string; source: string; allies: string[] };
   advantageFeatures?: string[];
   participantId: string;

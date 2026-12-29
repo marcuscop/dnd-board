@@ -64,7 +64,7 @@ def test_decline(monkeypatch):
     assert room().hit_points[B] == 0 and sheet().deathSaves and not room().knockouts
 
 
-@pytest.mark.parametrize("path", ["short", "long", "aid", "condition", "initiative"])
+@pytest.mark.parametrize("path", ["short", "long", "aid", "condition", "initiative", "table"])
 def test_exits(monkeypatch, path):
     knock()
     server.rooms.clear()
@@ -75,10 +75,16 @@ def test_exits(monkeypatch, path):
         checkpoint(monkeypatch, room(), aid)
     elif path == "condition":
         checkpoint(monkeypatch, room(), lambda: condition("unconscious", False, actor=2))
-    elif path == "initiative":
+    elif path in ("initiative", "table"):
         url = BASE + "/encounter/initiative?playerKey=dm"
         assert client.post(url + "&fixed=true", json=[B]).is_success and sheet().knockoutResting
-        checkpoint(monkeypatch, room(), lambda: client.post(url, json=[B]))
+        body = [B]
+        if path == "table":
+            totals = {A: 9, B: 4}
+            assert client.post(url, json=dict(tableTotals=totals, rolled=[A])).is_success
+            assert sheet().knockoutResting
+            body = dict(tableTotals=totals, rolled=[B])
+        checkpoint(monkeypatch, room(), lambda: client.post(url, json=body))
         assert sheet().knockoutResting is False and C.UNCONSCIOUS in sheet().conditions
         return
     else:

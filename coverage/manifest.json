@@ -197,10 +197,12 @@
       ]
     },
     "Feats.BOON_OF_FATE": {
-      "reference": "2024 Player’s Handbook · Boon Of Fate",
+      "reference": "2024 Player’s Handbook · Boon of Fate · SRD p. 88",
       "audited": false,
       "requirements": [
-        {"rule": "Refresh resources at the appropriate boundary and preserve spent uses", "mode": "automated", "test": "tests/test_general_feats.py::test_boon_recovery_timing_and_persistence"}
+        {"rule": "Restore Improve Fate on rolling Initiative, independently of combat start", "mode": "automated", "status": "Complete", "test": "tests/test_initiative_recovery.py::test_roll_boundary"},
+        {"rule": "Restore Improve Fate after a completed Short or Long Rest", "mode": "automated", "status": "Complete", "test": "tests/test_initiative_recovery.py::test_rest"},
+        {"rule": "Resolve the 2d4 adjustment after a qualifying success or failure within 60 feet", "mode": "assisted"}
       ]
     },
     "Feats.BOON_OF_COMBAT_PROWESS": {

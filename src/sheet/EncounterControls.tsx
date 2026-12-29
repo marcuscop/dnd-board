@@ -18,7 +18,7 @@ type EncounterControlsProps = {
   onEncounterChange: (encounter: EncounterState | null) => void;
 };
 
-type Result = Pick<InitiativeResult, "participantId" | "total" | "swap" | "advantageFeatures">;
+type Result = Pick<InitiativeResult, "participantId" | "total" | "swap" | "advantageFeatures" | "tableRoll" | "recovered">;
 type Exchange = { holder: string; ally: string; willing: boolean };
 
 function Hourglass() {
@@ -40,6 +40,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
   const advancing = pending === "advance";
   const [error, setError] = useState<string | null>(null);
   const [groups, setGroups] = useState<Record<string, number>>({});
+  const [tableRollers, setTableRollers] = useState<string[]>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [surprised, setSurprised] = useState<string[]>([]);
   const [participants, setParticipants] = useState<EncounterParticipant[]>([]);
@@ -78,6 +79,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
 
   const openSetup = () => {
     resetRoll();
+    setTableRollers([]);
     setEditingTurn(encounter?.turnId);
     const initial = encounter?.participants.map(p => ({
       participantId: p.participantId, initiative: p.independentInitiative ?? p.initiative
@@ -96,6 +98,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
   const toggleParticipant = (participantId: string) => {
     if (exchanged) return;
     resetRoll();
+    setTableRollers([]);
     setGroups((current) => {
       const next = { ...current };
       delete next[participantId];
@@ -151,6 +154,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
   }, []);
 
   const applyInitiatives = useCallback((initiatives: Result[]) => {
+    setTableRollers([]);
     setResults(initiatives);
     setChoices({});
     setSwaps([]);
@@ -174,7 +178,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
     return () => window.removeEventListener("initiative_result", onResult);
   }, [applyInitiatives, isDm, setupOpen]);
 
-  const requestInitiative = async (fixed: boolean) => {
+  const requestInitiative = async (fixed: boolean, table = false) => {
     if (!participants.length) return;
     setPending("initiative");
     setError(null);
@@ -182,19 +186,23 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
       const ids = participants.map((p) => p.participantId);
       const assigned = Object.fromEntries(Object.entries(groups).filter(([, group]) => group > 0));
       const params = new URLSearchParams({ fixed: String(fixed), playerKey });
-      if (!fixed) skipped.forEach(id => params.append("skipProficiency", id));
-      surprised.forEach((id) => params.append("surprised", id));
+      const body = table ? {
+        tableTotals: Object.fromEntries(participants.map(p => [p.participantId, p.initiative])),
+        rolled: tableRollers, turnId: editingTurn
+      } : Object.keys(assigned).length ? { participants: ids, groups: assigned } : ids;
+      if (!fixed && !table) skipped.forEach(id => params.append("skipProficiency", id));
+      if (!table) surprised.forEach((id) => params.append("surprised", id));
       const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter/initiative?${params}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.keys(assigned).length ? { participants: ids, groups: assigned } : ids)
+        body: JSON.stringify(body)
       });
       if (!response.ok) {
         const error = await response.json().catch(() => null);
         throw new Error(typeof error?.detail === "string" ? error.detail : "Unable to calculate initiative");
       }
       const result = await response.json() as { initiatives: Result[] } | { inspiration: InspirationChoice };
-      if (!fixed) setSkipped([]);
+      if (!fixed && !table) setSkipped([]);
       if ("initiatives" in result) applyInitiatives(result.initiatives);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to calculate initiative");
@@ -341,6 +349,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
               setSkipped([]);
               setGroups({});
               setSurprised([]);
+              setTableRollers([]);
               setParticipants([]);
             }}>Clear all</button>
           </div>
@@ -363,9 +372,15 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
               </div>
             ))}
           </div>
+          {results.map(({ participantId, tableRoll, recovered }) => tableRoll || recovered ? (
+            <small key={participantId}>{participantName(participantId)}
+              {tableRoll && " · Table roll recorded"}
+              {recovered && " · Recovered " + recovered.join(", ")}
+            </small>
+          ) : null)}
           {results.map(({ participantId, advantageFeatures }) => advantageFeatures?.length ?
             <small key={participantId}>{participantName(participantId)} · Advantage from {advantageFeatures.join(", ")}</small> : null)}
-          {!encounter && draft && <fieldset className="initiative-groups" disabled={busy}>
+          {!encounter && draft && <fieldset className="initiative-groups" disabled={busy || tableRollers.length > 0}>
             <legend>Initiative swap</legend>
             <small>Confirm a willing ally at the table. Each holder can initiate one swap before combat.</small>
             {results.map(({ participantId: holder, swap }) => {
@@ -450,11 +465,25 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
               {participantName(id)} · Add proficiency (+{bonus}) on next roll
             </label> : null;
           })}
-          <small>Scores start at 10 + Dexterity modifier or the NPC’s stat block score. Advantage adds 5, Disadvantage subtracts 5, and both cancel. Mark surprise before using scores or rolling to apply Disadvantage. Queued rulings apply only to rolls.</small>
+          <small>Scores start at 10 + Dexterity modifier or the NPC’s stat block score. Advantage adds 5, Disadvantage subtracts 5, and both cancel. Mark surprise before using scores or rolling to apply Disadvantage. Queued rulings apply only to in-app rolls.</small>
+          {!!participants.length && !exchanged && <details>
+            <summary>Rolled at the table</summary>
+            <fieldset className="initiative-groups" disabled={busy}>
+              <legend>Confirm new rolls</legend>
+              <small>Enter final totals above. Check only those who rolled. Recording restores eligible uses and interrupts tracked rest immediately.</small>
+              {participants.map(({ participantId: id }) => <label key={id}>
+                <input type="checkbox" checked={tableRollers.includes(id)}
+                  onChange={() => setTableRollers(old => old.includes(id) ? old.filter(k => k !== id) : [...old, id])} />
+                {participantName(id)} rolled
+              </label>)}
+              <button disabled={!tableRollers.length} onClick={() => requestInitiative(false, true)}>Record table rolls</button>
+            </fieldset>
+          </details>}
+          {tableRollers.length > 0 && <small>Record the checked rolls or uncheck them before continuing.</small>}
           <div className="encounter-setup-actions">
-            <button disabled={busy || !participants.length} onClick={() => requestInitiative(true)}>Use Scores</button>
-            <button disabled={busy || !participants.length} onClick={() => requestInitiative(false)}>Roll Initiative</button>
-            <button disabled={busy || !participants.length} onClick={saveEncounter}>{encounter ? "Apply" : "Start"}</button>
+            <button disabled={busy || !participants.length || tableRollers.length > 0} onClick={() => requestInitiative(true)}>Use Scores</button>
+            <button disabled={busy || !participants.length || tableRollers.length > 0} onClick={() => requestInitiative(false)}>Roll Initiative</button>
+            <button disabled={busy || !participants.length || tableRollers.length > 0} onClick={saveEncounter}>{encounter ? "Apply" : "Start"}</button>
           </div>
           </>}
         </div>, dock

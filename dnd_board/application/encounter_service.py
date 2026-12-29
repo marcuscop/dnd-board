@@ -293,11 +293,8 @@ async def start_encounter(
         encounter = start_encounter_state(_new_id("encounter"), _new_id("turn"), ordered)
     except ValueError as error:
         raise EncounterServiceError(400, str(error)) from error
-    # Commit initiative recovery when the DM accepts the order, including table rolls.
     room.ground_hits.clear()
     room.active_casts.clear()
-    for entry in ordered:
-        operations.recover_resources(room, sheets_by_id[entry.participantId], ResourceRecoveryTrigger.INITIATIVE)
     room.encounter = replace(
         encounter,
         status=EncounterStatus.TRANSITIONING,

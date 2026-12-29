@@ -751,6 +751,41 @@
           "test": "tests/test_initiative_features.py::test_incapacity"
         },
         {
+          "rule": "Refresh Improve Fate on rolled Initiative independently of scores, manual orders and combat start",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 87–88, 184. Decision 089.",
+          "test": "tests/test_initiative_recovery.py::test_roll_boundary"
+        },
+        {
+          "rule": "Wait for the last Initiative reroll decision before restoring spent uses",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 87–88, 184. Decision 089.",
+          "test": "tests/test_initiative_recovery.py::test_final_decision"
+        },
+        {
+          "rule": "Record physical rolls for selected combatants and limit Alert exchanges to those rollers",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 87–88, 184. Decision 089.",
+          "test": "tests/test_initiative_recovery.py::test_table_rolls"
+        },
+        {
+          "rule": "Reject stale or invalid table rolls before applying recovery",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 87–88, 184. Decision 089.",
+          "test": "tests/test_initiative_recovery.py::test_invalid_rolls"
+        },
+        {
+          "rule": "Save table roll history and recovery together across retries and restart",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 87–88, 184. Decision 089.",
+          "test": "tests/test_initiative_recovery.py::test_table_checkpoint"
+        },
+        {
           "rule": "Use one Initiative roll per group of identical monsters and retain each turn across rounds and reloads",
           "mode": "assisted",
           "status": "Complete",

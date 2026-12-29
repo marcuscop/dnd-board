@@ -91,3 +91,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [086 · Occupied spaces](086-occupied.md) — Phase 2, provisional
 - [087 · Combat order and encounter saves](087-combat-order.md) — Phase 2, provisional
 - [088 · Initiative proficiency, Advantage and swaps](088-initiative-features.md) — Phase 2, provisional
+- [089 · Recovery when rolling Initiative](089-initiative-recovery.md) — Phase 2, provisional

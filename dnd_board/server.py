@@ -683,7 +683,7 @@ async def get_room_state(room_id: str) -> dict[str, Any]:
     return room_state_message(room)
 
 
-class GroupedInitiativeRequest(BaseModel):
+class GroupedInitiativeRequest(BaseModel, extra="forbid"):
     participants: list[str]
     groups: dict[str, StrictInt]
 
@@ -693,7 +693,7 @@ class GroupedInitiativeRequest(BaseModel):
 async def roll_encounter_initiative(
     room_id: str,
     playerKey: str,
-    participantIds: list[str] | GroupedInitiativeRequest = Body(),
+    participantIds: list[str] | GroupedInitiativeRequest | initiative.TableRolls = Body(),
     fixed: bool = False,
     surprised: list[str] | None = Query(default=None),
     skipProficiency: list[str] | None = Query(default=None),
@@ -702,8 +702,58 @@ async def roll_encounter_initiative(
     player = Player("http-encounter-initiative", "DM", normalize_player_key(playerKey, room.id), None, room.id)
     if not is_dm(player):
         raise HTTPException(status_code=403, detail="Only the DM can manage encounters")
+    sheets = visible_sheets(room, player)
+    by_id = {sheet.id: sheet for sheet in sheets}
+
+    outcomes = {}
+
+    async def finalize(results, rolled, delayed=False):
+        from dnd_board.application.knockout import interrupt
+        from dnd_board.application.resource_service import recover_sheet_resources
+        from dnd_board.rules.shared.resources import ResourceRecoveryTrigger
+
+        initiative.finish_roll(room, by_id, results, rolled)
+        changed = False
+        for entry in results:
+            key = entry["participantId"]
+            if key not in rolled:
+                continue
+            sheet = by_id[key]
+            updates = recover_sheet_resources(room, sheet, ResourceRecoveryTrigger.INITIATIVE)
+            if key in room.knockouts:
+                interrupt(room, key)
+                changed = True
+            if updates:
+                changed = True
+                entry["recovered"] = [f"{u.label} ({u.current}/{u.maximum})" for u in updates]
+            if updates or entry.get("tableRoll") or key in outcomes:
+                source = "Table Initiative" if entry.get("tableRoll") else "Initiative"
+                summary = outcomes.get(key, f"{sheet.name} · {source} · {entry['total']}")
+                if updates:
+                    summary += " · Recovered " + ", ".join(entry["recovered"])
+                record_event(room, player, key, "initiative", summary)
+        if changed:
+            await after_checkpoint(broadcast_sheet_state)(room)
+        if changed or outcomes or isinstance(participantIds, initiative.TableRolls):
+            save_room_to_disk(room)
+        if delayed:
+            async def publish_initiative(room):
+                for viewer in list(room.players.values()):
+                    if is_dm(viewer):
+                        await send(viewer, {"type": "initiative_result", "initiatives": results})
+            await after_checkpoint(publish_initiative)(room)
+        return {"roomId": room.id, "initiatives": results}
+
+    if isinstance(participantIds, initiative.TableRolls):
+        if fixed or surprised or skipProficiency:
+            raise HTTPException(400, "Enter final table totals with all modifiers already applied")
+        try:
+            results = participantIds.results(room, by_id)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
+        return await finalize(results, set(participantIds.rolled))
+
     try:
-        sheets = visible_sheets(room, player)
         groups = {}
         if isinstance(participantIds, GroupedInitiativeRequest):
             groups = participantIds.groups
@@ -723,11 +773,9 @@ async def roll_encounter_initiative(
         results = roll_initiatives(participantIds, sheets, rolls=rolls, surprised=surprised_ids, groups=groups)
     except EncounterServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
-    by_id = {sheet.id: sheet for sheet in sheets}
     for sheet_id, roll in rolls.items():
         consume_circumstance(room, by_id[sheet_id], roll)
     remaining = iter(results)
-    outcomes = []
 
     def commit(entry, sheet, chosen):
         kept = chosen.total - chosen.modifier
@@ -747,7 +795,7 @@ async def roll_encounter_initiative(
                 summary += f" · DM grants {enum_label(chosen.circumstance.mode)}"
             for change in chosen.dieReplacements or []:
                 summary += f" · Inspiration {change.original} → {change.replacement}"
-            outcomes.append((sheet.id, f"{summary} · {chosen.total}"))
+            outcomes[sheet.id] = f"{summary} · {chosen.total}"
 
     async def advance(delayed=False):
         for entry in remaining:
@@ -762,24 +810,7 @@ async def roll_encounter_initiative(
                 return await advance(True)
 
             return await offer_inspiration(room, sheet, roll, resume)
-        initiative.finish_roll(room, by_id, results)
-        for subject, summary in outcomes:
-            record_event(room, player, subject, "initiative", summary)
-        interrupted = room.knockouts.keys() & rolls.keys()
-        if interrupted:
-            from dnd_board.application.knockout import interrupt
-            for key in interrupted:
-                interrupt(room, key)
-            await after_checkpoint(broadcast_sheet_state)(room)
-        if outcomes or interrupted:
-            save_room_to_disk(room)
-        if delayed:
-            async def publish_initiative(room):
-                for viewer in list(room.players.values()):
-                    if is_dm(viewer):
-                        await send(viewer, {"type": "initiative_result", "initiatives": results})
-            await after_checkpoint(publish_initiative)(room)
-        return {"roomId": room.id, "initiatives": results}
+        return await finalize(results, set(rolls), delayed)
 
     return await advance()
 

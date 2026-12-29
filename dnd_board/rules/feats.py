@@ -1965,7 +1965,7 @@ SUPPLEMENTAL_2024_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
     ),
     GeneralFeatType.BOON_OF_FATE: general_feat(
         GeneralFeatType.BOON_OF_FATE, RuleSource.PLAYERS_HANDBOOK_2024,
-        "+1 to one ability score, up to 30. After a D20 Test within 60 feet, add or subtract 2d4 at the table. Refresh on initiative or a Short or Long Rest.",
+        "+1 to one ability score, up to 30. When you or a creature within 60 feet succeeds or fails on a D20 Test, add or subtract 2d4 at the table. Refresh when you roll Initiative or finish a Short or Long Rest.",
         (level_prerequisite(19),),
         category=FeatCategory.EPIC_BOON,
         ability_score_adjustment_choice=AbilityScoreAdjustmentChoice(tuple(AbilityType), maximum=30),

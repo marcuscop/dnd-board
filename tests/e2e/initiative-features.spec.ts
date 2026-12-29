@@ -28,6 +28,12 @@ test("exchange final Initiative totals with a willing ally before starting comba
   const swap = setup.getByRole("button", { name: "Confirm swap" });
   await expect(swap).toBeDisabled();
   await ally.selectOption("player-2");
+  await setup.getByText("Rolled at the table").click();
+  const physical = setup.getByLabel("Rose rolled");
+  await physical.check();
+  await expect(swap).toBeDisabled();
+  await physical.uncheck();
+  await expect(swap).toBeEnabled();
   await swap.click();
   await expect(rose).toHaveValue(second);
   await expect(guard).toHaveValue(first);
