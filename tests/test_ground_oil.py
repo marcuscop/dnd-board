@@ -201,3 +201,25 @@ def test_removed_patch_checkpoint(monkeypatch, boundary):
         "rest": lambda: client.post(BASE + "/sheet/rest?playerKey=dm&rest=shortRest"),
     }[boundary])
     assert not room().ground_hits
+
+
+def test_shared_space_before_end_hazard(monkeypatch):
+    from dnd_board.character_sheet import ConditionType
+    from test_occupied import end
+
+    live = room()
+    live.party.members[1].sheet.askBeforeSave = True
+    live.active_concentrations[B] = ActiveConcentration(B, SpellId.BLESS, "Bless", [])
+    server.save_room_to_disk(live)
+    start()
+    assert pour().is_success and change("enter").is_success and change("light").is_success
+    assert advance().is_success
+    saved = server.save_path(live.id).read_bytes()
+    assert end().is_success and live.pending_save
+    assert ConditionType.PRONE in sheet(2).conditions
+    assert end().status_code == 409 and server.save_path(live.id).read_bytes() == saved
+    checkpoint(monkeypatch, live, answer)
+    server.rooms.clear()
+    assert sheet(2).hp.current == 25 and ConditionType.PRONE in sheet(2).conditions
+    assert room().encounter.currentParticipantId == A
+    assert sum("ended turn sharing" in e.summary for e in room().events) == 1

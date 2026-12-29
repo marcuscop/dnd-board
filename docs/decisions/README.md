@@ -88,3 +88,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [083 · Decisions during contested checks](083-contested-checks.md) — Phase 2, provisional
 - [084 · Sample answers and unworn footwear](084-tool-outcomes.md) — Phase 2, provisional
 - [085 · Difficult Terrain and switching speeds](085-terrain.md) — Phase 2, provisional
+- [086 · Occupied spaces](086-occupied.md) — Phase 2, provisional

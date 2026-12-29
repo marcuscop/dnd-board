@@ -1,3 +1,4 @@
+import { SharedEnd } from "./OccupiedSpace";
 import { createPortal } from "react-dom";
 import { useCardTargets } from "./Targets";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -169,12 +170,12 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
     }
   };
 
-  const advance = async () => {
+  const advance = async (space?: URLSearchParams) => {
     if (!encounter) return;
     setPending("advance");
     setError(null);
     try {
-      const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter/advance?playerKey=${encodeURIComponent(playerKey)}&turnId=${encodeURIComponent(encounter.turnId)}`, { method: "POST" });
+      const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter/advance?playerKey=${encodeURIComponent(playerKey)}&turnId=${encodeURIComponent(encounter.turnId)}${space ? "&" + space : ""}`, { method: "POST" });
       if (!response.ok) throw new Error(await response.text());
       const result = await response.json() as { encounter: EncounterState };
       onEncounterChange(result.encounter);
@@ -244,11 +245,13 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
       )}
       {encounter && !canEndTurn && <span className="encounter-turn-placeholder" aria-hidden="true" />}
       {canEndTurn && <button className="encounter-end-turn" aria-label="End Turn" aria-busy={advancing}
-        disabled={busy || encounter.status !== "active"} onClick={advance}>
+        disabled={busy || encounter.status !== "active"} onClick={() => advance()}>
         {advancing ? (
           <span className="turn-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>
         ) : "End Turn"}
       </button>}
+      {isDm && encounter && currentSheet && encounter.status === "active" &&
+        <SharedEnd key={encounter.turnId} sheet={currentSheet} busy={busy || inspirationPending} advance={advance} error={error} />}
       {isDm && <button className="encounter-launch" aria-label={setupLabel} title={setupLabel}
         aria-haspopup="dialog" disabled={busy || inspirationPending} onClick={openSetup}>
         {encounter ? (

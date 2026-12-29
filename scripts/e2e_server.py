@@ -308,6 +308,7 @@ def main() -> None:
         seed_hit_party(work, "fall")
         seed_hit_party(work, "jump")
         seed_hit_party(work, "climb")
+        seed_hit_party(work, "occupied")
         seed_hit_party(work, "crawl")
         seed_hit_party(work, "travel-review")
         seed_hit_party(work, "arcane-hand")

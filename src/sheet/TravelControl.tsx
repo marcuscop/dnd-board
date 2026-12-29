@@ -1,3 +1,4 @@
+import { usePassage } from "./OccupiedSpace";
 import { useState } from "react";
 import { postJson } from "../api/client";
 import type { CharacterSheet, MovementRate } from "../types";
@@ -37,6 +38,7 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
   const limit = approach === "standing" ? Math.floor(full / 2) : full;
   const heightInches = step === "high" ? Number(height) : 0;
   const moving = jumping || traversal || step === "move" || step === "crawl";
+  const space = usePassage(sheet, moving);
   const correction = step === "correct";
   const rates: MovementRate[] = [{ mode: "speed", feet: sheet.speed }, ...sheet.specialSpeeds.filter(r =>
     step === "move" ? r.mode !== "climb" && r.mode !== "swim" : r.mode === step)];
@@ -49,7 +51,7 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
   const startCost = jumping && approach === "fresh" ? 10 * (1 + Number(drag)) : 0;
   const charges = ["distance"];
   if (step === "crawl" || (traversal && mode === "speed")) charges.push(names[step].toLowerCase());
-  if (difficult) charges.push("terrain");
+  if (difficult || space.terrain) charges.push("terrain");
   if (drag) charges.push("dragging");
   const cost = moving ? startCost + feet * charges.length
     : step === "stand" ? Math.floor(speed / 2) : 0;
@@ -61,6 +63,7 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
     : jumping && approach === "paid" && spent < 10 ? "Record the approach first."
     : jumping && feet > limit ? "Beyond ordinary jump distance."
     : heightInches < 0 || !Number.isSafeInteger(heightInches) ? "Enter height in whole inches."
+    : space.reason ? space.reason
     : cost > remaining ? "Not enough movement left." : "";
 
   async function submit(checkOnly = false, vault = false) {
@@ -69,7 +72,7 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
     setError("");
     try {
       await postJson(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(riderId ?? sheet.id)}/travel`,
-        { playerKey, turnId, directMount: riderId ? sheet.id : undefined, step, spent, feet, mode, difficult, drag, checkOnly,
+        { playerKey, turnId, directMount: riderId ? sheet.id : undefined, step, spent, feet, mode, difficult, drag, checkOnly, ...space.params,
           approach: jumping ? approach : "standing", dexterity, heightInches, vault,
           landing: step === "long" && landing && !checkOnly });
       done?.();
@@ -86,7 +89,7 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
       const value = e.target.value as Step;
       setApproach("standing"); setLanding(false); setDex(false); setHeight("");
       select(value); setDistance(value === "correct" ? String(spent) : value === "high" ? "1" : "5");
-      setMode("speed"); setDifficult(false); setDrag(false); setError("");
+      space.reset(); setMode("speed"); setDifficult(false); setDrag(false); setError("");
     }}>{choices.map(c => <option key={c.step} value={c.step}>{c.name}</option>)}</select></label>}
     {(step === "move" || traversal) && rates.length > 1 && <label>Travel speed <select value={mode}
       onChange={e => setMode(e.target.value as MovementRate["mode"])}>
@@ -105,7 +108,8 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
       <input type="number" min={moving ? 1 : 0} step={1} value={distance} onChange={e => setDistance(e.target.value)} />
     </label>}
     {moving && <>
-      <label><input type="checkbox" checked={difficult} onChange={e => setDifficult(e.target.checked)} />Difficult Terrain applies{jumping && " throughout jump"}</label>
+      {space.control}
+      <label><input type="checkbox" disabled={space.terrain} checked={difficult || space.terrain} onChange={e => setDifficult(e.target.checked)} />Difficult Terrain applies{jumping && " throughout jump"}</label>
       <label><input type="checkbox" checked={drag} onChange={e => setDrag(e.target.checked)} />Dragging surcharge applies</label>
       <p>Confirm a legal route and resolve departures before recording each segment.
         Count terrain once. Skip dragging costs for Tiny creatures or those at least two sizes smaller.

@@ -1932,7 +1932,11 @@ canvas.is-dragging,
 }
 .inventory summary { cursor: pointer; color: #ebc88b; }
 .trade-launch { margin: 4px 6px 4px 0; }
+.shared-end label { display: flex; flex-wrap: wrap; justify-content: space-between; margin: 10px 0; }
+.shared-end button { margin: 10px 8px 0 0; }
+.shared-end::backdrop { background: #0009; }
 .attack-distance,
+.shared-end,
 .trade-dialog {
   width: min(500px, 94vw);
   color: #f7dfaa;

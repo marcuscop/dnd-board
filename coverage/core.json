@@ -3844,32 +3844,37 @@
         {
           "rule": "Retain space guidance by size from four Tiny creatures per square to Gargantuan occupying at least 4×4",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 86, 181. Sheet size takes precedence. See tests/e2e/occupied.spec.ts for all six grid footprints. Decision 086.",
+          "test": "tests/test_occupied.py::test_size_and_review"
         },
         {
           "rule": "Allow passage through allies, Tiny or Incapacitated creatures and those at least two sizes apart",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 86, 181. Use a gap of two or more provisionally. Confirm allegiance, incapacity, size and Halfling Nimbleness. Decision 086.",
+          "test": "tests/test_occupied.py::test_passage"
         },
         {
           "rule": "Treat occupied spaces as Difficult Terrain except allies or Tiny occupants",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 86, 181. Occupancy combines once with underlying terrain. A Tiny mover gets no blanket exemption. Decision 086.",
+          "test": "tests/test_occupied.py::test_entry"
         },
         {
           "rule": "Forbid voluntary movement ending in another creature’s space",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 86, 181. Reject declared voluntary stops even where passage is permitted. Specific exceptions stay with the DM. Decision 086.",
+          "test": "tests/test_occupied.py::test_stop"
         },
         {
           "rule": "At turn end apply Prone for shared space unless Tiny or larger than the other creature",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 86, 181. DM confirms involuntary overlap at End Turn. See also test_immunity, test_zero_speed and tests/test_ground_oil.py::test_shared_space_before_end_hazard. Decision 086.",
+          "test": "tests/test_occupied.py::test_end_turn"
         },
         {
           "rule": "Drop Prone for free on one’s turn only with positive Speed",

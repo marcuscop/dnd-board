@@ -371,7 +371,7 @@ def gameplay_checkpoint(endpoint):
             starts_action = True
         if execute in (start_room_encounter, edit_room_encounter, advance_room_encounter, end_room_encounter, unarmed_action):
             riding_active = room.encounter and any(s.mountId or s.directedRound is not None for s in room.encounter.participantStates)
-            starts_action = protected or bool(riding_active or movement.actors(room.encounter) or ready.actors(room.encounter))
+            starts_action = bool(kwargs.get("occupantSize")) or protected or bool(riding_active or movement.actors(room.encounter) or ready.actors(room.encounter))
         if execute in (roll_sheet_resource_action, roll_sheet_ability_action,
                        roll_sheet_death_saving_throw, update_sheet_condition, update_sheet_exhaustion,
                        resolve_roll, roll_sheet_attack, roll_sheet_damage):
@@ -801,9 +801,23 @@ async def edit_room_encounter(
 
 @app.post("/api/rooms/{room_id}/encounter/advance")
 @gameplay_checkpoint
-async def advance_room_encounter(room_id: str, playerKey: str, turnId: str) -> dict[str, Any]:
+async def advance_room_encounter(room_id: str, playerKey: str, turnId: str,
+                                 moverSize: str = "", occupantSize: str = "") -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
     player = Player("http-encounter-advance", "Encounter", normalize_player_key(playerKey, room.id), None, room.id)
+    if moverSize or occupantSize:
+        if not is_dm(player):
+            raise HTTPException(403, "Only the DM confirms shared space")
+        if not room.encounter or room.encounter.turnId != turnId or not checkpoint_ready(room):
+            raise HTTPException(409, "Check the current turn and pending decisions")
+        current = get_visible_sheet(room, player, room.encounter.currentParticipantId)
+        if current is None:
+            raise HTTPException(409, "Current participant unavailable")
+        try:
+            movement.Space(moverSize, occupantSize).end_turn(room, player, current, character_state_persistence())
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
+        await after_checkpoint(broadcast_sheet_state)(room)
     try:
         encounter = await advance_encounter_turn(
             room,
@@ -1408,7 +1422,9 @@ async def travel(room_id: str, sheet_id: str, playerKey: str, turnId: str, step:
                  spent: int, feet: int = 0, mode: movement.SpeedMode = movement.SpeedMode.SPEED,
                  difficult: bool = False, drag: bool = False, checkOnly: bool = False,
                  approach: movement.Approach = movement.Approach.STANDING, dexterity: bool = False,
-                 landing: bool = False, vault: bool = False, heightInches: int = 0, directMount: str | None = None):
+                 landing: bool = False, vault: bool = False, heightInches: int = 0, directMount: str | None = None,
+                 moverSize: str = "", occupantSize: str = "", passage: movement.Passage = movement.Passage.ORDINARY,
+                 stopOccupied: bool = False):
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
     sheet = directed_sheet(room, player, sheet, directMount, turnId)
     if not checkpoint_ready(room):
@@ -1416,6 +1432,7 @@ async def travel(room_id: str, sheet_id: str, playerKey: str, turnId: str, step:
     result = await action_service_response(movement.travel(
         room, player, sheet, turnId, step, spent, feet, mode, difficult, drag, checkOnly,
         movement.Jump(approach, dexterity, landing, vault, heightInches), action_operations(),
+        movement.Space(moverSize, occupantSize, passage, stopOccupied),
     ))
     # Directing movement never transfers the mount owner's private die choices.
     if directMount and not can_control_sheet_roll(player, sheet) and not checkpoint_ready(room):
@@ -3309,7 +3326,9 @@ async def prepare_action(room, handler, kind, args, approved):
             label, _ = movement.plan(room, player, actor, args["turnId"], args["step"], args["spent"],
                                      args["feet"], args["mode"], args["difficult"], args["drag"], args["checkOnly"],
                                      movement.Jump(args["approach"], args["dexterity"], args["landing"],
-                                                   args["vault"], args["heightInches"]))
+                                                   args["vault"], args["heightInches"]),
+                                     movement.Space(args["moverSize"], args["occupantSize"], args["passage"],
+                                                    args["stopOccupied"]))
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
         mode, attack, intent = declarations.TargetMode.NONE, False, ""

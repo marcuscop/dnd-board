@@ -6,6 +6,7 @@ from dnd_board.application.action_service import ActionOperations, ActionService
 from dnd_board.application.character_state_service import update_condition_state
 from dnd_board.application.encounter_service import commit_action_authorization
 from dnd_board.application.history import record_event
+from dnd_board.application.occupied import Passage, Space
 from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
     RollPayload, ability_modifier, thief_level_three, AbilityType, CharacterSheet, ConditionType, MovementAction, MovementRate, SkillType, SpeedMode, SpellId, TimeEconomy,
@@ -179,7 +180,7 @@ def land(room: Room, payload: RollPayload, operations: ActionOperations):
 
 
 def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Step, spent: int,
-         feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, jump: Jump) -> tuple[str, int]:
+         feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, jump: Jump, space: Space = Space()) -> tuple[str, int]:
     encounter = room.encounter
     if (not encounter or encounter.status != EncounterStatus.ACTIVE or encounter.turnId != turn
             or sheet.id not in (encounter.currentParticipantId, encounter.controlled_mount(encounter.currentParticipantId))
@@ -197,6 +198,12 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
             or (not jumping and jump != Jump())
             or (step != Step.MOVE and mode != SpeedMode.SPEED and mode.value != step.value)):
         raise ActionServiceError(400, "Check distance, mode and travel costs")
+    crossing = ""
+    if space != Space():
+        if not moving:
+            raise ActionServiceError(400, "Passage requires travel")
+        crossing, terrain = space.crossing(sheet)
+        difficult = difficult or terrain
     if step == Step.CORRECT:
         if player.player_key != "dm":
             raise ActionServiceError(403, "Only the DM can correct movement")
@@ -240,6 +247,8 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
         else:
             for charge in charges:
                 label += f" · +{feet} ft {charge}"
+    if crossing:
+        label += f" · {crossing}"
     allowance = rate.feet + sum(grant.feet for grant in sheet.dashes)
     if spent + cost > allowance:
         raise ActionServiceError(409, "Not enough movement left")
@@ -251,8 +260,8 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
 
 
 async def travel(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Step, spent: int,
-                 feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, jump: Jump, operations: ActionOperations):
-    label, total = plan(room, player, sheet, turn, step, spent, feet, mode, difficult, drag, check_only, jump)
+                 feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, jump: Jump, operations: ActionOperations, space: Space = Space()):
+    label, total = plan(room, player, sheet, turn, step, spent, feet, mode, difficult, drag, check_only, jump, space)
     if jump.landing:
         roll = assisted_check(room, sheet, player.player_key, AbilityType.DEXTERITY, SkillType.ACROBATICS)
         roll.label = f"{label} · {roll.label}"
