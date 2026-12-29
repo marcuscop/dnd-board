@@ -16,6 +16,10 @@ type Props = MarkContext & {
   done?: () => void;
 };
 
+function wearerLabel(wearer: CharacterSheet, sheets: CharacterSheet[]) {
+  return wearer.kind === TokenKind.ASSET ? `${wearer.name} (${wearer.id})` : characterLabel(wearer, sheets);
+}
+
 export function Utilize(props: Props) {
   const {sheet, tool, turnId} = props;
   const kit = sheet.equipment.find(i => i.slot === "carried" && i.quantity > 0 && i.itemType === "gear" &&
@@ -56,17 +60,19 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
   const fixedSkill = work?.sleightChoices?.includes(detail);
   const taskSkill = fixedSkill ? "sleightOfHand" : (skill ?? selectedSkill);
   const needsWearer = cobbler || makeup;
-  const candidates = sheets.filter(s => s.kind === TokenKind.CHARACTER && (!cobbler || !s.footwear) &&
+  const unworn = cobbler && target === "@unworn";
+  const candidates = sheets.filter(s => (s.kind === TokenKind.CHARACTER || (cobbler && s.tradeOpen != null)) &&
+    (!cobbler || !s.footwear) &&
     (!work?.participant || s.id !== sheet.id));
   const chosen = candidates.find(s => s.id === target);
-  const wearer = needsWearer ? chosen : undefined;
+  const wearer = unworn ? target : needsWearer ? chosen?.id : undefined;
   const participant = work?.participant ? (target === "@table" ? target : chosen?.id) : undefined;
   function chooseCharacter(id:string) {
     select(id);
     resetConfirmation();
   }
   useCardTargets(candidates, chosen ? [chosen.id] : [], id => chooseCharacter(id === target ? "" : id),
-    !!done && (needsWearer || !!work?.participant) && !!item && !disabled && !busy && !!candidates.length);
+    !!done && !unworn && (needsWearer || !!work?.participant) && !!item && !disabled && !busy && !!candidates.length);
   const fire = alchemy && index === 1;
   const patch = fire ? squares.find(p => p.id === target) : undefined;
   const actor = encounter?.participantStates.find(p => p.participantId === sheet.id);
@@ -95,7 +101,7 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
         {playerKey, turnId, ability:tool.ability, tool:tool.id, task, difficultyClass:tool.tasks[task].dc,
           skill:taskSkill || undefined, bonus, confirmed, item:tool.requiresSample ? item : undefined,
           ...equipment.params, detail:work?.detail ? detail.trim() : participant, qualified:work?.requirement ? qualified : undefined,
-          wearer:wearer?.id, subject:tool.requiresSample && !patch ? subject.trim() : undefined, patch:patch?.id, revision:patch?.revision});
+          wearer, subject:tool.requiresSample && !patch ? subject.trim() : undefined, patch:patch?.id, revision:patch?.revision});
       show(result.proposal ? "Sent to the DM." : "");
       equipment.reset();
       resetConfirmation();
@@ -127,9 +133,10 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
         onChange={e => { setShared(e.target.checked); resetConfirmation(); }} />
         Use a shared {tool.name} provided at the table</label>}
       {!item && <small>Carry {tool.name}{work?.sharedSet ? " or confirm a shared set" : ""} to perform these tasks.</small>}
-      {needsWearer && <label>Wearer <select value={wearer?.id ?? ""} onChange={e => chooseCharacter(e.target.value)}>
+      {needsWearer && <label>Wearer <select value={wearer ?? ""} onChange={e => chooseCharacter(e.target.value)}>
         <option value="">Choose a wearer</option>
-        {candidates.map(s => <option key={s.id} value={s.id}>{characterLabel(s, sheets)}</option>)}
+        {cobbler && <option value="@unworn">Unworn · Keep with the maker</option>}
+        {candidates.map(s => <option key={s.id} value={s.id}>{wearerLabel(s, sheets)}</option>)}
       </select></label>}
       {tool.tasks.length > 1 && <label>{alchemy ? "Alchemy task" : "Tool task"} <select value={index} onChange={e => {
         choose(Number(e.target.value)); select(""); name(""); setDetail(""); resetConfirmation();
@@ -158,9 +165,11 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
         {work.requirement}</label>}
       <small>{work ? work.guidance ?? "Describe the work publicly. The DM applies the result to the scene." :
         tinker ? "Success adds a Tiny item to Inventory for one minute. Agree on its function with the DM." :
-        cobbler ? "Confirm the pair is worn and within reach. Only one modified pair per wearer." : !fire ? (tool.id === "cooksUtensils" && index === 0 ?
-        "Success improves flavor only. It does not make unsafe food safe." :
-        "Use a public name only. On success the DM tells you what you learn.") : patch ?
+        unworn ? "The pair grants no benefit until the DM assigns a wearer." :
+        cobbler ? "Confirm the pair is worn and within reach. Only one modified pair per wearer." :
+        tool.tasks[index]?.inquiry ? "Use a public name only. On success the DM tells you privately. Failure is inconclusive." :
+        !fire ?
+        "Success improves flavor only. It does not make unsafe food safe." : patch ?
         "Success lights this Oil square without immediate damage." : "The DM handles the fire on success."}</small>
       <label><input type="checkbox" checked={confirmed} onChange={e => confirm(e.target.checked)} />
         {tinker ? "Confirm available scrap, Tiny size, access, free hand and skill relevance." :
@@ -181,12 +190,12 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
   </fieldset>;
 }
 
-export function Footwear({sheet, pair, playerKey, sheets, roomId, disabled, reload}:
-  MarkContext & {sheet:CharacterSheet; pair:NonNullable<CharacterSheet["footwear"]>}) {
+export function Footwear({sheet, pair, stored, playerKey, sheets, roomId, disabled, reload}:
+  MarkContext & {sheet:CharacterSheet; stored?:boolean; pair:NonNullable<CharacterSheet["footwear"]>}) {
   const [target, select] = useState("");
   const [busy, wait] = useState(false);
   const [error, show] = useState("");
-  const candidates = sheets.filter(s => s.kind === TokenKind.CHARACTER && !s.footwear);
+  const candidates = sheets.filter(s => !s.footwear);
   const recipient = candidates.find(s => s.id === target);
   async function change(wearer?:string) {
     wait(true);
@@ -201,15 +210,17 @@ export function Footwear({sheet, pair, playerKey, sheets, roomId, disabled, relo
     }
   }
   return <fieldset disabled={disabled || busy}>
-    <legend>Modified footwear · {pair.name}</legend>
-    <small>Advantage on the wearer’s next Dexterity (Acrobatics) check.</small>
+    <legend>{stored ? "Unworn footwear" : "Modified footwear"} · {pair.name}</legend>
+    <small>{stored ? "No benefit until worn." : "Advantage on the wearer’s next Dexterity (Acrobatics) check."}</small>
     {playerKey === "dm" && <>
       <label>New wearer <select value={recipient?.id ?? ""} onChange={e => select(e.target.value)}>
         <option value="">Choose a character</option>
         {candidates.map(s =>
-          <option key={s.id} value={s.id}>{s.name}</option>)}
+          <option key={s.id} value={s.id}>{wearerLabel(s, sheets)}</option>)}
       </select></label>
-      <button type="button" disabled={!recipient} onClick={() => recipient && change(recipient.id)}>Transfer footwear</button>
+      <button type="button" disabled={!recipient} onClick={() => recipient && change(recipient.id)}>
+        {stored ? "Equip footwear" : "Transfer footwear"}</button>
+      {!stored && <button type="button" onClick={() => change("@unworn")}>Take off footwear</button>}
       <button type="button" onClick={() => change()}>Remove modification</button>
     </>}
     {error && <small role="alert">{error}</small>}

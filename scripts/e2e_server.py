@@ -115,7 +115,7 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
-    if campaign == "contest":
+    if campaign in ("contest", "pending-pair"):
         from dnd_board.character_sheet import BattleMasterManeuverType, ClassOptionKind, ClassOptionSelection
         from dnd_board.rules.classes.fighter.base import FighterSubclassType
         from dnd_board.rules.feats import general_feat_feature
@@ -134,7 +134,7 @@ def seed_hit_party(work: Path, campaign: str) -> None:
         from dnd_board.character_sheet import ProficiencyLevel
         party.members[0].sheet.proficiencyBonus = 5
         party.members[0].sheet.baseSkills = {"sleightOfHand": ProficiencyLevel.EXPERTISE}
-    if campaign == "footwear":
+    if campaign in ("footwear", "unworn"):
         party.members[0].abilityScores = AbilityScores(14, 30, 10, 10, 10, 16)
     if campaign == "alchemy":
         from dnd_board.character_sheet import ProficiencyLevel
@@ -282,10 +282,12 @@ def main() -> None:
         seed_hit_party(work, "gaming")
         seed_hit_party(work, "locks")
         seed_hit_party(work, "contest")
+        seed_hit_party(work, "pending-pair")
         seed_hit_party(work, "instruments")
         seed_hit_party(work, "artisan")
         seed_hit_party(work, "tinkering")
         seed_hit_party(work, "footwear")
+        seed_hit_party(work, "unworn")
         seed_hit_party(work, "alchemy")
         seed_hit_party(work, "samples")
         seed_hit_party(work, "tinderbox")

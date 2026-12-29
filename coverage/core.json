@@ -116,92 +116,92 @@
         {
           "rule": "Resolve individual Utilize outcomes and expiration",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "Decisions 071–082. Record all 58 listed outcomes. See test_utilize.py test_ignite, test_footwear.py test_consume and test_tinkering.py test_round for state changes and expiration. Unequipped footwear and other wearers remain open under 073. Review remaining individual effects under 071–074 separately.",
+          "status": "Complete",
+          "notes": "Decisions 071–082. Record all 58 listed outcomes. See test_utilize.py test_ignite, test_footwear.py test_consume and test_tinkering.py test_round for state changes and expiration. Decision 084 extends footwear tracking and separates private answers from public outcomes. See outcome-review.md.",
           "test": "tests/test_d20_audit.py::test_all_reviewed_tool_tasks"
         },
         {
           "rule": "Identify a substance using Alchemist’s Supplies with a DC 15 Intelligence check",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "SRD p. 93. Decision 071. See utilize-source.md. DM reveals sample information. See test_training for combined proficiency.",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decisions 071 and 084. The DM reveals sample information privately on success. See test_training for combined proficiency.",
           "test": "tests/test_utilize.py::test_task"
         },
         {
           "rule": "Start a fire using Alchemist’s Supplies with a DC 15 Intelligence check",
           "mode": "assisted",
-          "status": "Partial",
+          "status": "Complete",
           "notes": "SRD pp. 93, 98. Decisions 067, 071. See utilize-source.md. Confirm materials, reach and off-board results. See test_ignite for rerolls.",
           "test": "tests/test_utilize.py::test_review"
         },
         {
           "rule": "Detect poisoned drink using Brewer’s Supplies with a DC 15 Intelligence check",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "SRD p. 93. Decision 072. See utilize-source.md. The DM supplies the answer on success. Access and skill relevance confirmed at the table.",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decisions 072 and 084. The DM supplies the answer privately on success. Failure is inconclusive. Access and skill relevance confirmed at the table.",
           "test": "tests/test_samples.py::test_samples"
         },
         {
           "rule": "Identify alcohol using Brewer’s Supplies with a DC 10 Intelligence check",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "SRD p. 93. Decision 072. See utilize-source.md. The DM supplies the answer on success. Access and skill relevance confirmed at the table.",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decisions 072 and 084. The DM supplies the answer privately on success. Failure is inconclusive. Access and skill relevance confirmed at the table.",
           "test": "tests/test_samples.py::test_samples"
         },
         {
           "rule": "Improve food's flavor using Cook’s Utensils with a DC 10 Wisdom check",
           "mode": "assisted",
-          "status": "Partial",
+          "status": "Complete",
           "notes": "SRD p. 93. Decision 072. See utilize-source.md. Taste only. No cleansing. Access and skill relevance confirmed at the table.",
           "test": "tests/test_samples.py::test_samples"
         },
         {
           "rule": "Detect spoiled or poisoned food using Cook’s Utensils with a DC 15 Wisdom check",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "SRD p. 93. Decision 072. See utilize-source.md. The DM supplies the answer on success. Access and skill relevance confirmed at the table.",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decisions 072 and 084. The DM supplies the answer privately on success. Failure is inconclusive. Access and skill relevance confirmed at the table.",
           "test": "tests/test_samples.py::test_samples"
         },
         {
           "rule": "Discern what a glass object held in the past 24 hours using Glassblower’s Tools with a DC 15 Intelligence check",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "SRD p. 93. Decision 072. See utilize-source.md. The DM supplies the answer on success. Access and skill relevance confirmed at the table.",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decisions 072 and 084. The DM supplies the answer privately on success. Failure is inconclusive. Access and skill relevance confirmed at the table.",
           "test": "tests/test_samples.py::test_samples"
         },
         {
           "rule": "Discern what a ceramic object held in the past 24 hours using Potter’s Tools with a DC 15 Intelligence check",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "SRD p. 93. Decision 072. See utilize-source.md. The DM supplies the answer on success. Access and skill relevance confirmed at the table.",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decisions 072 and 084. The DM supplies the answer privately on success. Failure is inconclusive. Access and skill relevance confirmed at the table.",
           "test": "tests/test_samples.py::test_samples"
         },
         {
           "rule": "Discern a gem's value using Jeweler’s Tools with a DC 15 Intelligence check",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "SRD p. 93. Decision 072. See utilize-source.md. The DM supplies the answer on success. Access and skill relevance confirmed at the table.",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decisions 072 and 084. The DM supplies the answer privately on success. Failure is inconclusive. Access and skill relevance confirmed at the table.",
           "test": "tests/test_samples.py::test_samples"
         },
         {
           "rule": "Identify a plant using Herbalism Kit with a DC 10 Intelligence check",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "SRD p. 94. Decision 072. See utilize-source.md. The DM supplies the answer on success. Access and skill relevance confirmed at the table.",
+          "status": "Complete",
+          "notes": "SRD p. 94. Decisions 072 and 084. The DM supplies the answer privately on success. Failure is inconclusive. Access and skill relevance confirmed at the table.",
           "test": "tests/test_samples.py::test_samples"
         },
         {
           "rule": "Detect a poisoned object using Poisoner’s Kit with a DC 10 Intelligence check",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "SRD p. 94. Decision 072. See utilize-source.md. The DM supplies the answer on success. Access and skill relevance confirmed at the table.",
+          "status": "Complete",
+          "notes": "SRD p. 94. Decisions 072 and 084. The DM supplies the answer privately on success. Failure is inconclusive. Access and skill relevance confirmed at the table.",
           "test": "tests/test_samples.py::test_samples"
         },
         {
           "rule": "Modify worn footwear with Cobbler’s Tools using a DC 10 Dexterity check",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "SRD p. 93. Decision 073. One named pair per character. Table confirms wear and access. See test_review and test_inspiration. Unequipped pairs and other wearers remain open.",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decisions 073 and 084. One worn pair per character. Table confirms wear and access. See test_review and test_inspiration.",
           "test": "tests/test_footwear.py::test_modify"
         },
         {
@@ -214,21 +214,49 @@
         {
           "rule": "Preserve modified footwear through changes of wearer until the qualifying check",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "Decision 073. The DM confirms transfer and removal. Worn pairs only.",
+          "status": "Complete",
+          "notes": "Decisions 073 and 084. The DM confirms transfer and removal. See test_take_off and test_npc for storage and private assignments.",
+          "test": "tests/test_footwear.py::test_transfer"
+        },
+        {
+          "rule": "Modify unworn footwear and keep it inactive until equipped",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decision 084. See test_unworn_review for approval on success and failure and failed writes.",
+          "test": "tests/test_footwear.py::test_unworn"
+        },
+        {
+          "rule": "Take off a modified pair without consuming the benefit or replacing another pair",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 084. Keep each pair distinct and reject stale assignments.",
+          "test": "tests/test_footwear.py::test_take_off"
+        },
+        {
+          "rule": "Apply modified footwear to NPCs while protecting private wearer identities",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 084. Target public NPCs directly. Only the DM can assign a pair to a private NPC.",
+          "test": "tests/test_footwear.py::test_npc"
+        },
+        {
+          "rule": "Have the DM adjudicate changes of wearer, fit and physical access",
+          "mode": "manual",
+          "status": "Manual",
+          "notes": "SRD p. 93 does not specify a footwear slot or transfer procedure. Decision 084. See tests/e2e/footwear.spec.ts for DM controls.",
           "test": "tests/test_footwear.py::test_transfer"
         },
         {
           "rule": "Assemble a Tiny item from scrap with Tinker’s Tools using a DC 20 Dexterity check",
           "mode": "assisted",
-          "status": "Partial",
+          "status": "Complete",
           "notes": "SRD p. 94. Decision 074. Confirm scrap, size, access and function at the table. See test_review and test_inspiration for Fast Hands and final results.",
           "test": "tests/test_tinkering.py::test_assemble"
         },
         {
           "rule": "Have each Tiny scrap item fall apart after one minute",
           "mode": "assisted",
-          "status": "Partial",
+          "status": "Complete",
           "notes": "SRD p. 94. Decisions 068 and 074. Six seconds per round change. DM enters elapsed time per item outside initiative. See test_rest and test_interrupted_rest for completed rests.",
           "test": "tests/test_tinkering.py::test_round"
         },

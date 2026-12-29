@@ -869,6 +869,7 @@ export type CharacterSheet = {
     tasks: {
       description: string;
       dc: number;
+      inquiry?: boolean;
       work?: {subject: string; detail?: string; choices: string[]; requirement?: string; guidance?: string; sharedSet?: boolean; participant?: boolean; sleightChoices?: string[]};
     }[];
   }[];
@@ -1014,6 +1015,7 @@ export type CharacterSheet = {
   exposure?: { revision: string; deep: number; frigid: number };
   breathing?: { remaining: number; levels: number; revision: string };
   footwear?: {name:string; revision:string} | null;
+  stowedFootwear?: {name:string; revision:string}[];
   underwater: boolean;
   exhaustionLevel: number;
   protections?: string[];
@@ -1283,6 +1285,7 @@ export type ServerMessage =
     }
   | { type: "token_updated"; token: Token }
   | { type: "token_deleted"; tokenId: string }
+  | { type: "token_delete_failed"; reason: string }
   | { type: "fog_updated"; fog: FogState }
   | { type: "board_updated"; board: Board }
   | { type: "initiative_result"; initiatives: InitiativeResult[] }

@@ -61,6 +61,7 @@ test("review food inspection without revealing the answer or selecting an Oil sq
   await expect(quick.getByText(/Success improves flavor only/)).toBeVisible();
   await quick.getByLabel("Tool task").selectOption("1");
   await expect(quick.getByLabel("Fire target")).toHaveCount(0);
+  await expect(quick.getByText(/Failure is inconclusive/)).toBeVisible();
   const send = quick.getByRole("button", {name:/Send to DM · Detect spoiled or poisoned food/});
   await quick.getByLabel(/Confirm access/).check();
   await expect(send).toBeDisabled();

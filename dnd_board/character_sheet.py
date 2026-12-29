@@ -1941,6 +1941,7 @@ class CharacterSheet:
     coating: DamageCoating | None = None
     breathing: BreathState | None = None
     footwear: dict[str, str] | None = None
+    stowedFootwear: list[dict[str, str]] = field(default_factory=list)
     underwater: bool = False
     tradeOpen: bool | None = None
     challengeRating: str | None = None
@@ -2051,6 +2052,7 @@ class RollPayload:
     ignitePatch: str | None = None
     usedFootwear: bool = False
     usedCheckBonus: bool = False
+    sampleInquiry: bool = False
     footwearWearer: str | None = None
     footwearName: str | None = None
     scrapName: str | None = None

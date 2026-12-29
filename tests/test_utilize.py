@@ -44,6 +44,8 @@ def test_task(kit, monkeypatch, task, face):
             roll = result.json()["roll"]
             assert roll["testDifficultyClass"] == 15 and roll["testSucceeded"] == (face >= 15)
             assert ("Hearth" if task else "Blue powder") in roll["label"]
+            if not task:
+                assert roll["label"].endswith("DM reveals the answer privately" if face >= 15 else "Inconclusive")
         return result
     checkpoint(monkeypatch, room(), attempt)
     assert not left(ResourceId.ACTION) and check(kit, task).status_code == 409

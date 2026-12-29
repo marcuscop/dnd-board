@@ -6,6 +6,7 @@ from uuid import uuid4
 from dnd_board.application.action_service import (
     ActionServiceError, assert_activation_allowed, assisted_check, consume_action_resources, finish_test,
 )
+from dnd_board.application.history import public_subject
 from dnd_board.application.unarmed import free_hands
 from dnd_board.character_sheet import (
     AbilityType, EquipmentSlot, EquipmentType, SkillType, TimeEconomy, TokenKind,
@@ -35,6 +36,7 @@ class Plan:
     footwear_wearer: str | None
     footwear: str | None
     scrap: str | None
+    inquiry: bool
 
 
 def character_label(room, recipient):
@@ -44,18 +46,37 @@ def character_label(room, recipient):
     return recipient.name
 
 
-def check_wearer(room, wearer, name):
-    token = room.tokens.get(wearer)
-    if not token or token.kind != TokenKind.CHARACTER or wearer in room.footwear:
-        raise ActionServiceError(409, "Choose a character without modified footwear")
-    if any(pair["name"].casefold() == name.casefold() for pair in room.footwear.values()):
-        raise ActionServiceError(409, "Give the pair a distinct public name")
+STOWED = "@unworn"
+
+
+def footwear_label(room, token):
+    if token.kind == TokenKind.ASSET:
+        return f"{token.name} ({token.id})"
     return character_label(room, token)
+
+
+def check_wearer(room, wearer, name):
+    names = [pair["name"] for pair in room.footwear.values()]
+    names.extend(label for pairs in room.stowed_footwear.values() for label in pairs.values())
+    if any(label.casefold() == name.casefold() for label in names):
+        raise ActionServiceError(409, "Give the pair a distinct public name")
+    if wearer == STOWED:
+        return "Unworn · Keep with the maker"
+    if not public_subject(room, wearer) or wearer in room.footwear:
+        raise ActionServiceError(409, "Choose a public wearer without modified footwear")
+    return f"Worn by {footwear_label(room, room.tokens[wearer])}"
+
+
+def put_away(room, holder, name):
+    room.stowed_footwear.setdefault(holder, {})[uuid4().hex] = name
 
 
 def modify_footwear(room, roll):
     check_wearer(room, roll.footwearWearer, roll.footwearName)
-    room.footwear[roll.footwearWearer] = {"name": roll.footwearName, "revision": uuid4().hex}
+    if roll.footwearWearer == STOWED:
+        put_away(room, roll.sheetId, roll.footwearName)
+    else:
+        room.footwear[roll.footwearWearer] = {"name": roll.footwearName, "revision": uuid4().hex}
     roll.label += " · Footwear modified"
 
 
@@ -153,7 +174,7 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
                 label += f" · Wearer · {character_label(room, recipient)}"
             if cobbler:
                 footwear = name
-                label += f" · Worn by {check_wearer(room, wearer, name)}"
+                label += f" · {check_wearer(room, wearer, name)}"
     elif any(v is not None for v in (item, subject, patch, revision)) or confirmed:
         raise ActionServiceError(400, "Unexpected tool target")
     if bonus and not thief_level_three(actor.classes):
@@ -168,7 +189,7 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
         label += f" · {timing} · {route}"
     else:
         label += f" · Utilize · {timing}"
-    return Plan(selected, training, stat, cost, entry.dc, label, patch, wearer if cobbler else None, footwear, scrap)
+    return Plan(selected, training, stat, cost, entry.dc, label, patch, wearer if cobbler else None, footwear, scrap, entry.inquiry)
 
 
 def proposal(plan):
@@ -183,6 +204,7 @@ async def perform(room, player, actor, use, turn, operations, check_bonus=None):
     roll.label = f"{use.label} · {roll.label}"
     roll.testDifficultyClass = use.dc
     roll.utilizeTask = True
+    roll.sampleInquiry = use.inquiry
     roll.ignitePatch = use.patch
     roll.footwearWearer = use.footwear_wearer
     roll.footwearName = use.footwear

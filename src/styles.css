@@ -2285,3 +2285,21 @@ canvas.is-dragging,
   padding-top: 6px;
 }
 .roll-card .hp-lost { grid-column: 1 / -1; color: #ffe7ba; font-size: .82rem; }
+
+.board-deletion-error {
+  position: fixed;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: max-content;
+  max-width: 92vw;
+  padding: .75rem 1rem;
+  color: #fff;
+  background: #562a32;
+  border: 1px solid #db8383;
+  border-radius: .5rem;
+}

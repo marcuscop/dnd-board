@@ -1720,6 +1720,8 @@ function FullSheet({
       )}
 
       <section className="sheet-panel proactive-resource-panel">
+        {sheet.stowedFootwear?.map(pair =>
+          <Footwear key={pair.revision} {...markContext} sheet={sheet} pair={pair} stored />)}
         {sheet.footwear && <Footwear key={sheet.footwear.revision} {...markContext} sheet={sheet} pair={sheet.footwear} />}
         <label className="proactive-dc-input">
           Skill for checks

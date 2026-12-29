@@ -49,6 +49,7 @@ export function useRoomConnection({
   const sheetLoadInFlightRef = useRef<symbol | null>(null);
   const sheetRevision = useRef(0);
   const [players, setPlayers] = useState<PlayerSummary[]>([]);
+  const [deletionError, setDeletionError] = useState("");
   const [tokens, setTokens] = useState<Token[]>([]);
   const [connection, setConnection] = useState<ConnectionState>("connecting");
   const [fog, setFog] = useState<FogState>(DEFAULT_FOG);
@@ -114,7 +115,11 @@ export function useRoomConnection({
         case "token_updated":
           setTokens((current) => upsertToken(current, reconcilePendingTokenRadius(message.token, pendingTokenRadiiRef.current)));
           return;
+        case "token_delete_failed":
+          setDeletionError(message.reason);
+          return;
         case "token_deleted":
+          setDeletionError("");
           setTokens((current) => current.filter((token) => token.id !== message.tokenId));
           return;
         case "fog_updated":
@@ -301,6 +306,8 @@ export function useRoomConnection({
     setSheets,
     setSheetStatus,
     setTokens,
+    deletionError,
+    dismissDeletionError: () => setDeletionError(""),
     sheetStatus,
     lastReview, actionPolicy, proposals, sheets,
     tokens

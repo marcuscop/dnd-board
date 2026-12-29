@@ -445,7 +445,7 @@ def gameplay_checkpoint(endpoint):
             if (held_before - {key for key, active in room.active_concentrations.items() if active.held}
                     or hit_restrictions.active(before["encounter"]) != hit_restrictions.active(room.encounter)
                     or defenses.actors(before["encounter"]) - defenses.actors(room.encounter)
-                    or before["footwear"] != room.footwear
+                    or before["footwear"] != room.footwear or before["stowed_footwear"] != room.stowed_footwear
                     or helping != assistance.active(room.encounter)
                     or dodge.actors(before["encounter"]) - dodge.actors(room.encounter)
                     or ready.actors(before["encounter"]) - ready.actors(room.encounter)
@@ -948,6 +948,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.exposures.pop(member.id, None)
     room.breathing.pop(member.id, None)
     room.footwear.pop(member.id, None)
+    room.stowed_footwear.pop(member.id, None)
     room.underwater.pop(member.id, None)
     room.damage_resistances.pop(member.id, None)
     room.damage_vulnerabilities.pop(member.id, None)
@@ -2523,17 +2524,34 @@ async def change_footwear(room_id: str, sheet_id: str, playerKey: str, revision:
     if not is_dm(player):
         raise HTTPException(403, "Only the DM can change the wearer")
     pair = room.footwear.get(sheet.id)
-    if not checkpoint_ready(room) or not pair or pair["revision"] != revision:
+    stored = room.stowed_footwear.get(sheet.id, {})
+    worn = pair and pair["revision"] == revision
+    if not checkpoint_ready(room) or not (worn or revision in stored):
         raise HTTPException(409, "Check the footwear and pending decisions")
-    label = f"{sheet.name} · {pair['name']} · Modification removed"
-    if wearer is not None:
+    name = pair["name"] if worn else stored[revision]
+    subject = sheet.id
+    outcome = "Modification removed"
+    if wearer == utilize.STOWED:
+        if not worn:
+            raise HTTPException(409, "This pair is already unworn")
+        utilize.put_away(room, sheet.id, name)
+        outcome = "Taken off"
+    elif wearer is not None:
         token = room.tokens.get(wearer)
-        if not token or token.kind != TokenKind.CHARACTER or wearer in room.footwear:
-            raise HTTPException(409, "Choose a character without modified footwear")
-        room.footwear[wearer] = dict(pair, revision=uuid4().hex)
-        label = f"{sheet.name} · {pair['name']} · Now worn by {token.name}"
-    del room.footwear[sheet.id]
-    record_event(room, player, sheet.id, "footwear", label)
+        if not token or wearer in room.footwear:
+            raise HTTPException(409, "Choose a wearer without modified footwear")
+        room.footwear[wearer] = dict(name=name, revision=uuid4().hex)
+        outcome = f"Now worn by {utilize.footwear_label(room, token)}"
+        if not public_subject(room, wearer):
+            subject = wearer
+    if worn:
+        del room.footwear[sheet.id]
+    else:
+        del stored[revision]
+        if not stored:
+            del room.stowed_footwear[sheet.id]
+    label = f"{sheet.name} · {name} · {outcome}"
+    record_event(room, player, subject, "footwear", label)
     return {"outcome": label}
 
 
@@ -2912,8 +2930,10 @@ async def handle_message(player: Player, message: dict[str, Any]) -> None:
         return
 
     if message_type in {"delete_token", "clear_scene"} and (
-        room.pending_save or room.pending_inspiration or room.inspiration_awards or room.pending_rest or room.protection_choice
+        not checkpoint_ready(room) or room.protection_choice or room.retry_decision or room.casting_notifications is not None
     ):
+        if message_type == "delete_token" and is_dm(player):
+            await send(player, {"type": "token_delete_failed", "reason": "Finish the pending decision before deleting a token."})
         return
 
     if message_type == "delete_token":
@@ -3620,6 +3640,8 @@ def token_to_sheet(
         sheet.exposure = room.exposures.get(token.id)
         sheet.breathing = room.breathing.get(token.id)
         sheet.footwear = room.footwear.get(token.id)
+        sheet.stowedFootwear = [dict(revision=revision, name=name)
+                                for revision, name in room.stowed_footwear.get(token.id, {}).items()]
         sheet.underwater = room.underwater.get(token.id, False)
         sheet.tradeOpen = token.tradeOpen
         sheet.deathSaves = room.death_saves.get(token.id)

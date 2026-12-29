@@ -137,6 +137,10 @@ export function App() {
   }
 
   return (<>
+    {room.deletionError && <div role="alert" className="board-deletion-error">
+      {room.deletionError}
+      <button type="button" onClick={room.dismissDeletionError}>Dismiss</button>
+    </div>}
     <BoardView
       roomId={INITIAL_ROUTE.roomId}
       {...boardInteractions}

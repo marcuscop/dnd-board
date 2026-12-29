@@ -1331,6 +1331,8 @@ async def store_roll(
         await operations.broadcast_sheets(room)
         return await log_dice(room, payload, operations)
     if payload.utilizeTask:
+        if payload.sampleInquiry:
+            payload.label += " · DM reveals the answer privately" if payload.testSucceeded else " · Inconclusive"
         if payload.scrapName and payload.testSucceeded:
             from dnd_board.application.scrap import assemble
             assemble(operations.inventory(room, payload.sheetId), payload.scrapName)

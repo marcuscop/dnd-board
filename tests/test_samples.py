@@ -38,6 +38,11 @@ def test_samples(party, monkeypatch, tool, index, description, dc, delta):
     roll = result.json()["roll"]
     assert roll["testDifficultyClass"] == dc and roll["testSucceeded"] == (delta == 0)
     assert roll["label"].startswith(description + " · Sample A")
+    if tool == "cooksUtensils" and index == 0:
+        assert "privately" not in roll["label"] and "Inconclusive" not in roll["label"]
+    else:
+        result_text = "DM reveals the answer privately" if delta == 0 else "Inconclusive"
+        assert roll["label"].endswith(result_text) and result_text in room().events[-1].summary
     assert not left(ResourceId.ACTION) and item(key).quantity == 1
     assert not any(room().condition_overrides.values()) and not room().ground_oil
     assert sum("Sample A" in e.summary for e in room().events) == 1

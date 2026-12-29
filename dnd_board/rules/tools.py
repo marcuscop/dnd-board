@@ -35,6 +35,7 @@ class ToolUtilizeAction:
     description: str
     dc: int
     work: ToolWork | None = None
+    inquiry: bool = False
 
 
 @dataclass(frozen=True)
@@ -108,8 +109,8 @@ def musical_instrument(tool_type: ToolType) -> ToolDefinition:
 
 TOOL_DEFINITIONS: dict[ToolType, ToolDefinition] = {
     ToolType.ARTISANS_TOOLS: ToolDefinition(ToolType.ARTISANS_TOOLS, ToolCategory.ARTISAN, AbilityType.INTELLIGENCE, None, VARIABLE_COST, hasVariants=True),
-    ToolType.ALCHEMISTS_SUPPLIES: artisan_tool(ToolType.ALCHEMISTS_SUPPLIES, AbilityType.INTELLIGENCE, 8, cost_gp(50), (ToolUtilizeAction("Identify a substance", 15), ToolUtilizeAction("Start a fire", 15)), ("Acid", "Alchemist's Fire", "Component Pouch", "Oil", "Paper", "Perfume")),
-    ToolType.BREWERS_SUPPLIES: artisan_tool(ToolType.BREWERS_SUPPLIES, AbilityType.INTELLIGENCE, 9, cost_gp(20), (ToolUtilizeAction("Detect poisoned drink", 15), ToolUtilizeAction("Identify alcohol", 10)), ("Antitoxin",)),
+    ToolType.ALCHEMISTS_SUPPLIES: artisan_tool(ToolType.ALCHEMISTS_SUPPLIES, AbilityType.INTELLIGENCE, 8, cost_gp(50), (ToolUtilizeAction("Identify a substance", 15, inquiry=True), ToolUtilizeAction("Start a fire", 15)), ("Acid", "Alchemist's Fire", "Component Pouch", "Oil", "Paper", "Perfume")),
+    ToolType.BREWERS_SUPPLIES: artisan_tool(ToolType.BREWERS_SUPPLIES, AbilityType.INTELLIGENCE, 9, cost_gp(20), (ToolUtilizeAction("Detect poisoned drink", 15, inquiry=True), ToolUtilizeAction("Identify alcohol", 10, inquiry=True)), ("Antitoxin",)),
     ToolType.CALLIGRAPHERS_SUPPLIES: artisan_tool(ToolType.CALLIGRAPHERS_SUPPLIES, AbilityType.DEXTERITY, 5, cost_gp(10), (ToolUtilizeAction("Write text with impressive flourishes that guard against forgery", 15, ToolWork(
         "Public document label", guidance="Keep the text private. The DM judges how the flourishes guard against forgery.")),), ("Ink", "Spell Scroll")),
     ToolType.CARPENTERS_TOOLS: artisan_tool(ToolType.CARPENTERS_TOOLS, AbilityType.STRENGTH, 6, cost_gp(8), (ToolUtilizeAction("Seal or pry open a door or container", 20, ToolWork(
@@ -119,13 +120,13 @@ TOOL_DEFINITIONS: dict[ToolType, ToolDefinition] = {
         "Public area name", requirement="The area is small.",
         guidance="The DM supplies map details and judges accuracy. A draft does not automatically grant a bonus.")),), ("Map",)),
     ToolType.COBBLERS_TOOLS: artisan_tool(ToolType.COBBLERS_TOOLS, AbilityType.DEXTERITY, 5, cost_gp(5), (ToolUtilizeAction("Modify footwear to grant Advantage on the wearer's next Dexterity (Acrobatics) check", 10),), ("Climber's Kit",)),
-    ToolType.COOKS_UTENSILS: artisan_tool(ToolType.COOKS_UTENSILS, AbilityType.WISDOM, 8, cost_gp(1), (ToolUtilizeAction("Improve food's flavor", 10), ToolUtilizeAction("Detect spoiled or poisoned food", 15)), ("Rations",)),
-    ToolType.GLASSBLOWERS_TOOLS: artisan_tool(ToolType.GLASSBLOWERS_TOOLS, AbilityType.INTELLIGENCE, 5, cost_gp(30), (ToolUtilizeAction("Discern what a glass object held in the past 24 hours", 15),), ("Glass Bottle", "Magnifying Glass", "Spyglass", "Vial")),
-    ToolType.JEWELERS_TOOLS: artisan_tool(ToolType.JEWELERS_TOOLS, AbilityType.INTELLIGENCE, 2, cost_gp(25), (ToolUtilizeAction("Discern a gem's value", 15),), ("Arcane Focus", "Holy Symbol")),
+    ToolType.COOKS_UTENSILS: artisan_tool(ToolType.COOKS_UTENSILS, AbilityType.WISDOM, 8, cost_gp(1), (ToolUtilizeAction("Improve food's flavor", 10), ToolUtilizeAction("Detect spoiled or poisoned food", 15, inquiry=True)), ("Rations",)),
+    ToolType.GLASSBLOWERS_TOOLS: artisan_tool(ToolType.GLASSBLOWERS_TOOLS, AbilityType.INTELLIGENCE, 5, cost_gp(30), (ToolUtilizeAction("Discern what a glass object held in the past 24 hours", 15, inquiry=True),), ("Glass Bottle", "Magnifying Glass", "Spyglass", "Vial")),
+    ToolType.JEWELERS_TOOLS: artisan_tool(ToolType.JEWELERS_TOOLS, AbilityType.INTELLIGENCE, 2, cost_gp(25), (ToolUtilizeAction("Discern a gem's value", 15, inquiry=True),), ("Arcane Focus", "Holy Symbol")),
     ToolType.LEATHERWORKERS_TOOLS: artisan_tool(ToolType.LEATHERWORKERS_TOOLS, AbilityType.DEXTERITY, 5, cost_gp(5), (ToolUtilizeAction("Add a design to a leather item", 10, ToolWork("Leather item", "Design")),), ("Sling", "Whip", "Hide Armor", "Leather Armor", "Studded Leather Armor", "Backpack", "Crossbow Bolt Case", "Map or Scroll Case", "Parchment", "Pouch", "Quiver", "Waterskin")),
     ToolType.MASONS_TOOLS: artisan_tool(ToolType.MASONS_TOOLS, AbilityType.STRENGTH, 8, cost_gp(10), (ToolUtilizeAction("Chisel a symbol or hole in stone", 10, ToolWork("Stone surface", "Chisel", ("Symbol", "Hole"))),), ("Block and Tackle",)),
     ToolType.PAINTERS_SUPPLIES: artisan_tool(ToolType.PAINTERS_SUPPLIES, AbilityType.WISDOM, 5, cost_gp(10), (ToolUtilizeAction("Paint a recognizable image of something you've seen", 10, ToolWork("Subject of painting", requirement="The painter has seen this subject.")),), ("Druidic Focus", "Holy Symbol")),
-    ToolType.POTTERS_TOOLS: artisan_tool(ToolType.POTTERS_TOOLS, AbilityType.INTELLIGENCE, 3, cost_gp(10), (ToolUtilizeAction("Discern what a ceramic object held in the past 24 hours", 15),), ("Jug", "Lamp")),
+    ToolType.POTTERS_TOOLS: artisan_tool(ToolType.POTTERS_TOOLS, AbilityType.INTELLIGENCE, 3, cost_gp(10), (ToolUtilizeAction("Discern what a ceramic object held in the past 24 hours", 15, inquiry=True),), ("Jug", "Lamp")),
     ToolType.SMITHS_TOOLS: artisan_tool(ToolType.SMITHS_TOOLS, AbilityType.STRENGTH, 8, cost_gp(20), (ToolUtilizeAction("Pry open a door or container", 20, ToolWork(
         "Public object name", "Operation", ("Pry open door", "Pry open container"),
         guidance="The DM handles object state and special protections. This does not pick locks or deal damage.")),), ("Any Melee weapon except Club, Greatclub, Quarterstaff, and Whip", "Medium armor except Hide", "Heavy armor", "Ball Bearings", "Bucket", "Caltrops", "Chain", "Crowbar", "Firearm Bullets", "Grappling Hook", "Iron Pot", "Iron Spikes", "Sling Bullets")),
@@ -149,7 +150,7 @@ TOOL_DEFINITIONS: dict[ToolType, ToolDefinition] = {
     ToolType.DRAGONCHESS_SET: gaming_set(ToolType.DRAGONCHESS_SET, cost_gp(1)),
     ToolType.PLAYING_CARD_SET: gaming_set(ToolType.PLAYING_CARD_SET, cost_sp(5)),
     ToolType.THREE_DRAGON_ANTE_SET: gaming_set(ToolType.THREE_DRAGON_ANTE_SET, cost_gp(1)),
-    ToolType.HERBALISM_KIT: other_tool(ToolType.HERBALISM_KIT, AbilityType.INTELLIGENCE, 3, cost_gp(5), (ToolUtilizeAction("Identify a plant", 10),), ("Antitoxin", "Candle", "Healer's Kit", "Potion of Healing")),
+    ToolType.HERBALISM_KIT: other_tool(ToolType.HERBALISM_KIT, AbilityType.INTELLIGENCE, 3, cost_gp(5), (ToolUtilizeAction("Identify a plant", 10, inquiry=True),), ("Antitoxin", "Candle", "Healer's Kit", "Potion of Healing")),
     ToolType.MUSICAL_INSTRUMENT: ToolDefinition(
         ToolType.MUSICAL_INSTRUMENT, ToolCategory.MUSICAL_INSTRUMENT, AbilityType.CHARISMA, None, VARIABLE_COST,
         (ToolUtilizeAction("Play a known tune", 10, ToolWork(
@@ -164,7 +165,7 @@ TOOL_DEFINITIONS: dict[ToolType, ToolDefinition] = {
         ToolUtilizeAction("Determine position by stargazing", 15, ToolWork(
             "Public observation name", requirement="The stars are visible for this observation.",
             guidance="Use a public label. The DM reveals your position on success.")))),
-    ToolType.POISONERS_KIT: other_tool(ToolType.POISONERS_KIT, AbilityType.INTELLIGENCE, 2, cost_gp(50), (ToolUtilizeAction("Detect a poisoned object", 10),), ("Basic Poison",)),
+    ToolType.POISONERS_KIT: other_tool(ToolType.POISONERS_KIT, AbilityType.INTELLIGENCE, 2, cost_gp(50), (ToolUtilizeAction("Detect a poisoned object", 10, inquiry=True),), ("Basic Poison",)),
     ToolType.THIEVES_TOOLS: other_tool(ToolType.THIEVES_TOOLS, AbilityType.DEXTERITY, 1, cost_gp(25), (
         ToolUtilizeAction("Pick a lock", 15, ToolWork(
             "Public lock label", detail="Lock type", choices=(*SLEIGHT_LOCKS, "Other mundane lock"), sleightChoices=SLEIGHT_LOCKS,

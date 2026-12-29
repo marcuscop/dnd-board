@@ -159,3 +159,119 @@ def test_lucky(kit, monkeypatch):
     assert client.post(url + A).status_code == 403
     checkpoint(monkeypatch, room(), lambda: client.post(url + B))
     assert not room().footwear
+
+
+def test_unworn(kit, monkeypatch):
+    checkpoint(monkeypatch, room(), lambda: modify(kit, wearer="@unworn"))
+    pair, = sheet(1).stowedFootwear
+    assert not room().footwear and pair["name"] == "Red boots"
+    assert modify(kit, subject="red BOOTS").status_code == 409
+    assert len(acrobatics(FIRST).json()["roll"]["dice"]) == 1
+    assert adjust(pair["revision"], A, actor=FIRST, player=A).status_code == 403
+    assert adjust(pair["revision"], "@unworn", actor=FIRST).status_code == 409
+    assert adjust(pair["revision"], B).status_code == 409
+    checkpoint(monkeypatch, room(), lambda: adjust(pair["revision"], A, actor=FIRST))
+    assert not room().stowed_footwear and sheet(1).footwear["revision"] != pair["revision"]
+    assert adjust(pair["revision"], B, actor=FIRST).status_code == 409
+    assert len(acrobatics(FIRST).json()["roll"]["dice"]) == 2
+    assert not room().footwear
+
+
+def test_take_off(kit, monkeypatch):
+    assert modify(kit).is_success
+    old = sheet(2).footwear["revision"]
+    checkpoint(monkeypatch, room(), lambda: adjust(old, "@unworn"))
+    assert len(acrobatics().json()["roll"]["dice"]) == 1
+    assert adjust(old, A).status_code == 409
+    pair, = sheet(2).stowedFootwear
+    assert modify(kit, subject="Blue boots").is_success
+    assert adjust(pair["revision"], B).status_code == 409
+    checkpoint(monkeypatch, room(), lambda: adjust(pair["revision"]))
+    assert not sheet(2).stowedFootwear and sheet(2).footwear["name"] == "Blue boots"
+    assert len(acrobatics().json()["roll"]["dice"]) == 2
+
+
+@pytest.mark.parametrize("face", [9, 10])
+def test_unworn_review(kit, monkeypatch, face):
+    start()
+    assert client.post(BASE + "/action-policy?playerKey=dm&policy=adjudication").is_success
+    proposal = modify(kit, wearer="@unworn").json()["proposal"]
+    assert "Unworn" in proposal["label"] and not room().stowed_footwear
+    monkeypatch.setattr("random.randint", lambda *_: face)
+    url = BASE + "/proposals/" + proposal["id"] + "/approve?playerKey=dm"
+    checkpoint(monkeypatch, room(), lambda: client.post(url, json={}))
+    assert bool(sheet(1).stowedFootwear) == (face == 10)
+    assert not left(ResourceId.ACTION) and not sheet(1).footwear
+
+
+@pytest.mark.parametrize("public", [True, False])
+def test_npc(kit, monkeypatch, public):
+    npc = client.post(BASE + "/npcs?playerKey=dm", json={"name":"Cinder"}).json()["id"]
+    path = BASE + "/sheet/" + npc
+    if public:
+        assert client.post(BASE + "/interactions/trade?playerKey=dm", json={"npc":npc, "opened":True}).is_success
+        checkpoint(monkeypatch, room(), lambda: modify(kit, wearer=npc))
+        assert "Cinder" in client.get(BASE + "/events?playerKey=" + A).text
+    else:
+        denied = modify(kit, wearer=npc)
+        assert denied.status_code == 409 and "Cinder" not in denied.text
+        assert modify(kit).is_success
+        old = sheet(2).footwear["revision"]
+        checkpoint(monkeypatch, room(), lambda: adjust(old, npc))
+        assert not sheet(2).footwear and room().events[-1].dmOnly
+        assert "Cinder" not in client.get(BASE + "/events?playerKey=" + A).text
+        assert "Cinder" not in client.get(BASE + "/sheet?playerKey=" + A).text
+    assert room().footwear[npc]["name"] == "Red boots"
+    assert "Modified footwear" in acrobatics(path).json()["roll"]["label"]
+    assert not room().footwear
+    assert "Modified footwear" not in acrobatics(path).json()["roll"]["label"]
+
+
+def test_pending_npc(kit, monkeypatch):
+    import asyncio
+    from dnd_board.rules.feats import general_feat_feature
+
+    npc = client.post(BASE + "/npcs?playerKey=dm", json={"name": "Scout"}).json()["id"]
+    assert client.post(BASE + "/interactions/trade?playerKey=dm", json={"npc": npc, "opened": True}).is_success
+    room().party.members[0].sheet.feats = [general_feat_feature("lucky")]
+    server.save_room_to_disk(room())
+    prompt = modify(kit, wearer=npc).json()["prompt"]
+    errors = []
+
+    async def report(player, message):
+        errors.append(message)
+
+    monkeypatch.setattr(server, "send", report)
+    dm = server.Player("dm", "DM", "dm", None, room().id)
+
+    def delete():
+        asyncio.run(server.handle_message(dm, {"type": "delete_token", "tokenId": npc}))
+
+    delete()
+    assert npc in room().tokens and prompt["id"] in room().pending_resolution_prompts
+    assert errors.pop()["type"] == "token_delete_failed"
+    url = BASE + "/resolution-prompts/" + prompt["id"] + "/respond?use=false&playerKey=" + A
+    with monkeypatch.context() as patch:
+        checkpoint(patch, room(), lambda: client.post(url))
+    assert room().footwear[npc]["name"] == "Red boots"
+    sent = []
+
+    async def notify(*args):
+        sent.append(args)
+
+    def fail(*args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(server, "broadcast", notify)
+    path = server.save_path(room().id)
+    before = path.read_bytes()
+    with monkeypatch.context() as patch:
+        patch.setattr(server, "write_room_save", fail)
+        delete()
+    assert not sent and path.read_bytes() == before
+    assert "save" in errors.pop()["reason"]
+    assert npc in room().tokens and room().footwear[npc]["name"] == "Red boots"
+    delete()
+    assert len(sent) == 1 and npc not in room().tokens and not room().footwear
+    server.rooms.clear()
+    assert npc not in room().tokens and not room().footwear

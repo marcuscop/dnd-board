@@ -255,7 +255,6 @@ export function useBoardInteractions(options: BoardInteractionOptions) {
     onClearScene: () => {
       if (!isDm) return;
       clearDrag();
-      setTokens((current) => current.map((token) => ({ ...token, inScene: false, lockedBy: undefined })));
       send({ type: "clear_scene" });
     },
     onDeleteToken: (token: Token) => {
