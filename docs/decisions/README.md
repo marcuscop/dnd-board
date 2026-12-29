@@ -93,3 +93,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [088 · Initiative proficiency, Advantage and swaps](088-initiative-features.md) — Phase 2, provisional
 - [089 · Recovery when rolling Initiative](089-initiative-recovery.md) — Phase 2, provisional
 - [090 · Remaining uses on sheets and shared Short Rests](090-charges.md) — Phase 2, provisional
+- [091 · Extra turns in the first round](091-opening-turns.md) — Phase 2, provisional

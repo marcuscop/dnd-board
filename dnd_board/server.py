@@ -821,6 +821,7 @@ async def start_room_encounter(
     room_id: str,
     playerKey: str,
     participants: list[EncounterParticipant] | initiative.ExchangedOrder = Body(),
+    openingOrder: list[str] | None = Query(default=None),
 ) -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
     player = Player("http-encounter-start", "DM", normalize_player_key(playerKey, room.id), None, room.id)
@@ -844,6 +845,7 @@ async def start_room_encounter(
             participants,
             sheets,
             encounter_operations(),
+            opening_order=openingOrder,
         )
     except EncounterServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error

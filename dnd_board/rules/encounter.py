@@ -199,6 +199,15 @@ class EncounterParticipantState:
 
 
 @dataclass(frozen=True)
+class OpeningTurn:
+    participantId: str
+    penalty: int
+    # Number of regular slots before this turn, including the holder's first.
+    after: int
+    spent: bool = False
+
+
+@dataclass(frozen=True)
 class EncounterState:
     encounterId: str
     participants: tuple[EncounterParticipant, ...]
@@ -211,6 +220,15 @@ class EncounterState:
     transitionPhase: EncounterTransitionPhase | None = None
     pendingOrder: tuple[EncounterParticipant, ...] | None = None
     boundaryMount: str | None = None
+    openingTurns: tuple[OpeningTurn, ...] = ()
+    extraTurn: bool = False
+
+    def turn_slots(self) -> list[tuple[str, bool]]:
+        slots = []
+        for index, participant in enumerate(self.participants, 1):
+            slots.append((participant.participantId, False))
+            slots.extend((turn.participantId, True) for turn in self.openingTurns if turn.after == index)
+        return slots
 
     def controlled_mount(self, rider: str) -> str | None:
         return next((s.mountId for s in self.participantStates if s.participantId == rider and s.controlling), None)
@@ -227,6 +245,14 @@ class EncounterState:
             raise ValueError("Encounter participants must be unique")
         if self.currentIndex < 0 or self.currentIndex >= len(self.participants):
             raise ValueError("Encounter current participant is out of range")
+        holders = set()
+        for turn in self.openingTurns:
+            if (self.round != 1 or turn.participantId in holders or turn.participantId not in ids
+                    or not ids.index(turn.participantId) < turn.after <= len(ids) or turn.penalty <= 0):
+                raise ValueError("Invalid opening turn")
+            holders.add(turn.participantId)
+        if self.extraTurn and self.currentParticipantId not in holders:
+            raise ValueError("Missing active opening turn")
         if self.round < 1:
             raise ValueError("Encounter round must be positive")
 
@@ -440,16 +466,25 @@ def transition_encounter(encounter: EncounterState, turn_id: str) -> EncounterSt
     # shared its rider's turn and must not take a second slot in that round.
     controlled = {s.mountId for s in encounter.participantStates if s.controlling}
     directed = {s.participantId for s in encounter.participantStates if s.directedRound == encounter.round}
-    for offset in range(1, len(encounter.participants) * 2 + 1):
-        cycles, next_index = divmod(encounter.currentIndex + offset, len(encounter.participants))
-        incoming_id = encounter.participants[next_index].participantId
+    slots = encounter.turn_slots()
+    cursor = slots.index((outgoing_id, encounter.extraTurn))
+    spent = {turn.participantId for turn in encounter.openingTurns if turn.spent}
+    regular = [p.participantId for p in encounter.participants]
+    for incoming_id, extra in slots[cursor + 1:]:
         if encounter.pendingOrder and incoming_id == outgoing_id:
             continue
-        if incoming_id not in controlled and (cycles or incoming_id not in directed):
-            break
+        if incoming_id in controlled or incoming_id in directed or (extra and incoming_id in spent):
+            continue
+        next_round = encounter.round
+        break
     else:
-        raise ValueError("No independent initiative participant")
-    next_round = encounter.round + cycles
+        extra = False
+        next_round = encounter.round + 1
+        incoming_id = next((key for key in regular if key not in controlled
+                            and not (encounter.pendingOrder and key == outgoing_id)), None)
+        if incoming_id is None:
+            raise ValueError("No independent initiative participant")
+    next_index = regular.index(incoming_id)
     incoming_mount = encounter.controlled_mount(incoming_id)
     states: list[EncounterParticipantState] = []
     for participant in encounter.participantStates:
@@ -482,6 +517,11 @@ def transition_encounter(encounter: EncounterState, turn_id: str) -> EncounterSt
     return replace(
         encounter,
         currentIndex=next_index,
+        extraTurn=extra,
+        openingTurns=tuple(
+            replace(turn, spent=True) if extra and turn.participantId == incoming_id else turn
+            for turn in encounter.openingTurns
+        ) if next_round == 1 else (),
         round=next_round,
         turnId=turn_id,
         status=EncounterStatus.TRANSITIONING,

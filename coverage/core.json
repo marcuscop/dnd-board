@@ -698,7 +698,7 @@
           "rule": "Roll a Dexterity check for each combatant with the applicable initiative modifiers",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "SRD pp. 13–14, 184, 187–188. Base checks, surprise, grouped and printed monsters, temporary modifiers and inspiration covered. See 088 for Champion and Alert. Additional modifiers, extra turns and recovery remain open.",
+          "notes": "SRD pp. 13–14, 184, 187–188. Base checks, surprise, grouped and printed monsters, temporary modifiers and inspiration covered. See 088 for Champion and Alert. See 089 for Improve Fate and 091 for Thief’s Reflexes. Additional modifiers, turn exceptions and recovery remain open.",
           "test": "tests/test_initiative_circumstance.py::test_initiative_combines_dexterity_and_initiative_sources"
         },
         {
@@ -958,6 +958,76 @@
           "status": "Complete",
           "notes": "SRD pp. 13–14, 184, 187–188. Players agree their relative order. DM confirms mixed and monster ties. See test_accepted_tie_order_repeats_once_per_round_across_restarts and both order and group browser flows. Decision 087.",
           "test": "tests/test_combat_order.py::test_mixed_ties"
+        },
+        {
+          "rule": "Offer Thief’s Reflexes only to a Thief with at least 17 Rogue levels",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_progression"
+        },
+        {
+          "rule": "Require an optional DM-confirmed opening order and reject extra or misplaced slots",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_optional_and_denials"
+        },
+        {
+          "rule": "Place a second turn at final Initiative minus 10 after Alert exchanges",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_exchange"
+        },
+        {
+          "rule": "Resolve first-round ties with multiple extra turns",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_tie"
+        },
+        {
+          "rule": "Run full turn boundaries and restore turn budgets on the second turn, including after reload",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_boundaries"
+        },
+        {
+          "rule": "Keep round limits while refreshing turn limits on consecutive turns",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_consecutive"
+        },
+        {
+          "rule": "Require separate death save opportunities on both unstable turns",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_death_saves"
+        },
+        {
+          "rule": "Share both rider turns with a controlled mount",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_controlled_mount"
+        },
+        {
+          "rule": "Preserve spent extra turns and current resources through edits and failed saves",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_edits"
+        },
+        {
+          "rule": "Keep Initiative recovery separate from a second turn",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_no_second_initiative"
         },
         {
           "rule": "Give each participant one turn in a round representing about six seconds",

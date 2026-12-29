@@ -119,6 +119,8 @@ export type EncounterParticipant = {
 };
 
 export type EncounterState = {
+  openingOrder?: string[];
+  extraTurn?: boolean;
   encounterId: string;
   participants: EncounterParticipant[];
   currentParticipantId: string;
@@ -428,6 +430,7 @@ export type EffectNode = {
   };
 };
 export type FeatureMechanics = {
+  firstRoundTurnPenalty?: number;
   readyDartsBlockedBy?: ConditionType;
   hitDefense?: ConditionType;
   activatedEffects: EffectNode[];

@@ -265,7 +265,7 @@ SUBCLASS_FEATURES: tuple[SubclassFeatureProgression, ...] = (
     SubclassFeatureProgression(RogueSubclassType.THIEF, ThiefFeatureType.SECOND_STORY_WORK, 3, TimeEconomy.PASSIVE, "Gain Climb Speed equal to Speed and use Dexterity instead of Strength to determine jump distance."),
     SubclassFeatureProgression(RogueSubclassType.THIEF, ThiefFeatureType.SUPREME_SNEAK, 9, TimeEconomy.SPECIAL, "Gain Stealth Attack Cunning Strike: cost 1d6, your Hide action's Invisible condition does not end if you finish behind three-quarters or total cover."),
     SubclassFeatureProgression(RogueSubclassType.THIEF, ThiefFeatureType.USE_MAGIC_DEVICE, 13, TimeEconomy.PASSIVE, "Attune to four magic items, sometimes use magic item charges for free, and use any Spell Scroll with Intelligence."),
-    SubclassFeatureProgression(RogueSubclassType.THIEF, ThiefFeatureType.THIEFS_REFLEXES, 17, TimeEconomy.PASSIVE, "Take two turns during the first round of combat: one at normal Initiative and one at Initiative minus 10."),
+    SubclassFeatureProgression(RogueSubclassType.THIEF, ThiefFeatureType.THIEFS_REFLEXES, 17, TimeEconomy.PASSIVE, "You can take a second turn in the first round at your Initiative minus 10.", FeatureMechanics(firstRoundTurnPenalty=10)),
     SubclassFeatureProgression(RogueSubclassType.INQUISITIVE, LegacyRogueFeatureType.EAR_FOR_DECEIT, 3, TimeEconomy.PASSIVE, "Legacy. Treat low Insight rolls to determine lies as an 8."),
     SubclassFeatureProgression(RogueSubclassType.INQUISITIVE, LegacyRogueFeatureType.EYE_FOR_DETAIL, 3, TimeEconomy.BONUS_ACTION, "Legacy. Use a Bonus Action for Perception checks to spot hidden creatures or objects, or Investigation checks to uncover or decipher clues."),
     SubclassFeatureProgression(RogueSubclassType.INQUISITIVE, LegacyRogueFeatureType.INSIGHTFUL_FIGHTING, 3, TimeEconomy.BONUS_ACTION, "Legacy. Contest Insight against a creature's Deception to enable Sneak Attack without Advantage for 1 minute."),
@@ -635,7 +635,7 @@ def subclass_feature(progression: SubclassFeatureProgression, rogue_level_value:
         )]
     return SheetFeature(
         enum_key(progression.featureType),
-        enum_label(progression.featureType),
+        "Thief’s Reflexes" if progression.featureType == ThiefFeatureType.THIEFS_REFLEXES else enum_label(progression.featureType),
         rogue_subclass_label(progression.subclass),
         progression.activation,
         description,

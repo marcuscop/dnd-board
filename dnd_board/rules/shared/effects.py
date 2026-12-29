@@ -1604,6 +1604,7 @@ class FeatureMechanics:
     exchanges: tuple[ResourceExchange, ...] = ()
     bonusMovementActions: tuple[MovementAction, ...] = ()
     initiativeSwap: bool = False
+    firstRoundTurnPenalty: int | None = None
 
 
 class GrantedActionId(Enum):

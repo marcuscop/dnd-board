@@ -31,6 +31,8 @@ function Hourglass() {
   );
 }
 
+type Slot = EncounterParticipant & { second: boolean };
+
 export function EncounterControls({ dock, encounter, isDm, inspirationPending, playerKey, roomId, sheets, tokens, onEncounterChange }: EncounterControlsProps) {
   const [setupOpen, setSetupOpen] = useState(false);
   const [editingTurn, setEditingTurn] = useState<string>();
@@ -40,6 +42,8 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
   const advancing = pending === "advance";
   const [error, setError] = useState<string | null>(null);
   const [groups, setGroups] = useState<Record<string, number>>({});
+  const [extra, setExtra] = useState<string[]>([]);
+  const [placement, setPlacement] = useState<{ signature: string; slots: Slot[] }>();
   const [tableRollers, setTableRollers] = useState<string[]>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [surprised, setSurprised] = useState<string[]>([]);
@@ -64,6 +68,21 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
   const canEndTurn = encounter && (isDm || currentSheet?.owner === playerKey);
 
   const manualOrder = participants.some((p, i) => i > 0 && p.initiative > participants[i - 1].initiative);
+  const options = encounter ? [] : participants.flatMap(p => {
+    const feature = sheetsById.get(p.participantId)?.features.find(f => f.mechanics?.firstRoundTurnPenalty);
+    const penalty = feature?.mechanics?.firstRoundTurnPenalty;
+    return penalty ? [{ ...p, source: feature.name, initiative: p.initiative - penalty }] : [];
+  });
+  const slots: Slot[] = participants.map(p => ({ ...p, second: false }));
+  for (const option of options) {
+    if (!extra.includes(option.participantId)) continue;
+    const first = slots.findIndex(p => p.participantId === option.participantId);
+    const next = slots.findIndex((p, i) => i > first && p.initiative < option.initiative);
+    slots.splice(next < 0 ? slots.length : next, 0, { ...option, second: true });
+  }
+  const signature = JSON.stringify(slots);
+  const opening = placement?.signature === signature ? placement.slots : slots;
+  const queue = encounter?.openingOrder ?? encounter?.participants.map(p => p.participantId) ?? [];
   const ties = new Map<number, string[]>();
   for (const p of participants) {
     const group = ties.get(p.initiative) ?? [];
@@ -80,6 +99,8 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
   const openSetup = () => {
     resetRoll();
     setTableRollers([]);
+    setExtra([]);
+    setPlacement(undefined);
     setEditingTurn(encounter?.turnId);
     const initial = encounter?.participants.map(p => ({
       participantId: p.participantId, initiative: p.independentInitiative ?? p.initiative
@@ -99,6 +120,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
     if (exchanged) return;
     resetRoll();
     setTableRollers([]);
+    setExtra(old => old.filter(id => id !== participantId));
     setGroups((current) => {
       const next = { ...current };
       delete next[participantId];
@@ -218,6 +240,9 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
     try {
       const query = new URLSearchParams({ playerKey });
       if (editingTurn) query.set("turnId", editingTurn);
+      else if (opening.some(slot => slot.second)) {
+        for (const slot of opening) query.append("openingOrder", slot.participantId);
+      }
       const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter?${query}`, {
         method: editingTurn ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -294,15 +319,19 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
           <div className="encounter-bar">
             <strong title="About six seconds per round. The current player or DM orders simultaneous events on their turn.">Round {encounter.round}</strong>
             <ol className="encounter-queue">
-              {encounter.participants.map((participant) => {
+              {queue.map((id, index) => {
+                const participant = encounter.participants.find(p => p.participantId === id)!;
+                const second = queue.indexOf(id) !== index;
+                const current = id === encounter.currentParticipantId && second === !!encounter.extraTurn;
                 if (participant.independentInitiative !== undefined) return null;
                 const rider = encounter.participantStates.find(s => s.participantId === participant.participantId);
                 const sheet = sheetsById.get(participant.participantId);
                 const token = tokensById.get(sheet?.tokenId ?? participant.participantId);
                 return (
-                  <li className={participant.participantId === encounter.currentParticipantId ? "current" : ""} key={participant.participantId}>
+                  <li className={current ? "current" : ""} key={id + "-" + second} aria-current={current ? "step" : undefined}>
                     {(token?.avatarUrl || sheet?.avatarUrl) && <img alt="" src={token?.avatarUrl || sheet?.avatarUrl} />}
                     <span className="encounter-name">{participantName(participant.participantId)}</span>
+                    {second && <small>2nd turn</small>}
                     {rider?.controlling && rider.mountId && <span>+ {participantName(rider.mountId)}</span>}
                   </li>
                 );
@@ -350,6 +379,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
               setGroups({});
               setSurprised([]);
               setTableRollers([]);
+              setExtra([]);
               setParticipants([]);
             }}>Clear all</button>
           </div>
@@ -411,6 +441,28 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
             <small>Manual order overrides Initiative.</small>
             <button disabled={busy} onClick={() => sortTotals([])}>Sort highest first</button>
           </div>}
+          {options.length > 0 && <fieldset className="initiative-groups" disabled={busy}>
+            <legend>First round</legend>
+            <small>Confirm each extra turn with its player. Place tied turns in the agreed order.</small>
+            {options.map(o => <label key={o.participantId}>
+              <input type="checkbox" checked={extra.includes(o.participantId)}
+                onChange={e => setExtra(e.target.checked ? [...extra, o.participantId] : extra.filter(id => id !== o.participantId))} />
+              {participantName(o.participantId)} · {o.source} · Second turn at {o.initiative}
+            </label>)}
+            {opening.some(s => s.second) && opening.map((slot, i) => {
+              const prior = opening[i - 1];
+              const canSwap = prior && (prior.second || slot.second) && prior.participantId !== slot.participantId &&
+                (manualOrder || prior.initiative === slot.initiative);
+              return <div key={slot.participantId + "-" + slot.second}>
+                <span>{participantName(slot.participantId)}{slot.second && " · 2nd turn"} · {slot.initiative}</span>
+                {canSwap && <button onClick={() => {
+                  const next = opening.slice();
+                  [next[i - 1], next[i]] = [next[i], next[i - 1]];
+                  setPlacement({ signature, slots: next });
+                }}>Move up</button>}
+              </div>;
+            })}
+          </fieldset>}
           <div className="encounter-participant-picker">
             {sheets.map((sheet) => (
               <label key={sheet.id}>

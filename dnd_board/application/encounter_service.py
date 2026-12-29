@@ -6,7 +6,7 @@ from time import time_ns
 from typing import Any
 
 from dnd_board.application.history import record_event
-from dnd_board.application.initiative import advantage_features
+from dnd_board.application.initiative import advantage_features, opening_turns, revised_turns
 from dnd_board.application.inspiration import offer_turn_award, single_die
 from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
@@ -77,6 +77,8 @@ def encounter_to_dict(encounter: EncounterState | None) -> dict[str, Any] | None
         ],
         "currentParticipantId": encounter.currentParticipantId,
         "currentIndex": encounter.currentIndex,
+        **({"openingOrder": [key for key, _ in encounter.turn_slots()], "extraTurn": encounter.extraTurn}
+           if encounter.openingTurns else {}),
         "round": encounter.round,
         "turnId": encounter.turnId,
         "status": encounter.status.value,
@@ -280,6 +282,7 @@ async def start_encounter(
     participants: Iterable[EncounterParticipant],
     sheets: Iterable[CharacterSheet],
     operations: EncounterOperations,
+    opening_order: list[str] | None = None,
 ) -> EncounterState:
     _require_dm(player)
     if room.encounter is not None:
@@ -291,6 +294,7 @@ async def start_encounter(
         raise EncounterServiceError(400, "Encounter contains an unknown participant")
     try:
         encounter = start_encounter_state(_new_id("encounter"), _new_id("turn"), ordered)
+        encounter = replace(encounter, openingTurns=opening_turns(ordered, sheets_by_id, opening_order))
     except ValueError as error:
         raise EncounterServiceError(400, str(error)) from error
     room.ground_hits.clear()
@@ -366,6 +370,7 @@ def _apply_order(
             filtered = replace(
                 prior,
                 participants=queue,
+                openingTurns=revised_turns(prior.participants, prior.openingTurns, queue),
                 participantStates=tuple(
                     replace(state, controlling=False) if state.participantId == current_id else state
                     for state in prior.participantStates if state.participantId in retained
@@ -408,6 +413,8 @@ def _apply_order(
     return replace(
         rebuilt,
         currentIndex=current_index,
+        openingTurns=revised_turns(prior.participants, prior.openingTurns, ordered),
+        extraTurn=prior.extraTurn and prior.currentParticipantId == current_id,
         round=prior.round,
         participantStates=tuple(states),
         status=(
