@@ -75,8 +75,7 @@ def choose_at_damage(room, pending, damage):
         state.knockout = Knockout(added)
         state.interruptedConcentration = True
         state.conditions.append(C.UNCONSCIOUS)
-        if C.PRONE not in target.conditionImmunities and C.PRONE not in state.conditions:
-            state.conditions.append(C.PRONE)
+        state.apply_posture()
         context.outcomes.append("knocked out at 1 HP · Short Rest started")
     else:
         context.outcomes.append("remains at 1 HP · immune to Unconscious")

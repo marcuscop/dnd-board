@@ -722,9 +722,23 @@
       {
         "rule": "Apply Prone and retain it on waking",
         "mode": "automated",
-        "status": "Partial",
-        "test": "tests/test_knockout.py::test_exits",
-        "notes": "Knockout persists as Prone after waking. Other active Unconscious targets count as Prone for incoming attacks unless protected. General waking persistence remains open. Decisions 043 and 050."
+        "status": "Complete",
+        "test": "tests/test_sleep.py::test_posture",
+        "notes": "SRD pp. 17–18, 186, 191. Decisions 043, 050 and 097. See also test_spell_knockout.py::test_direct and test_knockout.py::test_exits."
+      },
+      {
+        "rule": "Respect immunity and suppression of Unconscious or Prone when applying posture",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_sleep.py::test_protected",
+        "notes": "SRD pp. 17–18, 186, 191. Decisions 043, 050 and 097. See also test_knockout.py::test_suppressed_posture."
+      },
+      {
+        "rule": "Retain Prone through damage to zero and healing in one sequence",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_sleep.py::test_same_sequence",
+        "notes": "SRD pp. 17–18, 186, 191. Decisions 043, 050 and 097. See also test_spell_knockout.py::test_direct and test_knockout.py::test_exits."
       },
       {
         "rule": "Drop held items",

@@ -233,3 +233,11 @@ def test_repeat_hit(monkeypatch, accept):
     checkpoint(monkeypatch, room(), lambda: choose(accept))
     assert sheet().knockoutResting is accept
     assert bool(sheet().deathSaves) != accept
+
+
+@pytest.mark.parametrize("suppressed", [C.UNCONSCIOUS, C.PRONE])
+def test_suppressed_posture(suppressed):
+    room().suppressed_conditions[B] = [suppressed]
+    server.save_room_to_disk(room())
+    knock()
+    assert C.PRONE not in sheet().conditions

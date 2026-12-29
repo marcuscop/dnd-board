@@ -20,7 +20,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import held_gear, initiative
+from dnd_board.application import held_gear, initiative, sleep
 from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application import breathing, burning, declarations, exposure, flask, ground_oil, lighting, check_equipment, scrap, tinderbox, underwater, utilize, volley
@@ -369,7 +369,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, update_exposure, update_breathing, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if execute is roll_sheet_ability_check and (room.footwear or helping or kwargs.get("mapItem") or kwargs.get("crowbar") or kwargs.get("task") is not None):
             starts_action = True
@@ -403,9 +403,9 @@ def gameplay_checkpoint(endpoint):
                         affected.add(r.sheetId)
                         protected = protected or bool(r.pendingEffect or r.containsAttack or r.areaStrike
                                                       or r.casterOnly or r.blockedByDefense)
-            if execute is update_sheet_condition and enum_value(ConditionType, kwargs.get("condition")) in (ConditionType.PRONE, ConditionType.EXHAUSTION):
+            if execute is update_sheet_condition and enum_value(ConditionType, kwargs.get("condition")) in (ConditionType.PRONE, ConditionType.EXHAUSTION, ConditionType.UNCONSCIOUS):
                 protected = True
-            protected = protected or held_gear.tracked(room)
+            protected = protected or held_gear.tracked(room) or bool(room.natural_sleep)
             starts_action = execute in (roll_sheet_death_saving_throw, update_sheet_exhaustion) or protected or bool(room.party and any(
                 m.sheet and m.sheet.pactWeaponId and normalize_party_member_id(m.id, f"player-{i}") in affected
                 for i, m in enumerate(room.party.members, 1)
@@ -1068,6 +1068,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.max_hit_point_increases.pop(member.id, None)
     room.max_hit_point_reductions.pop(member.id, None)
     room.exhaustion_levels.pop(member.id, None)
+    room.natural_sleep.pop(member.id, None)
     room.condition_overrides.pop(member.id, None)
     room.condition_removals.pop(member.id, None)
     room.condition_durations.pop(member.id, None)
@@ -2504,9 +2505,16 @@ async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, pl
     condition_type = enum_value(ConditionType, condition)
     if condition_type is None:
         raise HTTPException(status_code=400, detail="Invalid condition")
+    if condition_type == ConditionType.UNCONSCIOUS and not active and sheet.id in room.death_saves:
+        raise HTTPException(409, "Restore HP before clearing Unconscious")
+    if condition_type == ConditionType.UNCONSCIOUS and sheet.naturalSleep and not active:
+        raise HTTPException(409, "The DM must end natural sleep first")
+    if (condition_type == ConditionType.PRONE and not active and ConditionType.UNCONSCIOUS in sheet.conditions
+            and ConditionType.UNCONSCIOUS not in sheet.suppressedConditions):
+        raise HTTPException(409, "An Unconscious creature remains Prone")
     if (condition_type in (ConditionType.DEAD, ConditionType.UNCONSCIOUS)
-            and not checkpoint_ready(room) and held_gear.tracked(room)):
-        raise HTTPException(409, "Finish the pending decision before changing a condition that releases equipment")
+            and not checkpoint_ready(room)):
+        raise HTTPException(409, "Finish the pending decision before changing consciousness")
     if condition_type == ConditionType.EXHAUSTION:
         return await _update_exhaustion(room_id, sheet_id, playerKey, 1 if active else 0)
 
@@ -2741,6 +2749,26 @@ async def change_footwear(room_id: str, sheet_id: str, playerKey: str, revision:
     return {"outcome": label}
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/natural-sleep")
+@gameplay_checkpoint
+async def update_sleep(room_id: str, sheet_id: str, playerKey: str, active: bool):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can confirm natural sleep")
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    if sheet.kind != TokenKind.CHARACTER and sheet.tradeOpen is None:
+        raise HTTPException(409, "Choose a character or NPC")
+    try:
+        label = sleep.change(room, sheet, active, character_state_persistence())
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from error
+    record_event(room, player, sheet.id, "condition", f"{sheet.name} · {label}")
+    save_room_to_disk(room)
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"roomId": room.id, "sheet": project_sheet(get_visible_sheet(room, player, sheet.id))}
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/underwater")
 @gameplay_checkpoint
 async def update_submersion(room_id: str, sheet_id: str, playerKey: str, active: bool):
@@ -2780,7 +2808,7 @@ async def _update_exhaustion(room_id: str, sheet_id: str, playerKey: str, level:
     if not can_control_sheet_roll(player, sheet):
         raise HTTPException(status_code=403, detail="Cannot update this sheet")
 
-    if level >= 6 and not checkpoint_ready(room) and held_gear.tracked(room):
+    if level >= 6 and not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision before applying lethal exhaustion")
     updated_sheet_id = update_exhaustion_state(
         room,
@@ -3276,6 +3304,7 @@ def build_room(room_id: str, saved: LoadedRoomSave | None) -> Room:
     if room.merchant_open:
         add_npc(room, saved_board, "Merchant", legacy_shop=True)
         room.merchant_open = False
+    sleep.reconcile(room, normalize_party_member_id)
     held_gear.release(room, normalize_party_member_id)
     return room
 
@@ -3841,6 +3870,7 @@ def token_to_sheet(
         sheet.footwear = room.footwear.get(token.id)
         sheet.stowedFootwear = [dict(revision=revision, name=name)
                                 for revision, name in room.stowed_footwear.get(token.id, {}).items()]
+        sheet.naturalSleep = room.natural_sleep.get(token.id, False)
         sheet.underwater = room.underwater.get(token.id, False)
         sheet.tradeOpen = token.tradeOpen
         sheet.deathSaves = room.death_saves.get(token.id)
@@ -4264,6 +4294,8 @@ def normalize_player_key(player_key: str, campaign_id: str | None = None) -> str
 
 
 def save_room_to_disk(room: Room) -> None:
+    prior_conditions, prior_sleep = room.condition_overrides, room.natural_sleep
+    sleep.reconcile(room, normalize_party_member_id)
     if room.party:
         for i, member in enumerate(room.party.members, 1):
             config = member.sheet
@@ -4287,6 +4319,7 @@ def save_room_to_disk(room: Room) -> None:
         try:
             write_room_save(room, save_path(room.id))
         except (OSError, ValueError):
+            room.condition_overrides, room.natural_sleep = prior_conditions, prior_sleep
             room.party, room.equipment_slots = previous_party, previous_slots
             room.encounter = prior
             raise

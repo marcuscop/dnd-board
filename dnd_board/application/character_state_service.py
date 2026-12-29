@@ -422,7 +422,11 @@ def _apply_effect_sheet_updates(
             # Only explicit suppressions survive independently of their source.
             # The sheet also displays temporary ones derived from active conditions.
             previous = room.suppressed_conditions.get(update.tokenId, [])
-            explicit = [c for c in previous if c in update.conditions]
+            # Keep a pre-existing posture suppression while Unconscious would
+            # otherwise immediately put the creature on the ground again.
+            explicit = [c for c in previous if c in update.conditions or (
+                c == ConditionType.PRONE and ConditionType.UNCONSCIOUS in update.conditions
+            )]
             for applied in update.appliedEffects or []:
                 effect = applied.effect
                 if not isinstance(effect, ConditionChangeEffect):
@@ -745,6 +749,8 @@ def update_condition_state(
     persistence: CharacterStatePersistence,
 ) -> str:
     next_conditions = updated_conditions(sheet.conditions, condition, active)
+    if condition == ConditionType.UNCONSCIOUS and active and sheet.id in room.death_saves:
+        room.death_saves[sheet.id] = replace(room.death_saves[sheet.id], addedUnconscious=False)
     if state := room.knockouts.get(sheet.id):
         if condition == ConditionType.UNCONSCIOUS and active:
             room.knockouts[sheet.id] = replace(state, addedUnconscious=False)
@@ -876,6 +882,9 @@ def _apply_zero_hp_rules(room: Room, target: CharacterSheet, resolution: RollRes
             room.death_saves[target.id] = result.progress
             conditions = normalize_conditions([*conditions, ConditionType.UNCONSCIOUS])
             label = f"{target.name} is unconscious · {result.progress.failures}/3 death save failures"
+    from dnd_board.rules.shared.condition_effects import unconscious_posture
+
+    conditions = unconscious_posture(conditions, target.suppressedConditions, target.conditionImmunities)
     resolution.targetConditions = conditions
     for update in updates:
         update.conditions = conditions

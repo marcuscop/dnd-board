@@ -5884,9 +5884,46 @@
           "status": "Unverified"
         },
         {
+          "rule": "Record natural sleep with DM authority and retain independent manual Unconscious",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 17–18, 184–186, 191. Decision 097. The DM confirms natural sleep and waking.",
+          "test": "tests/test_sleep.py::test_authority"
+        },
+        {
+          "rule": "Defer natural sleep changes until pending decisions finish",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 17–18, 184–186, 191. Decision 097. The DM confirms natural sleep and waking.",
+          "test": "tests/test_sleep.py::test_pending"
+        },
+        {
+          "rule": "Apply Unconscious on natural sleep, break Concentration and retain Prone on waking",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 17–18, 184–186, 191. Decision 097. The DM confirms natural sleep and waking.",
+          "test": "tests/test_sleep.py::test_sleep_and_stand"
+        },
+        {
+          "rule": "Keep natural sleep independent of dying through waking or healing in either order",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 17–18, 184–186, 191. Decision 097. The DM confirms natural sleep and waking.",
+          "test": "tests/test_sleep.py::test_dying_overlap"
+        },
+        {
+          "rule": "Apply sleeping Initiative penalties to rolls and fixed scores without waking",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 17–18, 184–186, 191. Decision 097. The DM confirms natural sleep and waking.",
+          "test": "tests/test_sleep.py::test_initiative"
+        },
+        {
           "rule": "Apply ordinary sleep consequences and preserve Prone on waking",
-          "mode": "unsupported",
-          "status": "Unverified"
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "Decision 097. Keep general equipment drops, awareness restrictions and rest timing open.",
+          "test": "tests/test_sleep.py::test_sleep_and_stand"
         },
         {
           "rule": "Apply Elf Trance, magical sleep immunity and the unchanged rest interval",

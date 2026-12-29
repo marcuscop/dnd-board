@@ -338,6 +338,7 @@ def main() -> None:
         seed_hit_party(work, "opening-turn")
         seed_hit_party(work, "held-gear")
         seed_hit_party(work, "fast-items")
+        seed_hit_party(work, "natural-sleep")
         seed_hit_party(work, "optional-recovery")
         seed_hit_party(work, "martial-foundations")
         seed_hit_party(work, "initiative-pools")

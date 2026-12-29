@@ -203,6 +203,7 @@ class CharacterWorkingState:
     dyingResult: DyingResult | None = None
     attackDamage: AttackDamage | None = None
     knockout: Knockout | None = None
+    conditionImmunities: list[ConditionType] = field(default_factory=list)
     interruptedConcentration: bool = False
     healingBlocked: bool = False
     hitRestrictions: set[HitRestriction] = field(default_factory=set)
@@ -242,6 +243,12 @@ class CharacterWorkingState:
         self.deathSaves = self.dyingResult.progress
         condition = ConditionType.DEAD if self.dyingResult.dead else ConditionType.UNCONSCIOUS
         self.conditions = normalize_conditions([*self.conditions, condition])
+        self.apply_posture()
+
+    def apply_posture(self):
+        from dnd_board.rules.shared.condition_effects import unconscious_posture
+
+        self.conditions = unconscious_posture(self.conditions, self.suppressedConditions, self.conditionImmunities)
 
     def set_independent_unconscious(self, active: bool) -> None:
         # At zero HP, removing the independent cause still leaves the character
@@ -281,6 +288,7 @@ class CharacterWorkingState:
             hitPoints=sheet.hp,
             deathSaves=sheet.deathSaves,
             knockout=sheet.knockout,
+            conditionImmunities=sheet.conditionImmunities,
             healingBlocked=sheet.healingBlocked,
             conditions=list(sheet.conditions),
             suppressedConditions=list(sheet.suppressedConditions),
@@ -704,6 +712,7 @@ class CharacterEffectExecutionContext:
                 if effect.condition in self.conditions and effect.condition not in self.suppressedConditions:
                     self.suppressedConditions.append(effect.condition)
                 self.outcomes.append(f"suppresses {label}")
+            self.targetState.apply_posture()
             return AppliedEffectResult(effect=effect, effectNodeId=node_id)
         if isinstance(effect, DamageDefenseEffect):
             defenses = self.damage_defenses(effect.defense)

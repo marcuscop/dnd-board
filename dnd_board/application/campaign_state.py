@@ -56,6 +56,7 @@ MAX_SHORT_REST_TARGET = 8
 class CampaignRuntime:
     ground_oil: dict[str, GroundPatch] = field(default_factory=dict)
     ground_hits: dict[str, str] = field(default_factory=dict)
+    natural_sleep: dict[str, bool] = field(default_factory=dict)
     knockouts: dict[str, Knockout] = field(default_factory=dict)
     action_policy: ActionPolicy = ActionPolicy.AUTOMATIC
     short_rests_taken: int = 0

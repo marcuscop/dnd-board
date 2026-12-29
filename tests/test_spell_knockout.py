@@ -66,7 +66,7 @@ def test_direct(monkeypatch, spell, accept):
     checkpoint(monkeypatch, room(), lambda: choose(accept))
     assert room().hit_points[B] == int(accept)
     assert (B in room().knockouts) == accept and bool(sheet().deathSaves) != accept
-    assert C.UNCONSCIOUS in sheet().conditions and (C.PRONE in sheet().conditions) == accept
+    assert {C.UNCONSCIOUS, C.PRONE} <= set(sheet().conditions)
     if spell == SpellId.VAMPIRIC_TOUCH:
         assert room().hit_points[A] == 16
 

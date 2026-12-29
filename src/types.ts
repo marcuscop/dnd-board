@@ -841,6 +841,7 @@ export type CharacterSheet = {
   feyFearSources?: Record<string, boolean>;
   healingBlocked?: boolean;
   opportunityBlocked?: boolean;
+  naturalSleep: boolean;
   knockoutResting?: boolean | null;
   deathSaves?: { successes: number; failures: number; stable: boolean; lastTurn?: string };
   hp: {

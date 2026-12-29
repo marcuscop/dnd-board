@@ -171,14 +171,13 @@ def clear_progression_runtime_state(
     operations: ProgressionOperations,
 ) -> None:
     reset_progression_resources(room, member_id, operations)
-    room.hit_points.pop(member_id, None)
+    if member_id not in room.death_saves:
+        room.hit_points.pop(member_id, None)
     room.temporary_hit_points.pop(member_id, None)
     room.max_hit_point_increases.pop(member_id, None)
     room.max_hit_point_reductions.pop(member_id, None)
-    # Exhaustion belongs to the creature and survives changes to class levels.
-    room.condition_overrides.pop(member_id, None)
-    room.condition_durations.pop(member_id, None)
-    room.condition_removals.pop(member_id, None)
+    # Conditions, their durations and recovery triggers belong to the creature.
+    # Discarding these overlays can resurrect an older, already ended condition.
     clear_active_concentration(room, member_id, operations.state_persistence)
     room.damage_resistances.pop(member_id, None)
     room.damage_vulnerabilities.pop(member_id, None)

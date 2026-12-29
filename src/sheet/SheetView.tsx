@@ -906,6 +906,7 @@ function SheetCard({
         {sheet.equipment.filter(i => i.scrap).map(i =>
           <span className="condition-pill" key={i.id}>{i.name} · {i.scrap?.seconds}s left</span>)}
         {sheet.footwear && <span className="condition-pill">{sheet.footwear.name} · Acrobatics Advantage</span>}
+        {sheet.naturalSleep && <span className="condition-pill">Natural sleep</span>}
         {sheet.underwater && <span className="condition-pill">Underwater · Fire resistance</span>}
         {sheet.disengaged && <span className="condition-pill">Disengaged</span>}
         {sheet.dodging && <span className="condition-pill">Dodging</span>}
@@ -1035,7 +1036,8 @@ function ConditionPanel({
           return (
             <button
               className={active ? "active" : ""}
-              disabled={!canRoll || (trackProne && condition === "prone")}
+              disabled={!canRoll || ((sheet.naturalSleep || !!sheet.deathSaves) && condition === "unconscious") ||
+                (condition === "prone" && (trackProne || (activeConditions.has("unconscious") && !sheet.suppressedConditions.includes("unconscious"))))}
               title={trackProne && condition === "prone" ? "Use Drop Prone or Stand Up on your turn" : undefined}
               key={condition}
               onClick={() => onUpdateCondition(sheet, condition, !active)}
@@ -1048,6 +1050,33 @@ function ConditionPanel({
       </div>
     </section>
   );
+}
+
+function NaturalSleep({ sheet, roomId, playerKey, reload, disabled }: MarkContext & { sheet: CharacterSheet }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  async function update() {
+    setSaving(true);
+    setError("");
+    try {
+      const params = new URLSearchParams({ playerKey, active: String(!sheet.naturalSleep) });
+      const path = `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/natural-sleep`;
+      const response = await fetch(path + "?" + params, { method: "POST" });
+      if (!response.ok) setError((await response.json()).detail);
+      await reload();
+    } catch {
+      setError("Could not confirm sleep. Refresh the sheet.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  const unavailable = sheet.hp.current <= 0 || sheet.conditions.some(c => c === "dead" || c === "unconscious");
+  return <div>
+    <label><input type="checkbox" disabled={disabled || saving || (!sheet.naturalSleep && unavailable)}
+      checked={sheet.naturalSleep} onChange={update} /> Natural sleep</label>
+    {sheet.naturalSleep && <small> End sleep when the sleeper wakes. Prone and other causes of unconsciousness can remain.</small>}
+    {error && <p role="alert">{error}</p>}
+  </div>;
 }
 
 function Submersion({ sheet, roomId, playerKey, reload, disabled }: MarkContext & { sheet: CharacterSheet }) {
@@ -1812,6 +1841,9 @@ function FullSheet({
         <SheetStat label="Temp HP" value={String(sheet.hp.temporary)} />
       </div>
 
+      {isDm && (sheet.kind === TokenKind.CHARACTER || sheet.tradeOpen != null)
+        ? <NaturalSleep key={sheet.id} sheet={sheet} {...markContext} />
+        : sheet.naturalSleep && <p>Natural sleep · The DM records waking.</p>}
       {sheet.knockoutResting != null && sheet.hp.current > 0 && (
         <p>Knocked out · {sheet.knockoutResting ? "Short Rest underway · confirm one hour of downtime" :
           "Short Rest interrupted"} · Healing or first aid ends the knockout.</p>

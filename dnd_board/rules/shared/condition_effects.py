@@ -416,6 +416,17 @@ def prevented_conditions(
     return prevented
 
 
+def unconscious_posture(conditions, suppressions, immunities):
+    """SRD p. 191. Falling Prone is a separate consequence that survives recovery."""
+    c = ConditionType
+    if c.UNCONSCIOUS not in conditions or c.PRONE in conditions or c.DEAD in conditions:
+        return conditions
+    blocked = set(suppressions) | set(immunities) | suppressed_conditions(conditions, suppressions)
+    if c.UNCONSCIOUS in blocked or c.PRONE in blocked or c.PRONE in prevented_conditions(conditions, suppressions):
+        return conditions
+    return [*conditions, c.PRONE]
+
+
 def normalize_conditions(conditions: list[ConditionType]) -> list[ConditionType]:
     unique = list(dict.fromkeys(conditions))
     replaced = {

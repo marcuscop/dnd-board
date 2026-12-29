@@ -1946,6 +1946,7 @@ class CharacterSheet:
     breathing: BreathState | None = None
     footwear: dict[str, str] | None = None
     stowedFootwear: list[dict[str, str]] = field(default_factory=list)
+    naturalSleep: bool = False
     underwater: bool = False
     tradeOpen: bool | None = None
     challengeRating: str | None = None
