@@ -30,6 +30,8 @@ function Hourglass() {
 
 export function EncounterControls({ dock, encounter, isDm, inspirationPending, playerKey, roomId, sheets, tokens, onEncounterChange }: EncounterControlsProps) {
   const [setupOpen, setSetupOpen] = useState(false);
+  const [editingTurn, setEditingTurn] = useState<string>();
+  const staleSetup = setupOpen && editingTurn !== encounter?.turnId;
   const [pending, setPending] = useState<"initiative" | "save" | "advance" | "budget" | "end" | null>(null);
   const busy = pending !== null;
   const advancing = pending === "advance";
@@ -51,7 +53,16 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
   const setupLabel = encounter ? "Edit Encounter" : "Encounter";
   const canEndTurn = encounter && (isDm || currentSheet?.owner === playerKey);
 
+  const manualOrder = participants.some((p, i) => i > 0 && p.initiative > participants[i - 1].initiative);
+  const ties = new Map<number, string[]>();
+  for (const p of participants) {
+    const group = ties.get(p.initiative) ?? [];
+    group.push(p.participantId);
+    ties.set(p.initiative, group);
+  }
+
   const openSetup = () => {
+    setEditingTurn(encounter?.turnId);
     const initial = encounter?.participants.map(p => ({
       participantId: p.participantId, initiative: p.independentInitiative ?? p.initiative
     })) ?? sheets
@@ -72,14 +83,18 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
       return next;
     });
     setSurprised((current) => current.filter((id) => id !== participantId));
-    setParticipants((current) => current.some((entry) => entry.participantId === participantId)
-      ? current.filter((entry) => entry.participantId !== participantId)
-      : [...current, { participantId, initiative: 0 }]);
+    setParticipants(current => {
+      if (current.some(p => p.participantId === participantId)) return current.filter(p => p.participantId !== participantId);
+      const next = [...current];
+      const negative = next.findIndex(p => p.initiative < 0);
+      next.splice(negative < 0 ? next.length : negative, 0, { participantId, initiative: 0 });
+      return next;
+    });
   };
 
   const picking = setupOpen && isDm && !inspirationPending;
   useCardTargets(sheets, participants.map(p => p.participantId), id => {
-    if (!busy) toggleParticipant(id);
+    if (!busy && !staleSetup) toggleParticipant(id);
   }, picking, true);
 
   useEffect(() => {
@@ -154,8 +169,10 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
     setPending("save");
     setError(null);
     try {
-      const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter?playerKey=${encodeURIComponent(playerKey)}`, {
-        method: encounter ? "PUT" : "POST",
+      const query = new URLSearchParams({ playerKey });
+      if (editingTurn) query.set("turnId", editingTurn);
+      const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter?${query}`, {
+        method: editingTurn ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(participants)
       });
@@ -191,7 +208,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
     setError(null);
     try {
       const response = await fetch(
-        `/api/rooms/${encodeURIComponent(roomId)}/encounter/participants/${encodeURIComponent(participantId)}/resources/${resource}?playerKey=${encodeURIComponent(playerKey)}&current=${current}`,
+        `/api/rooms/${encodeURIComponent(roomId)}/encounter/participants/${encodeURIComponent(participantId)}/resources/${resource}?playerKey=${encodeURIComponent(playerKey)}&current=${current}&turnId=${encodeURIComponent(editingTurn ?? "")}`,
         { method: "POST" }
       );
       if (!response.ok) throw new Error(await response.text());
@@ -205,10 +222,11 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
   };
 
   const end = async () => {
+    if (!encounter) return;
     setPending("end");
     setError(null);
     try {
-      const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter?playerKey=${encodeURIComponent(playerKey)}`, { method: "DELETE" });
+      const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter?playerKey=${encodeURIComponent(playerKey)}&encounterId=${encodeURIComponent(encounter.encounterId)}`, { method: "DELETE" });
       if (!response.ok) throw new Error(await response.text());
       onEncounterChange(null);
       setSetupOpen(false);
@@ -224,7 +242,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
       {encounter && (
         <div className="encounter-queue-row">
           <div className="encounter-bar">
-            <strong>Round {encounter.round}</strong>
+            <strong title="About six seconds per round. The current player or DM orders simultaneous events on their turn.">Round {encounter.round}</strong>
             <ol className="encounter-queue">
               {encounter.participants.map((participant) => {
                 if (participant.independentInitiative !== undefined) return null;
@@ -263,7 +281,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
         ) : <Hourglass />}
       </button>}
       {isDm && encounter && <button className="encounter-launch encounter-end" aria-label="End Encounter"
-        title="End Encounter" disabled={busy} onClick={end}><Hourglass /></button>}
+        title="End combat on defeat, surrender, flight or mutual agreement" disabled={busy} onClick={end}><Hourglass /></button>}
       {error && !setupOpen && <div className="encounter-error" role="alert">{error}</div>}
       {picking && dock && createPortal(
         <div className="encounter-setup" role="dialog" aria-label="Encounter setup">
@@ -272,7 +290,8 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
             <strong>{encounter ? "Edit Encounter" : "Start Encounter"}</strong>
             <button disabled={busy} aria-label="Close encounter setup" onClick={() => setSetupOpen(false)}>×</button>
           </div>
-          <p>Click cards to include or exclude combatants. Only the highlighted cards join the encounter.</p>
+          {staleSetup ? <p role="alert">The turn changed. Close and reopen setup to edit the current encounter.</p> : <>
+          <p>{!encounter && "Confirm starting positions, directions and distances before Initiative. "}Click cards to include or exclude combatants.</p>
           <div className="encounter-roster">
             <strong>Initiative queue · {participants.length}</strong>
             <button disabled={busy || !participants.length} onClick={() => {
@@ -300,7 +319,17 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
               </div>
             ))}
           </div>
-          <small>Confirm starting positions. Players settle ties between their characters. The DM settles other ties. Use the arrows to set the final order.</small>
+          <small>Players settle ties between their characters. The DM settles other ties. Use the arrows to set the final order.</small>
+          {[...ties].map(([score, ids]) => {
+            if (ids.length < 2) return null;
+            const players = ids.filter(id => sheetsById.get(id)?.kind === TokenKind.CHARACTER).length;
+            const judge = players === ids.length ? "Players" : players >= 2 ? "Players and DM" : "DM";
+            return <small key={score}>{judge} decide{judge === "DM" ? "s" : ""} · {score} · {ids.map(participantName).join(", ")}</small>;
+          })}
+          {manualOrder && <div className="encounter-roster">
+            <small>Manual order overrides Initiative.</small>
+            <button disabled={busy} onClick={() => applyInitiatives([])}>Sort highest first</button>
+          </div>}
           <div className="encounter-participant-picker">
             {sheets.map((sheet) => (
               <label key={sheet.id}>
@@ -353,6 +382,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
             <button disabled={busy || !participants.length} onClick={() => requestInitiative(false)}>Roll Initiative</button>
             <button disabled={busy || !participants.length} onClick={saveEncounter}>{encounter ? "Apply" : "Start"}</button>
           </div>
+          </>}
         </div>, dock
       )}
     </div>

@@ -89,3 +89,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [084 · Sample answers and unworn footwear](084-tool-outcomes.md) — Phase 2, provisional
 - [085 · Difficult Terrain and switching speeds](085-terrain.md) — Phase 2, provisional
 - [086 · Occupied spaces](086-occupied.md) — Phase 2, provisional
+- [087 · Combat order and encounter saves](087-combat-order.md) — Phase 2, provisional

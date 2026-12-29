@@ -35,6 +35,7 @@ test("DM creates matching NPCs and rolls a group without combining turns", async
   const totals = setup.getByRole("spinbutton");
   await expect(totals.first()).toHaveValue(String(expected));
   await expect(totals.last()).toHaveValue(await totals.first().inputValue());
+  await expect(setup).toContainText("DM decides · " + expected + " · Oak, Ash");
   await setup.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.locator(".encounter-queue li")).toHaveText(["Oak", "Ash"]);
   const active = npcs.locator('.sheet-card[aria-current="step"] .text-button');

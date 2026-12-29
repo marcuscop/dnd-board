@@ -690,14 +690,16 @@
         {
           "rule": "Establish positions before determining turn order",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+          "status": "Complete",
+          "notes": "SRD pp. 13–14, 184, 187–188. DM confirms positions, directions and distances in setup. See encounter-order.spec.ts and decision 001. Decision 087.",
+          "test": "tests/test_combat_order.py::test_mapless_order"
         },
         {
           "rule": "Roll a Dexterity check for each combatant with the applicable initiative modifiers",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+          "status": "Partial",
+          "notes": "SRD pp. 13–14, 184, 187–188. Base checks, surprise, grouped and printed monsters, temporary modifiers and inspiration covered. Audit feature grants, swaps and recovery separately. Decision 087.",
+          "test": "tests/test_initiative_circumstance.py::test_initiative_combines_dexterity_and_initiative_sources"
         },
         {
           "rule": "Use one Initiative roll per group of identical monsters and retain each turn across rounds and reloads",
@@ -814,9 +816,9 @@
         {
           "rule": "Use descending initiative order and retain it between rounds",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188 · The accepted order repeats across reloads. Browser coverage in encounter-order.spec.ts checks DM entry of a tie. Review mixed ties, mid-round edits and elapsed time.",
-          "test": "tests/test_encounter_order.py::test_accepted_tie_order_repeats_once_per_round_across_restarts"
+          "status": "Complete",
+          "notes": "SRD pp. 13–14, 184, 187–188. Stable descending totals, negative scores and deliberate DM overrides. See encounter-order.spec.ts and decision 014. Decision 087.",
+          "test": "tests/test_combat_order.py::test_mixed_ties"
         },
         {
           "rule": "Reject duplicate encounter starts without resetting spent actions or turn order",
@@ -869,28 +871,29 @@
         {
           "rule": "Let players break player ties and the DM break monster and mixed ties",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188 · The accepted order repeats across reloads. Browser coverage in encounter-order.spec.ts checks DM entry of a tie. Review mixed ties, mid-round edits and elapsed time.",
-          "test": "tests/test_encounter_order.py::test_accepted_tie_order_repeats_once_per_round_across_restarts"
+          "status": "Complete",
+          "notes": "SRD pp. 13–14, 184, 187–188. Players agree their relative order. DM confirms mixed and monster ties. See test_accepted_tie_order_repeats_once_per_round_across_restarts and both order and group browser flows. Decision 087.",
+          "test": "tests/test_combat_order.py::test_mixed_ties"
         },
         {
           "rule": "Give each participant one turn in a round representing about six seconds",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188 · The accepted order repeats across reloads. Browser coverage in encounter-order.spec.ts checks DM entry of a tie. Review mixed ties, mid-round edits and elapsed time.",
-          "test": "tests/test_encounter_order.py::test_accepted_tie_order_repeats_once_per_round_across_restarts"
+          "status": "Complete",
+          "notes": "SRD pp. 13–14, 184, 187–188. Ordinary independent participants. Tick six seconds per wrap. See test_tinkering.py::test_round. Keep 014 for deliberate roster changes and 056 for controlled mounts. Extra-turn features remain separate. Decision 087.",
+          "test": "tests/test_combat_order.py::test_mixed_ties"
         },
         {
           "rule": "Let the current turn’s controller order simultaneous events",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+          "status": "Partial",
+          "notes": "SRD pp. 13–14, 184, 187–188. Round reminder only. Automatic effect sequences still need controller selection. Decision 087."
         },
         {
           "rule": "Allow combat to end on defeat or agreement",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+          "status": "Complete",
+          "notes": "SRD pp. 13–14, 184, 187–188. DM ends combat directly. Stop mid-round without a final six-second tick. Check authorization, stale encounter, retry and reload. Decision 087.",
+          "test": "tests/test_combat_order.py::test_end_mid_round"
         },
         {
           "rule": "Resolve only one action at a time including during exploration and social interactions",

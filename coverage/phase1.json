@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent occupied space checkpoint review)",
+    "reviewer": "flame_checkpoint (independent combat order checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "7559a515db5c36cc57ef5e2ed742059271bf9603c166b01be956867f9eb05ecc"
+    "digest": "ebecadd2c6e541a04c48536467bb52b3f93036fe98f200000e3a18fede376f3f"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent occupied space checkpoint review)",
+    "reviewer": "flame_checkpoint (independent combat order checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "7a5b38e6fa31cc0f1283c69b8035bed71609a3007643d45f544c421295922bef"
+    "digest": "5c94f55bcd7f41436eade527248d52d751ac3b7ee561aec4748966a5bcc35c1e"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent occupied space checkpoint review)",
+    "reviewer": "flame_checkpoint (independent combat order checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "0ce10dce0d538de32917310236c89e0e074d029157c80cf95ed6c91a8af514cf"
+    "digest": "76ed4c70c70e03a0395a612eec11bf8fc10e5477d7ecae4a36bcac1410fa2d34"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent occupied space checkpoint review)",
+    "reviewer": "flame_checkpoint (independent combat order checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "eadb553fe53683708144437dd9a1186205d70cdcb623b16ed10a497407bb9f14"
+    "digest": "91687730a436ade7e62220ac49695aa95b6403533230d23f0939eb7ebd2e9939"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent occupied space checkpoint review)",
+    "reviewer": "flame_checkpoint (independent combat order checkpoint review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "0484c82e785099d73b41d700cd91b3cad83046367789a71fdd2bd8f81b056a0b"
+    "digest": "b9b119ade8b98b07571d000b7d003f7871f65677a153bc9b2073f48737e5b243"
   }
 }

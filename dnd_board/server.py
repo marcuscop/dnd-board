@@ -163,6 +163,7 @@ from dnd_board.character_sheet import (
     ResolutionInterceptorPrompt,
     ResolutionInterceptorType,
     RestType,
+    TimeEconomy,
     TokenKind,
     build_character_sheet,
     condition_adjusted_armor_class,
@@ -333,6 +334,17 @@ def decision_retry(room, endpoint, arguments, result, messages):
     return retry
 
 
+def correcting_pending_reaction(room: Room, args: dict) -> bool:
+    # The DM can correct the responder's budget before they commit the Reaction.
+    if enum_value(ResourceId, args.get("resource_id")) != ResourceId.REACTION:
+        return False
+    return any(
+        prompt.ownerSheetId == args.get("participant_id")
+        and prompt.interaction and prompt.interaction.activation == TimeEconomy.REACTION
+        for prompt in room.pending_resolution_prompts.values()
+    )
+
+
 def gameplay_checkpoint(endpoint):
     """Commit the action or resumed decision before publishing its outcome."""
     @wraps(endpoint)
@@ -356,7 +368,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in GEAR_THROWS or execute in (set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, update_exposure, update_breathing, update_submersion, change_footwear, resolve_fall, ride_mount) or (execute is roll_encounter_initiative and bool(room.knockouts)) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in GEAR_THROWS or execute in (set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, update_exposure, update_breathing, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if execute is roll_sheet_ability_check and (room.footwear or helping or kwargs.get("mapItem") or kwargs.get("crowbar") or kwargs.get("task") is not None):
             starts_action = True
@@ -369,9 +381,16 @@ def gameplay_checkpoint(endpoint):
             )
         if execute in (rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
             starts_action = True
-        if execute in (start_room_encounter, edit_room_encounter, advance_room_encounter, end_room_encounter, unarmed_action):
+        if (execute in (start_room_encounter, edit_room_encounter, advance_room_encounter,
+                        end_room_encounter, adjust_room_encounter_resource)
+                or (execute is roll_encounter_initiative and not kwargs.get("fixed"))):
+            if not checkpoint_ready(room) and not (
+                    execute is adjust_room_encounter_resource and correcting_pending_reaction(room, kwargs)):
+                raise HTTPException(409, "Finish the pending decision before changing combat")
+            starts_action = True
+        if execute is unarmed_action:
             riding_active = room.encounter and any(s.mountId or s.directedRound is not None for s in room.encounter.participantStates)
-            starts_action = bool(kwargs.get("occupantSize")) or protected or bool(riding_active or movement.actors(room.encounter) or ready.actors(room.encounter))
+            starts_action = protected or bool(riding_active or movement.actors(room.encounter) or ready.actors(room.encounter))
         if execute in (roll_sheet_resource_action, roll_sheet_ability_action,
                        roll_sheet_death_saving_throw, update_sheet_condition, update_sheet_exhaustion,
                        resolve_roll, roll_sheet_attack, roll_sheet_damage):
@@ -775,15 +794,22 @@ async def start_room_encounter(
     return {"roomId": room.id, "encounter": encounter_to_dict(encounter)}
 
 
+def check_edited_turn(room: Room, turn_id: str | None) -> None:
+    if turn_id is not None and (not room.encounter or room.encounter.turnId != turn_id):
+        raise HTTPException(409, "Turn changed. Reopen encounter setup.")
+
+
 @app.put("/api/rooms/{room_id}/encounter")
 @gameplay_checkpoint
 async def edit_room_encounter(
     room_id: str,
     playerKey: str,
     participants: list[EncounterParticipant] = Body(),
+    turnId: str | None = None,
 ) -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
     player = Player("http-encounter-edit", "DM", normalize_player_key(playerKey, room.id), None, room.id)
+    check_edited_turn(room, turnId)
     try:
         encounter = await update_encounter_order(
             room,
@@ -835,9 +861,11 @@ async def advance_room_encounter(room_id: str, playerKey: str, turnId: str,
 
 @app.delete("/api/rooms/{room_id}/encounter")
 @gameplay_checkpoint
-async def end_room_encounter(room_id: str, playerKey: str) -> dict[str, Any]:
+async def end_room_encounter(room_id: str, playerKey: str, encounterId: str | None = None) -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
     player = Player("http-encounter-end", "DM", normalize_player_key(playerKey, room.id), None, room.id)
+    if encounterId is not None and (not room.encounter or room.encounter.encounterId != encounterId):
+        raise HTTPException(409, "Encounter changed. Check the current encounter.")
     try:
         await stop_encounter(room, player, encounter_operations())
     except EncounterServiceError as error:
@@ -848,14 +876,17 @@ async def end_room_encounter(room_id: str, playerKey: str) -> dict[str, Any]:
 
 
 @app.post("/api/rooms/{room_id}/encounter/participants/{participant_id}/resources/{resource_id}")
+@gameplay_checkpoint
 async def adjust_room_encounter_resource(
     room_id: str,
     participant_id: str,
     resource_id: str,
     playerKey: str,
     current: int,
+    turnId: str | None = None,
 ) -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
+    check_edited_turn(room, turnId)
     player = Player("http-encounter-resource", "DM", normalize_player_key(playerKey, room.id), None, room.id)
     sheet = get_visible_sheet(room, player, sanitize_identifier(participant_id))
     if sheet is None:

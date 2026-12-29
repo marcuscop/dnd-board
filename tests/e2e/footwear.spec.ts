@@ -86,17 +86,26 @@ test("a board deletion cannot strand a pending wearer decision", async ({page, r
   }});
   const {prompt} = await attempt.json();
   let remove!: () => void;
+  let join: (() => void) | undefined;
   let releaseClear: (() => void) | undefined;
   await page.routeWebSocket("**/ws", socket => {
     const server = socket.connectToServer();
     socket.onMessage(message => {
-      if (JSON.parse(message.toString()).type === "clear_scene") releaseClear = () => server.send(message);
+      const type = JSON.parse(message.toString()).type;
+      if (type === "join_room") {
+        join = () => server.send(message);
+        remove = () => server.send(JSON.stringify({type:"delete_token", tokenId:npc}));
+      }
+      else if (type === "clear_scene") releaseClear = () => server.send(message);
       else server.send(message);
     });
-    remove = () => server.send(JSON.stringify({type:"delete_token", tokenId:npc}));
   });
   await page.goto("/pending-pair/player=dm");
   await expect(page.locator(".resolution-prompt-card")).toContainText("Lucky");
+  await expect.poll(() => !!join).toBe(true);
+  // HTTP can show Lucky before the board socket has joined. Wait for the server's room snapshot.
+  join!();
+  await expect(page.locator(".status").filter({hasText:/^connected ·/})).toBeVisible();
   remove();
   await expect(page.locator(".board-deletion-error")).toContainText("Finish the pending decision");
   expect((await request.post(base + "/resolution-prompts/" + prompt.id + "/respond?playerKey=player-1&use=false")).ok()).toBeTruthy();

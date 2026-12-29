@@ -7,6 +7,7 @@ test("DM settles a tie and corrects an action budget across reload", async ({ pa
   await encounter.click();
   const setup = page.getByRole("dialog", { name: "Encounter setup" });
   await expect(setup).toContainText("Players settle ties");
+  await expect(setup).toContainText("Confirm starting positions, directions and distances");
   const picker = setup.locator(".encounter-participant-picker");
   const clear = setup.getByRole("button", { name: "Clear all" });
   if (await clear.isEnabled()) await clear.click();
@@ -16,7 +17,10 @@ test("DM settles a tie and corrects an action budget across reload", async ({ pa
   await expect(page.locator(".quick-dialog[open]")).toHaveCount(0);
   await expect(page.locator(".sheet-header")).toHaveAttribute("inert", "");
   await cards.first().locator(".sheet-portrait").click();
+  await setup.getByRole("spinbutton").fill("-1");
   await cards.nth(1).locator(".text-button").click();
+  await expect(setup.getByRole("spinbutton").first()).toHaveValue("0");
+  await expect(setup.getByRole("spinbutton").last()).toHaveValue("-1");
   await expect(picker.getByRole("checkbox").first()).toBeChecked();
   await expect(setup.locator(".encounter-order > div")).toHaveCount(2);
   await cards.first().locator(".sheet-portrait").click();
@@ -27,7 +31,12 @@ test("DM settles a tie and corrects an action budget across reload", async ({ pa
   const name = await rows.nth(1).locator("span").first().innerText();
   await rows.nth(1).getByRole("spinbutton").fill("18");
   await expect(rows.first().locator("span").first()).toHaveText(name);
+  await rows.first().getByRole("button", { name: "Move later" }).click();
+  await expect(setup).toContainText("Manual order overrides Initiative.");
+  await setup.getByRole("button", { name: "Sort highest first" }).click();
+  await expect(rows.first().locator("span").first()).toHaveText(name);
   await rows.nth(1).getByRole("spinbutton").fill("18");
+  await expect(setup).toContainText("Players decide · 18");
   await rows.first().getByRole("button", { name: "Move later" }).click();
   await expect(rows.nth(1).locator("span").first()).toHaveText(name);
   await rows.nth(1).getByRole("button", { name: "Move earlier" }).click();
@@ -127,4 +136,27 @@ test("player cards stay in place when End Turn appears and disappears", async ({
   await expect(active).toHaveText("Guard");
   await expect(turn).toHaveCount(0);
   expect((await card.boundingBox())!.y).toBeCloseTo(before);
+});
+
+test("mixed ties use the DM ruling and stale setup cannot edit another turn", async ({ page, request }, info) => {
+  const id = "tie-" + info.retry + "-" + info.repeatEachIndex;
+  const base = "/api/rooms/" + id;
+  const npc = await (await request.post(base + "/npcs?playerKey=dm", { data: { name: "Sentinel" } })).json();
+  const { encounter } = await (await request.post(base + "/encounter?playerKey=dm", {
+    data: ["player-1", npc.id].map(participantId => ({ participantId, initiative: 12 }))
+  })).json();
+  await page.goto("/" + id + "/player=dm/sheet");
+  const edit = page.getByRole("button", { name: "Edit Encounter" });
+  await edit.click();
+  const setup = page.getByRole("dialog", { name: "Encounter setup" });
+  await expect(setup).toContainText("DM decides · 12");
+  const advance = await request.post(base + "/encounter/advance?playerKey=player-1&turnId=" + encounter.turnId);
+  expect(advance.ok()).toBeTruthy();
+  await expect(setup.getByRole("alert")).toContainText("The turn changed");
+  await expect(setup.getByRole("button", { name: "Apply" })).toHaveCount(0);
+  await setup.getByRole("button", { name: "Close encounter setup" }).click();
+  await edit.click();
+  await setup.getByRole("button", { name: "Apply" }).click();
+  await expect(setup).not.toBeVisible();
+  await expect(page.locator(".encounter-queue .current")).toContainText("Sentinel");
 });
