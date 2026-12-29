@@ -95,3 +95,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [090 · Remaining uses on sheets and shared Short Rests](090-charges.md) — Phase 2, provisional
 - [091 · Extra turns in the first round](091-opening-turns.md) — Phase 2, provisional
 - [092 · Class pools on Initiative](092-initiative-pools.md) — Phase 2, provisional
+- [093 · Barbarian and Monk sheet foundations](093-martial-foundations.md) — Phase 2, provisional

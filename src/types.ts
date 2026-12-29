@@ -476,6 +476,8 @@ export type ResourceId =
   | "seventhLevelSpellSlots"
   | "eighthLevelSpellSlots"
   | "ninthLevelSpellSlots"
+  | "rage"
+  | "focusPoints"
   | "bardicInspiration"
   | "wildShape"
   | "secondWind"

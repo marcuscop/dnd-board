@@ -28,6 +28,8 @@ from dnd_board.character_sheet import (
 
 CLASS_ARMOR_TRAINING: dict[ClassType, tuple[tuple[ArmorCategory, ...], bool]] = {
     ClassType.ARTIFICER: ((ArmorCategory.LIGHT, ArmorCategory.MEDIUM), True),
+    ClassType.BARBARIAN: ((ArmorCategory.LIGHT, ArmorCategory.MEDIUM), True),
+    ClassType.MONK: ((), False),
     ClassType.BARD: ((ArmorCategory.LIGHT,), False),
     ClassType.CLERIC: ((ArmorCategory.LIGHT, ArmorCategory.MEDIUM), True),
     ClassType.DRUID: ((ArmorCategory.LIGHT,), True),
@@ -42,6 +44,7 @@ CLASS_ARMOR_TRAINING: dict[ClassType, tuple[tuple[ArmorCategory, ...], bool]] = 
 
 MULTICLASS_ARMOR_TRAINING: dict[ClassType, tuple[tuple[ArmorCategory, ...], bool]] = {
     **CLASS_ARMOR_TRAINING,
+    ClassType.BARBARIAN: ((), True),
     ClassType.FIGHTER: ((ArmorCategory.LIGHT, ArmorCategory.MEDIUM), True),
     ClassType.PALADIN: ((ArmorCategory.LIGHT, ArmorCategory.MEDIUM), True),
 }
@@ -310,6 +313,8 @@ def catalog_attack_weapon_training(
 CLASS_WEAPON_TRAINING: dict[ClassType, WeaponTrainingProfile] = {
     ClassType.ADVENTURER: WeaponTrainingProfile(),
     ClassType.ARTIFICER: WeaponTrainingProfile((WeaponTrainingCategory.SIMPLE,)),
+    ClassType.BARBARIAN: WeaponTrainingProfile((WeaponTrainingCategory.SIMPLE, WeaponTrainingCategory.MARTIAL)),
+    ClassType.MONK: WeaponTrainingProfile((WeaponTrainingCategory.SIMPLE,), (WeaponProperty.LIGHT,)),
     ClassType.BARD: WeaponTrainingProfile((WeaponTrainingCategory.SIMPLE,)),
     ClassType.CLERIC: WeaponTrainingProfile((WeaponTrainingCategory.SIMPLE,)),
     ClassType.CREATURE: WeaponTrainingProfile((WeaponTrainingCategory.SIMPLE, WeaponTrainingCategory.MARTIAL)),
@@ -329,6 +334,7 @@ CLASS_WEAPON_TRAINING: dict[ClassType, WeaponTrainingProfile] = {
 
 MULTICLASS_WEAPON_TRAINING: dict[ClassType, WeaponTrainingProfile] = {
     **{character_class: WeaponTrainingProfile() for character_class in ClassType},
+    ClassType.BARBARIAN: WeaponTrainingProfile((WeaponTrainingCategory.MARTIAL,)),
     ClassType.FIGHTER: WeaponTrainingProfile((WeaponTrainingCategory.MARTIAL,)),
     ClassType.PALADIN: WeaponTrainingProfile((WeaponTrainingCategory.MARTIAL,)),
     ClassType.RANGER: WeaponTrainingProfile((WeaponTrainingCategory.MARTIAL,)),

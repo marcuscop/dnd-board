@@ -1,4 +1,4 @@
-"""SRD 5.2.1 pp. 31–33, 41–43. Track the owner's uses independently of ongoing effects."""
+"""SRD 5.2.1 pp. 28–33, 41–43, 49–52. Track the owner's uses independently of ongoing effects."""
 from dnd_board.character_sheet import (
     AbilityScores, CharacterClassLevel, ClassType, ResourceTracker, SheetAbility,
     TimeEconomy, ability_modifier, enum_key, sanitize_identifier,
@@ -59,4 +59,14 @@ def initiative_pools(
             extra.append(ResourceRecovery(ResourceRecoveryTrigger.INITIATIVE, restoreTo=1))
             description += " Evergreen Wild Shape restores one use on rolling Initiative when empty."
         grant(ResourceId.WILD_SHAPE, "Druid", 2 + (druid >= 6) + (druid >= 17), description, *extra)
+    barbarian = sum(c.level for c in classes if c.name == ClassType.BARBARIAN)
+    if barbarian:
+        uses = 2 + sum(barbarian >= threshold for threshold in (3, 6, 12, 17))
+        grant(ResourceId.RAGE, "Barbarian", uses,
+              "Track uses spent at the table. A Short Rest restores one use and a Long Rest restores all.")
+
+    monk = sum(c.level for c in classes if c.name == ClassType.MONK)
+    if monk >= 2:
+        grant(ResourceId.FOCUS_POINTS, "Monk", monk,
+              "Track points spent at the table. A Short or Long Rest restores all points.")
     return abilities, pools

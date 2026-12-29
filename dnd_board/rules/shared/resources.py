@@ -39,6 +39,8 @@ class ResourceId(Enum):
     SEVENTH_LEVEL_SPELL_SLOTS = "Seventh Level Spell Slots"
     EIGHTH_LEVEL_SPELL_SLOTS = "Eighth Level Spell Slots"
     NINTH_LEVEL_SPELL_SLOTS = "Ninth Level Spell Slots"
+    RAGE = "Rage"
+    FOCUS_POINTS = "Focus Points"
     BARDIC_INSPIRATION = "Bardic Inspiration"
     WILD_SHAPE = "Wild Shape"
     SECOND_WIND = "Second Wind"
@@ -318,6 +320,19 @@ RESOURCE_DEFINITIONS: Mapping[ResourceId, ResourceDefinition] = {
         )
         for resource in SPELL_SLOT_RESOURCE_IDS
     },
+    ResourceId.RAGE: ResourceDefinition(
+        ResourceKey(ResourceId.RAGE, ResourceKind.FEATURE_USE),
+        ResourceId.RAGE.value,
+        (
+            ResourceRecovery(ResourceRecoveryTrigger.SHORT_REST, amount=1),
+            full_recovery(ResourceRecoveryTrigger.LONG_REST),
+        ),
+    ),
+    ResourceId.FOCUS_POINTS: ResourceDefinition(
+        ResourceKey(ResourceId.FOCUS_POINTS, ResourceKind.FEATURE_USE),
+        ResourceId.FOCUS_POINTS.value,
+        (full_recovery(ResourceRecoveryTrigger.SHORT_REST), full_recovery(ResourceRecoveryTrigger.LONG_REST)),
+    ),
     ResourceId.BARDIC_INSPIRATION: ResourceDefinition(
         ResourceKey(ResourceId.BARDIC_INSPIRATION, ResourceKind.FEATURE_USE),
         ResourceId.BARDIC_INSPIRATION.value,

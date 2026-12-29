@@ -702,6 +702,13 @@
           "test": "tests/test_initiative_circumstance.py::test_initiative_combines_dexterity_and_initiative_sources"
         },
         {
+          "rule": "Apply Feral Instinct Advantage from Barbarian 7 to Initiative rolls and scores with cancellation",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 28–29, 184. Decision 093.",
+          "test": "tests/test_martial_foundations.py::test_instinct"
+        },
+        {
           "rule": "Apply Remarkable Athlete Advantage to Champion Initiative from Fighter 3",
           "mode": "automated",
           "status": "Complete",
@@ -4276,6 +4283,20 @@
           "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
         },
         {
+          "rule": "Offer Barbarian and Monk Unarmored Defense as exclusive calculations with armor and Shield restrictions",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 25, 29, 50. Decision 093.",
+          "test": "tests/test_martial_foundations.py::test_defenses"
+        },
+        {
+          "rule": "Use starting and multiclass weapon and armor training and derive default saving throw proficiencies for Barbarian and Monk",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 28, 49, 52. Decision 093.",
+          "test": "tests/test_martial_foundations.py::test_training"
+        },
+        {
           "rule": "Choose one Armor Class calculation with 10 + Dexterity modifier as the default",
           "mode": "assisted",
           "status": "Unverified",
@@ -5581,6 +5602,27 @@
           "mode": "automated",
           "test": "tests/test_rest.py::test_short_rest_hit_dice_apply_constitution_with_one_hp_minimum",
           "status": "Complete"
+        },
+        {
+          "rule": "Use Barbarian level for Rage capacity and grant Focus Points from Monk 2 by Monk level",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 28, 50. Decision 093.",
+          "test": "tests/test_martial_foundations.py::test_capacity"
+        },
+        {
+          "rule": "Recover one Rage and all Focus Points on a Short Rest and both pools fully on a Long Rest",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 28, 50. Decision 093.",
+          "test": "tests/test_martial_foundations.py::test_rest"
+        },
+        {
+          "rule": "Spend and replenish Barbarian d12 and Monk d8 Hit Dice independently",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 25, 28, 49. Decision 093.",
+          "test": "tests/test_martial_foundations.py::test_spend_both_dice"
         },
         {
           "rule": "Recover short and long rest pools separately",

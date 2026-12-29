@@ -1175,11 +1175,15 @@ class ClassType(Enum):
     SORCERER = auto()
     WARLOCK = auto()
     WIZARD = auto()
+    BARBARIAN = auto()
+    MONK = auto()
 
 
 CLASS_HIT_DICE: dict[ClassType, int] = {
     ClassType.ADVENTURER: 8,
     ClassType.ARTIFICER: 8,
+    ClassType.BARBARIAN: 12,
+    ClassType.MONK: 8,
     ClassType.BARD: 8,
     ClassType.CLERIC: 8,
     ClassType.CREATURE: 8,
@@ -3379,9 +3383,16 @@ def cover_saving_throw_bonus_breakdown(conditions: list[ConditionType], ability:
 def condition_adjusted_armor_class(sheet: CharacterSheet) -> int:
     from dnd_board.rules.shared.character_effects import active_ongoing_modifiers
     from dnd_board.rules.shared.condition_effects import condition_modifiers
-    from dnd_board.rules.shared.effects import CalculationType, ModifierOperation
+    from dnd_board.rules.shared.effects import CalculationType, ModifierOperation, ModifierScope
 
     entries = [
+        (feature.id, feature.name, modifier)
+        for feature in sheet.features if feature.mechanics
+        for modifier in feature.mechanics.passiveModifiers
+        if modifier.calculation == CalculationType.ARMOR_CLASS
+        and modifier.operation == ModifierOperation.BASE_FORMULA
+        and modifier.scope == ModifierScope.OWNER
+    ] + [
         (enum_key(condition), enum_label(condition), modifier)
         for condition, modifier in condition_modifiers(active_cover_conditions(sheet), CalculationType.ARMOR_CLASS, explicit_suppressions=sheet.suppressedConditions)
     ] + [
@@ -3422,12 +3433,18 @@ def static_owner_modifier_applies(sheet: CharacterSheet, predicates: list[object
         OwnerWearsArmorCategoryPredicate,
         OwnerWearsArmorPredicate,
         OwnerWearsHeavyArmorPredicate,
+        OwnerWieldsShieldPredicate,
     )
 
     armor = worn_armor(sheet.equipment)
     for predicate in predicates:
         if isinstance(predicate, OwnerWearsArmorPredicate):
             if bool(armor) != predicate.expected:
+                return False
+        elif isinstance(predicate, OwnerWieldsShieldPredicate):
+            from dnd_board.rules.feats import is_wielding_shield
+
+            if is_wielding_shield(sheet.equipment) != predicate.expected:
                 return False
         elif isinstance(predicate, OwnerWearsHeavyArmorPredicate):
             wears_heavy = armor is not None and armor.armorCategory == ArmorCategory.HEAVY
@@ -4591,7 +4608,11 @@ def proficiency_multiplier(level: ProficiencyLevel | None) -> int:
 def default_save_proficiencies(classes: list[CharacterClassLevel]) -> list[AbilityType]:
     primary = classes[0].name if classes else None
     proficiencies: list[AbilityType] = []
-    if primary == ClassType.FIGHTER:
+    if any(c.name == ClassType.MONK and c.level >= 14 for c in classes):
+        return list(AbilityType)
+    if primary == ClassType.MONK:
+        proficiencies.extend([AbilityType.STRENGTH, AbilityType.DEXTERITY])
+    if primary in (ClassType.FIGHTER, ClassType.BARBARIAN):
         proficiencies.extend([AbilityType.STRENGTH, AbilityType.CONSTITUTION])
     if primary == ClassType.ROGUE:
         proficiencies.extend([AbilityType.DEXTERITY, AbilityType.INTELLIGENCE])
@@ -4766,7 +4787,9 @@ def default_features(classes: list[CharacterClassLevel]) -> list[SheetFeature]:
     from dnd_board.rules.classes.rogue.base import rogue_features
     from dnd_board.rules.classes.wizard.base import wizard_features
 
-    return [*fighter_features(classes), *rogue_features(classes), *wizard_features(classes)]
+    from dnd_board.rules.martial_defenses import martial_features
+
+    return [*fighter_features(classes), *rogue_features(classes), *wizard_features(classes), *martial_features(classes)]
 
 
 def default_feat_abilities(
