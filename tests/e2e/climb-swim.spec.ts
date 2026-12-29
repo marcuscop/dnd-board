@@ -11,7 +11,11 @@ test("check the climb separately and choose which speed pays for travel", async 
     await page.getByLabel("Search actions for Rose").fill("Climb");
     await dialog.getByRole("option", { name: /^Climb/ }).click();
   }
-  await pick();
+  await page.getByLabel("Search actions for Rose").fill("terr");
+  for (const step of ["Move", "Climb", "Swim", "Crawl"]) {
+    await expect(dialog.getByRole("option", { name: new RegExp("^" + step + "\\b") })).toBeVisible();
+  }
+  await dialog.getByRole("option", { name: /^Climb/ }).click();
   await expect(dialog).toContainText("Cost 10 ft");
   await dialog.getByLabel("Travel speed").selectOption("climb");
   await expect(dialog).toContainText("Cost 5 ft");
@@ -34,7 +38,17 @@ test("check the climb separately and choose which speed pays for travel", async 
   await movement.getByLabel("Movement choice").selectOption("swim");
   await expect(movement).toContainText("10 ft spent · 30 ft left");
   await expect(movement).toContainText("rough water");
+  await movement.getByLabel("Difficult Terrain applies").check();
+  await movement.getByLabel("Dragging surcharge applies").check();
+  await expect(movement).toContainText("Up to 7 ft on this route");
+  await expect(movement).toContainText("5 ft distance + 5 ft swim + 5 ft terrain + 5 ft dragging");
+  await expect(movement).toContainText("Cost 20 ft · 10 ft left after travel");
   await movement.getByLabel("Travel speed").selectOption("swim");
+  await expect(movement).toContainText("Up to 10 ft on this route");
+  await expect(movement).toContainText("5 ft distance + 5 ft terrain + 5 ft dragging");
+  await expect(movement).toContainText("Cost 15 ft · 15 ft left after travel");
+  await movement.getByLabel("Difficult Terrain applies").uncheck();
+  await movement.getByLabel("Dragging surcharge applies").uncheck();
   await movement.getByLabel("Distance in feet").fill("31");
   await expect(movement.getByRole("button", { name: "Swim", exact: true })).toBeDisabled();
   await movement.getByLabel("Distance in feet").fill("30");

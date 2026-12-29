@@ -38,6 +38,10 @@ test("quick movement and sheet corrections use the same turn allowance", async (
   await expect(movement).toContainText("20 ft spent · 10 ft left");
   await movement.getByRole("button", { name: "Dash", exact: true }).click();
   await expect(movement).toContainText("20 ft spent · 40 ft left");
+  await movement.getByLabel("Movement choice").selectOption("crawl");
+  await movement.getByLabel("Difficult Terrain applies").check();
+  await expect(movement).toContainText("Up to 13 ft on this route · Turn allowance 30 ft + 30 ft from Dash");
+  await expect(movement).toContainText("Cost 15 ft · 25 ft left after travel");
 });
 
 test("a movement proposal waits for DM approval before further travel", async ({ page, request }) => {

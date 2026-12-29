@@ -43,10 +43,15 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
   const { mode, feet: rate } = rates.find(r => r.mode === selectedMode) ?? rates[0];
   const speed = Math.max(0, rate);
   const spent = sheet.movementSpent;
-  const remaining = speed ? Math.max(0, speed + sheet.dashes.reduce((sum, d) => sum + d.feet, 0) - spent) : 0;
+  const dash = sheet.dashes.reduce((sum, d) => sum + d.feet, 0);
+  const remaining = speed ? Math.max(0, speed + dash - spent) : 0;
   const feet = moving || correction ? Number(distance) : 0;
   const startCost = jumping && approach === "fresh" ? 10 * (1 + Number(drag)) : 0;
-  const cost = moving ? startCost + feet * (1 + Number(step === "crawl" || (traversal && mode === "speed")) + Number(difficult) + Number(drag))
+  const charges = ["distance"];
+  if (step === "crawl" || (traversal && mode === "speed")) charges.push(names[step].toLowerCase());
+  if (difficult) charges.push("terrain");
+  if (drag) charges.push("dragging");
+  const cost = moving ? startCost + feet * charges.length
     : step === "stand" ? Math.floor(speed / 2) : 0;
   const blocked = !choices.some(c => c.step === step) ? "Check the current posture."
     : !distance || !Number.isSafeInteger(feet) || feet < (moving ? 1 : 0) ? "Enter whole feet."
@@ -103,7 +108,15 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
       <label><input type="checkbox" checked={difficult} onChange={e => setDifficult(e.target.checked)} />Difficult Terrain applies{jumping && " throughout jump"}</label>
       <label><input type="checkbox" checked={drag} onChange={e => setDrag(e.target.checked)} />Dragging surcharge applies</label>
       <p>Confirm a legal route and resolve departures before recording each segment.
-        Count terrain once. Skip dragging costs for Tiny creatures, those two sizes smaller or an applicable feature.</p>
+        Count terrain once. Skip dragging costs for Tiny creatures or those at least two sizes smaller.
+        Fast Wrestler also waives the cost for creatures your size or smaller.</p>
+    </>}
+    {moving && !jumping && <>
+      <p>Up to {Math.floor(remaining / charges.length)} ft on this route
+        {!!dash && speed > 0 && ` · Turn allowance ${speed} ft + ${dash} ft from Dash`}
+        {!!spent && sheet.specialSpeeds.length > 0 && " · Changing speeds keeps earlier costs paid."}</p>
+      {charges.length > 1 && Number.isSafeInteger(feet) && feet > 0 &&
+        <small>{charges.map(charge => `${feet} ft ${charge}`).join(" + ")}</small>}
     </>}
     {step === "high" && <>
       <label>Height in inches (optional)<input type="number" min={0} step={1} value={height} onChange={e => setHeight(e.target.value)} /></label>
@@ -127,7 +140,8 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
       </button>
     </>}
     {correction ? <p>Changes only the spent total. Correct Prone separately in Conditions.</p>
-      : <p>{step === "stand" ? "Half Speed, rounded down. " : ""}Cost {cost} ft · No action required</p>}
+      : <p>{step === "stand" ? "Half Speed, rounded down. " : ""}Cost {cost} ft
+        {moving && !jumping && !blocked && ` · ${remaining - cost} ft left after travel`} · No action required</p>}
     <button type="button" disabled={!!blocked} onClick={() => submit()}>{review ? "Send to DM" : names[step]}</button>
     {blocked && <small>{blocked}</small>}
     {error && <p role="alert">{error}</p>}

@@ -99,7 +99,9 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
       if (participant?.controlling) list.push({ id: "direct-mount", name: "Direct mount", detail: "Shared turn",
         terms: "riding command dash disengage dodge move travel" });
       for (const { step, name } of steps(sheet, !!participant?.mountId)) list.push({
-        id: "travel/" + step, step, name, terms: "movement " + (step === "long" ? "jumping athletics acrobatics vault" : step === "high" ? "jumping reach" : step === "stand" ? "prone rise" : step === "move" ? "walk" : step === "climb" ? "climbing athletics" : step === "swim" ? "swimming athletics" : ""),
+        id: "travel/" + step, step, name,
+        terms: "movement " + (step === "stand" || step === "drop" ? "" : "difficult terrain dragging ") +
+          (step === "long" ? "jumping athletics acrobatics vault" : step === "high" ? "jumping reach" : step === "stand" ? "prone rise" : step === "move" ? "walk" : step === "climb" ? "climbing athletics" : step === "swim" ? "swimming athletics" : ""),
         detail: "No action · " + sheet.movementSpent + " ft spent"
       });
     }

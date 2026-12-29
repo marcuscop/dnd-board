@@ -3696,7 +3696,7 @@
           "rule": "Adjudicate separation and dragging costs with Tiny and relative size exceptions",
           "mode": "manual",
           "status": "Partial",
-          "notes": "DM uses the displayed guidance and Release. Carrying and movement need separate review."
+          "notes": "See 085 for movement costs and Fast Wrestler guidance. Keep separation, carrying limits and multiple targets open."
         },
         {
           "rule": "Resolve resisted shoves, Prone and a DM-directed push 5 feet away",
@@ -3741,8 +3741,29 @@
           "rule": "Charge one extra foot per foot of Difficult Terrain regardless of overlapping causes",
           "mode": "assisted",
           "status": "Complete",
-          "notes": "SRD pp. 14, 179–182, 186, 188. One terrain toggle per recorded segment. Table checks exceptions. Decision 051.",
+          "notes": "SRD pp. 14, 179–182, 186, 188. One terrain toggle per recorded segment. Table checks exceptions. Decisions 051 and 085.",
           "test": "tests/test_prone_movement.py::test_single_and_mixed_cost"
+        },
+        {
+          "rule": "Add dragging separately to Difficult Terrain and any ordinary crawl, climb or swim surcharge",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 87, 178–182, 189. DM confirms drag and route exceptions. Count terrain once even with a matching speed. Decision 085.",
+          "test": "tests/test_terrain.py::test_terrain_and_drag"
+        },
+        {
+          "rule": "Carry terrain and traversal costs across speed changes and retain the original Dash grant",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 14, 180, 188. Provisional shared expenditure under 051 and 085. A zero rate blocks the mode.",
+          "test": "tests/test_terrain.py::test_switch_with_costs"
+        },
+        {
+          "rule": "Distinguish check-only costs from completed travel during DM approval",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 179, 189 and decisions 035, 052, 085. Check the budget but spend only on approved travel.",
+          "test": "tests/test_terrain.py::test_review_costs"
         },
         {
           "rule": "Charge one extra foot per foot climbed or swum unless using the matching special speed",

@@ -221,23 +221,32 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
         if prone and step != Step.CRAWL:
             raise ActionServiceError(409, "Crawl or stand first")
         surcharge = step == Step.CRAWL or (traversal and mode == SpeedMode.SPEED)
-        cost = feet * (1 + surcharge + difficult + drag)
-        label = step.value.capitalize()
-        label += f" {feet} ft ({mode.value})"
+        label = f"{step.value.capitalize()} {feet} ft ({mode.value})"
+        charges = []
+        if surcharge:
+            charges.append(f"{step.value} with ordinary Speed")
+        if difficult:
+            charges.append("Difficult Terrain")
+        if drag:
+            charges.append("dragging")
+        cost = feet * (1 + len(charges))
         if jumping:
             label, approach = jump.describe(sheet, step, feet, check_only)
             cost += approach * (1 + drag)
-        if difficult:
-            label += " · Difficult Terrain" + (" during jump" if jumping else "")
-        if drag:
-            label += " · dragging"
+            if difficult:
+                label += " · Difficult Terrain during jump"
+            if drag:
+                label += " · dragging"
+        else:
+            for charge in charges:
+                label += f" · +{feet} ft {charge}"
     allowance = rate.feet + sum(grant.feet for grant in sheet.dashes)
     if spent + cost > allowance:
         raise ActionServiceError(409, "Not enough movement left")
     if check_only and jumping:
         return label, spent
     if check_only:
-        return f"{label} · DC 15 Strength (Athletics) check only", spent
+        return f"{label} · DC 15 Strength (Athletics) check only · no movement spent", spent
     return f"{label} · spend {cost} ft · {allowance - spent - cost} ft left", spent + cost
 
 
