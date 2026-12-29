@@ -112,6 +112,16 @@ class EquipmentId(Enum):
     DAGGER = "Dagger"
     FINE_CLOTHES = "Fine Clothes"
     GAMING_SET = "Gaming Set"
+    BAGPIPES = ToolType.BAGPIPES.value
+    DRUM = ToolType.DRUM.value
+    DULCIMER = ToolType.DULCIMER.value
+    FLUTE = ToolType.FLUTE.value
+    HORN = ToolType.HORN.value
+    LUTE = ToolType.LUTE.value
+    LYRE = ToolType.LYRE.value
+    PAN_FLUTE = ToolType.PAN_FLUTE.value
+    SHAWM = ToolType.SHAWM.value
+    VIOL = ToolType.VIOL.value
     DICE_SET = ToolType.DICE_SET.value
     DRAGONCHESS_SET = ToolType.DRAGONCHESS_SET.value
     PLAYING_CARD_SET = ToolType.PLAYING_CARD_SET.value
@@ -173,6 +183,16 @@ class EquipmentId(Enum):
 
 
 SAMPLE_TOOLS = {
+    ToolType.BAGPIPES: EquipmentId.BAGPIPES,
+    ToolType.DRUM: EquipmentId.DRUM,
+    ToolType.DULCIMER: EquipmentId.DULCIMER,
+    ToolType.FLUTE: EquipmentId.FLUTE,
+    ToolType.HORN: EquipmentId.HORN,
+    ToolType.LUTE: EquipmentId.LUTE,
+    ToolType.LYRE: EquipmentId.LYRE,
+    ToolType.PAN_FLUTE: EquipmentId.PAN_FLUTE,
+    ToolType.SHAWM: EquipmentId.SHAWM,
+    ToolType.VIOL: EquipmentId.VIOL,
     ToolType.DICE_SET: EquipmentId.DICE_SET,
     ToolType.DRAGONCHESS_SET: EquipmentId.DRAGONCHESS_SET,
     ToolType.PLAYING_CARD_SET: EquipmentId.PLAYING_CARD_SET,
@@ -595,6 +615,16 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.COSTUME: gear_definition(EquipmentId.COSTUME, 4, cost_gp(5), category=EquipmentCategory.CLOTHING),
     EquipmentId.CROWBAR: gear_definition(EquipmentId.CROWBAR, 5, cost_gp(2)),
     EquipmentId.FINE_CLOTHES: gear_definition(EquipmentId.FINE_CLOTHES, 6, cost_gp(15), category=EquipmentCategory.CLOTHING),
+    EquipmentId.BAGPIPES: gear_definition(EquipmentId.BAGPIPES, 6, cost_gp(30), category=EquipmentCategory.TOOL),
+    EquipmentId.DRUM: gear_definition(EquipmentId.DRUM, 3, cost_gp(6), category=EquipmentCategory.TOOL),
+    EquipmentId.DULCIMER: gear_definition(EquipmentId.DULCIMER, 10, cost_gp(25), category=EquipmentCategory.TOOL),
+    EquipmentId.FLUTE: gear_definition(EquipmentId.FLUTE, 1, cost_gp(2), category=EquipmentCategory.TOOL),
+    EquipmentId.HORN: gear_definition(EquipmentId.HORN, 2, cost_gp(3), category=EquipmentCategory.TOOL),
+    EquipmentId.LUTE: gear_definition(EquipmentId.LUTE, 2, cost_gp(35), category=EquipmentCategory.TOOL),
+    EquipmentId.LYRE: gear_definition(EquipmentId.LYRE, 2, cost_gp(30), category=EquipmentCategory.TOOL),
+    EquipmentId.PAN_FLUTE: gear_definition(EquipmentId.PAN_FLUTE, 2, cost_gp(12), category=EquipmentCategory.TOOL),
+    EquipmentId.SHAWM: gear_definition(EquipmentId.SHAWM, 1, cost_gp(2), category=EquipmentCategory.TOOL),
+    EquipmentId.VIOL: gear_definition(EquipmentId.VIOL, 1, cost_gp(30), category=EquipmentCategory.TOOL),
     EquipmentId.DICE_SET: gear_definition(EquipmentId.DICE_SET, 0, cost_sp(1), category=EquipmentCategory.TOOL),
     EquipmentId.DRAGONCHESS_SET: gear_definition(EquipmentId.DRAGONCHESS_SET, 0, cost_gp(1), category=EquipmentCategory.TOOL),
     EquipmentId.PLAYING_CARD_SET: gear_definition(EquipmentId.PLAYING_CARD_SET, 0, cost_sp(5), category=EquipmentCategory.TOOL),

@@ -269,6 +269,7 @@ def main() -> None:
         seed_hit_party(work, "writing")
         seed_hit_party(work, "makeup")
         seed_hit_party(work, "gaming")
+        seed_hit_party(work, "instruments")
         seed_hit_party(work, "artisan")
         seed_hit_party(work, "tinkering")
         seed_hit_party(work, "footwear")

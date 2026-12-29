@@ -4,8 +4,8 @@ from dataclasses import dataclass
 from enum import Enum
 
 from dnd_board.character_sheet import AbilityType, enum_key
-from dnd_board.rules.backgrounds import ToolType
-from dnd_board.rules.equipment import EquipmentCost, VARIABLE_COST, cost_gp, cost_sp
+from dnd_board.rules.shared.tool_types import MUSICAL_INSTRUMENT_OPTIONS, ToolType
+from dnd_board.rules.equipment import EQUIPMENT_DEFINITIONS, SAMPLE_TOOLS, EquipmentCost, VARIABLE_COST, cost_gp, cost_sp
 
 
 class ToolCategory(Enum):
@@ -96,8 +96,10 @@ def gaming_set(tool_type: ToolType, cost: EquipmentCost) -> ToolDefinition:
     return ToolDefinition(tool_type, ToolCategory.GAMING_SET, AbilityType.WISDOM, None, cost, variantParent=ToolType.GAMING_SET)
 
 
-def musical_instrument(tool_type: ToolType, weight: int, cost: EquipmentCost) -> ToolDefinition:
-    return ToolDefinition(tool_type, ToolCategory.MUSICAL_INSTRUMENT, AbilityType.CHARISMA, weight, cost, variantParent=ToolType.MUSICAL_INSTRUMENT)
+def musical_instrument(tool_type: ToolType) -> ToolDefinition:
+    gear = EQUIPMENT_DEFINITIONS[SAMPLE_TOOLS[tool_type]]
+    return ToolDefinition(tool_type, ToolCategory.MUSICAL_INSTRUMENT, AbilityType.CHARISMA,
+                          int(gear.weightLb), gear.cost, variantParent=ToolType.MUSICAL_INSTRUMENT)
 
 
 TOOL_DEFINITIONS: dict[ToolType, ToolDefinition] = {
@@ -144,17 +146,15 @@ TOOL_DEFINITIONS: dict[ToolType, ToolDefinition] = {
     ToolType.PLAYING_CARD_SET: gaming_set(ToolType.PLAYING_CARD_SET, cost_sp(5)),
     ToolType.THREE_DRAGON_ANTE_SET: gaming_set(ToolType.THREE_DRAGON_ANTE_SET, cost_gp(1)),
     ToolType.HERBALISM_KIT: other_tool(ToolType.HERBALISM_KIT, AbilityType.INTELLIGENCE, 3, cost_gp(5), (ToolUtilizeAction("Identify a plant", 10),), ("Antitoxin", "Candle", "Healer's Kit", "Potion of Healing")),
-    ToolType.MUSICAL_INSTRUMENT: ToolDefinition(ToolType.MUSICAL_INSTRUMENT, ToolCategory.MUSICAL_INSTRUMENT, AbilityType.CHARISMA, None, VARIABLE_COST, (ToolUtilizeAction("Play a known tune", 10), ToolUtilizeAction("Improvise a song", 15)), hasVariants=True),
-    ToolType.BAGPIPES: musical_instrument(ToolType.BAGPIPES, 6, cost_gp(30)),
-    ToolType.DRUM: musical_instrument(ToolType.DRUM, 3, cost_gp(6)),
-    ToolType.DULCIMER: musical_instrument(ToolType.DULCIMER, 10, cost_gp(25)),
-    ToolType.FLUTE: musical_instrument(ToolType.FLUTE, 1, cost_gp(2)),
-    ToolType.HORN: musical_instrument(ToolType.HORN, 2, cost_gp(3)),
-    ToolType.LUTE: musical_instrument(ToolType.LUTE, 2, cost_gp(35)),
-    ToolType.LYRE: musical_instrument(ToolType.LYRE, 2, cost_gp(30)),
-    ToolType.PAN_FLUTE: musical_instrument(ToolType.PAN_FLUTE, 2, cost_gp(12)),
-    ToolType.SHAWM: musical_instrument(ToolType.SHAWM, 1, cost_gp(2)),
-    ToolType.VIOL: musical_instrument(ToolType.VIOL, 1, cost_gp(30)),
+    ToolType.MUSICAL_INSTRUMENT: ToolDefinition(
+        ToolType.MUSICAL_INSTRUMENT, ToolCategory.MUSICAL_INSTRUMENT, AbilityType.CHARISMA, None, VARIABLE_COST,
+        (ToolUtilizeAction("Play a known tune", 10, ToolWork(
+            "Public performance label", requirement="I know this tune.",
+            guidance="Use a public label such as Tavern recital. Keep private details at the table.")),
+         ToolUtilizeAction("Improvise a song", 15, ToolWork(
+            "Public performance label", guidance="Use a public label. The DM handles audience reactions."))),
+        hasVariants=True),
+    **{tool: musical_instrument(tool) for tool in MUSICAL_INSTRUMENT_OPTIONS},
     ToolType.NAVIGATORS_TOOLS: other_tool(ToolType.NAVIGATORS_TOOLS, AbilityType.WISDOM, 2, cost_gp(25), (ToolUtilizeAction("Plot a course", 10, ToolWork(
         "Public course name", guidance="Use a public label. The DM provides the route on success.")),
         ToolUtilizeAction("Determine position by stargazing", 15, ToolWork(

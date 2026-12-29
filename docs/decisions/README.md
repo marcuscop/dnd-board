@@ -83,3 +83,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [078 · Protective writing, handwriting and wax seals](078-writing.md) — Phase 2, provisional
 - [079 · Disguise Kit makeup](079-makeup.md) — Phase 2, provisional
 - [080 · Gaming Sets](080-gaming-sets.md) — Phase 2, provisional
+- [081 · Musical Instruments](081-instruments.md) — Phase 2, provisional
