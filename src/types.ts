@@ -1259,6 +1259,7 @@ export type ResolutionInterceptorPrompt = {
 };
 
 export type RollLogEntry = {
+  cardCleared?: boolean;
   id: string;
   entryType: RollLogEntryType;
   entryTypeLabel: string;

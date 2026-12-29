@@ -29,7 +29,7 @@ import { NpcInitiative } from "./NpcInitiative";
 import { Trade } from "./Trade";
 import { Inventory } from "./Inventory";
 import { CampaignHistory, HitPointCorrection } from "./CampaignHistory";
-import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { AbilityRollType, RollResolutionMode, SheetSectionType, TokenKind } from "../types";
 import type {
@@ -260,6 +260,27 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
   const pendingDecision = rollHeld || offers.length > 0;
   const [refreshSlot, setRefreshSlot] = useState<HTMLDivElement | null>(null);
   const [history, showHistory] = useState(false);
+  const [activitySize, sizeActivity] = useState<"collapsed" | "normal" | "expanded">("normal");
+  const collapsed = activitySize === "collapsed";
+  const panel = useRef<HTMLDivElement>(null);
+  const followKey = JSON.stringify(["follow-activity", roomId, playerKey]);
+  const [follow, setFollow] = useState(false);
+  useEffect(() => {
+    try { setFollow(localStorage.getItem(followKey) === "true"); }
+    catch { setFollow(false); }
+  }, [followKey]);
+  function changeFollow(enabled: boolean) {
+    setFollow(enabled);
+    try { localStorage.setItem(followKey, String(enabled)); } catch { /* Session only */ }
+  }
+  function selectActivity(next: boolean) {
+    showHistory(next);
+    if (collapsed) sizeActivity("normal");
+  }
+  const lastRoll = rollHistory[rollHistory.length - 1]?.id;
+  useLayoutEffect(() => {
+    if (follow && !collapsed && !history && panel.current) panel.current.scrollTop = panel.current.scrollHeight;
+  }, [follow, history, activitySize, collapsed, lastRoll]);
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const quickBar = (sheet: CharacterSheet) => !rollHeld && canRollSheet(sheet, playerKey, isDm) && (
     <QuickBar dock={dock} inline={!expandedSheetId} key={roomId + sheet.id} roomId={roomId} playerKey={playerKey} sheet={sheet} sheets={sheets}
@@ -347,6 +368,10 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
   }, [applyRollToSheet, sheets]);
   const clearRollsForSheet = useCallback(
     (sheet: CharacterSheet) => {
+      if (sheet.kind === TokenKind.ASSET) {
+        onClearSheetRolls(sheet);
+        return;
+      }
       const ids = rollHistory.filter(entry => entry.resolution &&
         (entry.roll.tokenId === sheet.tokenId || clearedCardRollIds.has(entry.id))).map(entry => entry.id);
       setClearedCardRollIds(new Set(ids));
@@ -367,13 +392,16 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
         <p className="status">{connection} · You are {formatPlayerName(playerKey, tokens)}</p>
       </div>
       {isDm && <RestControls sheets={partySheets} disabled={encounter !== null || restPrompts.length > 0} onRest={onRestSheets} />}
-      {(isDm || showCharacterBuilder) && <button className="sheet-settings" aria-label="Settings" title="Settings"
-        aria-haspopup="dialog" onClick={() => setMenu("settings")}>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-          <path strokeLinejoin="round" d="M10 2h4l.7 2.7 2 .9 2.5-1.2 2.1 3.4-2 2.1v4.2l2 2.1-2.1 3.4-2.5-1.2-2 .9L14 22h-4l-.7-2.7-2-.9-2.5 1.2-2.1-3.4 2-2.1V9.9l-2-2.1 2.1-3.4 2.5 1.2 2-.9Z"/>
-          <circle cx="12" cy="12" r="3.5"/>
-        </svg>
-      </button>}
+      <div className="sheet-tools">
+        <AdHocDiceRoller onRoll={onRollAdHocDice} />
+        <button className="sheet-settings" aria-label="Settings" title="Settings"
+          aria-haspopup="dialog" onClick={() => setMenu("settings")}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <path strokeLinejoin="round" d="M10 2h4l.7 2.7 2 .9 2.5-1.2 2.1 3.4-2 2.1v4.2l2 2.1-2.1 3.4-2.5-1.2-2 .9L14 22h-4l-.7-2.7-2-.9-2.5 1.2-2.1-3.4 2-2.1V9.9l-2-2.1 2.1-3.4 2.5 1.2 2-.9Z"/>
+            <circle cx="12" cy="12" r="3.5"/>
+          </svg>
+        </button>
+      </div>
       <RegisterTargets.Provider value={setEncounterChoice}>
       <EncounterControls dock={dock} encounter={encounter} inspirationPending={inspirationPending}
         isDm={isDm} onEncounterChange={onEncounterChange} playerKey={playerKey}
@@ -396,6 +424,10 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
           }} playerKey={playerKey} roomId={roomId} sheets={partySheets} /> :
           <>
             {showCharacterBuilder && <button className="new-character" onClick={() => setMenu("builder")}>Add new character</button>}
+            <label className="settings-section activity-follow">
+              <input type="checkbox" checked={follow} onChange={e => changeFollow(e.target.checked)} />
+              Auto-scroll Logs and History
+            </label>
             {isDm && <details className="settings-section">
               <summary>Action review</summary>
               <ActionReview settings lastReview={null} roomId={roomId} playerKey={playerKey} isDm
@@ -531,7 +563,6 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
           isDm={isDm}
         />
       )}
-      {expandedSheet && <AdHocDiceRoller onRoll={onRollAdHocDice} />}
       </SheetFrame>
       <CardTargets.Provider value={encounterChoice ?? selection}>
       <RegisterTargets.Provider value={setSelection}>
@@ -613,9 +644,8 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
       </div>
       </RegisterTargets.Provider>
       </CardTargets.Provider>
-      {!expandedSheet && <AdHocDiceRoller onRoll={onRollAdHocDice} />}
 
-      <aside className="roll-log" inert={choosing} aria-label="Campaign activity">
+      <aside className="roll-log" data-size={activitySize} inert={choosing} aria-label="Campaign activity">
         <div className="activity-toolbar">
         <div className="activity-tabs" role="tablist" aria-label="Campaign activity">
           {["Logs", "History"].map((title, i) => (
@@ -625,16 +655,26 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
                 if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
                 event.preventDefault();
                 const next = event.key === "Home" ? false : event.key === "End" ? true : !history;
-                showHistory(next);
+                selectActivity(next);
                 document.getElementById("activity-" + Number(next))?.focus();
               }}
-              onClick={() => showHistory(!!i)}>{title}</button>
+              onClick={() => selectActivity(!!i)}>{title}</button>
           ))}
         </div>
         <div ref={setRefreshSlot} />
+        <div className="activity-size">
+          <button aria-label="Expand activity" title="Expand activity" aria-controls="activity-panel"
+            disabled={activitySize === "expanded"} onClick={() => sizeActivity(collapsed ? "normal" : "expanded")}>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 11l5-5 5 5" stroke="currentColor" strokeWidth="2" fill="none"/></svg>
+          </button>
+          <button aria-label="Shrink activity" title="Shrink activity" aria-controls="activity-panel"
+            disabled={collapsed} onClick={() => sizeActivity(activitySize === "expanded" ? "normal" : "collapsed")}>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5l5 5 5-5" stroke="currentColor" strokeWidth="2" fill="none"/></svg>
+          </button>
         </div>
-        <div key={String(history)} id="activity-panel" role="tabpanel" aria-labelledby={"activity-" + Number(history)}>
-        {history ? !expandedSheet && <CampaignHistory refreshSlot={refreshSlot} key={roomId + "/" + playerKey} roomId={roomId} playerKey={playerKey} /> :
+        </div>
+        <div key={String(history)} ref={panel} hidden={collapsed} id="activity-panel" role="tabpanel" aria-labelledby={"activity-" + Number(history)}>
+        {history ? !expandedSheet && !collapsed && <CampaignHistory follow={follow} panel={panel} refreshSlot={refreshSlot} key={roomId + "/" + playerKey} roomId={roomId} playerKey={playerKey} /> :
           rollHistory.length > 0 && (
           <ol>
             {rollHistory.map((entry) => (

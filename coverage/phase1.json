@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent prying checkpoint review)",
+    "reviewer": "flame_checkpoint (independent NPC roll visibility review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "e2365561661fbfa61848bb1f3a7234dc8e739c15f0016a7f753e2a8705d89fc2"
+    "digest": "4336907adf983894dfe074aa65113e895d165f5e6707ffdb3775531c8a7f06b9"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent prying checkpoint review)",
+    "reviewer": "flame_checkpoint (independent NPC roll visibility review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "f9b559dad836cc5b5e2345295098d4c7ccb4818f93fbd0a6fbe7e0f2d86b4c47"
+    "digest": "374460e7a9279a15c6a1e4d7f3e4f45f31357519c3fddb3b30ae6111247d501a"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent prying checkpoint review)",
+    "reviewer": "flame_checkpoint (independent NPC roll visibility review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "05bf5ce62cfb88967e76f1a2ac4328ca6cb4dda42bd6a9beaf161bf1aa821062"
+    "digest": "94f184278b897b0499f4486585d885da580ac5d0485fd4e7cf0b59699e42bf03"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -295,13 +295,19 @@
         "status": "Complete"
       },
       {
+        "rule": "Synchronize DM clears of NPC roll cards across authorized views while retaining Logs and History",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_npc_clear.py::test_clear_npc_card"
+      },
+      {
         "rule": "Filter live private rolls and reaction prompts while broadcasting party rolls",
         "mode": "automated",
         "status": "Complete",
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent prying checkpoint review)",
+    "reviewer": "flame_checkpoint (independent NPC roll visibility review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -311,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "5c9c1a07e6f1b7d0458d668683c3ce42e2ebb2f8ffbe36c9fd18c49471f890ea"
+    "digest": "2b5c91dd65c4819c5d1211ea8797142b2336326dc5c61bb7220ac031344deb28"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -354,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent prying checkpoint review)",
+    "reviewer": "flame_checkpoint (independent NPC roll visibility review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -362,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "90aa3bff90cd43019e5bb8d4d13dedb964fc9c1eaa416a44839684a212c98df9"
+    "digest": "cb8768109fc8df95a2fe099364308317bb93a6852299a3461fd69d76b300b97d"
   }
 }

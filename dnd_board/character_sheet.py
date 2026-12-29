@@ -2174,6 +2174,7 @@ class RollLogEntry:
     createdAt: int
     roll: RollPayload
     resolution: RollResolution | None = None
+    cardCleared: bool | None = None
 
 
 @dataclass

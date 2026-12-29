@@ -43,8 +43,21 @@ export function RestControls({ sheets, disabled, onRest }: RestControlsProps) {
 
   return (
     <div className="rest-actions">
-      <button type="button" disabled={disabled} onClick={() => setMode(mode === "short" ? null : "short")}>Short Rest</button>
-      <button type="button" disabled={disabled} onClick={() => setMode(mode === "long" ? null : "long")}>Long Rest</button>
+      <button type="button" disabled={disabled} title="Short Rest" aria-label="Short Rest"
+        aria-expanded={mode === "short"} onClick={() => setMode(mode === "short" ? null : "short")}>
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 9h14v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 10h2a3 3 0 0 1 0 6h-2"/>
+          <path d="M6 6c1.6-1.5-1.6-2.5 0-4M10 6c1.6-1.5-1.6-2.5 0-4M14 6c1.6-1.5-1.6-2.5 0-4"/>
+        </svg>
+      </button>
+      <button type="button" disabled={disabled} title="Long Rest" aria-label="Long Rest"
+        aria-expanded={mode === "long"} onClick={() => setMode(mode === "long" ? null : "long")}>
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+          <path d="M21 14A9.4 9.4 0 0 1 10 3a9.4 9.4 0 1 0 11 11Z"/>
+        </svg>
+      </button>
       {mode && (
         <div className="rest-panel" role="dialog" aria-label={`${mode === "short" ? "Short" : "Long"} Rest`}>
           <div className="rest-panel-heading">

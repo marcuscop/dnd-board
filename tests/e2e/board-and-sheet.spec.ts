@@ -72,8 +72,8 @@ test("sheet view opens a character and creates roll cards", async ({ page }) => 
 test("DM can rest all character sheets from the sheet overview", async ({ page }) => {
   await page.goto("/test-campaign/player=dm/sheet");
 
-  await expect(page.getByRole("button", { name: "Short Rest" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Long Rest" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Short Rest" }).locator("svg")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Long Rest" }).locator("svg")).toBeVisible();
   await expect(page.getByRole("button", { name: "Level up Marina" })).toHaveCount(0);
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByText("Character levels", { exact: true }).click();

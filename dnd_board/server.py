@@ -1639,6 +1639,12 @@ async def clear_sheet_rolls(room_id: str, sheet_id: str, playerKey: str) -> dict
         raise HTTPException(status_code=403, detail="Cannot clear this sheet's rolls")
 
     remove_pending_rolls_for_token(room, sheet.tokenId)
+    if is_dm(player) and sheet.kind == TokenKind.ASSET:
+        # Resolved cards are projected from the live log. Keep the log itself.
+        for entry in room.roll_history:
+            if entry.resolution and entry.roll.tokenId == sheet.tokenId:
+                entry.cardCleared = True
+        await broadcast_sheet_state(room)
     return sheet_state_message(room, player)
 
 
