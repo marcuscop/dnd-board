@@ -3021,6 +3021,9 @@ def build_ability_check_roll_payload(
         modifier_breakdown.append(RollModifierBreakdown(source=enum_label(training), value=bonus))
     modifier_breakdown.extend(active_roll_modifier_breakdown(sheet, RollModifierEffectTarget.ABILITY_CHECK, ability))
     modifier_breakdown.extend(exhaustion_d20_modifier_breakdown(sheet))
+    from dnd_board.rules.equipment import check_advantages
+
+    gear = check_advantages(sheet, ability, skill)
     advantage_conditions = condition_ability_check_advantage_conditions(sheet, ability)
     disadvantage_conditions = condition_ability_check_disadvantage_conditions(sheet, ability)
     roll = build_d20_roll_payload(
@@ -3034,8 +3037,10 @@ def build_ability_check_roll_payload(
         disadvantage_conditions=disadvantage_conditions,
         ability=ability,
         d20_test_type=D20TestType.ABILITY_CHECK,
-        extra_advantage=combined or assisted or vault or footwear or bool(check_bonus and check_bonus.advantage),
+        extra_advantage=combined or assisted or vault or footwear or bool(gear) or bool(check_bonus and check_bonus.advantage),
     )
+    if gear:
+        roll.label += " · Advantage from " + ", ".join(gear)
     roll.usedCheckBonus = check_bonus is not None
     if assisted:
         roll.label += " · Help"
@@ -4578,7 +4583,10 @@ def refresh_passive_perception(sheet: CharacterSheet) -> None:
     """Recompute from training after room conditions and suppressions are known."""
     key = enum_key(SkillType.PERCEPTION)
     perception = next(skill for skill in sheet.skills if skill.name == key)
-    advantage = bool(condition_ability_check_advantage_conditions(sheet, AbilityType.WISDOM))
+    from dnd_board.rules.equipment import check_advantages
+
+    advantage = bool(condition_ability_check_advantage_conditions(sheet, AbilityType.WISDOM)
+                     or check_advantages(sheet, AbilityType.WISDOM, SkillType.PERCEPTION))
     disadvantage = bool(condition_ability_check_disadvantage_conditions(sheet, AbilityType.WISDOM))
     perception.passive = 10 + perception.modifier + 5 * (int(advantage) - int(disadvantage))
     sheet.passiveChecks[key] = perception.passive

@@ -6,6 +6,7 @@ from pydantic import BaseModel, StrictBool, StrictInt
 
 from dnd_board.application.room_state import Room
 from dnd_board.character_sheet import CharacterSheet, ConditionType
+from dnd_board.rules.equipment import held_advantages
 from dnd_board.rules.encounter import EncounterParticipant, OpeningTurn
 from dnd_board.rules.shared.condition_effects import incapacitating_conditions
 from dnd_board.rules.shared.effects import CalculationType, ModifierOperation, ModifierScope
@@ -18,7 +19,7 @@ def advantage_features(sheet: CharacterSheet) -> list[str]:
             and mod.scope == ModifierScope.OWNER and not mod.predicates
             for mod in feature.mechanics.passiveModifiers
         )
-    ]
+    ] + [name for name, rule in held_advantages(sheet) if rule.initiative]
 
 
 def eligible(sheet: CharacterSheet) -> bool:

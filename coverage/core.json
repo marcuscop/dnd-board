@@ -758,6 +758,48 @@
           "test": "tests/test_optional_recovery.py::test_blocked_healing"
         },
         {
+          "rule": "Apply held Sentinel Shield Advantage independently of shield training and attunement",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 92, 103, 243. Decision 095.",
+          "test": "tests/test_held_gear.py::test_shield"
+        },
+        {
+          "rule": "Require the Rod of Alertness holder to be attuned for Initiative and Wisdom (Perception) Advantage",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 102–103, 241. Decision 095.",
+          "test": "tests/test_held_gear.py::test_rod"
+        },
+        {
+          "rule": "Combine held item Advantage once on rolls, fixed Initiative and Passive Perception and cancel opposing sources",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 8, 184, 186, 241, 243. Decision 095.",
+          "test": "tests/test_held_gear.py::test_stacking"
+        },
+        {
+          "rule": "Suspend the held benefits while Unconscious, release the rod and end its attunement on death",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 102–103, 191, 241, 243. Decision 095.",
+          "test": "tests/test_held_gear.py::test_grip"
+        },
+        {
+          "rule": "End Rod of Alertness attunement on its owner’s death even when a different character holds it",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 102–103, 241. Decision 095.",
+          "test": "tests/test_held_gear.py::test_attunement_follows_creature"
+        },
+        {
+          "rule": "Recompute held benefits on a hand change, preserving the prior state after a failed write",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 103, 241, 243. Decision 095.",
+          "test": "tests/test_held_gear.py::test_swap_and_failure"
+        },
+        {
           "rule": "Apply Feral Instinct Advantage from Barbarian 7 to Initiative rolls and scores with cancellation",
           "mode": "automated",
           "status": "Complete",

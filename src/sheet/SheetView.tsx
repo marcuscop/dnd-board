@@ -2110,6 +2110,7 @@ function FullSheet({
                       <strong>{item.name}</strong>
                       {item.quantity > 1 ? ` x${item.quantity}` : ""}
                       <small>{item.itemTypeLabel} · {item.slotLabel}</small>
+                      {item.gripNote && <small>{item.gripNote}</small>}
                     </span>
                     <select disabled={!canRoll} value={item.slot} onChange={(event) => onUpdateEquipmentSlot(sheet, item.id, event.target.value as EquipmentSlot)}>
                       {equipmentSlotOptions(item).map((slot) => (

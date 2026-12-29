@@ -20,7 +20,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import initiative
+from dnd_board.application import held_gear, initiative
 from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application import breathing, burning, declarations, exposure, flask, ground_oil, lighting, check_equipment, scrap, tinderbox, underwater, utilize, volley
@@ -405,6 +405,7 @@ def gameplay_checkpoint(endpoint):
                                                       or r.casterOnly or r.blockedByDefense)
             if execute is update_sheet_condition and enum_value(ConditionType, kwargs.get("condition")) in (ConditionType.PRONE, ConditionType.EXHAUSTION):
                 protected = True
+            protected = protected or held_gear.tracked(room)
             starts_action = execute in (roll_sheet_death_saving_throw, update_sheet_exhaustion) or protected or bool(room.party and any(
                 m.sheet and m.sheet.pactWeaponId and normalize_party_member_id(m.id, f"player-{i}") in affected
                 for i, m in enumerate(room.party.members, 1)
@@ -2306,6 +2307,11 @@ async def update_sheet_equipment_slot(room_id: str, sheet_id: str, item_id: str,
         raise HTTPException(status_code=400, detail="Invalid equipment slot")
     if item.scrap or equipment_slot not in valid_equipment_slots(item):
         raise HTTPException(status_code=400, detail="Invalid slot for equipment item")
+    from dnd_board.rules.equipment import EQUIPMENT_DEFINITIONS, active_grip
+    definition = EQUIPMENT_DEFINITIONS.get(item.definitionId)
+    if (equipment_slot != EquipmentSlot.CARRIED and definition and definition.heldAdvantage
+            and not active_grip(sheet)):
+        raise HTTPException(409, "The character cannot hold this item right now")
 
     if not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision first")
@@ -2473,6 +2479,9 @@ async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, pl
     condition_type = enum_value(ConditionType, condition)
     if condition_type is None:
         raise HTTPException(status_code=400, detail="Invalid condition")
+    if (condition_type in (ConditionType.DEAD, ConditionType.UNCONSCIOUS)
+            and not checkpoint_ready(room) and held_gear.tracked(room)):
+        raise HTTPException(409, "Finish the pending decision before changing a condition that releases equipment")
     if condition_type == ConditionType.EXHAUSTION:
         return await _update_exhaustion(room_id, sheet_id, playerKey, 1 if active else 0)
 
@@ -2746,6 +2755,8 @@ async def _update_exhaustion(room_id: str, sheet_id: str, playerKey: str, level:
     if not can_control_sheet_roll(player, sheet):
         raise HTTPException(status_code=403, detail="Cannot update this sheet")
 
+    if level >= 6 and not checkpoint_ready(room) and held_gear.tracked(room):
+        raise HTTPException(409, "Finish the pending decision before applying lethal exhaustion")
     updated_sheet_id = update_exhaustion_state(
         room,
         sheet,
@@ -3240,6 +3251,7 @@ def build_room(room_id: str, saved: LoadedRoomSave | None) -> Room:
     if room.merchant_open:
         add_npc(room, saved_board, "Merchant", legacy_shop=True)
         room.merchant_open = False
+    held_gear.release(room, normalize_party_member_id)
     return room
 
 
@@ -4239,10 +4251,14 @@ def save_room_to_disk(room: Room) -> None:
         token = room.tokens.get(actor)
         if token is None or not dodge.eligible(token_to_sheet(token, room.id, room.hit_points.get(actor))):
             dodge.end(room, actor)
+    # Apply loss of grip before projecting even a deferred checkpoint's response.
+    previous_party, previous_slots = room.party, room.equipment_slots
+    held_gear.release(room, normalize_party_member_id)
     if room.casting_notifications is None and checkpoint_ready(room):
         try:
             write_room_save(room, save_path(room.id))
         except (OSError, ValueError):
+            room.party, room.equipment_slots = previous_party, previous_slots
             room.encounter = prior
             raise
 

@@ -7,7 +7,11 @@ import re
 from dnd_board.rules.shared.tool_types import ToolType
 
 from dnd_board.character_sheet import (
+    AbilityType,
     ArmorCategory,
+    CharacterSheet,
+    ConditionType,
+    SkillType,
     AttackRangeType,
     ClassType,
     CurrencyUnit,
@@ -137,6 +141,8 @@ class EquipmentId(Enum):
     HALBERD = "Halberd"
     HAND_CROSSBOW = "Hand Crossbow"
     HEAVY_CROSSBOW = "Heavy Crossbow"
+    SENTINEL_SHIELD = "Sentinel Shield"
+    ROD_OF_ALERTNESS = "Rod of Alertness"
     CHIME_OF_OPENING = "Chime of Opening"
     HEALERS_KIT = "Healer's Kit"
     HOLY_SYMBOL = "Holy Symbol"
@@ -353,6 +359,14 @@ class WeaponMastery(Enum):
 
 
 @dataclass(frozen=True)
+class HeldAdvantage:
+    ability: AbilityType
+    skill: SkillType
+    initiative: bool
+    requiresAttunement: bool = False
+
+
+@dataclass(frozen=True)
 class EquipmentDefinition:
     equipmentId: EquipmentId
     name: str
@@ -378,6 +392,7 @@ class EquipmentDefinition:
     notes: str = ""
     wornSpell: SpellId | None = None
     wornSlot: EquipmentSlot | None = None
+    heldAdvantage: HeldAdvantage | None = None
 
     @property
     def itemType(self) -> EquipmentType:
@@ -400,6 +415,10 @@ def equipment_type_for_category(category: EquipmentCategory) -> EquipmentType:
 
 def valid_equipment_slots(item: EquipmentItem) -> set[EquipmentSlot]:
     definition = equipment_definition(item.definitionId) if item.definitionId else None
+    if definition and definition.heldAdvantage:
+        if item.quantity != 1 or item.itemType != definition.itemType:
+            return {EquipmentSlot.CARRIED}
+        return {EquipmentSlot.CARRIED, EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND}
     if definition and definition.wornSlot:
         return {EquipmentSlot.CARRIED, definition.wornSlot}
     if item.itemType == EquipmentType.ARMOR:
@@ -418,6 +437,39 @@ def valid_equipment_slots(item: EquipmentItem) -> set[EquipmentSlot]:
     if definition is None or WeaponProperty.VERSATILE in properties:
         slots.add(EquipmentSlot.TWO_HANDS)
     return slots
+
+
+def active_grip(sheet: CharacterSheet) -> bool:
+    return not any(c in sheet.conditions and c not in sheet.suppressedConditions
+                   for c in (ConditionType.UNCONSCIOUS, ConditionType.DEAD))
+
+
+def held_benefit(sheet: CharacterSheet, item: EquipmentItem) -> tuple[HeldAdvantage | None, str]:
+    definition = equipment_definition(item.definitionId) if item.definitionId else None
+    if not definition or not (rule := definition.heldAdvantage):
+        return None, ""
+    if item.quantity != 1 or item.itemType != definition.itemType:
+        return None, "Requires one individual item of the correct type."
+    if rule.requiresAttunement and item.attunedTo != sheet.id:
+        return None, "Requires attunement to this character."
+    if item.slot not in (EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND):
+        return None, definition.notes
+    if not active_grip(sheet):
+        return None, "No active grip."
+    return rule, definition.notes
+
+
+def held_advantages(sheet: CharacterSheet):
+    for item in sheet.equipment:
+        rule, _ = held_benefit(sheet, item)
+        if rule:
+            yield item.name, rule
+
+
+def check_advantages(sheet: CharacterSheet, ability: AbilityType, skill: SkillType | None) -> list[str]:
+    if skill is None:
+        return []
+    return [name for name, rule in held_advantages(sheet) if rule.ability == ability and rule.skill == skill]
 
 
 def equipment_definition(value: str | EquipmentId) -> EquipmentDefinition | None:
@@ -641,6 +693,18 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.GAMING_SET: gear_definition(EquipmentId.GAMING_SET, 0, VARIABLE_COST, category=EquipmentCategory.TOOL),
     EquipmentId.GLASS_BOTTLE: gear_definition(EquipmentId.GLASS_BOTTLE, 2, cost_gp(2)),
     EquipmentId.GRAPPLING_HOOK: gear_definition(EquipmentId.GRAPPLING_HOOK, 4, cost_gp(2)),
+    EquipmentId.SENTINEL_SHIELD: EquipmentDefinition(
+        EquipmentId.SENTINEL_SHIELD, EquipmentId.SENTINEL_SHIELD.value, EquipmentCategory.SHIELD,
+        VARIABLE_COST, 6, armorClassBonus=2,
+        heldAdvantage=HeldAdvantage(AbilityType.WISDOM, SkillType.PERCEPTION, initiative=True),
+        notes="While strapped and held, gain Advantage on Initiative and Wisdom (Perception). Don or doff with Utilize.",
+    ),
+    EquipmentId.ROD_OF_ALERTNESS: EquipmentDefinition(
+        EquipmentId.ROD_OF_ALERTNESS, EquipmentId.ROD_OF_ALERTNESS.value, EquipmentCategory.FOCUS,
+        VARIABLE_COST, 2,
+        heldAdvantage=HeldAdvantage(AbilityType.WISDOM, SkillType.PERCEPTION, initiative=True, requiresAttunement=True),
+        notes="While attuned and holding the rod, gain Advantage on Initiative and Wisdom (Perception).",
+    ),
     EquipmentId.CHIME_OF_OPENING: gear_definition(
         EquipmentId.CHIME_OF_OPENING, 1, VARIABLE_COST,
         "Rare wondrous item. Strike to cast Knock as a Magic action. Cracks after ten uses.",

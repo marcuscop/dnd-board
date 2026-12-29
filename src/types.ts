@@ -1070,6 +1070,7 @@ export type CharacterSheet = {
     slot: EquipmentSlot;
     slotLabel: string;
     validSlots: EquipmentSlot[];
+    gripNote?: string;
     armorCategory?: ArmorCategory;
     armorCategoryLabel?: string;
     armorClass: number;

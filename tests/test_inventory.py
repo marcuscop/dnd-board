@@ -25,7 +25,11 @@ def command(client, action, who="dm", status=200, **args):
 
 
 def test_stock_and_change():
-    assert {k.name: price(k, 1) for k in STOCK if k != EquipmentId.CHIME_OF_OPENING} == {
+    grants = {EquipmentId.CHIME_OF_OPENING, EquipmentId.SENTINEL_SHIELD}
+    for key in grants:
+        with pytest.raises(ValueError, match="DM grant"):
+            price(key, 1)
+    assert {k.name: price(k, 1) for k in STOCK if k not in grants} == {
         "ACID": 2500,
         "ALCHEMISTS_FIRE": 5000,
         "ALCHEMISTS_SUPPLIES": 5000,

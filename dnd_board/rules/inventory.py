@@ -43,6 +43,7 @@ STOCK = {
     **{key: Stock() for key in SAMPLE_TOOLS.values()},
     EquipmentId.RATIONS: Stock(Use.CONSUME),
     EquipmentId.HEALERS_KIT: Stock(Use.STABILIZE, 10),
+    EquipmentId.SENTINEL_SHIELD: Stock(),
     EquipmentId.CHIME_OF_OPENING: Stock(Use.KNOCK, 10, ActionCategory.MAGIC),
 }
 CP = {CurrencyUnit.GP: 100, CurrencyUnit.SP: 10, CurrencyUnit.CP: 1}
