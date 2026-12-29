@@ -1,4 +1,4 @@
-import { D20TestType, RollResolutionMode, SheetSectionType } from "../types";
+import { TokenKind, D20TestType, RollResolutionMode, SheetSectionType } from "../types";
 import type {
   CharacterSheet,
   EquipmentSlot,
@@ -6,6 +6,12 @@ import type {
   RollPayload,
   Token
 } from "../types";
+
+export function characterLabel(sheet: CharacterSheet, sheets: CharacterSheet[]) {
+  const duplicate = sheet.kind === TokenKind.CHARACTER && sheets.some(other =>
+    other.kind === TokenKind.CHARACTER && other.id !== sheet.id && other.name === sheet.name);
+  return duplicate ? sheet.name + " (" + sheet.id + ")" : sheet.name;
+}
 
 export function rollMatchesSource(roll: RollPayload, section: SheetSectionType, sourceId: string) {
   return roll.source.section === section && roll.source.sourceId === sourceId;

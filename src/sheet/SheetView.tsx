@@ -71,6 +71,7 @@ import { InlineRolls, isTargetableRoll, RollCard, RollLogRow } from "./Rolls";
 import {
   canRollSheet,
   cardResolvedRolls,
+  characterLabel,
   cleanName,
   equipmentSlotOptions,
   formatHp,
@@ -725,6 +726,7 @@ function SheetSection({
       <div className="sheet-grid">
         {sheets.map((sheet) => (
           <SheetCard
+            targetLabel={characterLabel(sheet, sheets)}
             interaction={interaction?.(sheet)}
             key={sheet.id}
             sheet={sheet}
@@ -751,6 +753,7 @@ function SheetSection({
 }
 
 function SheetCard({
+  targetLabel,
   interaction,
   sheet,
   canClearRolls,
@@ -769,6 +772,7 @@ function SheetCard({
   resolvedRolls,
   rollDraggable
 }: {
+  targetLabel: string;
   interaction?: React.ReactNode;
   sheet: CharacterSheet;
   canClearRolls: boolean;
@@ -826,12 +830,12 @@ function SheetCard({
       }}
     >
       <button className="sheet-portrait" onClick={onExpand} aria-pressed={eligible ? selected : undefined}
-        aria-label={(eligible ? selection?.encounter ? "Include " : "Target " : "Open ") + sheet.name}>
+        aria-label={eligible ? (selection?.encounter ? "Include " : "Target ") + targetLabel : "Open " + sheet.name}>
         {sheet.avatarUrl ? <img src={sheet.avatarUrl} alt="" draggable={false} /> : sheet.name.slice(0, 2).toUpperCase()}
       </button>
       <div className="sheet-card-main">
         <button className="text-button" onClick={onExpand}>
-          {sheet.name}
+          {eligible ? targetLabel : sheet.name}
         </button>
         <p className="status">
           HP {formatHp(sheet.hp)} · AC {sheet.armorClass} · {sheet.characterClass.nameLabel} {sheet.characterClass.level}

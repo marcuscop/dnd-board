@@ -33,6 +33,7 @@ def test_stock_and_change():
         "BULLSEYE_LANTERN": 1000,
         "CANDLES": 1,
         "CALLIGRAPHERS_SUPPLIES": 1000,
+        "DISGUISE_KIT": 2500,
         "FORGERY_KIT": 1500,
         "CARPENTERS_TOOLS": 800,
         "SMITHS_TOOLS": 2000,

@@ -276,7 +276,7 @@ def test_all_reviewed_tool_tasks(roll):
                     target["detail"] = work["choices"][0] if work["choices"] else "Star"
                 if work.get("requirement"):
                     target["qualified"] = True
-            if tool["id"] == "cobblersTools":
+            if tool["id"] in ("cobblersTools", "disguiseKit"):
                 target["wearer"] = "player-1"
             result = roll(ability, tool=tool["id"], task=index, **target)
             assert result["testDifficultyClass"] == dc

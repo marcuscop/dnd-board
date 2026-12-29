@@ -32,9 +32,16 @@ class Plan:
     dc: int
     label: str
     patch: str | None
-    wearer: str | None
+    footwear_wearer: str | None
     footwear: str | None
     scrap: str | None
+
+
+def wearer_label(room, recipient):
+    if any(t.kind == TokenKind.CHARACTER and t.id != recipient.id and t.name == recipient.name
+           for t in room.tokens.values()):
+        return f"{recipient.name} ({recipient.id})"
+    return recipient.name
 
 
 def check_wearer(room, wearer, name):
@@ -43,7 +50,7 @@ def check_wearer(room, wearer, name):
         raise ActionServiceError(409, "Choose a character without modified footwear")
     if any(pair["name"].casefold() == name.casefold() for pair in room.footwear.values()):
         raise ActionServiceError(409, "Give the pair a distinct public name")
-    return token.name
+    return wearer_label(room, token)
 
 
 def modify_footwear(room, roll):
@@ -88,8 +95,9 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
     if detail is not None and not (work and work.detail):
         raise ActionServiceError(400, "Unexpected task detail")
     cobbler = selected == ToolType.COBBLERS_TOOLS
-    if wearer is not None and not cobbler:
-        raise ActionServiceError(400, "Only footwear takes a wearer")
+    makeup = selected == ToolType.DISGUISE_KIT
+    if wearer is not None and not (cobbler or makeup):
+        raise ActionServiceError(400, "Only footwear and makeup take a wearer")
     footwear = None
     scrap = None
     if selected in SAMPLE_TOOLS:
@@ -122,6 +130,11 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
                 label += f" · {name}"
             if selected == ToolType.TINKERS_TOOLS:
                 scrap = name
+            if makeup:
+                recipient = room.tokens.get(wearer)
+                if not recipient or recipient.kind != TokenKind.CHARACTER:
+                    raise ActionServiceError(409, "Choose a character to wear the makeup")
+                label += f" · Wearer · {wearer_label(room, recipient)}"
             if cobbler:
                 footwear = name
                 label += f" · Worn by {check_wearer(room, wearer, name)}"
@@ -135,7 +148,7 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
         raise ActionServiceError(409, auth.reason or "Cannot use this tool now")
     timing = "Fast Hands · Bonus Action" if bonus else "Action"
     label += f" · Utilize · {timing}"
-    return Plan(selected, training, stat, cost, entry.dc, label, patch, wearer, footwear, scrap)
+    return Plan(selected, training, stat, cost, entry.dc, label, patch, wearer if cobbler else None, footwear, scrap)
 
 
 def proposal(plan):
@@ -151,7 +164,7 @@ async def perform(room, player, actor, use, turn, operations, check_bonus=None):
     roll.testDifficultyClass = use.dc
     roll.utilizeTask = True
     roll.ignitePatch = use.patch
-    roll.footwearWearer = use.wearer
+    roll.footwearWearer = use.footwear_wearer
     roll.footwearName = use.footwear
     roll.scrapName = use.scrap
     await consume_action_resources(room, actor, player, (), roll, operations, activation=use.cost,

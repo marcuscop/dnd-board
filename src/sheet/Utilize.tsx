@@ -4,7 +4,7 @@ import { useCheckEquipment } from "./CheckEquipment";
 import { useCardTargets } from "./Targets";
 import { TokenKind, type CharacterSheet, type EncounterState } from "../types";
 import type { MarkContext } from "./MarkControl";
-import { cleanName } from "./sheetUtils";
+import { characterLabel, cleanName } from "./sheetUtils";
 
 type Props = MarkContext & {
   sheet: CharacterSheet;
@@ -49,14 +49,16 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
   const squares = sheet.groundOil?.filter(p => !p.lit) ?? [];
   const tinker = tool.id === "tinkersTools";
   const cobbler = tool.id === "cobblersTools";
-  const candidates = sheets.filter(s => s.kind === TokenKind.CHARACTER && !s.footwear);
-  const wearer = cobbler ? candidates.find(s => s.id === target) : undefined;
+  const makeup = tool.id === "disguiseKit";
+  const needsWearer = cobbler || makeup;
+  const candidates = sheets.filter(s => s.kind === TokenKind.CHARACTER && (!cobbler || !s.footwear));
+  const wearer = needsWearer ? candidates.find(s => s.id === target) : undefined;
   function chooseWearer(id:string) {
     select(id);
     confirm(false);
   }
   useCardTargets(candidates, wearer ? [wearer.id] : [], id => chooseWearer(id === target ? "" : id),
-    !!done && cobbler && !!kit && !disabled && !busy && !!candidates.length);
+    !!done && needsWearer && !!kit && !disabled && !busy && !!candidates.length);
   const fire = alchemy && index === 1;
   const patch = fire ? squares.find(p => p.id === target) : undefined;
   const actor = encounter?.participantStates.find(p => p.participantId === sheet.id);
@@ -110,9 +112,9 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
       Fast Hands · Bonus Action</label>}
     {tool.requiresSample && <>
       {!kit && <small>Carry {tool.name} to perform these tasks.</small>}
-      {cobbler && <label>Wearer <select value={wearer?.id ?? ""} onChange={e => chooseWearer(e.target.value)}>
+      {needsWearer && <label>Wearer <select value={wearer?.id ?? ""} onChange={e => chooseWearer(e.target.value)}>
         <option value="">Choose a wearer</option>
-        {candidates.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+        {candidates.map(s => <option key={s.id} value={s.id}>{characterLabel(s, sheets)}</option>)}
       </select></label>}
       {tool.tasks.length > 1 && <label>{alchemy ? "Alchemy task" : "Tool task"} <select value={index} onChange={e => {
         choose(Number(e.target.value)); select(""); name(""); setDetail(""); resetConfirmation();
@@ -142,12 +144,13 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
         "Success lights this Oil square without immediate damage." : "The DM handles the fire on success."}</small>
       <label><input type="checkbox" checked={confirmed} onChange={e => confirm(e.target.checked)} />
         {tinker ? "Confirm available scrap, Tiny size, access, free hand and skill relevance." :
+          makeup ? "Confirm access to the wearer, reach, free hand, materials and skill relevance." :
           "Confirm access, free hand, materials and skill relevance."}</label>
     </>}
     {quickEquipment.control}
     <div className="tool-task-buttons">
       {tool.tasks.map((t, i) => (!tool.requiresSample || index === i) && <button type="button" key={i}
-        disabled={!available || equipment.invalid || missingDetail || missingRequirement || (cobbler && !wearer) || (tool.requiresSample && (!kit || !confirmed || (!patch && !subject.trim())))}
+        disabled={!available || equipment.invalid || missingDetail || missingRequirement || (needsWearer && !wearer) || (tool.requiresSample && (!kit || !confirmed || (!patch && !subject.trim())))}
         onClick={() => submit(i)}>
         {review && "Send to DM · "}{t.description} · {cleanName(tool.ability)} DC {t.dc}
       </button>)}

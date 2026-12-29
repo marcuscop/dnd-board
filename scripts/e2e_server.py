@@ -115,6 +115,9 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
+    if campaign == "makeup":
+        from dataclasses import replace
+        party.members.append(replace(party.members[1], id="player-3"))
     if campaign == "tinkering":
         party.members[0].abilityScores = AbilityScores(14, 30, 10, 10, 10, 16)
         from dnd_board.character_sheet import ProficiencyLevel
@@ -261,6 +264,7 @@ def main() -> None:
         seed_hit_party(work, "navigation")
         seed_hit_party(work, "prying")
         seed_hit_party(work, "writing")
+        seed_hit_party(work, "makeup")
         seed_hit_party(work, "artisan")
         seed_hit_party(work, "tinkering")
         seed_hit_party(work, "footwear")

@@ -110,13 +110,13 @@
           "rule": "Confirm tool availability, relevance and specific prerequisites",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Decisions 071–078. Check twenty-one carried tools and revalidate the target and hand on approval. See test_samples.py test_transfer and test_utilize.py test_stale_review. Other prerequisites and tools assisted."
+          "notes": "Decisions 071–079. Check twenty-two carried tools and revalidate the target and hand on approval. See test_samples.py test_transfer and test_utilize.py test_stale_review. Other prerequisites and tools assisted."
         },
         {
           "rule": "Resolve individual Utilize outcomes and expiration",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Decision 071. Ground Oil ignition uses the final Alchemist’s Supplies result. Decisions 073–074 track worn footwear and temporary items. Decisions 075–078 record artisan work, navigation, door or container operations and writing. Other effects and durations remain open.",
+          "notes": "Decision 071. Ground Oil ignition uses the final Alchemist’s Supplies result. Decisions 073–074 track worn footwear and temporary items. Decisions 075–079 record artisan work, navigation, door or container operations, writing and makeup. Other effects and durations remain open.",
           "test": "tests/test_utilize.py::test_ignite"
         },
         {
@@ -384,6 +384,20 @@
           "status": "Manual",
           "notes": "SRD pp. 93–94. Use public labels only. See tests/e2e/writing.spec.ts. Decision 078.",
           "test": "tests/test_writing.py::test_review"
+        },
+        {
+          "rule": "Apply makeup to yourself or another public character with a Disguise Kit using Charisma DC 10",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 93–94. Choose the wearer and public label. See test_denials, test_review, test_stale and test_inspiration for checks, approval, retry and rerolls. Decision 079.",
+          "test": "tests/test_makeup.py::test_result"
+        },
+        {
+          "rule": "Have the DM assess physical access, other recipients, duration and any impersonation checks for makeup",
+          "mode": "manual",
+          "status": "Manual",
+          "notes": "SRD pp. 94, 97, 124. Keep matching Costume and Disguise Self separate. See tests/e2e/makeup.spec.ts for direct card selection and sheet review. Decision 079.",
+          "test": "tests/test_makeup.py::test_review"
         },
         {
           "rule": "Help a nearby ally with a proficient skill or tool, subject to GM judgment",

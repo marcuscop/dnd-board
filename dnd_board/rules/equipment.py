@@ -74,6 +74,7 @@ class EquipmentId(Enum):
     SMITHS_TOOLS = ToolType.SMITHS_TOOLS.value
     CALLIGRAPHERS_SUPPLIES = ToolType.CALLIGRAPHERS_SUPPLIES.value
     FORGERY_KIT = ToolType.FORGERY_KIT.value
+    DISGUISE_KIT = ToolType.DISGUISE_KIT.value
     LEATHERWORKERS_TOOLS = ToolType.LEATHERWORKERS_TOOLS.value
     MASONS_TOOLS = ToolType.MASONS_TOOLS.value
     PAINTERS_SUPPLIES = ToolType.PAINTERS_SUPPLIES.value
@@ -168,6 +169,7 @@ class EquipmentId(Enum):
 
 
 SAMPLE_TOOLS = {
+    ToolType.DISGUISE_KIT: EquipmentId.DISGUISE_KIT,
     ToolType.CALLIGRAPHERS_SUPPLIES: EquipmentId.CALLIGRAPHERS_SUPPLIES,
     ToolType.FORGERY_KIT: EquipmentId.FORGERY_KIT,
     ToolType.CARPENTERS_TOOLS: EquipmentId.CARPENTERS_TOOLS,
@@ -618,6 +620,7 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.SMITHS_TOOLS: gear_definition(EquipmentId.SMITHS_TOOLS, 8, cost_gp(20), category=EquipmentCategory.TOOL),
     EquipmentId.CALLIGRAPHERS_SUPPLIES: gear_definition(EquipmentId.CALLIGRAPHERS_SUPPLIES, 5, cost_gp(10), category=EquipmentCategory.TOOL),
     EquipmentId.FORGERY_KIT: gear_definition(EquipmentId.FORGERY_KIT, 5, cost_gp(15), category=EquipmentCategory.TOOL),
+    EquipmentId.DISGUISE_KIT: gear_definition(EquipmentId.DISGUISE_KIT, 3, cost_gp(25), category=EquipmentCategory.TOOL),
     EquipmentId.LEATHERWORKERS_TOOLS: gear_definition(EquipmentId.LEATHERWORKERS_TOOLS, 5, cost_gp(5), category=EquipmentCategory.TOOL),
     EquipmentId.MASONS_TOOLS: gear_definition(EquipmentId.MASONS_TOOLS, 8, cost_gp(10), category=EquipmentCategory.TOOL),
     EquipmentId.PAINTERS_SUPPLIES: gear_definition(EquipmentId.PAINTERS_SUPPLIES, 5, cost_gp(10), category=EquipmentCategory.TOOL),
