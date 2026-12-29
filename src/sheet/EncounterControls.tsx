@@ -221,29 +221,33 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
   return (
     <div className="encounter-controls">
       {encounter && (
-        <div className="encounter-bar">
-          <strong>Round {encounter.round}</strong>
-          <ol className="encounter-queue">
-            {encounter.participants.map((participant) => {
-              if (participant.independentInitiative !== undefined) return null;
-              const rider = encounter.participantStates.find(s => s.participantId === participant.participantId);
-              const sheet = sheetsById.get(participant.participantId);
-              const token = tokensById.get(sheet?.tokenId ?? participant.participantId);
-              return (
-                <li className={participant.participantId === encounter.currentParticipantId ? "current" : ""} key={participant.participantId}>
-                  {(token?.avatarUrl || sheet?.avatarUrl) && <img alt="" src={token?.avatarUrl || sheet?.avatarUrl} />}
-                  <span className="encounter-name">{participantName(participant.participantId)}</span>
-                  {rider?.controlling && rider.mountId && <span>+ {participantName(rider.mountId)}</span>}
-                  <span>{participant.initiative}</span>
-                </li>
-              );
-            })}
-          </ol>
+        <div className="encounter-queue-row">
+          <div className="encounter-bar">
+            <strong>Round {encounter.round}</strong>
+            <ol className="encounter-queue">
+              {encounter.participants.map((participant) => {
+                if (participant.independentInitiative !== undefined) return null;
+                const rider = encounter.participantStates.find(s => s.participantId === participant.participantId);
+                const sheet = sheetsById.get(participant.participantId);
+                const token = tokensById.get(sheet?.tokenId ?? participant.participantId);
+                return (
+                  <li className={participant.participantId === encounter.currentParticipantId ? "current" : ""} key={participant.participantId}>
+                    {(token?.avatarUrl || sheet?.avatarUrl) && <img alt="" src={token?.avatarUrl || sheet?.avatarUrl} />}
+                    <span className="encounter-name">{participantName(participant.participantId)}</span>
+                    {rider?.controlling && rider.mountId && <span>+ {participantName(rider.mountId)}</span>}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
         </div>
       )}
+      {encounter && !canEndTurn && <span className="encounter-turn-placeholder" aria-hidden="true" />}
       {canEndTurn && <button className="encounter-end-turn" aria-label="End Turn" aria-busy={advancing}
         disabled={busy || encounter.status !== "active"} onClick={advance}>
-        {advancing ? "..." : "End Turn"}
+        {advancing ? (
+          <span className="turn-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>
+        ) : "End Turn"}
       </button>}
       {isDm && <button className="encounter-launch" aria-label={setupLabel} title={setupLabel}
         aria-haspopup="dialog" disabled={busy || inspirationPending} onClick={openSetup}>

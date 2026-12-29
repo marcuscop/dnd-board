@@ -551,6 +551,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
               </>;
             }}
             title="Party"
+            currentParticipantId={encounter?.currentParticipantId}
             sheets={partySheets}
             canDrop={canDropRoll}
             dropTargetSheetId={dropTargetSheetId}
@@ -579,6 +580,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
           {otherSheets.length > 0 && (
             <SheetSection
               title="NPCs"
+              currentParticipantId={encounter?.currentParticipantId}
               interaction={sheet => !expandedSheet && <>{quickBar(sheet)}{interaction(sheet)}</>}
               sheets={otherSheets}
               canDrop={canDropRoll}
@@ -678,6 +680,7 @@ function SheetFrame({ sheet, close, children }: {
 }
 
 function SheetSection({
+  currentParticipantId,
   interaction,
   title,
   sheets,
@@ -698,6 +701,7 @@ function SheetSection({
   clearedCardRollIds,
   preserveDraggingRollRef
 }: {
+  currentParticipantId?: string;
   interaction?: (npc: CharacterSheet) => React.ReactNode;
   title: string;
   sheets: CharacterSheet[];
@@ -726,6 +730,7 @@ function SheetSection({
       <div className="sheet-grid">
         {sheets.map((sheet) => (
           <SheetCard
+            currentTurn={currentParticipantId === sheet.id}
             targetLabel={characterLabel(sheet, sheets)}
             interaction={interaction?.(sheet)}
             key={sheet.id}
@@ -753,6 +758,7 @@ function SheetSection({
 }
 
 function SheetCard({
+  currentTurn,
   targetLabel,
   interaction,
   sheet,
@@ -772,6 +778,7 @@ function SheetCard({
   resolvedRolls,
   rollDraggable
 }: {
+  currentTurn: boolean;
   targetLabel: string;
   interaction?: React.ReactNode;
   sheet: CharacterSheet;
@@ -799,6 +806,7 @@ function SheetCard({
 
   return (
     <article
+      aria-current={currentTurn ? "step" : undefined}
       data-roll-drop-sheet-id={sheet.id}
       inert={picking && !eligible}
       data-targetable={eligible || undefined}

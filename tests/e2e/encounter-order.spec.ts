@@ -33,6 +33,10 @@ test("DM settles a tie and corrects an action budget across reload", async ({ pa
   await rows.nth(1).getByRole("button", { name: "Move earlier" }).click();
   await setup.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.locator(".encounter-queue .current")).toContainText(name);
+  const currentCard = page.locator('.sheet-card[aria-current="step"]');
+  await expect(currentCard).toHaveCount(1);
+  await expect(currentCard.locator(".text-button")).toHaveText(name);
+  await expect(currentCard).toHaveCSS("border-color", "rgb(247, 223, 169)");
   const edit = page.getByRole("button", { name: "Edit Encounter" });
   await expect(edit.locator("svg")).toBeVisible();
   await edit.click();
@@ -40,6 +44,7 @@ test("DM settles a tie and corrects an action budget across reload", async ({ pa
   await action.getByRole("button", { name: "-", exact: true }).click();
   await expect(action).toContainText("0/1");
   await page.reload();
+  await expect(currentCard.locator(".text-button")).toHaveText(name);
   await edit.click();
   await expect(action).toContainText("0/1");
   await expect(page.locator(".encounter-queue .current")).toContainText(name);
@@ -47,13 +52,22 @@ test("DM settles a tie and corrects an action budget across reload", async ({ pa
   const turn = page.getByRole("button", { name: "End Turn", exact: true });
   const end = page.getByRole("button", { name: "End Encounter" });
   await expect(end.locator("svg")).toBeVisible();
-  await expect(turn).toHaveCSS("border-radius", "50%");
+  await expect(turn).toHaveCSS("border-radius", "6px");
+  await expect(turn).toHaveCSS("height", "40px");
+  await expect(turn).toHaveCSS("width", "112px");
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 850 });
+    const bar = page.locator(".encounter-bar");
+    await expect(bar).toHaveCSS("border-bottom-style", "solid");
+    const divider = (await bar.boundingBox())!;
     const queue = await page.locator(".encounter-queue").boundingBox();
+    const round = (await bar.locator("strong").boundingBox())!;
+    expect(divider.x).toBeCloseTo(round.x);
+    expect(divider.x + divider.width).toBeCloseTo(queue!.x + queue!.width);
+    expect(divider.y + divider.height).toBeGreaterThan(queue!.y + queue!.height);
     const buttons = await Promise.all([turn, edit, end].map(button => button.boundingBox()));
     for (const box of buttons) {
-      expect(box!.y).toBeGreaterThan(queue!.y + queue!.height);
+      expect(box!.y).toBeGreaterThan(divider.y + divider.height);
       expect(box!.y + box!.height / 2).toBeCloseTo(buttons[0]!.y + buttons[0]!.height / 2);
       expect(box!.x + box!.width).toBeLessThanOrEqual(width);
     }
@@ -66,14 +80,51 @@ test("DM settles a tie and corrects an action budget across reload", async ({ pa
   }, { times: 1 });
   await turn.click();
   await expect(turn).toHaveText("...");
+  await expect(turn).toHaveAttribute("aria-busy", "true");
+  const dots = turn.locator(".turn-dots > span");
+  await expect(dots).toHaveCount(3);
+  await expect(dots.first()).toHaveCSS("animation-name", "turn-dot-pulse");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(dots.first()).toHaveCSS("animation-name", "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await expect(turn).toBeDisabled();
   await expect(end).toBeDisabled();
   release();
   await expect(page.locator(".encounter-error")).toHaveText("Turn unchanged");
   await expect(turn).toHaveText("End Turn");
+  await expect(currentCard.locator(".text-button")).toHaveText(name);
   await turn.click();
   await expect(page.locator(".encounter-queue .current")).not.toContainText(name);
   await expect(turn).toHaveText("End Turn");
+  const nextName = await page.locator(".encounter-queue .current .encounter-name").innerText();
+  await expect(currentCard).toHaveCount(1);
+  await expect(currentCard.locator(".text-button")).toHaveText(nextName);
   await end.click();
   await expect(encounter).toBeVisible();
+  await expect(currentCard).toHaveCount(0);
+});
+
+test("player cards stay in place when End Turn appears and disappears", async ({ page, request }) => {
+  const base = "/api/rooms/turn-layout";
+  const start = await request.post(base + "/encounter?playerKey=dm", {
+    data: [2, 1].map(i => ({ participantId: "player-" + i, initiative: 20 + i }))
+  });
+  expect(start.ok()).toBeTruthy();
+  const { encounter } = await start.json();
+  await page.goto("/turn-layout/player=player-1/sheet");
+  const turn = page.getByRole("button", { name: "End Turn", exact: true });
+  const card = page.locator('.sheet-card[data-roll-drop-sheet-id="player-1"]');
+  const active = page.locator('.sheet-card[aria-current="step"] .text-button');
+  await expect(active).toHaveText("Guard");
+  await expect(turn).toHaveCount(0);
+  const before = (await card.boundingBox())!.y;
+  const advance = await request.post(base + "/encounter/advance?playerKey=dm&turnId=" + encounter.turnId);
+  expect(advance.ok()).toBeTruthy();
+  await expect(active).toHaveText("Rose");
+  await expect(turn).toBeVisible();
+  expect((await card.boundingBox())!.y).toBeCloseTo(before);
+  await turn.click();
+  await expect(active).toHaveText("Guard");
+  await expect(turn).toHaveCount(0);
+  expect((await card.boundingBox())!.y).toBeCloseTo(before);
 });
