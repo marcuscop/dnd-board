@@ -54,6 +54,8 @@ test("shared rest count, optional DM target and sheet-only balances", async ({ p
   await page.getByRole("button", { name: "Open Guard" }).click();
   const dm = page.locator(".sheet-charges");
   await expect(dm).toContainText("Second Wind 2/2");
+  // The open sheet must update over the socket even without periodic GET requests.
+  await page.route("**/api/rooms/charges/sheet?*", route => route.abort());
   expect((await request.post(base + "/sheet/player-2/resources/secondWind?playerKey=dm&currentUses=0")).ok()).toBeTruthy();
   await expect(dm).toContainText("Second Wind 0/2");
 });

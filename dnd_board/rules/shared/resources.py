@@ -39,6 +39,8 @@ class ResourceId(Enum):
     SEVENTH_LEVEL_SPELL_SLOTS = "Seventh Level Spell Slots"
     EIGHTH_LEVEL_SPELL_SLOTS = "Eighth Level Spell Slots"
     NINTH_LEVEL_SPELL_SLOTS = "Ninth Level Spell Slots"
+    PERSISTENT_RAGE = "Persistent Rage"
+    UNCANNY_METABOLISM = "Uncanny Metabolism"
     RAGE = "Rage"
     FOCUS_POINTS = "Focus Points"
     BARDIC_INSPIRATION = "Bardic Inspiration"
@@ -319,6 +321,13 @@ RESOURCE_DEFINITIONS: Mapping[ResourceId, ResourceDefinition] = {
             (full_recovery(ResourceRecoveryTrigger.LONG_REST),),
         )
         for resource in SPELL_SLOT_RESOURCE_IDS
+    },
+    **{
+        resource: ResourceDefinition(
+            ResourceKey(resource, ResourceKind.FEATURE_USE), resource.value,
+            (full_recovery(ResourceRecoveryTrigger.LONG_REST),),
+        )
+        for resource in (ResourceId.PERSISTENT_RAGE, ResourceId.UNCANNY_METABOLISM)
     },
     ResourceId.RAGE: ResourceDefinition(
         ResourceKey(ResourceId.RAGE, ResourceKind.FEATURE_USE),

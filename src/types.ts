@@ -476,6 +476,8 @@ export type ResourceId =
   | "seventhLevelSpellSlots"
   | "eighthLevelSpellSlots"
   | "ninthLevelSpellSlots"
+  | "persistentRage"
+  | "uncannyMetabolism"
   | "rage"
   | "focusPoints"
   | "bardicInspiration"
@@ -858,6 +860,7 @@ export type CharacterSheet = {
   challengeRating?: string;
   initiativeBonus: number;
   initiativeProficiency?: number;
+  initiativeRefills?: { key: string; label: string }[];
   printedInitiative?: { modifier: number; score: number };
   speed: number;
   askBeforeSave?: boolean;

@@ -338,7 +338,8 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
   const selected = catalog.find(x => x.id === active);
 
   const sheetSearch = !props.inline && !active;
-  useEffect(() => {
+  // Intercept Escape before the browser can cancel the surrounding sheet dialog.
+  useLayoutEffect(() => {
     if (!props.inline && !sheetSearch) {
       dialog.current?.showModal();
       return;

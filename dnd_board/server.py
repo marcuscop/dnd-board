@@ -697,6 +697,8 @@ async def roll_encounter_initiative(
     fixed: bool = False,
     surprised: list[str] | None = Query(default=None),
     skipProficiency: list[str] | None = Query(default=None),
+    recover: list[str] | None = Query(default=None),
+    turnId: str | None = None,
 ) -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
     player = Player("http-encounter-initiative", "DM", normalize_player_key(playerKey, room.id), None, room.id)
@@ -705,12 +707,32 @@ async def roll_encounter_initiative(
     sheets = visible_sheets(room, player)
     by_id = {sheet.id: sheet for sheet in sheets}
 
+    from dnd_board.application import initiative_recovery
+
     outcomes = {}
+    selected = []
+    if recover:
+        if fixed:
+            raise HTTPException(400, "Fixed scores do not trigger recovery")
+        if isinstance(participantIds, initiative.TableRolls):
+            rollers = participantIds.rolled
+        else:
+            if turnId != (room.encounter.turnId if room.encounter else None):
+                raise HTTPException(409, "Turn changed. Reopen encounter setup.")
+            rollers = participantIds.participants if isinstance(participantIds, GroupedInitiativeRequest) else participantIds
+        try:
+            selected = initiative_recovery.select(by_id, rollers, recover)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
 
     async def finalize(results, rolled, delayed=False):
+        async def finish(healing, publish):
+            return await commit_results(results, rolled, healing, publish)
+
+        return await initiative_recovery.resolve(room, selected, finish, delayed)
+
+    async def commit_results(results, rolled, healing, delayed):
         from dnd_board.application.knockout import interrupt
-        from dnd_board.application.resource_service import recover_sheet_resources
-        from dnd_board.rules.shared.resources import ResourceRecoveryTrigger
 
         initiative.finish_roll(room, by_id, results, rolled)
         changed = False
@@ -719,13 +741,13 @@ async def roll_encounter_initiative(
             if key not in rolled:
                 continue
             sheet = by_id[key]
-            updates = recover_sheet_resources(room, sheet, ResourceRecoveryTrigger.INITIATIVE)
+            updates = initiative_recovery.recover(room, sheet, selected, healing, character_state_persistence())
             if key in room.knockouts:
                 interrupt(room, key)
                 changed = True
             if updates:
                 changed = True
-                entry["recovered"] = [f"{u.label} ({u.current}/{u.maximum})" for u in updates]
+                entry["recovered"] = updates
             if updates or entry.get("tableRoll") or key in outcomes:
                 source = "Table Initiative" if entry.get("tableRoll") else "Initiative"
                 summary = outcomes.get(key, f"{sheet.name} · {source} · {entry['total']}")
@@ -1799,6 +1821,7 @@ async def update_sheet_resource(room_id: str, sheet_id: str, resource_id: str, p
         action_operations(),
     )
     await after_checkpoint(broadcast_room_state)(room)
+    await after_checkpoint(broadcast_sheet_state)(room)
     updated = get_visible_sheet(room, player, sheet.id)
     return {"roomId": room.id, "sheet": project_sheet(updated) if updated else project_sheet(sheet)}
 
@@ -3762,6 +3785,9 @@ def token_to_sheet(
     if room is not None:
         base_speed = sheet.speed
         sheet.hp = hit_points_after_max_increases(sheet.hp, room.max_hit_point_increases.get(token.id, []), increase_current=token.id not in room.hit_points)
+        # The base sheet clamps to its natural maximum before temporary increases apply.
+        if current_hp is not None and token.id in room.max_hit_point_increases and token.id in room.hit_points:
+            sheet.hp.current = min(sheet.hp.max, max(0, current_hp))
         sheet.hp.temporary = room.temporary_hit_points.get(token.id, sheet.hp.temporary)
         sheet.hp = hit_points_after_max_reductions(sheet.hp, room.max_hit_point_reductions.get(token.id, []))
         sheet.conditions = room.condition_overrides.get(token.id, sheet.conditions)

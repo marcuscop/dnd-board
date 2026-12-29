@@ -45,6 +45,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
   const [extra, setExtra] = useState<string[]>([]);
   const [placement, setPlacement] = useState<{ signature: string; slots: Slot[] }>();
   const [tableRollers, setTableRollers] = useState<string[]>([]);
+  const [refills, setRefills] = useState<string[]>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [surprised, setSurprised] = useState<string[]>([]);
   const [participants, setParticipants] = useState<EncounterParticipant[]>([]);
@@ -54,6 +55,9 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
   const draft = results.find(r => r.swap)?.swap?.draft;
   const exchanged = swaps.length > 0;
   const sheetsById = useMemo(() => new Map(sheets.map((sheet) => [sheet.id, sheet])), [sheets]);
+  const eligibleRefills = participants.flatMap(({ participantId: id }) =>
+    tableRollers.length && !tableRollers.includes(id) ? []
+      : (sheetsById.get(id)?.initiativeRefills ?? []).map(option => ({ ...option, id })));
   const npcs = sheets.filter((sheet) => sheet.kind === TokenKind.ASSET);
   const selectedNpcs = npcs.filter((npc) => participants.some((p) => p.participantId === npc.id));
   const participantName = (id: string) => {
@@ -97,6 +101,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
   };
 
   const openSetup = () => {
+    setRefills([]);
     resetRoll();
     setTableRollers([]);
     setExtra([]);
@@ -118,6 +123,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
 
   const toggleParticipant = (participantId: string) => {
     if (exchanged) return;
+    setRefills(old => old.filter(key => !sheetsById.get(participantId)?.initiativeRefills?.some(o => o.key === key)));
     resetRoll();
     setTableRollers([]);
     setExtra(old => old.filter(id => id !== participantId));
@@ -212,6 +218,12 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
         tableTotals: Object.fromEntries(participants.map(p => [p.participantId, p.initiative])),
         rolled: tableRollers, turnId: editingTurn
       } : Object.keys(assigned).length ? { participants: ids, groups: assigned } : ids;
+      if (!fixed) {
+        if (editingTurn && !table) params.set("turnId", editingTurn);
+        for (const option of eligibleRefills) {
+          if (refills.includes(option.key)) params.append("recover", option.key);
+        }
+      }
       if (!fixed && !table) skipped.forEach(id => params.append("skipProficiency", id));
       if (!table) surprised.forEach((id) => params.append("surprised", id));
       const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter/initiative?${params}`, {
@@ -224,6 +236,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
         throw new Error(typeof error?.detail === "string" ? error.detail : "Unable to calculate initiative");
       }
       const result = await response.json() as { initiatives: Result[] } | { inspiration: InspirationChoice };
+      setRefills([]);
       if (!fixed && !table) setSkipped([]);
       if ("initiatives" in result) applyInitiatives(result.initiatives);
     } catch (requestError) {
@@ -375,6 +388,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
             <strong>Initiative queue · {participants.length}</strong>
             <button disabled={busy || exchanged || !participants.length} onClick={() => {
               resetRoll();
+              setRefills([]);
               setSkipped([]);
               setGroups({});
               setSurprised([]);
@@ -517,6 +531,18 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
               {participantName(id)} · Add proficiency (+{bonus}) on next roll
             </label> : null;
           })}
+          {eligibleRefills.length > 0 &&
+            <fieldset className="initiative-groups" disabled={busy}>
+              <legend>Recovery on the next Initiative roll</legend>
+              <small>Confirm each player’s choice. Each option costs one use per Long Rest. Healing is rolled here, including for table Initiative.</small>
+              {eligibleRefills.map(option =>
+                <label key={option.key}>
+                  <input type="checkbox" checked={refills.includes(option.key)}
+                    onChange={() => setRefills(old => old.includes(option.key)
+                      ? old.filter(key => key !== option.key) : [...old, option.key])} />
+                  {participantName(option.id)} · {option.label}
+                </label>)}
+            </fieldset>}
           <small>Scores start at 10 + Dexterity modifier or the NPC’s stat block score. Advantage adds 5, Disadvantage subtracts 5, and both cancel. Mark surprise before using scores or rolling to apply Disadvantage. Queued rulings apply only to in-app rolls.</small>
           {!!participants.length && !exchanged && <details>
             <summary>Rolled at the table</summary>

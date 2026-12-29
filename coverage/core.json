@@ -702,6 +702,62 @@
           "test": "tests/test_initiative_circumstance.py::test_initiative_combines_dexterity_and_initiative_sources"
         },
         {
+          "rule": "Restore all spent Rage on a confirmed roll from Barbarian 15 and renew each optional refill only on a Long Rest",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 30, 51. Decision 094.",
+          "test": "tests/test_optional_recovery.py::test_rage_and_lockout"
+        },
+        {
+          "rule": "Restore spent Focus and heal by Monk level plus the Martial Arts die from Monk 2",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 50–51. Decision 094.",
+          "test": "tests/test_optional_recovery.py::test_healing"
+        },
+        {
+          "rule": "Automatically restore Focus up to four from Monk 15 when Uncanny Metabolism goes unused",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 52. Decision 094.",
+          "test": "tests/test_optional_recovery.py::test_perfect_focus"
+        },
+        {
+          "rule": "Reject unconfirmed, duplicate, full-pool and ineligible Initiative refills before rolling",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 30, 51, 184. Decision 094.",
+          "test": "tests/test_optional_recovery.py::test_denials"
+        },
+        {
+          "rule": "Wait for Heroic Inspiration on Initiative and healing before committing recovery, including retries",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 8, 51, 183. Decision 094.",
+          "test": "tests/test_optional_recovery.py::test_reroll_checkpoint"
+        },
+        {
+          "rule": "Clear dying progress and only recovery-related unconsciousness on healing while preserving temporary HP",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 17–18, 51. Decision 094.",
+          "test": "tests/test_optional_recovery.py::test_health"
+        },
+        {
+          "rule": "Preserve healing above the ordinary HP maximum while a maximum increase remains active",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 17–18, 51. Decision 094.",
+          "test": "tests/test_optional_recovery.py::test_increased_maximum"
+        },
+        {
+          "rule": "Enforce an active healing restriction without suppressing Focus recovery",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 51. Decision 094.",
+          "test": "tests/test_optional_recovery.py::test_blocked_healing"
+        },
+        {
           "rule": "Apply Feral Instinct Advantage from Barbarian 7 to Initiative rolls and scores with cancellation",
           "mode": "automated",
           "status": "Complete",

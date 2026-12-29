@@ -186,6 +186,9 @@ def seed_hit_party(work: Path, campaign: str) -> None:
     if campaign == "opening-turn":
         from dnd_board.rules.classes.rogue.base import RogueSubclassType
         party.members[0].sheet.classes = [CharacterClassLevel(ClassType.ROGUE, 17, subclass=RogueSubclassType.THIEF)]
+    if campaign == "optional-recovery":
+        party.members[0].sheet.classes = [CharacterClassLevel(ClassType.MONK, 15)]
+        party.members[1].sheet.classes = [CharacterClassLevel(ClassType.BARBARIAN, 15)]
     if campaign == "martial-foundations":
         party.members[0].abilityScores = AbilityScores(14, 14, 16, 10, 18, 10)
         party.members[0].sheet.classes = [CharacterClassLevel(ClassType.BARBARIAN, 7),
@@ -328,6 +331,7 @@ def main() -> None:
         seed_hit_party(work, "jump")
         seed_hit_party(work, "charges")
         seed_hit_party(work, "opening-turn")
+        seed_hit_party(work, "optional-recovery")
         seed_hit_party(work, "martial-foundations")
         seed_hit_party(work, "initiative-pools")
         seed_hit_party(work, "fate-order")

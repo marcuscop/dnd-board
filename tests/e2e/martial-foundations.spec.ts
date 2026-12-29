@@ -17,7 +17,8 @@ test("authored martial classes share the sheet, AC selector and Initiative setup
   for (const [name, count] of [["Rage", 4], ["Focus Points", 3]] as const) {
     const balance = owner.locator(".charge").filter({ hasText: name });
     await expect(balance).toHaveText(name + " " + count + "/" + count);
-    const spend = owner.locator(".resource-row").filter({ hasText: name }).getByRole("button", { name: "-", exact: true });
+    const spend = owner.locator(".resource-row").filter({ has: owner.getByText(name, { exact: true }) })
+      .getByRole("button", { name: "-", exact: true });
     for (let i = 1; i <= 2; i++) {
       await spend.click();
       await expect(balance).toHaveText(name + " " + (count - i) + "/" + count);

@@ -107,7 +107,11 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
             prefix + "Options": [{"id": enum_key(option.id), "label": option.label} for option in choices],
         }
 
+    from dnd_board.application.initiative_recovery import choices as recovery_choices
+
     projected = serialize_dataclass(sheet)
+    if refills := [choice.public() for choice in recovery_choices(sheet)]:
+        projected["initiativeRefills"] = refills
     if projected.pop("knockout", None) is not None:
         projected["knockoutResting"] = sheet.knockoutResting
     projected["attackNeedsDistance"] = attack_needs_distance(sheet)

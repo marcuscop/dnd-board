@@ -1576,12 +1576,20 @@ class TurnProtectionRule:
 
 
 @dataclass(frozen=True)
+class InitiativeRefill:
+    pool: ResourceId
+    healingDie: DiceType | None = None
+    healingBonus: int = 0
+
+
+@dataclass(frozen=True)
 class FeatureMechanics:
     activatedEffects: list[EffectNode] = field(default_factory=list)
     passiveModifiers: list[Modifier] = field(default_factory=list)
     interactions: list[Interaction] = field(default_factory=list)
     hitDieActions: list[HitDieAction] = field(default_factory=list)
     optionalTurnStartInspiration: bool = False
+    initiativeRefill: InitiativeRefill | None = None
     preserveSlotOnMatchingDie: DiceType | None = None
     quickeningCost: ResourceCost | None = None
     meleeHitSpell: bool = False
@@ -2472,6 +2480,7 @@ def effect_model_types() -> list[type[object]]:
         EndingConditionType,
         FeatureMechanics,
         WeaponHitBenefit,
+        InitiativeRefill,
         WeaponBondRule,
         TurnProtectionRule,
         RepeatedAttackRule,

@@ -1,0 +1,12 @@
+# Optional Initiative recovery · 2026-12-29
+
+Compare the [frozen inventory](optional-recovery-source.md) from d4c4233 with [094](../../docs/decisions/094-optional-recovery.md) and the [core ledger](../core.json). The owner counters and rest rules from 093 lacked the optional refills and Perfect Focus. Corrected printed page references to 184 and 187.
+
+- [Backend](../../tests/test_optional_recovery.py) checks both level gates, each Martial Arts die boundary, a declined offer, full pools and HP, lockouts, fixed scores, confirmed table rollers and stale turns. Exercise simultaneous choices, denied owners, damage restrictions, temporary HP, death saves, knockout, Heroic Inspiration, failed writes, retry and reload.
+- The implementer ran [Chromium](../../tests/e2e/optional-recovery.spec.ts) with both roles, mixed physical and manual totals and live charges. [Quick search](../../tests/e2e/quick-bar.spec.ts) also checks that Escape leaves the expanded sheet open. The d4c4233 CI run timed out finding Fireball after Escape. The subsequent push passed. Install the handler before paint to close a possible timing gap.
+- flame_review found stale Unconscious data and spent charges after training. Remove only the recovery-related condition from stored member data and keep the charges of retained features. After the fixes all 24 recovery cases and an independent retry and relevel probe passed.
+- flame_checkpoint found that a boosted maximum could hide HP above the base maximum on reload. Apply the effective maximum before limiting the saved balance. All five signed records cleared after 140 final checks including ten probes of privacy, simultaneous choices, HP limits, rollback and retry. The implementer reran 133 focused cases.
+
+The full browser suite caught two regressions. Match the exact Focus Points label because the new recovery description mentions it too. A manual correction published the room without its new sheets, leaving observers dependent on polling. Broadcast per-viewer sheets after the save. The implementer reran all five affected browser cases with the charge test blocking polling. flame_review cleared the selector and rollback check. flame_checkpoint renewed clearance after 95 signed and focused cases plus two independent WebSocket probes including a hidden NPC and failed writes.
+
+Keep the broader Initiative inventory, Rage activation and duration and additional class options open. No phase sign-off.

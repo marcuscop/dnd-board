@@ -1,8 +1,9 @@
 """SRD 5.2.1 pp. 28–33, 41–43, 49–52. Track the owner's uses independently of ongoing effects."""
 from dnd_board.character_sheet import (
-    AbilityScores, CharacterClassLevel, ClassType, ResourceTracker, SheetAbility,
+    AbilityScores, CharacterClassLevel, ClassType, DiceType, ResourceTracker, SheetAbility,
     TimeEconomy, ability_modifier, enum_key, sanitize_identifier,
 )
+from dnd_board.rules.shared.effects import FeatureMechanics, InitiativeRefill
 from dnd_board.rules.shared.resources import (
     RESOURCE_DEFINITIONS, ResourceId, ResourceRecovery, ResourceRecoveryTrigger,
 )
@@ -16,7 +17,7 @@ def initiative_pools(
     reserved = {sanitize_identifier(r.id) for r in configured}
 
     def grant(resource: ResourceId, source: str, maximum: int, description: str,
-              *extra: ResourceRecovery) -> None:
+              *extra: ResourceRecovery, refill: InitiativeRefill | None = None) -> None:
         # An authored tracker replaces the class default, including its recovery policy.
         authored = next((r for r in configured if r.resource == resource), None)
         if authored:
@@ -33,6 +34,7 @@ def initiative_pools(
             key = f"pool-{index}-{enum_key(resource)}"
         pools.append(ResourceTracker(
             key, resource.value, maximum, maximum, TimeEconomy.SPECIAL, description, resource,
+            mechanics=FeatureMechanics(initiativeRefill=refill) if refill else None,
             source=source, recoveries=RESOURCE_DEFINITIONS[resource].recoveries + extra,
         ))
         abilities.append(SheetAbility(
@@ -65,8 +67,22 @@ def initiative_pools(
         grant(ResourceId.RAGE, "Barbarian", uses,
               "Track uses spent at the table. A Short Rest restores one use and a Long Rest restores all.")
 
+        if barbarian >= 15 and not any(r.resource == ResourceId.RAGE for r in configured):
+            grant(ResourceId.PERSISTENT_RAGE, "Barbarian", 1,
+                  "Once per Long Rest when rolling Initiative, you can restore all spent Rage uses.",
+                  refill=InitiativeRefill(ResourceId.RAGE))
+
     monk = sum(c.level for c in classes if c.name == ClassType.MONK)
     if monk >= 2:
-        grant(ResourceId.FOCUS_POINTS, "Monk", monk,
-              "Track points spent at the table. A Short or Long Rest restores all points.")
+        extra = []
+        description = "Track points spent at the table. A Short or Long Rest restores all points."
+        if monk >= 15:
+            extra.append(ResourceRecovery(ResourceRecoveryTrigger.INITIATIVE, restoreTo=4))
+            description += " Perfect Focus restores spent points to four on Initiative if you skip Uncanny Metabolism."
+        grant(ResourceId.FOCUS_POINTS, "Monk", monk, description, *extra)
+        if not any(r.resource == ResourceId.FOCUS_POINTS for r in configured):
+            die = DiceType.D12 if monk >= 17 else DiceType.D10 if monk >= 11 else DiceType.D8 if monk >= 5 else DiceType.D6
+            grant(ResourceId.UNCANNY_METABOLISM, "Monk", 1,
+                  f"Once per Long Rest when rolling Initiative, restore all spent Focus Points and heal 1d{die.value} + {monk} HP.",
+                  refill=InitiativeRefill(ResourceId.FOCUS_POINTS, die, monk))
     return abilities, pools

@@ -62,6 +62,8 @@ test("a player declares one Fireball for two creatures from the quick bar", asyn
   await expect(top.getByLabel("Find an action")).toHaveValue("");
   await expect(dialog).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await expect(top.getByLabel("Search actions for Merlin")).toBeVisible();
+  await expect(page.locator(".sheet-popup:modal")).toHaveCount(1);
   const spell = page.locator(".spell-row").filter({ hasText: "Fireball" });
   await spell.getByRole("button", { name: "Quick action…" }).click();
   await expect(dialog.getByRole("heading", { name: "Fireball" })).toBeVisible();

@@ -140,17 +140,21 @@ def apply_progression_selection(
     updated_member = operations.update_member(room.id, sheet_id, updater)
     if updated_member is None:
         raise ProgressionServiceError(status_code=404, detail="Sheet not found")
-    reset_progression_resources(room, updated_member.id)
+    reset_progression_resources(room, updated_member.id, operations)
     return updated_member
 
 
-def reset_progression_resources(room: Room, member_id: str) -> None:
-    # Training never grants or refills an independently awarded Inspiration.
+def reset_progression_resources(room: Room, member_id: str, operations: ProgressionOperations) -> None:
+    # Training grants neither Inspiration nor another use of an Initiative refill.
     room.long_rest_capacity.pop(member_id, None)
     previous = room.resource_uses.pop(member_id, {})
-    key = enum_key(ResourceId.HEROIC_INSPIRATION)
-    if key in previous:
-        room.resource_uses[member_id] = {key: previous[key]}
+    if not previous:
+        return
+    keep = {enum_key(ResourceId.HEROIC_INSPIRATION)}
+    if sheet := operations.state_persistence.rebuild_sheet(room, member_id):
+        keep.update(r.id for r in sheet.resources if r.mechanics and r.mechanics.initiativeRefill)
+    if retained := {key: value for key, value in previous.items() if key in keep}:
+        room.resource_uses[member_id] = retained
 
 
 def progression_choice_updater(
@@ -166,7 +170,7 @@ def clear_progression_runtime_state(
     member_id: str,
     operations: ProgressionOperations,
 ) -> None:
-    reset_progression_resources(room, member_id)
+    reset_progression_resources(room, member_id, operations)
     room.hit_points.pop(member_id, None)
     room.temporary_hit_points.pop(member_id, None)
     room.max_hit_point_increases.pop(member_id, None)
