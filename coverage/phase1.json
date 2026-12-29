@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent NPC roll visibility review)",
+    "reviewer": "flame_checkpoint (independent contested check review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "4336907adf983894dfe074aa65113e895d165f5e6707ffdb3775531c8a7f06b9"
+    "digest": "9c49adb2e29b0bb091c69f5e56f3f9030786788c648323e53f954a9e75d899e4"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent NPC roll visibility review)",
+    "reviewer": "flame_checkpoint (independent contested check review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "374460e7a9279a15c6a1e4d7f3e4f45f31357519c3fddb3b30ae6111247d501a"
+    "digest": "b05db9e1f950d4388475d1e05636b6b5a5053ab95ab8a7e47eb20da7fc8a2d23"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent NPC roll visibility review)",
+    "reviewer": "flame_checkpoint (independent contested check review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "94f184278b897b0499f4486585d885da580ac5d0485fd4e7cf0b59699e42bf03"
+    "digest": "79ea838b6d28c29acaa6a6c0abe84752ac1c803a8d1249b72ee309393f1c232c"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent NPC roll visibility review)",
+    "reviewer": "flame_checkpoint (independent contested check review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "2b5c91dd65c4819c5d1211ea8797142b2336326dc5c61bb7220ac031344deb28"
+    "digest": "50ab0a9fa82caa78379a4793c200f2b2100084b87829f28bdeafedf303d13c04"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent NPC roll visibility review)",
+    "reviewer": "flame_checkpoint (independent contested check review)",
     "date": "2026-12-28",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "cb8768109fc8df95a2fe099364308317bb93a6852299a3461fd69d76b300b97d"
+    "digest": "019b2f8d808ca330c4974397487192cf7034f9f6c792b641c8db0d6128e68f95"
   }
 }

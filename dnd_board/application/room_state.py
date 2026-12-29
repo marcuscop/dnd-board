@@ -9,7 +9,7 @@ if TYPE_CHECKING:
     from .declarations import Proposal, Selection
     from .save_choice import PendingSave
     from .action_service import PendingCast
-    from .inspiration import InspirationAward, PendingInspiration
+    from .inspiration import InspirationAward, PendingInspiration, Resume
 
 from fastapi import WebSocket
 
@@ -266,5 +266,7 @@ class Room(CampaignRuntime):
     retry_decision: Callable[..., Awaitable[dict[str, Any]]] | None = None
     casting_notifications: list[Callable[[], Awaitable[None]]] | None = None
     pending_inspiration: PendingInspiration | None = None
+    # Only live while an optional check response suspends its parent action.
+    nested_checks: dict[str, Resume] = field(default_factory=dict)
     prepared_proactive_resources: dict[str, ResourceId] = field(default_factory=dict)
     party: PartyManifest | None = None

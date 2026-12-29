@@ -115,6 +115,17 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
+    if campaign == "contest":
+        from dnd_board.character_sheet import BattleMasterManeuverType, ClassOptionKind, ClassOptionSelection
+        from dnd_board.rules.classes.fighter.base import FighterSubclassType
+        from dnd_board.rules.feats import general_feat_feature
+        party.members[0].sheet.classes = [CharacterClassLevel(
+            ClassType.FIGHTER, 3, subclass=FighterSubclassType.BATTLE_MASTER,
+            classOptions=[ClassOptionSelection(ClassOptionKind.MANEUVER, BattleMasterManeuverType.GRAPPLING_STRIKE)],
+        )]
+        party.members[1].abilityScores = AbilityScores(10, 16, 10, 10, 10, 10)
+        for member in party.members:
+            member.sheet.feats = [general_feat_feature("lucky")]
     if campaign == "makeup":
         from dataclasses import replace
         party.members.append(replace(party.members[1], id="player-3"))
@@ -270,6 +281,7 @@ def main() -> None:
         seed_hit_party(work, "makeup")
         seed_hit_party(work, "gaming")
         seed_hit_party(work, "locks")
+        seed_hit_party(work, "contest")
         seed_hit_party(work, "instruments")
         seed_hit_party(work, "artisan")
         seed_hit_party(work, "tinkering")

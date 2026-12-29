@@ -9,7 +9,7 @@ from typing import Any, TYPE_CHECKING
 
 from dnd_board.application.save_choice import SaveRequest, offer_save, voluntary_save
 from dnd_board.application.history import log_outcome
-from dnd_board.application.inspiration import offer_inspiration, offer_outgoing_inspiration, single_die
+from dnd_board.application.inspiration import Resume, offer_inspiration, offer_outgoing_inspiration, single_die
 from dnd_board.rules.dying import death_save, DeathSaves, stabilize
 from dnd_board.rules.shared.condition_effects import normalize_conditions
 from dnd_board.application.resource_service import (
@@ -1019,22 +1019,28 @@ def assisted_check(room, sheet, roller, ability, skill=None, tool=None, *, vault
                                             footwear=footwear, check_bonus=check_bonus)
 
 
-async def finish_test(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations):
+async def finish_test(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations,
+                      *, continuation: Resume | None = None):
     consume_circumstance(room, sheet, payload)
 
     async def resume(chosen: RollPayload):
-        return await finalize_test(room, sheet, chosen, operations)
+        return await finalize_test(room, sheet, chosen, operations, continuation=continuation)
 
     return await offer_inspiration(room, sheet, payload, resume) or await resume(payload)
 
 
-async def finalize_test(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations):
-    prompt = resolution_prompt_for_d20_test(payload, sheet, encounter=room.encounter)
+async def finalize_test(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations,
+                        *, continuation: Resume | None = None, ignored: set[str] | None = None):
+    prompt = resolution_prompt_for_d20_test(payload, sheet, ignored, encounter=room.encounter)
     if prompt is not None:
+        if continuation:
+            room.nested_checks[prompt.id] = continuation
         room.pending_resolution_prompts[prompt.id] = prompt
         prompt_data = resolution_interceptor_prompt_to_dict(prompt)
         await operations.broadcast(room, {"type": "resolution_prompt_created", "prompt": prompt_data})
         return {"roomId": room.id, "prompt": prompt_data}
+    if continuation:
+        return await continuation(payload)
     return await store_roll(room, payload, operations)
 
 

@@ -35,6 +35,15 @@ export function ResolutionPromptPanel({ isDm, prompts, reload, onRespond }: Reso
               <strong>{prompt.label}</strong>
               <span>{prompt.ownerName}{isDm ? " · DM override available" : ""}</span>
               <p>{prompt.description}</p>
+              {prompt.trigger === "beforeD20TestFinalizes" && prompt.pendingRoll.sheetId === prompt.ownerSheetId &&
+                prompt.pendingRoll.dice.length > 0 && (
+                  <strong>
+                    d20 · {prompt.pendingRoll.dice.join(", ")}
+                    {prompt.pendingRoll.die === "2d20kh1" ? " · Advantage" :
+                      prompt.pendingRoll.die === "2d20kl1" ? " · Disadvantage" : ""}
+                    {" · Total "}{prompt.pendingRoll.total}
+                  </strong>
+                )}
               {!prompt.choiceOptions && prompt.interaction?.activation === "reaction" && (
                 <small>
                   {prompt.interruptSlots

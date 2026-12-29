@@ -85,3 +85,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [080 · Gaming Sets](080-gaming-sets.md) — Phase 2, provisional
 - [081 · Musical Instruments](081-instruments.md) — Phase 2, provisional
 - [082 · Thieves’ Tools](082-thieves-tools.md) — Phase 2, provisional
+- [083 · Decisions during contested checks](083-contested-checks.md) — Phase 2, provisional

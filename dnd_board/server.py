@@ -265,7 +265,7 @@ async def guard_pending_roll(connection: HTTPConnection):
                             or connection.path_params.get("prompt_id") != landing.id):
                 raise HTTPException(409, "Finish the landing check first")
             check = next((p for p in room.pending_resolution_prompts.values()
-                          if p.sourceRoll.firstAidTarget or p.sourceRoll.utilizeTask or p.sourceRoll.usedFootwear
+                          if p.id in room.nested_checks or p.sourceRoll.firstAidTarget or p.sourceRoll.utilizeTask or p.sourceRoll.usedFootwear
                           or p.sourceRoll.usedCheckBonus), None)
             if check and (connection.scope["endpoint"] != respond_to_resolution_prompt
                          or connection.path_params.get("prompt_id") != check.id):
@@ -348,6 +348,7 @@ def gameplay_checkpoint(endpoint):
             if proposal:
                 return {"roomId": room.id, "proposal": proposal.public()}
         prompt = room.pending_resolution_prompts.get(sanitize_identifier(kwargs.get("prompt_id") or ""))
+        resumes_check = execute is respond_to_resolution_prompt and prompt and prompt.id in room.nested_checks
         starts_hit = (execute is respond_to_resolution_prompt and prompt and
                       (prompt.interceptorType in (ResolutionInterceptorType.HIT_SPELL, ResolutionInterceptorType.HIT_DEFENSE) or room.pending_cast))
         casting = execute in (
@@ -388,7 +389,7 @@ def gameplay_checkpoint(endpoint):
                 m.sheet and m.sheet.pactWeaponId and normalize_party_member_id(m.id, f"player-{i}") in affected
                 for i, m in enumerate(room.party.members, 1)
             ))
-        if not (approved or selection or room.selection or room.casting_notifications is not None or starts_action or starts_hit):
+        if not (approved or selection or room.selection or room.casting_notifications is not None or starts_action or starts_hit or resumes_check):
             return await endpoint(room_id, *args, **kwargs)
         # Preserve sockets and board state. A resumed callback still references this room
         # and the shared set of responders reserved by the entire interruption chain.
@@ -453,7 +454,7 @@ def gameplay_checkpoint(endpoint):
             messages = room.casting_notifications
             if checkpoint_ready(room):
                 room.casting_notifications = None
-                if execute in (respond_to_inspiration, respond_to_save):
+                if resumes_check or execute in (respond_to_inspiration, respond_to_save):
                     retry = decision_retry(room, endpoint, (args, kwargs), result, messages)
                 save_room_to_disk(room)
             else:

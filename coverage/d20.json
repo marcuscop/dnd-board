@@ -350,6 +350,13 @@
       "test": "tests/test_server.py::test_post_roll_inspiration_rerolls_losing_contested_check"
     },
     {
+      "rule": "Finish each contestant’s ordinary check decisions before comparing the two totals",
+      "mode": "automated",
+      "status": "Complete",
+      "notes": "Decision 083. Engine behavior only. See test_checkpoint, test_inspiration and test_footwear for retries and additional dice. Lucky and Grappling Strike publication audits remain open.",
+      "test": "tests/test_nested_checks.py::test_both"
+    },
+    {
       "rule": "Resolve initiative choices per participant without disclosing another roll",
       "mode": "automated",
       "status": "Complete",
