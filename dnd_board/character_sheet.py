@@ -2279,6 +2279,7 @@ def build_character_sheet(
     )
     _, shield_trained = effective_armor_training(classes, configured_feats, proficiencies)
     from dnd_board.rules.half_casters import half_caster_grants
+    from dnd_board.rules.initiative_pools import initiative_pools
     from dnd_board.rules.metamagic import metamagic_grants
     from dnd_board.rules.pact_magic import pact_pool
     from dnd_board.rules.shared.resources import allows_slot_instead
@@ -2299,6 +2300,8 @@ def build_character_sheet(
         if sheet_config:
             magic_features.extend(invocation_features(sheet_config, pact))
     magic_resources.extend(half_caster_resources)
+    pool_abilities, pools = initiative_pools(classes, ability_scores, configured_resources)
+    magic_resources.extend(pools)
     existing = {r.resource for r in configured_resources}
     configured_resources = [*configured_resources, *(r for r in magic_resources if r.resource not in existing)]
     if long_rest_capacity:
@@ -2311,7 +2314,7 @@ def build_character_sheet(
         resource_overrides,
     )
     subclass_abilities = default_subclass_abilities(classes)
-    abilities = [*resource_roll_abilities(resources), *subclass_abilities]
+    abilities = [*resource_roll_abilities(resources), *subclass_abilities, *pool_abilities]
     features = [*default_features(classes), *magic_features]
     feat_eligibility_sheet = SimpleNamespace(
         savingThrowProficiencies=save_proficiencies,

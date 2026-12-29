@@ -18,7 +18,11 @@ function Charge({ label, current, maximum, hint }: {
 function PoolCharge({ pool }: { pool: Pool }) {
   const label = pool.spellSlotLevel && pool.resource !== "pactMagicSlots"
     ? "Level " + pool.spellSlotLevel : pool.name;
-  const hint = pool.recoveries.map(r => r.triggerLabel + (r.amount == null ? " · full" : " · +" + r.amount)).join(", ");
+  const hint = pool.recoveries.map(r => {
+    const recovery = r.restoreTo != null ? "restore to " + Math.min(pool.maxUses, r.restoreTo)
+      : r.amount == null ? "full" : "+" + r.amount;
+    return r.triggerLabel + " · " + recovery;
+  }).join(", ");
   return <Charge label={label} current={pool.currentUses} maximum={pool.maxUses} hint={hint || pool.description} />;
 }
 

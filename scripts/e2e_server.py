@@ -186,6 +186,9 @@ def seed_hit_party(work: Path, campaign: str) -> None:
     if campaign == "opening-turn":
         from dnd_board.rules.classes.rogue.base import RogueSubclassType
         party.members[0].sheet.classes = [CharacterClassLevel(ClassType.ROGUE, 17, subclass=RogueSubclassType.THIEF)]
+    if campaign == "initiative-pools":
+        party.members[0].sheet.classes = [CharacterClassLevel(ClassType.BARD, 18)]
+        party.members[1].sheet.classes = [CharacterClassLevel(ClassType.DRUID, 20)]
     if campaign == "fate-order":
         from dnd_board.rules.feats import general_feat_feature
         party.members[0].sheet.classes = [CharacterClassLevel(ClassType.FIGHTER, 19)]
@@ -321,6 +324,7 @@ def main() -> None:
         seed_hit_party(work, "jump")
         seed_hit_party(work, "charges")
         seed_hit_party(work, "opening-turn")
+        seed_hit_party(work, "initiative-pools")
         seed_hit_party(work, "fate-order")
         seed_hit_party(work, "alert-order")
         seed_hit_party(work, "climb")

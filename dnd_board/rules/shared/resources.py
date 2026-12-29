@@ -39,6 +39,8 @@ class ResourceId(Enum):
     SEVENTH_LEVEL_SPELL_SLOTS = "Seventh Level Spell Slots"
     EIGHTH_LEVEL_SPELL_SLOTS = "Eighth Level Spell Slots"
     NINTH_LEVEL_SPELL_SLOTS = "Ninth Level Spell Slots"
+    BARDIC_INSPIRATION = "Bardic Inspiration"
+    WILD_SHAPE = "Wild Shape"
     SECOND_WIND = "Second Wind"
     ACTION_SURGE = "Action Surge"
     INDOMITABLE = "Indomitable"
@@ -162,6 +164,13 @@ class ResourceKey:
 class ResourceRecovery:
     trigger: ResourceRecoveryTrigger
     amount: int | None = None
+    restoreTo: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.restoreTo is not None and (
+            self.amount is not None or type(self.restoreTo) is not int or self.restoreTo < 1
+        ):
+            raise ValueError("Recovery requires a positive target without an additive amount")
 
 
 class ProactiveRerollTrigger(Enum):
@@ -309,6 +318,19 @@ RESOURCE_DEFINITIONS: Mapping[ResourceId, ResourceDefinition] = {
         )
         for resource in SPELL_SLOT_RESOURCE_IDS
     },
+    ResourceId.BARDIC_INSPIRATION: ResourceDefinition(
+        ResourceKey(ResourceId.BARDIC_INSPIRATION, ResourceKind.FEATURE_USE),
+        ResourceId.BARDIC_INSPIRATION.value,
+        (full_recovery(ResourceRecoveryTrigger.LONG_REST),),
+    ),
+    ResourceId.WILD_SHAPE: ResourceDefinition(
+        ResourceKey(ResourceId.WILD_SHAPE, ResourceKind.FEATURE_USE),
+        ResourceId.WILD_SHAPE.value,
+        (
+            ResourceRecovery(ResourceRecoveryTrigger.SHORT_REST, amount=1),
+            full_recovery(ResourceRecoveryTrigger.LONG_REST),
+        ),
+    ),
     ResourceId.SECOND_WIND: ResourceDefinition(
         ResourceKey(ResourceId.SECOND_WIND, ResourceKind.FEATURE_USE),
         ResourceId.SECOND_WIND.value,
@@ -499,7 +521,12 @@ def recover_resources(
         if recovery is None:
             recovered.append(state)
             continue
-        current = state.maximum if recovery.amount is None else min(state.maximum, state.current + recovery.amount)
+        if recovery.restoreTo is not None:
+            current = max(state.current, min(state.maximum, recovery.restoreTo))
+        elif recovery.amount is not None:
+            current = min(state.maximum, state.current + recovery.amount)
+        else:
+            current = state.maximum
         recovered.append(replace(state, current=current))
     return recovered
 

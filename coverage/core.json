@@ -751,6 +751,62 @@
           "test": "tests/test_initiative_features.py::test_incapacity"
         },
         {
+          "rule": "Restore spent Bardic Inspiration to two on rolled Initiative from Bard 18 within the Charisma maximum",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 31–33. Decision 092.",
+          "test": "tests/test_initiative_pools.py::test_thresholds"
+        },
+        {
+          "rule": "Restore one Wild Shape on rolled Initiative only when empty at Druid 20",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 41–43. Decision 092.",
+          "test": "tests/test_initiative_pools.py::test_thresholds"
+        },
+        {
+          "rule": "Refill Bardic Inspiration on a Long Rest and from Bard 5 on a Short Rest",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 31–32. Decision 092.",
+          "test": "tests/test_initiative_pools.py::test_rests"
+        },
+        {
+          "rule": "Scale Wild Shape by Druid level and recover one on a Short Rest or all on a Long Rest",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 41–42. Decision 092.",
+          "test": "tests/test_initiative_pools.py::test_rests"
+        },
+        {
+          "rule": "Apply class recovery only to confirmed physical Initiative rolls in mixed orders",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 33, 43, 184. Decision 092.",
+          "test": "tests/test_initiative_pools.py::test_table_roll"
+        },
+        {
+          "rule": "Commit class recovery after the last Initiative reroll decision and retry failed saves",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 33, 43. Decision 092.",
+          "test": "tests/test_initiative_pools.py::test_final_roll"
+        },
+        {
+          "rule": "Defer sheet balance corrections during unresolved rolls",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 092. Preserve the outstanding prompt and saved balances.",
+          "test": "tests/test_initiative_pools.py::test_pending_check"
+        },
+        {
+          "rule": "Save authorized sheet pool corrections before updating other clients",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 31–33, 41–43. Decision 092.",
+          "test": "tests/test_initiative_pools.py::test_adjustment"
+        },
+        {
           "rule": "Refresh Improve Fate on rolled Initiative independently of scores, manual orders and combat start",
           "mode": "automated",
           "status": "Complete",

@@ -380,7 +380,7 @@ def gameplay_checkpoint(endpoint):
                 action.key.kind == ActivationKind.ATTACK_ACTION
                 for state in room.encounter.participantStates for action in state.activeActions
             )
-        if execute in (set_short_rest_target, rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
+        if execute in (update_sheet_resource, set_short_rest_target, rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
             starts_action = True
         if (execute in (start_room_encounter, edit_room_encounter, advance_room_encounter,
                         end_room_encounter, adjust_room_encounter_resource)
@@ -1760,6 +1760,7 @@ async def clear_sheet_rolls(room_id: str, sheet_id: str, playerKey: str) -> dict
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/resources/{resource_id}")
+@gameplay_checkpoint
 async def update_sheet_resource(room_id: str, sheet_id: str, resource_id: str, playerKey: str, currentUses: int) -> dict[str, Any]:
     sanitized_room_id = sanitize_room_id(room_id)
     room = get_or_create_room(sanitized_room_id)
@@ -1776,6 +1777,8 @@ async def update_sheet_resource(room_id: str, sheet_id: str, resource_id: str, p
 
     if resource.resource == ResourceId.HEROIC_INSPIRATION and not is_dm(player):
         raise HTTPException(403, "Only the DM can adjust Heroic Inspiration")
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision before adjusting sheet resources")
     adjusted = adjust_resource(
         ResourceState(resource.resource, resource.currentUses, resource.maxUses),
         currentUses,
@@ -1795,7 +1798,7 @@ async def update_sheet_resource(room_id: str, sheet_id: str, resource_id: str, p
         [],
         action_operations(),
     )
-    await broadcast_room_state(room)
+    await after_checkpoint(broadcast_room_state)(room)
     updated = get_visible_sheet(room, player, sheet.id)
     return {"roomId": room.id, "sheet": project_sheet(updated) if updated else project_sheet(sheet)}
 

@@ -476,6 +476,8 @@ export type ResourceId =
   | "seventhLevelSpellSlots"
   | "eighthLevelSpellSlots"
   | "ninthLevelSpellSlots"
+  | "bardicInspiration"
+  | "wildShape"
   | "secondWind"
   | "actionSurge"
   | "indomitable"
@@ -922,6 +924,7 @@ export type CharacterSheet = {
       trigger: ResourceRecoveryTrigger;
       triggerLabel: string;
       amount?: number;
+      restoreTo?: number;
     }[];
     key: {
       id: ResourceId;
