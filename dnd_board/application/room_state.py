@@ -7,9 +7,10 @@ from typing import TYPE_CHECKING, Awaitable, Callable, Any
 
 if TYPE_CHECKING:
     from .declarations import Proposal, Selection
+    from .initiative import InitiativeDraft
     from .save_choice import PendingSave
     from .action_service import PendingCast
-    from .inspiration import InspirationAward, PendingInspiration
+    from .inspiration import InspirationAward, PendingInspiration, Resume
 
 from fastapi import WebSocket
 
@@ -19,7 +20,7 @@ from dnd_board.character_sheet import (
     AbilityType,
     PartyManifest,
     CharacterSheet,
-    PrintedInitiative, HeldSpell, TurnProtection, SustainedArea, ConjuredWeapon,
+    PrintedInitiative, HeldSpell, TurnProtection, SustainedArea, ConjuredWeapon, RepeatedAttack,
     D20Circumstance,
     ConditionDuration,
     ConditionType,
@@ -138,10 +139,11 @@ class ActiveConcentration:
     area: SustainedArea | None = None
     held: HeldSpell | None = None
     conjuredWeapon: ConjuredWeapon | None = None
+    repeatedAttack: RepeatedAttack | None = None
 
     @property
-    def timed(self) -> TurnProtection | SustainedArea | HeldSpell | ConjuredWeapon | None:
-        return self.protection or self.area or self.held or self.conjuredWeapon
+    def timed(self) -> TurnProtection | SustainedArea | HeldSpell | ConjuredWeapon | RepeatedAttack | None:
+        return self.protection or self.area or self.held or self.conjuredWeapon or self.repeatedAttack
 
 
 @dataclass
@@ -167,6 +169,7 @@ class DamageDefenseType(Enum):
 
 @dataclass(frozen=True)
 class CharacterRuntimeSnapshot:
+    underwater: bool
     hitPoints: HitPoints
     conditions: tuple[ConditionType, ...]
     suppressedConditions: tuple[ConditionType, ...]
@@ -255,14 +258,17 @@ class Room(CampaignRuntime):
     inspiration_awards: dict[str, InspirationAward] = field(default_factory=dict)
     pending_save: PendingSave | None = None
     protection_choice: tuple[str, int] | None = None
-    protection_turn: str | None = None
+    protection_turn: tuple[str, str] | None = None
     area_hits: dict[str, tuple[str, set[str]]] = field(default_factory=dict)
     pending_cast: PendingCast | None = None
     last_review: dict[str, str] = field(default_factory=dict)
+    initiative_draft: InitiativeDraft | None = None
     proposals: dict[str, Proposal] = field(default_factory=dict)
     selection: Selection | None = None
     retry_decision: Callable[..., Awaitable[dict[str, Any]]] | None = None
     casting_notifications: list[Callable[[], Awaitable[None]]] | None = None
     pending_inspiration: PendingInspiration | None = None
+    # Only live while an optional check response suspends its parent action.
+    nested_checks: dict[str, Resume] = field(default_factory=dict)
     prepared_proactive_resources: dict[str, ResourceId] = field(default_factory=dict)
     party: PartyManifest | None = None

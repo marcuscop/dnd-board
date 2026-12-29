@@ -28,14 +28,14 @@ export function Inventory({ sheet, party, roomId, playerKey, isDm, turnId, reloa
   const others = party.filter(other => other.id !== sheet.id);
   const trading = !turnId;
   const validCoins = coins !== "" && Number.isSafeInteger(Number(coins)) && Number(coins) >= 0;
-  async function send(action: string, item?: string, quantity = 1, objectName?: string) {
+  async function send(action: string, item?: string, quantity = 1, objectName?: string, revision?: string) {
     setBusy(true);
     setMessage("");
     try {
       const url = `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/inventory?${new URLSearchParams({ playerKey })}`;
       const response = await fetch(url, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, item, quantity, objectName, target: action === "give" ? recipient : target, turnId })
+        body: JSON.stringify({ action, item, quantity, objectName, revision, target: action === "give" ? recipient : target, turnId })
       });
       const data = await response.json();
       if (!response.ok) {
@@ -78,9 +78,19 @@ export function Inventory({ sheet, party, roomId, playerKey, isDm, turnId, reloa
       </div>
       <small>100 CP = 10 SP = 1 GP. Change is automatic.</small>
       {held.map(item => {
+        const scrap = item.scrap;
         const use = stock.find(s => s.id === item.definitionId)?.use;
         return <div key={item.id}>
           <strong>{item.name} {item.quantity > 1 && "× " + item.quantity} {item.charges != null && "· " + item.charges + " uses"}</strong>
+          {scrap && <small>Falls apart in {scrap.seconds}s</small>}
+          {scrap && isDm && trading && <form className="handoff" key={scrap.revision} onSubmit={e => {
+            e.preventDefault();
+            const seconds = Number(new FormData(e.currentTarget).get("seconds"));
+            void send("elapse", item.id, seconds, undefined, scrap.revision);
+          }}>
+            <label>Elapsed seconds <input name="seconds" type="number" min={1} max={60} required /></label>
+            <button type="submit">Advance item timer</button>
+          </form>}
           <button aria-expanded={giving === item.id} onClick={() => {
             setGiving(giving === item.id ? "" : item.id);
             setRecipient("");

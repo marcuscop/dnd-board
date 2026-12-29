@@ -1,0 +1,51 @@
+import { expect, test } from "@playwright/test";
+
+test("play a known tune from a card and improvise from the sheet", async ({page, context, request}) => {
+  const base = "/api/rooms/instruments";
+  expect((await request.post(base + "/sheet/player-1/inventory?playerKey=dm", {
+    data: {action: "grant", item: "panFlute"}
+  })).ok()).toBeTruthy();
+  expect((await request.post(base + "/action-policy?playerKey=dm&policy=adjudication")).ok()).toBeTruthy();
+  const dm = await context.newPage();
+  await dm.goto("/instruments/player=dm/sheet");
+  await page.goto("/instruments/player=player-1/sheet");
+  await page.getByLabel("Search actions for Rose").fill("known tune");
+  const quick = page.getByRole("dialog", {name: "Quick action for Rose"});
+  await quick.getByRole("option", {name: /^Utilize · Pan Flute/}).click();
+  await quick.getByLabel("Public performance label").fill("Evening recital");
+  await quick.getByLabel(/Confirm access/).check();
+  const send = quick.getByRole("button", {name: /Send to DM · Play a known tune/});
+  await expect(send).toBeDisabled();
+  await quick.getByLabel("I know this tune.").check();
+  await expect(page.getByRole("button", {name: "Target Guard"})).toHaveCount(0);
+  await send.click();
+  const review = dm.getByRole("article", {name: "Pending action"});
+  const approve = review.getByRole("button", {name: "Approve"});
+  await expect(review).toContainText("Evening recital");
+  await expect(review).toContainText("Pan Flute");
+  await expect(review).toContainText("Charisma DC 10");
+  await approve.click();
+  await expect(review).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", {name: "Open Rose"}).click();
+  const tools = page.getByLabel("Tool for checks");
+  await tools.selectOption("lute");
+  await expect(page.getByText(/Carry Lute to perform/)).toBeVisible();
+  await tools.selectOption("panFlute");
+  const label = page.getByLabel("Public performance label");
+  await label.fill("Old label");
+  await page.getByLabel("I know this tune.").check();
+  await page.getByLabel(/Confirm access/).check();
+  await page.getByLabel("Tool task").selectOption("1");
+  await expect(label).toHaveValue("");
+  await expect(page.getByLabel("I know this tune.")).toHaveCount(0);
+  await expect(page.getByLabel(/Confirm access/)).not.toBeChecked();
+  await label.fill("Encore");
+  await page.getByLabel(/Confirm access/).check();
+  await page.getByRole("button", {name: /Send to DM · Improvise a song/}).click();
+  await expect(review).toContainText("Encore");
+  await expect(review).toContainText("Charisma DC 15");
+  await expect(review).not.toContainText("I know this tune.");
+  await approve.click();
+  await expect(review).toHaveCount(0);
+});

@@ -1,0 +1,9 @@
+# Disguise Kit makeup · 2026-12-28
+
+Compare the independent [tool inventory](utilize-source.md) from 2dcfaa2 and [makeup_source inventory](makeup-source.md) with [079](../../docs/decisions/079-makeup.md), [Actions and timing](../core.json), [makeup](../../tests/test_makeup.py), [all tool checks](../../tests/test_d20_audit.py), [stock](../../tests/test_inventory.py) and [Chromium](../../tests/e2e/makeup.spec.ts).
+
+The catalog listed the Charisma DC 10 check. Added a carried kit, confirmation of access and reach, selection of a public wearer and a public label. Tested both sides of the DC, payment, legacy kits, training, Fast Hands, approval, private assets, stale transfers, Inspiration, rollback and restart. Chromium exercised self and ally selection by card, clearing confirmation when changing wearer, and self application on the sheet. Physical feasibility, other recipients, duration and further impersonation checks remain with the DM. Keep crafting a Costume, its matching benefit and spell effects separate.
+
+On 2026-12-28 flame_checkpoint passed 124 checks and identified indistinguishable wearers with duplicate names. Added character IDs for duplicate public names during card selection, in wearer lists, in approval and in History. Hidden assets cannot alter these labels. The reviewer cleared 42 follow-up checks including the original probe and test_wearer_identity. Repeated the focused Chromium flows with two Guards and verified the intended Guard was selected.
+
+On 2026-12-28 flame_review compared both inventories to the SRD, decision, ledger and gameplay paths. All 79 backend cases passed. Independent probes covered Incapacitated denial, Fast Hands failure and ordinary success on different wearers, checkpoint recovery and stale turns. The reviewer also cleared the duplicate-name changes after reviewing the shared targeting UI and running both identity cases.

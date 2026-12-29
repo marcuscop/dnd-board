@@ -1,4 +1,4 @@
-import { D20TestType, RollResolutionMode, SheetSectionType } from "../types";
+import { TokenKind, D20TestType, RollResolutionMode, SheetSectionType } from "../types";
 import type {
   CharacterSheet,
   EquipmentSlot,
@@ -6,6 +6,12 @@ import type {
   RollPayload,
   Token
 } from "../types";
+
+export function characterLabel(sheet: CharacterSheet, sheets: CharacterSheet[]) {
+  const duplicate = sheet.kind === TokenKind.CHARACTER && sheets.some(other =>
+    other.kind === TokenKind.CHARACTER && other.id !== sheet.id && other.name === sheet.name);
+  return duplicate ? sheet.name + " (" + sheet.id + ")" : sheet.name;
+}
 
 export function rollMatchesSource(roll: RollPayload, section: SheetSectionType, sourceId: string) {
   return roll.source.section === section && roll.source.sourceId === sourceId;
@@ -23,8 +29,8 @@ export function cardResolvedRolls(sheet: CharacterSheet, rollHistory: RollLogEnt
   const live = new Set(pending.map(r => r.id));
   const cards = new Map<string, ResolvedCard>();
   for (let i = rollHistory.length - 1; i >= 0; i--) {
-    const { id, roll, resolution } = rollHistory[i];
-    if (!resolution || roll.tokenId !== sheet.tokenId || live.has(roll.id) || clearedCardRollIds.has(id)) continue;
+    const { id, roll, resolution, cardCleared } = rollHistory[i];
+    if (cardCleared || !resolution || roll.tokenId !== sheet.tokenId || live.has(roll.id) || clearedCardRollIds.has(id)) continue;
     const self = resolution.targetSheetId === sheet.id &&
       (roll.resolution === RollResolutionMode.HEAL_SELF || roll.resolution === RollResolutionMode.APPLY_TEMPORARY_HIT_POINTS);
     const attack = resolution.roll.d20TestType === D20TestType.ATTACK_ROLL ||

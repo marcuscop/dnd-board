@@ -133,6 +133,7 @@ class D20DisadvantageSource(Enum):
     SURPRISE = "Surprise"
     UNTRAINED_ARMOR = "Untrained armor"
     HEAVY_WEAPON = "Heavy weapon"
+    UNDERWATER = "Underwater"
 
 
 class UIStringFormatter:
@@ -1050,6 +1051,7 @@ class AttackActionType(Enum):
     STANDARD = auto()
     UNARMED_STRIKE = auto()
     THROWN_WEAPON = auto()
+    TORCH = auto()
 
 
 class DiceType(Enum):
@@ -1358,6 +1360,18 @@ class RollAction:
         return dice_formula(self.diceCount, self.diceType)
 
 
+@dataclass(frozen=True)
+class CheckBonus:
+    source: str
+    value: int
+    description: str
+    advantage: bool = False
+
+    @property
+    def label(self):
+        return f"{self.source} Advantage" if self.advantage else f"{self.source} {self.value:+d}"
+
+
 @dataclass
 class RollModifierBreakdown:
     source: str
@@ -1579,6 +1593,20 @@ class SpellEntry:
         return enum_label(self.status.reset)
 
 
+@dataclass(frozen=True)
+class ScrapState:
+    seconds: int
+    revision: str
+
+
+@dataclass(frozen=True)
+class LampState:
+    seconds: int = 0
+    lit: bool = False
+    lowered: bool = False
+    revision: str = ""
+
+
 @dataclass
 class EquipmentItem:
     id: str
@@ -1595,6 +1623,8 @@ class EquipmentItem:
     armorClassBonus: int = 0
     charges: int | None = None
     inventoryManaged: bool = False
+    lamp: LampState | None = None
+    scrap: ScrapState | None = None
     magicWeapon: bool = False
     attunedTo: str | None = None
     conjuredBy: str | None = None
@@ -1678,6 +1708,42 @@ class ConjuredWeapon:
     revision: int = 0
 
 
+@dataclass(frozen=True)
+class ArcaneHand:
+    maximum: int
+    current: int
+    interposing: bool = False
+    cover: bool = False
+    victim: str | None = None
+    escapeDC: int = 0
+
+
+@dataclass(frozen=True)
+class HandHold:
+    caster: str
+    name: str
+    startedAt: int
+    revision: int
+    dc: int
+
+
+@dataclass
+class RepeatedAttack:
+    castKey: str
+    preparation: SpellStatus
+    ability: AbilityType
+    level: int
+    startedAt: int
+    castTurn: str | None
+    remaining: int
+    moveFeet: int
+    revision: int = 0
+    relocation: str = ""
+    hand: ArcaneHand | None = None
+    # Map each victim to whether either source is in line of sight.
+    feyFear: dict[str, bool] = field(default_factory=dict)
+
+
 @dataclass
 class SustainedArea:
     castKey: str
@@ -1725,6 +1791,7 @@ class ActiveConcentrationStatus:
     protection: TurnProtection | None = None
     area: SustainedArea | None = None
     conjuredWeapon: ConjuredWeapon | None = None
+    repeatedAttack: RepeatedAttack | None = None
 
 
 @dataclass
@@ -1761,6 +1828,47 @@ class Grapple:
 class PrintedInitiative:
     modifier: int
     score: int
+
+
+@dataclass(frozen=True)
+class GroundView:
+    id: str
+    revision: str
+    location: str
+    lit: bool
+    inside: bool
+    hit: bool
+    anchor: str | None
+    remaining: int
+    canAdvance: bool
+
+
+@dataclass(frozen=True)
+class DamageCoating:
+    revision: str
+    anchor: str
+    turns: int
+    label: str
+    damageType: DamageType
+    bonus: int
+
+    def outcome(self) -> str:
+        return f" · {self.label} +{self.bonus} {enum_label(self.damageType)} before defenses"
+
+
+@dataclass(frozen=True)
+class WaterExposure:
+    revision: str
+    deep: int = 0
+    frigid: int = 0
+
+
+@dataclass(frozen=True)
+class BreathState:
+    revision: str
+    remaining: int
+    levels: int = 0
+    lastRound: str | None = None
 
 
 @dataclass
@@ -1807,10 +1915,15 @@ class CharacterSheet:
     hitDefense: ConditionType | None = None
     healingBlocked: bool = False
     opportunityBlocked: bool = False
+    feyFearSources: dict[str, bool] = field(default_factory=dict)
     heldSpell: HeldSpell | None = None
     readied: tuple[ReadiedAction, ...] = ()
     dashes: tuple[MovementRate, ...] = ()
     disengaged: bool = False
+    movementSpent: int = 0
+    cannotStand: bool = False
+    flightLoss: str | None = None
+    entryConditionAllowsReaction: bool = False
     specialSpeeds: list[MovementRate] = field(default_factory=list)
     protections: list[str] = field(default_factory=list)
     temporaryOffer: int | None = None
@@ -1821,13 +1934,24 @@ class CharacterSheet:
     spellDamageTraits: list[SpellDamageTrait] = field(default_factory=list)
     deathSaves: DeathSaves | None = None
     knockout: Knockout | None = None
+    exposure: WaterExposure | None = None
+    burning: str | None = None
+    groundOil: tuple[GroundView, ...] = ()
+    fastHands: bool = False
+    coating: DamageCoating | None = None
+    breathing: BreathState | None = None
+    footwear: dict[str, str] | None = None
+    stowedFootwear: list[dict[str, str]] = field(default_factory=list)
+    underwater: bool = False
     tradeOpen: bool | None = None
     challengeRating: str | None = None
     printedInitiative: PrintedInitiative | None = None
+    initiativeProficiency: int = 0
     armorOptions: list[ArmorClassOption] = field(default_factory=list)
     armorPreference: str | None = None
     armorBonus: int = 0
     grapples: list[Grapple] = field(default_factory=list)
+    handHolds: list[HandHold] = field(default_factory=list)
     spellParts: list[SpellParts] = field(default_factory=list)
     askBeforeSave: bool = False
     circumstance: D20Circumstance | None = None
@@ -1851,11 +1975,12 @@ class CharacterSheet:
 
     @api_field
     def checkTools(self) -> list[dict[str, Any]]:
+        from dnd_board.rules.equipment import SAMPLE_TOOLS
         from dnd_board.rules.tools import tool_definition, utilize_actions
 
         trained = self.trained_tools
         return [dict(id=enum_key(tool), name=tool.value, trained=tool in trained,
-                     ability=tool_definition(tool).ability, tasks=utilize_actions(tool))
+                     ability=tool_definition(tool).ability, tasks=utilize_actions(tool), requiresSample=tool in SAMPLE_TOOLS)
                 for tool in SELECTABLE_TOOL_TYPES]
 
 
@@ -1904,6 +2029,7 @@ class RollPayload:
     criticalHit: bool | None = None
     # Only set on a resolved attack, after reactions and target modifiers.
     attackHit: bool | None = None
+    automaticMiss: bool = False
     resolvedDamageIndices: list[int] | None = None
     criticalMinimum: int = 20
     defenderSeesAttacker: bool | None = None
@@ -1917,6 +2043,20 @@ class RollPayload:
     proactiveResource: ResourceId | None = None
     testDifficultyClass: int | None = None
     dieReplacements: list[DieReplacement] | None = None
+    flaskThrower: str | None = None
+    flaskItem: EquipmentId | None = None
+    exposureAfterSave: WaterExposure | None = None
+    ridingSave: bool | None = None
+    fallFeet: int | None = None
+    jumpLandingSpent: int | None = None
+    utilizeTask: bool = False
+    ignitePatch: str | None = None
+    usedFootwear: bool = False
+    usedCheckBonus: bool = False
+    sampleInquiry: bool = False
+    footwearWearer: str | None = None
+    footwearName: str | None = None
+    scrapName: str | None = None
     firstAidTarget: str | None = None
     checkSkill: SkillType | None = None
     checkTool: ToolType | None = None
@@ -1927,6 +2067,7 @@ class RollPayload:
     voluntarySaveFailure: bool | None = None
     areaStrike: int | None = None
     conjuredStrike: bool | None = None
+    repeatedAttack: bool | None = None  # False for the attack on casting, True for later uses.
 
     @api_field
     def containsAttack(self) -> bool:
@@ -2036,6 +2177,7 @@ class RollLogEntry:
     createdAt: int
     roll: RollPayload
     resolution: RollResolution | None = None
+    cardCleared: bool | None = None
 
 
 @dataclass
@@ -2203,6 +2345,16 @@ def build_character_sheet(
     attacks = sheet_config.attacks if sheet_config and sheet_config.attacks else default_attacks(kind)
     from dnd_board.rules.inventory import sheet_weapon_attacks
     attacks = default_feat_attacks(classes, equipment, list(sheet_weapon_attacks(attacks, equipment, ability_scores)), configured_feats)
+    from dnd_board.rules.equipment import EquipmentId
+    for item in equipment:
+        if (item.definitionId == EquipmentId.TORCHES and item.quantity == 1 and item.lamp and item.lamp.lit
+                and item.slot in (EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND)
+                and not any(a.id == item.id for a in attacks)):
+            attacks.append(AttackAction(
+                item.id, "Torch", AbilityType.STRENGTH, 0, DiceType.D4, damageType=DamageType.FIRE,
+                attackType=AttackActionType.TORCH, damageBonus=1,
+                damageAbilityModifier=AttackDamageAbilityModifierMode.EXCLUDED,
+            ))
     if not any(attack.attackType == AttackActionType.UNARMED_STRIKE for attack in attacks):
         # A zero count represents flat damage. No damage die is rolled, doubled or rerolled.
         attacks.append(AttackAction(
@@ -2214,6 +2366,11 @@ def build_character_sheet(
     abilities.extend(default_feat_abilities(classes, configured_feats))
     speed = (sheet_config.speed if sheet_config and sheet_config.speed is not None else 30) + default_feat_speed_bonus(configured_feats)
 
+    speed, special_speeds = class_movement_rates(
+        classes, equipment, speed, sheet_config.specialSpeeds if sheet_config else [],
+    )
+
+    initiative_proficiency = 0 if printed_initiative else default_feat_initiative_bonus(configured_feats, proficiency_bonus)
     sheet = CharacterSheet(
         id=token_id,
         tokenId=token_id,
@@ -2234,12 +2391,10 @@ def build_character_sheet(
         armorBonus=armor_bonus,
         challengeRating=challenge_rating,
         printedInitiative=printed_initiative,
-        initiativeBonus=(
-            printed_initiative.modifier if printed_initiative is not None
-            else dexterity_modifier + default_feat_initiative_bonus(configured_feats, proficiency_bonus)
-        ),
+        initiativeProficiency=initiative_proficiency,
+        initiativeBonus=printed_initiative.modifier if printed_initiative else dexterity_modifier + initiative_proficiency,
         speed=speed,
-        specialSpeeds=list(sheet_config.specialSpeeds) if sheet_config else [],
+        specialSpeeds=special_speeds,
         savingThrows=build_saving_throws(ability_modifiers, save_proficiencies, proficiency_bonus),
         skills=build_skills(ability_modifiers, skill_proficiencies, proficiency_bonus),
         passiveChecks=build_passive_checks(ability_modifiers, skill_proficiencies, proficiency_bonus),
@@ -2278,6 +2433,23 @@ def build_character_sheet(
     return sheet
 
 
+def impeded_underwater(sheet: CharacterSheet, action: AttackAction) -> bool:
+    """SRD p. 16. Use the selected weapon mode before adding secondary effects."""
+    from dnd_board.rules.equipment import WeaponTrainingCategory, equipment_definition
+
+    if not sheet.underwater:
+        return False
+    item = attack_equipment_item(sheet, action)
+    definition = equipment_definition(item.definitionId) if item and item.definitionId else None
+    if action.attackType != AttackActionType.TORCH and (
+        not definition or definition.weaponTraining not in (WeaponTrainingCategory.SIMPLE, WeaponTrainingCategory.MARTIAL)
+    ):
+        return False
+    if action.attackRange == AttackRangeType.RANGED or action.attackType == AttackActionType.THROWN_WEAPON:
+        return True
+    return action.damageType != DamageType.PIERCING and not any(rate.mode == SpeedMode.SWIM for rate in sheet.specialSpeeds)
+
+
 def build_attack_roll_payload(
     sheet: CharacterSheet,
     roller: str,
@@ -2300,6 +2472,8 @@ def build_attack_roll_payload(
     advantage_conditions = condition_outgoing_attack_advantage_conditions(sheet)
     disadvantage_conditions = condition_outgoing_attack_disadvantage_conditions(sheet)
     disadvantage_sources = armor_training_disadvantage_sources(sheet, action.ability)
+    if impeded_underwater(sheet, action):
+        disadvantage_sources.append(D20DisadvantageSource.UNDERWATER)
     if WeaponProperty.HEAVY in (action.properties or []):
         score = sheet.abilityScores.strength if action.weaponCategory == WeaponCategory.MELEE else sheet.abilityScores.dexterity
         if score < 13:
@@ -2365,16 +2539,16 @@ def build_damage_roll_payload(
         modifier_breakdown.append(RollModifierBreakdown(source=enum_label(action.ability), value=ability_bonus))
     elif action.damageAbilityModifier == AttackDamageAbilityModifierMode.NEGATIVE_ONLY and ability_bonus < 0:
         modifier_breakdown.append(RollModifierBreakdown(source=enum_label(action.ability), value=ability_bonus))
-    modifier_breakdown.extend(damage_roll_modifier_breakdown(
-        sheet.classes,
-        sheet.features,
-        sheet.equipment,
-        action,
-        ability_modifier(ability_score),
-    ))
+    # A Torch deals a fixed amount, so damage-roll modifiers have no roll to modify.
+    fixed_torch = action.attackType == AttackActionType.TORCH
+    if not fixed_torch:
+        modifier_breakdown.extend(damage_roll_modifier_breakdown(
+            sheet.classes, sheet.features, sheet.equipment, action, ability_modifier(ability_score),
+        ))
     if action.damageBonus:
         modifier_breakdown.append(RollModifierBreakdown(source=f"{action.name} Damage Bonus", value=action.damageBonus))
-    modifier_breakdown.extend(active_roll_modifier_breakdown(sheet, RollModifierEffectTarget.DAMAGE_ROLL))
+    if not fixed_torch:
+        modifier_breakdown.extend(active_roll_modifier_breakdown(sheet, RollModifierEffectTarget.DAMAGE_ROLL))
     modifier = sum(part.value for part in modifier_breakdown)
     from dnd_board.rules.shared.effects import DiceAmount
 
@@ -2391,7 +2565,7 @@ def build_damage_roll_payload(
         modifier_breakdown.append(RollModifierBreakdown(source="Great Weapon Fighting", value=0, description="Treated weapon damage dice of 1 or 2 as 3."))
     modifier += static_bonus
     damage_total = sum(dice) + modifier
-    minimum_damage = active_minimum_modifier(sheet, RollModifierEffectTarget.DAMAGE_ROLL)
+    minimum_damage = None if fixed_torch else active_minimum_modifier(sheet, RollModifierEffectTarget.DAMAGE_ROLL)
     # A replacement die can make a previously unnecessary floor apply.
     if minimum_damage is None and (modifier < 0 or any(part.dice for part in modifier_breakdown)):
         minimum_damage = ("Minimum damage", 0)
@@ -2519,6 +2693,10 @@ def attack_is_proficient(sheet: CharacterSheet, action: AttackAction) -> bool:
         f.mechanics and f.mechanics.proficientWeaponId == action.id for f in sheet.features
     ):
         return True
+    if action.attackType == AttackActionType.TORCH:
+        from dnd_board.rules.equipment import WeaponTrainingCategory
+        from dnd_board.rules.feats import has_weapon_proficiency
+        return has_weapon_proficiency(sheet, WeaponTrainingCategory.SIMPLE)
     training = catalog_weapon_proficiency(sheet, action)
     return action.proficient if training is None else training
 
@@ -2546,7 +2724,7 @@ def weapon_attack_is_wielded(sheet: CharacterSheet, action: AttackAction) -> boo
 def attack_requires_wielded_weapon(sheet: CharacterSheet, action: AttackAction) -> bool:
     if action.attackType == AttackActionType.UNARMED_STRIKE:
         return False
-    return any(
+    return action.attackType == AttackActionType.TORCH or any(
         item.itemType == EquipmentType.WEAPON and item.id == action.id
         for item in sheet.equipment
     )
@@ -2559,7 +2737,7 @@ def attack_equipment_item(sheet: CharacterSheet, action: AttackAction) -> Equipm
         (
             item
             for item in sheet.equipment
-            if item.itemType == EquipmentType.WEAPON
+            if (item.itemType == EquipmentType.WEAPON or action.attackType == AttackActionType.TORCH and item.lamp and item.lamp.lit)
             and item.id == action.id
             and item.slot in {EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND, EquipmentSlot.TWO_HANDS}
         ),
@@ -2809,7 +2987,8 @@ def spell_casting_ability(sheet: CharacterSheet, spell: SpellEntry) -> AbilityTy
 
 def build_ability_check_roll_payload(
     sheet: CharacterSheet, roller: str, ability: AbilityType, skill: SkillType | None = None,
-    tool: ToolType | None = None, *, assisted: bool = False,
+    tool: ToolType | None = None, *, assisted: bool = False, vault: bool = False, footwear: bool = False,
+    check_bonus: CheckBonus | None = None,
 ) -> RollPayload:
     ability_score = getattr(sheet.abilityScores, enum_key(ability))
     modifier_breakdown = [RollModifierBreakdown(source=enum_label(ability), value=ability_modifier(ability_score))]
@@ -2817,6 +2996,10 @@ def build_ability_check_roll_payload(
     bindings = [enum_label(value) for value in (skill, tool) if value is not None]
     if bindings:
         label += f" ({' + '.join(bindings)})"
+    if check_bonus:
+        if check_bonus.value:
+            modifier_breakdown.append(RollModifierBreakdown(check_bonus.source, check_bonus.value, check_bonus.description))
+        label += f" · {check_bonus.label}"
     # Use only the selected ability. A second proficiency grants advantage,
     # while expertise still supplies the single largest proficiency bonus.
     training = ProficiencyLevel.NONE
@@ -2844,10 +3027,14 @@ def build_ability_check_roll_payload(
         disadvantage_conditions=disadvantage_conditions,
         ability=ability,
         d20_test_type=D20TestType.ABILITY_CHECK,
-        extra_advantage=combined or assisted,
+        extra_advantage=combined or assisted or vault or footwear or bool(check_bonus and check_bonus.advantage),
     )
+    roll.usedCheckBonus = check_bonus is not None
     if assisted:
         roll.label += " · Help"
+    if footwear:
+        roll.usedFootwear = True
+        roll.label += " · Modified footwear"
     roll.checkSkill = skill
     roll.checkTool = tool
     roll.toolAdvantage = combined if tool else None
@@ -3081,9 +3268,16 @@ def condition_outgoing_attack_advantage_conditions(sheet: CharacterSheet) -> lis
     return modifier_conditions(sheet.conditions, CalculationType.ATTACK_ROLL, ModifierOperation.ADVANTAGE, explicit_suppressions=sheet.suppressedConditions)
 
 
+def fear_roll_conditions(sheet: CharacterSheet) -> list[ConditionType]:
+    # Keep timed fear out of permanent condition edits and unrelated fear sources.
+    if any(sheet.feyFearSources.values()):
+        return unique_conditions([*sheet.conditions, ConditionType.FRIGHTENED])
+    return sheet.conditions
+
+
 def condition_outgoing_attack_disadvantage_conditions(sheet: CharacterSheet) -> list[ConditionType]:
     from dnd_board.rules.shared.effects import CalculationType, ModifierOperation
-    return modifier_conditions(sheet.conditions, CalculationType.ATTACK_ROLL, ModifierOperation.DISADVANTAGE, explicit_suppressions=sheet.suppressedConditions)
+    return modifier_conditions(fear_roll_conditions(sheet), CalculationType.ATTACK_ROLL, ModifierOperation.DISADVANTAGE, explicit_suppressions=sheet.suppressedConditions)
 
 
 def condition_incoming_attack_advantage_conditions(sheet: CharacterSheet) -> list[ConditionType]:
@@ -3098,7 +3292,7 @@ def condition_incoming_attack_disadvantage_conditions(sheet: CharacterSheet) -> 
 
 def condition_ability_check_disadvantage_conditions(sheet: CharacterSheet, ability: AbilityType) -> list[ConditionType]:
     from dnd_board.rules.shared.effects import CalculationType, ModifierOperation
-    return modifier_conditions(sheet.conditions, CalculationType.ABILITY_CHECK, ModifierOperation.DISADVANTAGE, ability=ability, explicit_suppressions=sheet.suppressedConditions)
+    return modifier_conditions(fear_roll_conditions(sheet), CalculationType.ABILITY_CHECK, ModifierOperation.DISADVANTAGE, ability=ability, explicit_suppressions=sheet.suppressedConditions)
 
 
 def condition_ability_check_advantage_conditions(sheet: CharacterSheet, ability: AbilityType) -> list[ConditionType]:
@@ -3156,6 +3350,9 @@ def active_cover_conditions(sheet: CharacterSheet) -> list[ConditionType]:
     active = [c for c in sheet.conditions if c not in sheet.suppressedConditions]
     if sheet.hitDefense and sheet.hitDefense not in active and sheet.hitDefense not in sheet.suppressedConditions:
         active.append(sheet.hitDefense)
+    state = sheet.activeConcentration.repeatedAttack if sheet.activeConcentration else None
+    if state and state.hand and state.hand.cover and ConditionType.HALF_COVER not in active:
+        active.append(ConditionType.HALF_COVER)
     if ConditionType.THREE_QUARTERS_COVER in active:
         active = [c for c in active if c != ConditionType.HALF_COVER]
     return active
@@ -3298,6 +3495,28 @@ def condition_adjusted_speed_for_exhaustion(
     if any(entry.operation == ModifierOperation.SET and isinstance(entry.amount, FixedAmount) and entry.amount.value == 0 for _condition, entry in entries):
         adjusted = 0
     return adjusted
+
+
+def thief_level_three(classes: list[CharacterClassLevel]) -> bool:
+    from dnd_board.rules.classes.rogue.base import RogueSubclassType
+
+    return any(c.name == ClassType.ROGUE and c.subclass == RogueSubclassType.THIEF and c.level >= 3 for c in classes)
+
+
+def class_movement_rates(classes: list[CharacterClassLevel], equipment: list[EquipmentItem], speed: int,
+                         authored: list[MovementRate]) -> tuple[int, list[MovementRate]]:
+    # SRD pp. 59, 64. Heavy armor affects only Roving's increase to walking Speed.
+    roving = any(c.name == ClassType.RANGER and c.level >= 6 for c in classes)
+    thief = thief_level_three(classes)
+    armor = worn_armor(equipment)
+    if roving and (armor is None or armor.armorCategory != ArmorCategory.HEAVY):
+        speed += 10
+    rates = {r.mode: r.feet for r in authored}
+    if roving or thief:
+        rates[SpeedMode.CLIMB] = max(speed, rates.get(SpeedMode.CLIMB, 0))
+    if roving:
+        rates[SpeedMode.SWIM] = max(speed, rates.get(SpeedMode.SWIM, 0))
+    return speed, [MovementRate(mode, feet) for mode, feet in rates.items()]
 
 
 def worn_armor(equipment: list[EquipmentItem]) -> EquipmentItem | None:
@@ -3693,6 +3912,9 @@ def character_effect_sheet_updates(
 def _grapple_disadvantage(source: CharacterSheet, target: CharacterSheet) -> bool:
     from dnd_board.rules.shared.condition_effects import condition_ongoing_effects
 
+    # A magical hand is a separate object. Even its caster is a different target.
+    if source.handHolds:
+        return True
     # Each hold exempts only its own grappler. An unbound condition remains manual.
     return any(
         hold.targetId == source.tokenId and hold.sourceId != target.tokenId
@@ -3701,6 +3923,23 @@ def _grapple_disadvantage(source: CharacterSheet, target: CharacterSheet) -> boo
         condition == ConditionType.GRAPPLED
         for condition, _ in condition_ongoing_effects(source.conditions, source.suppressedConditions)
     )
+
+
+def prone_for_attacks(target: CharacterSheet) -> bool:
+    # Unconscious also imposes Prone, even on old sheets with only Unconscious recorded.
+    if ConditionType.PRONE in target.suppressedConditions or ConditionType.PRONE in target.conditionImmunities:
+        return False
+    return ConditionType.PRONE in target.conditions or (
+        ConditionType.UNCONSCIOUS in target.conditions
+        and ConditionType.UNCONSCIOUS not in target.suppressedConditions
+        and ConditionType.UNCONSCIOUS not in target.conditionImmunities
+    )
+
+
+def attack_needs_distance(target: CharacterSheet) -> bool:
+    from dnd_board.rules.shared.condition_effects import critical_on_close_hit
+
+    return prone_for_attacks(target) or critical_on_close_hit(target.conditions, target.suppressedConditions)
 
 
 def attack_roll_with_target_condition_modifiers(
@@ -3724,6 +3963,11 @@ def attack_roll_with_target_condition_modifiers(
         roll = replace(roll, criticalOnHit=close_critical)
     advantage_conditions = unique_conditions([*(roll.advantageConditions or []), *condition_incoming_attack_advantage_conditions(target)])
     disadvantages = condition_incoming_attack_disadvantage_conditions(target)
+    if prone_for_attacks(target):
+        if roll.withinFiveFeet:
+            advantage_conditions = unique_conditions([*advantage_conditions, ConditionType.PRONE])
+        else:
+            disadvantages.append(ConditionType.PRONE)
     if source is not None and _grapple_disadvantage(source, target):
         disadvantages.append(ConditionType.GRAPPLED)
     disadvantage_conditions = unique_conditions([*(roll.disadvantageConditions or []), *disadvantages])
@@ -3983,27 +4227,39 @@ def unique_conditions(conditions: list[ConditionType]) -> list[ConditionType]:
 
 def resolved_damage_total_and_outcome(roll: RollPayload, target: CharacterSheet, source: CharacterSheet | None = None) -> tuple[int, str]:
     save_halved = bool(roll.damageSaveSucceeded and roll.damageSaveOutcome == SpellSaveOutcome.HALF_DAMAGE)
-    if roll.damageComponents:
-        outcomes = []
-        total = 0
-        for component in roll.damageComponents:
-            damage_reduction = active_damage_reduction_roll(component.damageType, target)
-            trait = spell_damage_trait(source, component.damageType) if roll.source.section == SheetSectionType.SPELLS else None
-            ignores_resistance = trait.ignoresResistance if trait is not None else False
-            adjusted_damage = damage_after_defenses(max(0, component.total), component.damageType, target, damage_reduction, ignores_resistance=ignores_resistance)
-            if save_halved:
-                adjusted_damage //= 2
-            total += adjusted_damage
-            outcomes.append(damage_component_outcome(component.total, adjusted_damage, component.damageType, target, damage_reduction, save_halved, ignores_resistance))
-        return total, f"deals {total} damage ({'; '.join(outcomes)})"
+    divisor = 2 if save_halved else 1
+    outcomes = []
+    total = 0
+    applied = False
+    for part in roll.damageComponents or [roll]:
+        reduction = active_damage_reduction_roll(part.damageType, target)
+        trait = spell_damage_trait(source, part.damageType) if roll.source.section == SheetSectionType.SPELLS else None
+        ignores = trait.ignoresResistance if trait is not None else False
+        amount, extra = damage_with_coating(
+            max(0, part.total) // divisor, part.damageType, target, reduction, ignores, applied,
+        )
+        applied = applied or bool(extra)
+        total += amount
+        describe = damage_component_outcome if roll.damageComponents else damage_outcome
+        raw = part.total + (extra.bonus if extra else 0)
+        outcomes.append(describe(raw, amount, part.damageType, target, reduction, save_halved,
+                                 ignores_resistance=ignores) + (extra.outcome() if extra else ""))
+    if not roll.damageComponents:
+        return total, outcomes[0]
+    return total, f"deals {total} damage ({'; '.join(outcomes)})"
 
-    damage_reduction = active_damage_reduction_roll(roll.damageType, target)
-    trait = spell_damage_trait(source, roll.damageType) if roll.source.section == SheetSectionType.SPELLS else None
-    ignores_resistance = trait.ignoresResistance if trait is not None else False
-    adjusted_damage = damage_after_defenses(max(0, roll.total), roll.damageType, target, damage_reduction, ignores_resistance=ignores_resistance)
-    if save_halved:
-        adjusted_damage //= 2
-    return adjusted_damage, damage_outcome(roll.total, adjusted_damage, roll.damageType, target, damage_reduction, save_halved, ignores_resistance=ignores_resistance)
+
+def damage_with_coating(amount: int, kind: DamageType | None, target: CharacterSheet, reduction: int,
+                        ignores_resistance: bool, applied: bool) -> tuple[int, DamageCoating | None]:
+    # Check the trigger without the bonus. Reuse the same reduction roll, then
+    # mitigate the combined amount once. Never create a second damage event.
+    base = damage_after_defenses(amount, kind, target, reduction, ignores_resistance=ignores_resistance)
+    coating = target.coating
+    if applied or not base or not coating or kind != coating.damageType:
+        return base, None
+    combined = damage_after_defenses(amount + coating.bonus, kind, target, reduction,
+                                      ignores_resistance=ignores_resistance)
+    return combined, coating
 
 
 def target_creature_type_matches(roll: RollPayload, target: CharacterSheet) -> bool:
@@ -4045,7 +4301,12 @@ def damage_after_defenses(damage: int, damage_type: DamageType | None, target: C
 
 
 def effective_damage_resistances(target: CharacterSheet) -> set[DamageType]:
-    return set(effective_damage_resistance_list(target))
+    # Environmental resistance belongs to the recipient at resolution. Keep it
+    # out of the editable defenses so surfacing never modifies another grant.
+    resistances = set(effective_damage_resistance_list(target))
+    if target.underwater:
+        resistances.add(DamageType.FIRE)
+    return resistances
 
 
 def effective_damage_resistance_list(target: CharacterSheet) -> list[DamageType]:
@@ -4591,7 +4852,7 @@ def hydrated_spell_entries(spells: list[SpellEntry]) -> list[SpellEntry]:
                 if spell.resourceCosts is None or (
                     not spell.resourceCosts and hydrated_current.mechanics
                     and (hydrated_current.mechanics.turnProtection or hydrated_current.mechanics.sustainedArea
-                         or hydrated_current.mechanics.conjuredWeapon)
+                         or hydrated_current.mechanics.conjuredWeapon or hydrated_current.mechanics.repeatedAttack)
                 ) or (
                     not spell.resourceCosts and spell.source in SPELL_SOURCE_ABILITIES and direct_repeated_spell(hydrated_current)
                 )
@@ -4884,6 +5145,8 @@ def typed_json_registry() -> dict[str, type[Any]]:
             EquipmentSlot,
             EquipmentType,
             EquipmentItem,
+            LampState,
+            ScrapState,
             FightingStyleType,
             FighterSubclassType,
             RogueAbilityType,

@@ -1,9 +1,9 @@
 """Single-target strikes paid for with a Reaction."""
 from dataclasses import replace
 
-from pydantic import BaseModel, StrictBool
+from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import unarmed
+from dnd_board.application import unarmed, underwater
 from dnd_board.application.action_service import (
     ActionServiceError, assert_activation_allowed, clear_conditions_after_outgoing_roll,
     consume_action_resources, consume_circumstance,
@@ -23,6 +23,7 @@ from dnd_board.rules.shared.effects import AttackRollEffect, AttackRollType
 
 class Strike(BaseModel):
     confirmed: StrictBool
+    distanceFeet: StrictInt | None = None
     withinFiveFeet: StrictBool
     defenderSeesAttacker: StrictBool | None = None
     attackId: str | None = None
@@ -33,7 +34,7 @@ class Strike(BaseModel):
 
 def eligible(sheet: CharacterSheet, attack: AttackAction, kind: AttackKind) -> bool:
     if kind == AttackKind.OPPORTUNITY and (
-        attack.attackRange != AttackRangeType.MELEE or attack.attackType == AttackActionType.THROWN_WEAPON
+        attack.attackRange != AttackRangeType.MELEE or attack.attackType in (AttackActionType.THROWN_WEAPON, AttackActionType.TORCH)
     ):
         return False
     effects = attack.mechanics.activatedEffects if attack.mechanics else []
@@ -93,12 +94,15 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
         effective.attackType == AttackActionType.UNARMED_STRIKE or WeaponProperty.REACH not in (effective.properties or [])
     ):
         raise ActionServiceError(409, "This attack requires a target within 5 feet")
+    automatic = underwater.check(underwater.limits(actor, attack, request.weaponOption),
+                                 request.distanceFeet, target, request.withinFiveFeet)
     if target.dodging and request.defenderSeesAttacker is None:
         raise ActionServiceError(409, "Confirm whether the dodging defender sees the attacker")
     await assert_activation_allowed(room, actor, player, TimeEconomy.REACTION, attack.name, label,
                                     actions, ActionCategory.ATTACK, turn)
     try:
-        payload = build_combined_attack_roll_payload(actor, player.player_key, attack, request.weaponOption)
+        payload = (underwater.miss(actor, player, effective, request.distanceFeet) if automatic
+                   else build_combined_attack_roll_payload(actor, player.player_key, attack, request.weaponOption))
     except ValueError as error:
         raise ActionServiceError(400, str(error)) from error
     # Keep the bound response independent of an existing draggable attack card.
@@ -117,4 +121,6 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
         await actions.broadcast_sheets(room)
         return result
 
+    if automatic:
+        return await resolve(payload)
     return await offer_outgoing_inspiration(room, actor, payload, resolve)

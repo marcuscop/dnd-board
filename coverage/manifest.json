@@ -73,6 +73,54 @@
         {"rule": "Impose disadvantage on an incoming attack", "mode": "automated", "test": "tests/test_server.py::test_lucky_can_impose_disadvantage_on_attack_against_owner"}
       ]
     },
+    "Feats.ALERT": {
+      "reference": "SRD 5.2.1 p. 87 · Alert",
+      "audited": false,
+      "requirements": [
+        {
+          "rule": "Add Alert proficiency once to rolled Initiative and exclude it from fixed scores",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 87, 184. Preserve older catalog snapshots and printed scores. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_proficiency_and_scores"
+        },
+        {
+          "rule": "Allow declining Initiative proficiency independently of the swap",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 87. The DM records the holder’s decision for the next roll. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_declining_proficiency_keeps_swap"
+        },
+        {
+          "rule": "Offer an Initiative swap only after the final kept die",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 8, 87. Wait for Inspiration. Share batch details only with the DM. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_final_inspiration"
+        },
+        {
+          "rule": "Exchange Initiative with a willing ally, once per holder in setup",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 87. The DM confirms willingness and order. Apply exchanges sequentially and preserve on reload. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_exchange"
+        },
+        {
+          "rule": "Reject invalid, repeated or stale Initiative exchanges",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD p. 87. Require the latest matching roster and totals, including after a new roll or restart. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_denials"
+        },
+        {
+          "rule": "Exclude Incapacitated holders and allies from Initiative swaps",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 87, 184. Recheck both when the DM accepts the order. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_incapacity"
+        }
+      ]
+    },
     "Feats.MUSICIAN": {
       "reference": "2024 Player’s Handbook · Musician",
       "audited": false,
@@ -149,10 +197,12 @@
       ]
     },
     "Feats.BOON_OF_FATE": {
-      "reference": "2024 Player’s Handbook · Boon Of Fate",
+      "reference": "2024 Player’s Handbook · Boon of Fate · SRD p. 88",
       "audited": false,
       "requirements": [
-        {"rule": "Refresh resources at the appropriate boundary and preserve spent uses", "mode": "automated", "test": "tests/test_general_feats.py::test_boon_recovery_timing_and_persistence"}
+        {"rule": "Restore Improve Fate on rolling Initiative, independently of combat start", "mode": "automated", "status": "Complete", "test": "tests/test_initiative_recovery.py::test_roll_boundary"},
+        {"rule": "Restore Improve Fate after a completed Short or Long Rest", "mode": "automated", "status": "Complete", "test": "tests/test_initiative_recovery.py::test_rest"},
+        {"rule": "Resolve the 2d4 adjustment after a qualifying success or failure within 60 feet", "mode": "assisted"}
       ]
     },
     "Feats.BOON_OF_COMBAT_PROWESS": {

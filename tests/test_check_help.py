@@ -2,6 +2,8 @@
 import pytest
 
 from dnd_board import server
+from dnd_board.rules.equipment import tool_equipment_item
+from dnd_board.rules.shared.tool_types import ToolType
 from dnd_board.application.assistance import active
 from dnd_board.character_sheet import ConditionType, Grapple, ProficiencyLevel
 from test_cast_payment import checkpoint
@@ -101,10 +103,12 @@ def test_escape(monkeypatch):
 
 
 def test_utilize(monkeypatch):
+    room().party.members[1].sheet.equipment.append(tool_equipment_item(ToolType.THIEVES_TOOLS))
     assert help_check(skill=None, tool="thievesTools").is_success and advance().is_success
 
     def task():
-        response = check(ability="dexterity", skill="acrobatics", tool="thievesTools", task=0, turnId=turn())
+        response = check(ability="dexterity", skill="acrobatics", tool="thievesTools", task=0, turnId=turn(),
+                         item="thievesTools", subject="Gate", detail="Other mundane lock", qualified=True, confirmed=True)
         if response.is_success:
             assert len(response.json()["roll"]["dice"]) == 2
         return response

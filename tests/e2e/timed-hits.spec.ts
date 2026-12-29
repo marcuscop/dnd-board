@@ -9,7 +9,7 @@ test("ready a touch attack and choose the creature inline on release", async ({ 
   await page.goto("/timed-hits/player=player-1/sheet");
   const dialog = page.getByRole("dialog", { name: "Quick action for Merlin" });
   async function select(action: string) {
-    await page.getByRole("button", { name: "Quick action for Merlin" }).click();
+    await page.getByRole("searchbox", { name: "Search actions for Merlin" }).click();
     await dialog.getByLabel("Find an action").fill(action);
     await dialog.getByRole("option", { name: new RegExp(action) }).click();
   }

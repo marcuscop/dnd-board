@@ -8,6 +8,188 @@ Run `npm run test:local` after each batch. Once local checks and independent rev
 
 ## Current work
 
+Phase 2 · [First-round turns](decisions/091-opening-turns.md). See the [inventory](../coverage/reviews/thief-turn-source.md) and [review](../coverage/reviews/opening-turns-review.md). The DM can record Thief’s Reflexes at setup and order ties. Both turns use the same participant with a fresh turn ID. Round two returns to the ordinary roster.
+
+**Provisional assumptions.** Confirm the player’s choice before Start. Use final Initiative after swaps. Do not add new grants during combat. Preserve accepted placements on removal, recalculate after other order changes and never repeat a spent extra turn.
+
+Phase 2 · [Remaining uses](decisions/090-charges.md). See the [display inventory](../coverage/reviews/charge-source.md) and [review](../coverage/reviews/charge-review.md). Both headers show party Short Rests. Sheet popups show turn balances, spell slots and tracked resources. New tracker types belong in the shared display.
+
+**Provisional assumptions.** Count completed party rests. An optional DM target indicates rests left and never blocks resting. Use the recorded history for older campaigns. Keep individual balances off the cards for now.
+
+Phase 2 · [Initiative recovery](decisions/089-initiative-recovery.md). See the [inventory](../coverage/reviews/initiative-features-source.md) and [review](../coverage/reviews/initiative-recovery-review.md). Improve Fate recovers when the roll batch finishes, including any Inspiration choices. Fixed scores and combat start leave spent uses alone.
+
+**Provisional assumptions.** The DM can confirm final physical rolls for selected creatures. Each confirmation is a new roll. Only confirmed rollers recover, interrupt tracked knockout rest and qualify for precombat exchanges together. In-app rulings stay queued. Leave the 2d4 adjustment at the table.
+
+Phase 2 · [Initiative features](decisions/088-initiative-features.md). See the [inventory](../coverage/reviews/initiative-features-source.md) and [review](../coverage/reviews/initiative-features-review.md). Champion 3 grants Initiative Advantage. Alert holders can decline proficiency and swap totals with willing allies before combat. The DM confirms the final order.
+
+**Provisional assumptions.** Use the final rolled totals after Inspiration. Each holder can initiate once, in the order chosen at the table. Fixed scores include net Advantage but omit Alert proficiency and swaps. Open drafts expire on restart. Keep other sources and Initiative triggers open.
+
+Phase 2 · [Combat order](decisions/087-combat-order.md). Compare the [inventory](../coverage/reviews/order-source.md) with the [review](../coverage/reviews/order-review.md). Setup identifies tie authority and flags manual order. Encounter writes roll back on failed saves and wait for unrelated decisions. During a Reaction prompt the DM can still correct that responder’s Reaction balance. The delayed join test reproduces and fixes the browser failure on b327e1c.
+
+**Provisional assumptions.** The DM still records table decisions, including overrides. Browser edits require the same turn. Older clients may omit the stamp. Automatic simultaneous effects and Initiative features remain Partial.
+
+Phase 2 · [Occupied spaces](decisions/086-occupied.md). See the [inventory](../coverage/reviews/space-source.md) and [review](../coverage/reviews/space-review.md). Search for occupied space and mark a crossing in travel. The DM can use overlapping squares by End Turn to resolve involuntary overlap. Ordinary End Turn remains one click.
+
+**Provisional assumptions.** Allow passage at a difference of two or more sizes. Confirm the largest occupant and apply Prone before other end effects. Keep special sharing permissions, removal and simultaneous ordering with the table.
+
+Phase 2 · [Difficult Terrain](decisions/085-terrain.md). Compare the [inventory](../coverage/reviews/terrain-source.md) and [review](../coverage/reviews/terrain-review.md). Search for terrain or dragging on the quick bar. The movement preview shows the maximum distance, costs and projected remainder for a uniform segment. Approval and History distinguish individual costs. An Athletics check alone spends nothing.
+
+**Provisional assumptions.** Keep the combined surcharge in 052 and the shared expenditure in 051. The DM confirms where costs apply, including dragging exemptions. Switching speeds retains all earlier costs and the original Dash grants.
+
+Phase 2 · [Tool outcomes](decisions/084-tool-outcomes.md). See [inventory](../coverage/reviews/outcome-source.md) and [review](../coverage/reviews/outcome-review.md). The 16 previously Partial rows under 071–074 are complete for assisted play. Nine information checks distinguish private DM answers from inconclusive failures. Track unworn pairs with the holder and apply Advantage only when worn. Token deletion waits for pending checks and rolls back on failed writes.
+
+**Provisional assumptions.** Keep multiple pairs, one worn per creature. The DM confirms changes of wearer and may assign a pair to a private NPC. Use public names for pairs. Resolve off-board facts and effects at the table.
+
+Phase 2 · [Contested checks](decisions/083-contested-checks.md). Compare the [inventory](../coverage/reviews/nested-source.md) and [review](../coverage/reviews/nested-review.md). Reproduced and fixed the missing defender prompt in Grappling Strike. Both checks now use ordinary check interactions and resume the parent action. The owner and DM see the dice and total before answering.
+
+**Provisional assumptions.** Keep the existing Inspiration then check interaction ordering and the additional pair choice when applicable. The SRD covers neither Lucky nor Grappling Strike. Leave their publication audits open. Review other event paths independently.
+
+Phase 2 · [Thieves’ Tools](decisions/082-thieves-tools.md). Compare [locks and traps](../coverage/reviews/thieves-source.md), [tools](../coverage/reviews/utilize-source.md) and [review](../coverage/reviews/thieves-review.md). Standard Locks and Manacles apply Sleight of Hand automatically. The catalog audit now tests missing equipment, confirmation and outcomes for all 58 listed tasks across 37 tools.
+
+**Provisional assumptions.** Use a public mechanism label. The DM confirms access, magical protections and applicability of the general trap rule. Treat a qualifying Bonus Action with Sleight of Hand as the named Fast Hands option and other choices as Use an Object. Track specific traps, binding, escape, keys and spells separately.
+
+Phase 2 · [Musical Instruments](decisions/081-instruments.md). Compare [instruments](../coverage/reviews/instrument-source.md), [tools](../coverage/reviews/utilize-source.md) and [review](../coverage/reviews/instrument-review.md). All ten variants support distinct stock and proficiency. A known tune uses Charisma DC 10 and improvisation uses Charisma DC 15.
+
+**Provisional assumptions.** Require a matching carried instrument, a free hand and a public label. Confirm familiarity for a known tune. The DM judges playing conditions and any audience response. Keep Bard spell focus and class choices separate.
+
+Phase 2 · [Gaming Sets](decisions/080-gaming-sets.md). Compare [gaming](../coverage/reviews/gaming-source.md), [tools](../coverage/reviews/utilize-source.md) and [review](../coverage/reviews/gaming-review.md). Each of four variants uses its own proficiency. Select another participant by card or sheet for Wisdom DC 10. Winning the game uses Wisdom DC 20 without a participant.
+
+**Provisional assumptions.** Accept a matching carried set or explicit confirmation of shared access. A dash adds no tracked weight. Keep private participant identification, the answer about cheating and any stakes at the table.
+
+Phase 2 · [Disguise Kit makeup](decisions/079-makeup.md). Compare [makeup](../coverage/reviews/makeup-source.md), [tools](../coverage/reviews/utilize-source.md) and [review](../coverage/reviews/makeup-review.md). Choose a wearer by card or sheet, give the makeup a public label and resolve Charisma DC 10.
+
+**Provisional assumptions.** Support self and other public player characters directly. Leave other recipients, reach, duration and further impersonation checks to the DM. Makeup alone grants no Costume benefit.
+
+Phase 2 · [Writing tools](decisions/078-writing.md). Compare [writing](../coverage/reviews/writing-source.md), [tools](../coverage/reviews/utilize-source.md) and [review](../coverage/reviews/writing-review.md). Calligrapher’s Supplies add protective flourishes. A Forgery Kit copies another person’s handwriting or a wax seal in separate actions.
+
+**Provisional assumptions.** Declare 1–10 words for handwriting. The table decides word boundaries, protective effects and acceptance. Keep text and seal details private. Only enter a public label.
+
+Phase 2 · [Sealing, prying and Crowbar leverage](decisions/077-prying.md). Compare [objects](../coverage/reviews/pry-source.md), [tools](../coverage/reviews/utilize-source.md) and [review](../coverage/reviews/prying-review.md). Carpenter’s Tools seal or pry open a door or container. Smith’s Tools only pry. Opt in to Crowbar Advantage for qualifying Strength checks on the sheet or Quick action.
+
+**Provisional assumptions.** One free hand suffices if the DM confirms the kit and Crowbar can be used together. The DM assesses leverage, access and protections, then applies the outcome. Record public names and results only.
+
+Phase 2 · [Mapping and navigation](decisions/076-navigation.md). Compare [maps](../coverage/reviews/map-source.md), [tools](../coverage/reviews/utilize-source.md) and [review](../coverage/reviews/navigation-review.md). Draft a small-area map, plot a course or stargaze. Confirm accurate Map consultation on each qualifying Wisdom (Survival) wayfinding check for +5.
+
+**Provisional assumptions.** Confirm a small area and visible stars at the table. History records a public label and result. The DM supplies geographic details and decides accuracy, coverage, shared access and travel pace. Keep Craft separate.
+
+Phase 2 · [Designs, repairs and stonework](decisions/075-artisan-work.md). Compare [tools](../coverage/reviews/utilize-source.md) and [review](../coverage/reviews/artisan-review.md). Six checks across five kits. Specify the public work, choose a symbol or hole for masonry and confirm prior sight for painting or Tiny size for sewing. Validate task fields before proposing.
+
+**Provisional assumptions.** Apply the access and free hand ruling from 071. Keep descriptions and final results public. The DM applies physical changes to the scene.
+
+Phase 2 · [Tinker’s Tools](decisions/074-tinkers-tools.md). Compare [tools](../coverage/reviews/utilize-source.md) and [review](../coverage/reviews/tinkering-review.md). Assemble a named Tiny item in Quick action or on the sheet. The one-minute timer travels with the item through Give. DM can enter elapsed seconds per item from Inventory outside initiative.
+
+**Provisional assumptions.** Count six seconds per round change including a partial first round, and expire at completed rest. The table determines scrap, weight and function. No automatic catalog powers or weight.
+
+Phase 2 · [Cobbler’s Tools](decisions/073-cobblers-tools.md). Compare [tools](../coverage/reviews/utilize-source.md) and [review](../coverage/reviews/footwear-review.md). Choose a wearer by card or sheet. The DM can transfer or remove a modified pair. Apply Advantage to the next Dexterity (Acrobatics) check even when canceled.
+
+**Provisional assumptions.** One distinctly named worn pair per character. Confirm reach and wear at the table. Decision 084 extends tracking to unworn pairs and NPCs. Decision 083 resolved the missing defender check prompt.
+
+Phase 2 · [Food, drink and object checks](decisions/072-sample-tools.md). Compare the [inventory](../coverage/reviews/utilize-source.md) and [review](../coverage/reviews/sample-tools-review.md). Seven more carried tools support nine named sample tasks through the quick bar and sheet. Recheck on targeted and full approval.
+
+**Provisional assumptions.** Reuse 071’s free hand and table confirmation. Keep sample names public and answers with the DM. Improving flavor does not make food safe.
+
+Phase 2 · [Tool tasks and Alchemist’s Supplies](decisions/071-tool-utilize.md). Compare [tools](../coverage/reviews/utilize-source.md) and [review](../coverage/reviews/utilize-review.md). Utilize tasks are searchable on the quick bar and available through Tool for checks. Full review shows task, cost and DC. Alchemist’s Supplies also use targeted review. Allow Fast Hands on listed tasks. Resolve ground Oil only after the final successful check.
+
+**Provisional assumptions.** Confirm access, free hand, materials and skill relevance for Alchemist’s Supplies. DM resolves sample knowledge and off-board fires. Other tool access and outcomes remain assisted. Reliable Talent needs separate work.
+
+Phase 2 · [Tinderbox fires](decisions/070-tinderbox.md). Compare [lighting](../coverage/reviews/light-source.md), [Oil](../coverage/reviews/oil-source.md) and [review](../coverage/reviews/tinderbox-review.md). Choose an exposed Oil square or another public location from Quick action or the sheet. Pay a Bonus Action for exposed fuel. Other fires take a minute.
+
+**Provisional assumptions.** The table confirms reach, exposure and uninterrupted work. Track ten subsequent participant turn starts, then confirm completion with the original tool. Stop, removal and encounter end clear progress. Confirm at least 60 seconds outside initiative. Off-board fires produce a history entry only.
+
+Phase 2 · [Candles and Torches](decisions/069-candles-torches.md). Compare the [inventory](../coverage/reviews/light-source.md) and [review](../coverage/reviews/torch-review.md). Use Lighting to light a single unit from a stack. Equip a lit Torch in either hand for a Simple Melee attack. Refresh sheets after slot changes. Protect completed rests and follow-up decisions even without lit equipment.
+
+**Provisional assumptions.** Preserve one cumulative hour through interrupted burns. The table confirms the cost to snuff a flame. Require a lit, held Torch for 1 fixed Fire on a hit. Allow readied Attack actions. Keep exceptional riders, improvised attacks and automatic ignition open.
+
+Phase 2 · [Lamps and Lanterns](decisions/068-lighting.md). Compare the [inventory](../coverage/reviews/light-source.md) and [review](../coverage/reviews/lighting-review.md). Use Lighting via quick action or sheet. Fuel, hood and flame follow each device. The DM records time outside initiative and external effects. Preserve the pending rest ID across rejected Inspiration responses.
+
+**Provisional assumptions.** Devices start empty with hood raised. Confirm filling cost at the table. Count six seconds on each round change, including a partial first round, and one or eight hours per completed rest. Keep geometry and weather assisted.
+
+Phase 2 · [Ground Oil](decisions/067-ground-oil.md). Compare the [Oil inventory](../coverage/reviews/oil-source.md) and [review](../coverage/reviews/ground-oil-review.md). Pour via Quick action or sheet with a named public square. Confirm ignition and each character’s position from the DM sheet. Lit Oil deals 5 Fire on entry or turn end.
+
+**Provisional assumptions.** One limit per creature per turn across patches. Count two subsequent ends of the ignition actor’s turn, including directed mounts. DM confirms ignition costs separately and handles elapsed time without an anchor. Explicitly mark new turns outside initiative. Keep unlit Oil until removed.
+
+Phase 2 · [Oil coating](decisions/066-oil-coating.md). Compare the [inventory](../coverage/reviews/oil-source.md) and [review](../coverage/reviews/oil-review.md). Throw Oil at a known character within 20 feet, without requiring sight. Failure coats the target for one minute. No immediate damage, ground patch or automatic Burning.
+
+**Provisional assumptions.** Refresh one coating. Count ten subsequent starts of the active actor’s turn. The DM confirms drying outside initiative or when the anchor is absent. Check actual Fire damage before adding 5 to the same damage event ahead of defenses. Repeated events can trigger again.
+
+Phase 2 · [Holy Water](decisions/065-holy-water.md). Compare the [inventory](../coverage/reviews/holy-water-source.md) and [review](../coverage/reviews/holy-water-review.md). Every selected character saves. Only Fiends and Undead take 2d8 Radiant on failure.
+
+**Provisional assumptions.** Continue 063–064’s handling and repeat-use ruling. Use authored creature types and the existing Humanoid default. The DM reviews targeting and geometry. Leave assets, monster traits and noncombat uses open.
+
+Phase 2 · [Acid](decisions/064-acid.md). Compare the [inventory](../coverage/reviews/acid-source.md) and [review](../coverage/reviews/acid-review.md). Throw a vial through the shared Attack replacement. Resolve 2d6 Acid once on failure. Both item throws now skip dice on automatic failure.
+
+**Provisional assumptions.** Keep 063’s free hand and repeat-use ruling for both items. Each throw consumes its own item and attack. Confirm retrieval, sight and geometry at the table. Objects, other gear, class exceptions and spell interruption interactions remain open.
+
+Phase 2 · [Alchemist’s Fire](decisions/063-alchemists-fire.md). Compare the [inventory](../coverage/reviews/alchemists-fire-source.md) and [review](../coverage/reviews/alchemists-fire-review.md). Select a character via quick bar or sheet, replace one attack, charge one flask and resolve the defender’s Dexterity save before the thrower’s damage roll. Apply Burning on failure unless submerged.
+
+**Provisional assumptions.** Require a free hand. Confirm retrieval, sight and path at the table. Allow another flask for each remaining attack. See 064 for repeat use with Acid. Keep object handling, untyped assets and exceptional allowances open. See 066 for Oil coating.
+
+Phase 2 · [Heroic Inspiration on Concentration saves](decisions/062-concentration-inspiration.md). Compare the [inventory](../coverage/reviews/concentration-inspiration-source.md) and [review](../coverage/reviews/concentration-inspiration-review.md). Resolve the owner's choice before applying damage or losing Concentration. Roll general saving throw bonuses and penalties alongside Concentration modifiers. Show the pending total and DC.
+
+**Provisional assumptions.** Keep the existing per-dart damage convention. Treat all dice in a single save as one choice. Keep other reroll features, condition saves after damage, simultaneous grouping and compound damage and healing open.
+
+Phase 2 · [Burning](decisions/061-burning.md). Compare the [inventory](../coverage/reviews/burning-source.md) and [review](../coverage/reviews/burning-review.md). DM confirms ignition, dousing or smothering on character sheets. Submersion puts the fire out. Resolve 1d4 Fire at turn start. Extinguish self spends an Action to roll on the ground and stay Prone, from the sheet or quick bar.
+
+**Provisional assumptions.** Resolve existing turn-start effects first. Track one fire. If already Prone, allow the action at zero Speed when able to roll. Leave turnless timing, automatic ignition sources, objects and exceptional extinguishing effects open.
+
+Phase 2 · [Water exposure](decisions/060-water-exposure.md). Compare the [inventory](../coverage/reviews/underwater-source.md) and [review](../coverage/reviews/exposure-review.md). The DM records elapsed minutes on a character sheet. Keep the two clocks independent. Apply ordinary Exhaustion only after the final failed save. Class-level changes preserve all Exhaustion levels.
+
+**Provisional assumptions.** The table confirms whole minutes, continuous exposure, depth, adaptation and ordering. Stop at the next save boundary. End exposure resets the selected timer. Assets remain outside this workflow.
+
+Phase 2 · [Holding breath and suffocation](decisions/059-breathing.md). Compare the [inventory](../coverage/reviews/underwater-source.md) and [review](../coverage/reviews/breathing-review.md). The DM sets breathing separately from submersion. Turns advance the timer in initiative. Elsewhere the DM reports elapsed rounds. Track suffocation levels through saves and recovery.
+
+**Provisional assumptions.** Count the allowance once per round at the creature’s turn end. Start charging on the next affected turn after the allowance expires. Apply other scheduled end effects first. Reduce suffocation levels first on a general reduction. Keep fractional rounds, specific abilities and simultaneous ordering open.
+
+Phase 2 · [Underwater ranged attacks](decisions/058-underwater-range.md). Compare the [inventory](../coverage/reviews/underwater-source.md) and [review](../coverage/reviews/underwater-range-review.md). Choose the submerged attacker’s weapon mode, select the target and enter distance in feet. The DM can correct distance during review. The sheet uses the same targeting flow. Readied attacks measure at the trigger. Review caught True Strike and Light paths. Both now use the shared range check.
+
+**Provisional assumptions.** Confirm whole feet and mixed trajectories at the table. Spend the attack on an automatic miss without rolling or consuming a reroll. Apply attack triggers such as Light. Keep unclassified weapons, alternate ranges and special miss effects open.
+
+Phase 2 · [Submersion and melee weapons](decisions/057-submersion.md). Compare the [inventory](../coverage/reviews/underwater-source.md) and [review](../coverage/reviews/submersion-review.md). The DM sets Underwater in the affected sheet. Apply Fire resistance to the recipient and melee Disadvantage to qualifying attacks by the submerged attacker. Both rows remain Partial.
+
+**Provisional assumptions.** The DM judges partial immersion. Count a Swim Speed even when current movement is unavailable. Classify Simple and Martial weapons by equipped definition. Track the location through rests, level changes and encounters. Leave unclassified attacks, the specific monster exceptions and targets without sheets open.
+
+GitHub Actions for 7130e03 passed the backend and failed one Chromium check. The riding status matched both the badge and a closing dialog legend. This batch waits for closure and selects the badge. GitHub verified both jobs on b75a72b and f9d2840. GitHub also passed a6c0b0a and b4e651c. 489b41f passed. 66e6b65 and 034a398 passed. 40a5c4c passed. 1dd4c4e passed backend but failed the Counterspell retry alert in Chromium. Reproduced locally with a delayed sheet refresh. This batch shows the error immediately and supersedes any earlier poll before enabling retries. 1c77728 and 7568c0b passed. b0db9f6 and 1bab08d passed. 2dcfaa2 passed. 83ce4df and b9dec4f passed. cef116b passed. 52b98bd and 3f43506 passed. 289b78c passed. ae37736 passed. dcbc9ac, fea8c19 and d33ec35 passed. ae81141, ffc1435 and 51c3051 passed. dfb254f passed. 1b55d8a and d3a0657 passed. d425405 passed. Frontend failed on b327e1c in the pending footwear test. Reproduced the delayed join and fixed it under 087. GitHub verified the fix on e50c3f6. Check the newest dev SHA when resuming.
+
+Phase 2 · [Controlled mounts](decisions/056-controlled-mounts.md). Compare the [inventory](../coverage/reviews/mount-source.md) and [review](../coverage/reviews/controlled-review.md). Confirm training when mounting. Use Direct mount in the rider’s quick bar or sheet to travel, Dash, Disengage or Dodge with the mount’s own resources. Its owner or DM handles private decisions and death saves. Reviewed GitHub Actions for ee6c8ac, 1e43f80 and aee295f, all passed.
+
+**Provisional assumptions.** One controller per mount. Match initiative immediately. Open one Action on first control that round, preserving Reactions and other feature costs. Resolve the rider’s effects first. Released mounts finish their turn and recover their independent slot without a second turn that round. The table handles simultaneous ordering, incapacitated riders, equipment, placement and unusual steeds.
+
+Phase 2 · [Independent riding](decisions/055-independent-mounts.md). Compare the [source inventory](../coverage/reviews/mount-source.md) and [review](../coverage/reviews/ride-review.md). Select Mount a creature on the rider’s turn. Confirm the independent mount by card or on the sheet. Use Dismount or stay mounted to resolve a declared trigger on any turn or to dismount during the rider’s move. Check the latest dev run by SHA on resume.
+
+**Provisional assumptions.** Only character participants qualify. The controller confirms consent, anatomy, distance, unknown sizes and required equipment with the table. Resolve a forced movement save immediately before the move, or declare a knockdown after applying Prone. Place a fallen rider manually. Tracking lasts through initiative. DM correction removes a link without payment. Correct movement or posture separately.
+
+Phase 2 · [Falling and flight loss](decisions/054-falling.md). Compare the [inventory](../coverage/reviews/fall-source.md) and [review](../coverage/reviews/fall-review.md). Use Resolve fall on the affected creature’s sheet or quick bar. Confirm the cause and distance. Choose the landing and any liquid entry Reaction. Check 1e43f80 on resume.
+
+**Provisional assumptions.** Track flight loss on declaration. The table confirms altitude, hover, other causes, prevention and timing. Treat environmental dice as the DM’s hazard roll. Apply the creature’s rerolls to its entry check. Keep special features, spells and items open. The development sandbox is disposable. Use temporary campaigns for tests.
+
+Phase 2 · [Ordinary jumps](decisions/053-jumping.md). Compare the [inventory](../coverage/reviews/jump-source.md) and [review](../coverage/reviews/jump-review.md). Select Long Jump or High Jump on the current sheet or quick bar. Roll for low obstacles first if called for. Mark a Difficult Terrain landing to resolve Acrobatics and payment together. Level changes now roll back on save failure and refresh connected sheets after saving. Frontend passed for aee295f. Check its backend on resume.
+
+**Provisional assumptions.** A fresh approach adds 10 feet on clear ground. For a paid approach the table confirms actual distance immediately beforehand, on foot for High Jump. Track landing difficulty independently of whole-segment terrain costs. Confirm Pole use and adjudicate mixed costs, collision consequences, unusual ranges and exceptional jumps at the table.
+
+Phase 2 · [Climbing and swimming](decisions/052-climb-swim.md). Compare the [source inventory](../coverage/reviews/climb-source.md) and [review](../coverage/reviews/climb-review.md). On the active sheet or quick bar select Climb or Swim. Choose ordinary Speed or the matching speed. The optional DC 15 Strength (Athletics) check rolls independently. Record completed distance after resolving hazards and departures. CI passed for bc004b5.
+
+**Provisional assumptions.** Using a matching speed waives the mode surcharge. Apply Difficult Terrain once unless the table rules it waived. Carry earlier costs across speed changes under 051. Treat authored Speed as the base before Roving, preserving the higher of an authored special speed and a class grant. Keep exceptional grants, equipment, hazards and failure consequences with the DM.
+
+Phase 2 · [Prone and spending movement](decisions/051-prone-movement.md). See the [inventory](../coverage/reviews/crawl-source.md) and [review](../coverage/reviews/crawl-review.md). On the current participant’s turn use Move, Crawl, Drop Prone or Stand Up on the quick bar or sheet. The DM corrects movement spent on the sheet and posture through Conditions. Keep manual condition control outside initiative. CI passed for 915b402.
+
+**Provisional assumptions.** Carry all movement costs across mode switches and add each Dash grant at its original amount. Keep the route, cost exceptions, departure timing and completion of readied travel at the table. Record segments after resolving interruptions. Track voluntary travel independently of token positions.
+
+Phase 2 · [Prone and incoming attacks](decisions/050-prone-distance.md). See the [inventory](../coverage/reviews/prone-source.md) and [review](../coverage/reviews/prone-review.md). The DM confirms distance for a selected Prone defender before approval or a card drop. Recheck after retargeting and on release of a readied attack. CI passed for e0485e4.
+
+**Provisional assumptions.** Use the caster’s distance for remote spell attacks. Count Unconscious as Prone for incoming attacks unless protected. Keep general persistence after waking, independent visibility and ranged threat decisions, and changing participants in chained effects open.
+
+Phase 2 · [Arcane Hand](decisions/049-arcane-hand.md). Compare the [inventory](../coverage/reviews/hand-source.md) and [review](../coverage/reviews/hand-review.md). Search Arcane Hand to cast or command Bigby’s Hand. Use the victim’s Escape Arcane Hand choices. Only Clenched Fist offers knockout. The DM tracks object HP and applicable Half Cover on the caster’s repeat control. CI passed for 01082d0 after retrying Poetry installation. CI passed for 82717bc. For Arcane Hand, all 76 browser cases passed with npm run test:e2e -- --workers=1 after nine timeouts during the parallel local run.
+
+**Provisional assumptions.** Choose an effect on casting and commands. Retain one grasp across commands until released, escaped, separated or ended. Release before targeting another creature. Replace Interposing with the next command, preserving it during Crush. Use ten subsequent caster turns or completed rest. The DM checks geometry, paths, object damage and immunities, drag and push movement, terrain, unknown sizes and time outside initiative.
+
+Phase 2 · [Arcane Sword and Conjure Fey](decisions/048-remote-spell-attacks.md). See the [inventory](../coverage/reviews/arcane-attacks-source.md) and [review](../coverage/reviews/arcane-attacks-review.md). Quick action accepts Arcane Sword for the existing Mordenkainen’s Sword entry. Confirm the miniature and opening attack. Conjure Fey can also start without attacking. On later turns select a creature, confirm relocation and spend a Bonus Action. The DM can adjust fear sight from the caster’s repeat control.
+
+**Provisional assumptions.** Require a repeat attack with relocation. Permit zero feet for the sword and require a new visible unoccupied space for the Fey. Assume at least one fear source is in sight until the DM changes it. Check voluntary approach to each source at the table. Expire fear on the caster’s next turn or earlier termination. When the caster is outside the turn order, the DM expires fear manually. Use 10 and 100 caster turns for the sword and Fey respectively, or a completed rest.
+
+Phase 2 · [Vampiric Touch and Spiritual Weapon](decisions/047-repeated-attacks.md). See the [frozen inventory](../coverage/reviews/repeat-touch-source.md) and [review](../coverage/reviews/repeat-touch-review.md). Choose a creature inline on each repeat. A pending opening roll can resolve after a repeat or recast. Old saves without casting details cannot grant repeats. The level selection timing failure on d29ecad was addressed in ae3a07e. CI passed for ae3a07e and c15e78e. CI passed for 83bfeb0 and main d8043e3 (PR #11).
+
+**Provisional assumptions.** Allow Spiritual Weapon to move without attacking on a later turn for a Bonus Action. Expire both spells at the tenth subsequent caster turn start or on a completed rest. The table tracks time outside initiative, appearance, movement, sight, cover, components and reach.
+
 Phase 2 · [Sheet overview](decisions/035-action-declarations.md#sheet-overview--2026-12-25). Search on a card, click eligible cards and confirm beside the roster. Use Settings for action policy, character creation and levels. The character sheet opens in a dialog. On 2026-12-25 flame_review cleared the UI changes after fixes for failed creation, shortcuts, disabled controls, multiple Ready triggers, missing targets and nested dialogs. The follow-up review by flame_review covered the fixed-height dropdown, encounter roster, background guards and Logs and History tabs. Manage HP remains on the DM’s expanded sheet. The next review by flame_review cleared resolved attack and damage cards, per-target save outcomes, dismissal across reloads and the hourglass. The final save icon is a plain shield. Show save outcomes on the saving creature’s card and in Logs. The caster sees target names and damage dice. Six vector dice preview in the tray and show live totals on rolls. Pending rolls use one blocking dialog on the board and sheets. Check interrupted responses and stale choices with tests/e2e/spell-interrupt.spec.ts. The sword favicon now lives at src/favicon.png and Vite fingerprints it at build time. The old raster dice are removed. The attack result and damage rows passed flame_review after adding coverage for Ice Knife’s independent damage on a miss in tests/test_critical_range.py. Finalized attacks include attackHit and, for component damage from effect execution, resolvedDamageIndices. The resolution includes hitPointsLost. No new rules or persistence contracts.
 
 Phase 2 · [Flame Blade](decisions/046-conjured-weapons.md). Evoke the blade as a Bonus Action. Choose a public creature inline for each Magic action. Let go and evoke again under the same Concentration. See [inventory](../coverage/reviews/flame-blade-source.md) frozen at 1d10e2d and [review](../coverage/reviews/flame-blade-review.md).
@@ -20,7 +202,7 @@ Phase 2 · [Timed hit restrictions](decisions/045-timed-hits.md). Chill Touch bl
 
 Phase 2 · [Melee spell knockout](decisions/044-spell-knockout.md). Shocking Grasp, Chill Touch, Spiritual Weapon and Vampiric Touch support the choice on their initial attacks against public characters. Use Quick action to select the victim, including for a Self spell. See [inventory](../coverage/reviews/spell-knockout-source.md) frozen at fac7d53 and [review](../coverage/reviews/spell-knockout-review.md).
 
-**Provisional assumptions.** Confirm reach and origin at the table, separately from caster proximity for close critical hits. Keep later spell attacks, private creatures and competing replacements open. Unclassified spell attacks stay ineligible until reviewed. A DM can still resolve a delayed card while its caster is knocked out or at zero HP. The card cannot start Concentration in that case.
+**Provisional assumptions.** Confirm reach and origin at the table, separately from caster proximity for close critical hits. Keep other sustained spell attacks, private creatures and competing replacements open. Unclassified spell attacks stay ineligible until reviewed. A DM can still resolve a delayed card while its caster is knocked out or at zero HP. The card cannot start Concentration in that case.
 
 Phase 2 · [Melee knockout](decisions/043-knockout.md). After a qualifying direct melee weapon or Unarmed Strike hit against a public character, the attacker or DM can leave the target at 1 HP. Use First aid on the quick bar or expanded sheet. See [inventory](../coverage/reviews/knockout-source.md) frozen at 1c2e01e and [review](../coverage/reviews/knockout-review.md).
 
@@ -110,7 +292,7 @@ Independent reviewer **review** checked decisions 002 and 021, the slotless inve
 
 ## Next batch
 
-1. Start with the [independent inventory](../coverage/reviews/repeat-touch-source.md) for Vampiric Touch and Spiritual Weapon. Reconcile [spell knockout](../coverage/reviews/spell-knockout-source.md) §§12 and 17 against the official SRD and ledger. Check first and later turns, optional attacks, movement and origin, healing, Concentration and targeting after reload. Keep private assets separate until creatures can be distinguished from objects. Follow 035 for inline targeting and review. Keep situational attack modifiers, objects, special defenses and other spell forms open. Keep remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
+1. Continue Phase 2 with [Initiative recovery thresholds](../coverage/reviews/initiative-pools-source.md). Check Bard Superior Inspiration and Druid Evergreen Wild Shape against existing class and resource support, including low capacity, rerolls, fixed scores and table rolls. Keep other extra turns, remaining modifier sources, printed values and interrupted rests open. Keep simultaneous event ordering open. Preserve DM control of geometry under 001. Keep the rest of Phase 3 on hold. Keep specific Fire exceptions, special breathing capabilities and unclassified weapons open. Preserve DM adjudication. Keep private assets separate until creatures can be distinguished from objects. Follow 035 for inline targeting and review. Keep situational attack modifiers, objects, special defenses and other spell forms open. Keep remaining action types open. Keep Wild Shape, Dispel Magic, Heroism simultaneous ordering, remaining Ready and additional Metamagic exceptions open alongside preparation validation and optional recovery. Check untyped NPCs and DM size decisions separately. Leave the chime in inventory_service.py for an item restrictions review.
 2. Keep BL-01, 07–08 and 11–16 open for progression, focus enforcement, weapon transformations, dependent attacks and the broader item rules. Campaign authors currently supply invocation choices, unique equipment IDs, magicWeapon and attunedTo. Separate the mounted Lance exception, Loading and Light follow-ups from the direct attack evidence. Review these against the original source before expanding coverage.
 3. Reconcile the remaining action, combat, condition and rest inventories in both directions. Follow the three-role process, run the linked evidence and both audits. Run campaign verification at the phase boundary. Only open a dev-to-main PR after independent review and phase audit pass.
 

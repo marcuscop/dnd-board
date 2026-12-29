@@ -12,7 +12,9 @@ Save token positions on release or disconnect. A pending rest, reaction or turn 
 
 ## History and authority
 
-History contains gameplay summaries including rolls, outcomes, character changes, rests, encounter changes and corrections. It does not reconstruct state by replay. Board drags and fog strokes update the snapshot without adding history noise. The short roll display is session-only. A DM HP correction does not spend a resource or trigger healing. Players see party history. Asset-related corrections and rolls stay with the DM. Prompt details go to the owner and DM.
+History contains gameplay summaries including rolls, outcomes, character changes, rests, encounter changes and corrections. It does not reconstruct state by replay. Board drags and fog strokes update the snapshot without adding history noise. The short roll display is session-only. A DM HP correction does not spend a resource or trigger healing. Players see party history. Private asset corrections and rolls stay with the DM. Interactive NPC visibility follows [004](004-inventory.md). Prompt details go to the owner and DM.
+
+When the DM clears an NPC’s card, remove its pending and resolved rolls for all viewers of that NPC. Keep the live log, campaign History and subsequent rolls intact. Use the existing per-viewer sheet projection for live updates and reconnects. Party characters retain their existing local dismissal of resolved rolls.
 
 Player keys are still self-asserted. Use only with a trusted table until authenticated membership is implemented. Revisit storage when history growth makes full snapshots expensive or multiple writers are needed.
 

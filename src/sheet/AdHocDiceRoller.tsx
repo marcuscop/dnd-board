@@ -1,5 +1,5 @@
 import { Die } from "./Die";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import type { DiceType, RollPayload } from "../types";
 import { RollCard } from "./Rolls";
@@ -7,6 +7,7 @@ import { RollCard } from "./Rolls";
 const DICE_TYPES: DiceType[] = ["d4", "d6", "d8", "d10", "d12", "d20"];
 
 export function AdHocDiceRoller({ onRoll }: { onRoll: (dice: DiceType, count: number) => Promise<RollPayload | null> }) {
+  const panelId = useId();
   const [counts, setCounts] = useState<Record<DiceType, number>>({ d4: 1, d6: 1, d8: 1, d10: 1, d12: 1, d20: 1 });
   const [lastRolls, setLastRolls] = useState<Partial<Record<DiceType, RollPayload>>>({});
   const [rollingDice, setRollingDice] = useState<DiceType | null>(null);
@@ -25,10 +26,16 @@ export function AdHocDiceRoller({ onRoll }: { onRoll: (dice: DiceType, count: nu
   };
 
   return (
-    <section className="ad-hoc-dice-roller">
-      <button className="ad-hoc-dice-handle" aria-label="Open dice roller" type="button">&lt;</button>
-      <div className="ad-hoc-dice-panel">
-        <h2>Dice Roller</h2>
+    <>
+      <button className="dice-launch" aria-label="Open dice roller" title="Dice roller"
+        type="button" popoverTarget={panelId} aria-haspopup="dialog">
+        <Die type="d20" />
+      </button>
+      <div id={panelId} popover="auto" role="dialog" aria-label="Dice roller" className="ad-hoc-dice-panel">
+        <header>
+          <h2>Dice Roller</h2>
+          <button type="button" aria-label="Close dice roller" popoverTarget={panelId} popoverTargetAction="hide">×</button>
+        </header>
         <div className="ad-hoc-dice-list">
           {DICE_TYPES.map((dice) => {
             const lastRoll = lastRolls[dice];
@@ -48,6 +55,6 @@ export function AdHocDiceRoller({ onRoll }: { onRoll: (dice: DiceType, count: nu
           })}
         </div>
       </div>
-    </section>
+    </>
   );
 }

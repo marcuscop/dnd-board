@@ -1,0 +1,9 @@
+# Sealing, prying and Crowbar leverage · 2026-12-28
+
+Compare the independent [tool inventory](utilize-source.md) from 2dcfaa2 and [pry_source inventory](pry-source.md) with [077](../../docs/decisions/077-prying.md), [Actions and timing](../core.json), [prying](../../tests/test_prying.py), [all tool checks](../../tests/test_d20_audit.py), [stock](../../tests/test_inventory.py) and [Chromium](../../tests/e2e/prying.spec.ts).
+
+The catalog combined several operations into two generic Strength checks. Added both carried kits, six explicit operation and object combinations, Crowbar stock and confirmed leverage for ordinary and tool Strength checks. Verified totals 19 and 20, single proficiency, Advantage cancellation, failed writes, approval, stale transfers and Fast Hands. Chromium exercised both kits and a standalone Strength check. The DM judges feasibility and applies physical results. Keep lock picking, destruction, special protections and crafting separate.
+
+On 2026-12-28 flame_checkpoint cleared SAVE_MIGRATION, SNAPSHOT, RESTART_RECOVERY, EVENT_VISIBILITY and DM_CORRECTIONS after 163 repository tests and 36 independent probes. Confirmed stale hands and transfers block approval, privacy holds, and Map and Crowbar effects survive rollback, retry, Inspiration and Lucky.
+
+On 2026-12-28 flame_review compared the pinned SRD with both inventories, the ledger, decision and implementation. All 118 distinct backend cases passed. Additional probes covered multiple Crowbars, stale hands, approval and rerolls. An ordinary Strength check repeated the Crowbar label in History. Fixed the label selection and added test_inspiration_history. Rechecked Lucky and restart. On the same date flame_checkpoint renewed EVENT_VISIBILITY after 55 checks of the fix including success, failure and privacy.

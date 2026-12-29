@@ -9,7 +9,7 @@ from typing import Any, TYPE_CHECKING
 
 from dnd_board.application.save_choice import SaveRequest, offer_save, voluntary_save
 from dnd_board.application.history import log_outcome
-from dnd_board.application.inspiration import offer_inspiration, offer_outgoing_inspiration, single_die
+from dnd_board.application.inspiration import Resume, offer_inspiration, offer_outgoing_inspiration, single_die
 from dnd_board.rules.dying import death_save, DeathSaves, stabilize
 from dnd_board.rules.shared.condition_effects import normalize_conditions
 from dnd_board.application.resource_service import (
@@ -22,14 +22,16 @@ from dnd_board.application.room_state import Player, Room
 from dnd_board.rules.shared.tool_types import SELECTABLE_TOOL_TYPES, ToolType
 from dnd_board.character_sheet import (
     ActivationTiming,
+    AttackActionType,
     AbilityRollType,
     TokenKind,
     D20TestType, condition_d20_roll, d20_sources, matching_circumstance,
     AbilityType,
-    CharacterSheet,
+    CharacterSheet, PartyMemberSheet,
     ConditionType,
     DiceType,
     DamageType,
+    CheckBonus,
     RollModifierBreakdown,
     RollModifierEffectTarget,
     RollPayload,
@@ -114,6 +116,7 @@ if TYPE_CHECKING:
 @dataclass(frozen=True)
 class ActionOperations:
     all_sheets: Callable[[Room], list[CharacterSheet]]
+    inventory: Callable[[Room, str], PartyMemberSheet]
     state_persistence: CharacterStatePersistence
     save: Callable[[Room], None]
     broadcast: Callable[[Room, dict[str, Any]], Awaitable[None]]
@@ -460,7 +463,7 @@ async def create_attack_action(
     weapon_option: str | None = None,
     turn_id: str | None = None,
 ) -> dict[str, Any]:
-    attack = find_attack(sheet, attack_id)
+    attack = find_attack(sheet, attack_id, damage_only=damage_only)
     if weapon_option and weapon_option.startswith("bond-"):
         from dnd_board.application.weapon_bonds import select_attack
         attack = select_attack(sheet, attack, weapon_option)
@@ -495,6 +498,9 @@ async def _create_attack_action_for(
         for option in attack.weaponAttackOptions or []
     ):
         raise ActionServiceError(400, "Invalid weapon attack option")
+    from dnd_board.application import underwater
+
+    missed = None if damage_only else underwater.selected_miss(room, sheet, player, attack, weapon_option)
     label = "Damage Roll" if damage_only else "Attack Roll"
     activation = None if damage_only else attack.activation
     attack_activation_key = ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
@@ -511,11 +517,12 @@ async def _create_attack_action_for(
         activation_key=attack_activation_key,
     )
     try:
-        payload = (
-            build_damage_roll_payload(sheet, player.player_key, attack, weapon_option)
-            if damage_only
-            else build_combined_attack_roll_payload(sheet, player.player_key, attack, weapon_option)
-        )
+        if missed:
+            payload = missed
+        elif damage_only:
+            payload = build_damage_roll_payload(sheet, player.player_key, attack, weapon_option)
+        else:
+            payload = build_combined_attack_roll_payload(sheet, player.player_key, attack, weapon_option)
     except ValueError as error:
         raise ActionServiceError(400, str(error)) from error
     await consume_action_resources(
@@ -574,6 +581,10 @@ async def create_bound_weapon_ability_action(
         turn_id,
         activation_key=ActivationKey(ActivationKind.ATTACK_ACTION, "attack"),
     )
+    from dnd_board.application import underwater
+
+    attack = next(candidate for candidate in sheet.attacks if candidate.id == attack_id)
+    missed = underwater.selected_miss(room, sheet, player, attack, None)
     try:
         payload = build_bound_weapon_attack_payload(
             sheet,
@@ -585,10 +596,10 @@ async def create_bound_weapon_ability_action(
             source=RollSource(SheetSectionType.ABILITIES, entry.id, f"weapon-attack-{effect_index}"),
             source_label=entry.name,
             label=entry.name,
+            automatic_miss=missed,
         )
     except ValueError as error:
         raise ActionServiceError(400, str(error)) from error
-    attack = next(candidate for candidate in sheet.attacks if candidate.id == attack_id)
     resource_costs = (
         *((ResourceCost(entry.resourceId),) if entry.resourceId is not None else ()),
         *attack.resourceCosts,
@@ -624,6 +635,8 @@ async def create_spell_attack_action(
 ) -> dict[str, Any]:
     spell = find_spell(sheet, spell_id)
     validate_spell_slot_level(sheet, spell, spell_slot_level)
+    if spell.mechanics and spell.mechanics.repeatedAttack:
+        raise ActionServiceError(409, "Use the combined melee spell attack")
     if spell.mechanics is None or not any(
         first_attack_roll_effect(effect) is not None
         for effect in spell.mechanics.activatedEffects
@@ -673,6 +686,12 @@ async def create_bound_weapon_spell_action(
         turn_id,
     )
     await assert_spell_cast_allowed(room, sheet, player, spell, operations, None)
+    from dnd_board.application import underwater
+
+    missed = None
+    if sheet.underwater:
+        weapon = find_attack(sheet, equipment_instance_id)
+        missed = underwater.selected_miss(room, sheet, player, weapon, None)
     try:
         payload = build_bound_weapon_spell_attack_payload(
             sheet,
@@ -681,6 +700,7 @@ async def create_bound_weapon_spell_action(
             effect_index,
             equipment_instance_id,
             choice_index,
+            automatic_miss=missed,
         )
     except ValueError as error:
         await log_blocked_roll(
@@ -711,6 +731,11 @@ async def create_spell_damage_action(
 ) -> dict[str, Any]:
     spell = find_spell(sheet, spell_id)
     validate_spell_slot_level(sheet, spell, spell_slot_level)
+    recurring = spell.mechanics and spell.mechanics.repeatedAttack
+    if recurring and recurring.opening:
+        raise ActionServiceError(409, "Confirm placement and choose a target in Quick action")
+    if recurring and spell.resourceId and spell_slot_level is not None and not allows_slot_instead(spell.resourceId):
+        raise ActionServiceError(409, "This preparation cannot use a slot")
     activation_instances = _spell_effect_instance_count(
         sheet, spell, effect_index, spell_slot_level, choice_index
     )
@@ -750,6 +775,9 @@ async def create_spell_damage_action(
         )
     except ValueError as error:
         raise ActionServiceError(404, str(error)) from error
+    if recurring:
+        from dnd_board.application.repeated_attacks import cast
+        return await cast(room, player, sheet, spell, spell_slot_level, turn_id, operations, payload)
     return await _declare_spell(
         room,
         sheet,
@@ -782,6 +810,8 @@ async def create_spell_simple_action(
 ) -> dict[str, Any]:
     spell = find_spell(sheet, spell_id)
     validate_spell_slot_level(sheet, spell, spell_slot_level)
+    if spell.mechanics and spell.mechanics.repeatedAttack:
+        raise ActionServiceError(409, "Use the combined melee spell attack")
     labels = {
         SpellRollType.HEALING: "Spell Healing",
         SpellRollType.TEMPORARY_HIT_POINTS: "Temporary Hit Points",
@@ -858,20 +888,7 @@ async def create_spell_simple_action(
     )
 
 
-async def create_ability_score_action(
-    room: Room,
-    player: Player,
-    sheet: CharacterSheet,
-    ability_key: str,
-    operations: ActionOperations,
-    *,
-    saving_throw: bool = False,
-    skill_key: str | None = None,
-    tool_key: str | None = None,
-    task_index: int | None = None,
-    turn_id: str | None = None,
-    difficulty_class: int | None = None,
-) -> dict[str, Any]:
+def validate_ability_roll(ability_key, skill_key, tool_key, difficulty_class, saving_throw=False):
     ability = enum_value(AbilityType, ability_key)
     if ability is None:
         raise ActionServiceError(404, "Ability not found")
@@ -883,21 +900,24 @@ async def create_ability_score_action(
         raise ActionServiceError(400, "Choose a valid skill for an ability check")
     if difficulty_class is not None and not 1 <= difficulty_class <= 99:
         raise ActionServiceError(400, "Difficulty Class must be between 1 and 99")
-    task = None
-    if task_index is not None:
-        from dnd_board.rules.tools import tool_definition, utilize_actions
+    return ability, skill, tool
 
-        tasks = utilize_actions(tool) if tool else ()
-        if tool is None or not 0 <= task_index < len(tasks):
-            raise ActionServiceError(400, "Select a listed task for this tool")
-        task = tasks[task_index]
-        if ability != tool_definition(tool).ability or difficulty_class not in (None, task.dc):
-            raise ActionServiceError(400, "Use the listed ability and DC for this task")
-        difficulty_class = task.dc
-        await assert_activation_allowed(
-            room, sheet, player, TimeEconomy.ACTION, tool.value, task.description, operations,
-            category=ActionCategory.ITEM, turn_id=turn_id,
-        )
+
+async def create_ability_score_action(
+    room: Room,
+    player: Player,
+    sheet: CharacterSheet,
+    ability_key: str,
+    operations: ActionOperations,
+    *,
+    saving_throw: bool = False,
+    skill_key: str | None = None,
+    tool_key: str | None = None,
+    check_bonus: CheckBonus | None = None,
+    turn_id: str | None = None,
+    difficulty_class: int | None = None,
+) -> dict[str, Any]:
+    ability, skill, tool = validate_ability_roll(ability_key, skill_key, tool_key, difficulty_class, saving_throw)
     if saving_throw:
         async def decide(fail: bool):
             if fail:
@@ -911,13 +931,7 @@ async def create_ability_score_action(
         if sheet.askBeforeSave and not condition_saving_throw_forced_failure_conditions(sheet, ability):
             return offer_save(room, SaveRequest(sheet, ability, difficulty_class, "Saving throw"), decide)
         return await decide(False)
-    payload = assisted_check(room, sheet, player.player_key, ability, skill, tool)
-    if task is not None:
-        payload.label = f"{task.description} · {payload.label}"
-        await consume_action_resources(
-            room, sheet, player, (), payload, operations,
-            activation=TimeEconomy.ACTION, category=ActionCategory.ITEM, turn_id=turn_id,
-        )
+    payload = assisted_check(room, sheet, player.player_key, ability, skill, tool, check_bonus=check_bonus)
     payload.testDifficultyClass = difficulty_class
     return await finish_test(room, sheet, payload, operations)
 
@@ -959,9 +973,10 @@ async def create_death_saving_throw_action(
     state = room.death_saves.get(sheet.id)
     if state and state.stable:
         raise ActionServiceError(409, "Character is stable")
-    if room.encounter and (room.encounter.currentParticipantId != sheet.id or
-                           (state and state.lastTurn == room.encounter.turnId)):
-        raise ActionServiceError(409, "Death saves are due once on your own turn")
+    if encounter := room.encounter:
+        current = encounter.currentParticipantId
+        if sheet.id not in (current, encounter.controlled_mount(current)) or (state and state.lastTurn == encounter.turnId):
+            raise ActionServiceError(409, "Death saves are due once on your own turn")
     if any(prompt.ownerSheetId == sheet.id for prompt in room.pending_resolution_prompts.values()):
         raise ActionServiceError(409, "Resolve the pending decision first")
     payload = build_death_saving_throw_roll_payload(sheet, player.player_key)
@@ -991,27 +1006,41 @@ def consume_check_help(room: Room, sheet: CharacterSheet, skill: SkillType | Non
     return assisted
 
 
-def assisted_check(room, sheet, roller, ability, skill=None, tool=None):
+def consume_footwear(room, sheet, ability, skill):
+    if ability == AbilityType.DEXTERITY and skill == SkillType.ACROBATICS:
+        return room.footwear.pop(sheet.id, None) is not None
+    return False
+
+
+def assisted_check(room, sheet, roller, ability, skill=None, tool=None, *, vault=False, check_bonus=None):
     assisted = consume_check_help(room, sheet, skill, tool)
-    return build_ability_check_roll_payload(sheet, roller, ability, skill, tool, assisted=assisted)
+    footwear = consume_footwear(room, sheet, ability, skill)
+    return build_ability_check_roll_payload(sheet, roller, ability, skill, tool, assisted=assisted, vault=vault,
+                                            footwear=footwear, check_bonus=check_bonus)
 
 
-async def finish_test(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations):
+async def finish_test(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations,
+                      *, continuation: Resume | None = None):
     consume_circumstance(room, sheet, payload)
 
     async def resume(chosen: RollPayload):
-        return await finalize_test(room, sheet, chosen, operations)
+        return await finalize_test(room, sheet, chosen, operations, continuation=continuation)
 
     return await offer_inspiration(room, sheet, payload, resume) or await resume(payload)
 
 
-async def finalize_test(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations):
-    prompt = resolution_prompt_for_d20_test(payload, sheet, encounter=room.encounter)
+async def finalize_test(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations,
+                        *, continuation: Resume | None = None, ignored: set[str] | None = None):
+    prompt = resolution_prompt_for_d20_test(payload, sheet, ignored, encounter=room.encounter)
     if prompt is not None:
+        if continuation:
+            room.nested_checks[prompt.id] = continuation
         room.pending_resolution_prompts[prompt.id] = prompt
         prompt_data = resolution_interceptor_prompt_to_dict(prompt)
         await operations.broadcast(room, {"type": "resolution_prompt_created", "prompt": prompt_data})
         return {"roomId": room.id, "prompt": prompt_data}
+    if continuation:
+        return await continuation(payload)
     return await store_roll(room, payload, operations)
 
 
@@ -1177,6 +1206,8 @@ async def store_outgoing_roll(
     payload: RollPayload,
     operations: ActionOperations,
 ) -> dict[str, Any]:
+    if payload.automaticMiss:
+        return await finalize_outgoing_roll(room, sheet, payload, operations)
     consume_circumstance(room, sheet, payload)
 
     async def resume(chosen: RollPayload):
@@ -1241,11 +1272,84 @@ def commit_death_save(room: Room, roll: RollPayload, operations: ActionOperation
     roll.label = f"Death Saving Throw · {outcome}"
 
 
+async def publish_self_resolution(room, payload, resolution, operations):
+    if resolution.concentrationUpdates:
+        operations.save(room)
+    resolution_data = roll_resolution_to_dict(resolution)
+    log_entry = append_roll_log_entry(
+        room,
+        RollLogEntry(
+            id=f"log-{resolution.id}",
+            entryType=RollLogEntryType.ROLL_RESOLVED,
+            createdAt=resolution.createdAt,
+            roll=payload,
+            resolution=resolution,
+        ),
+        operations.history_limit,
+    )
+    operations.save(room)
+    await operations.broadcast(
+        room,
+        {
+            "type": "roll_resolved",
+            "rollId": payload.id,
+            "tokenId": payload.tokenId,
+            "resolution": resolution_data,
+            "logEntry": roll_log_entry_to_dict(log_entry),
+        },
+    )
+    return {
+        "roomId": room.id,
+        "roll": roll_payload_to_dict(payload),
+        "resolution": resolution_data,
+        "logEntry": roll_log_entry_to_dict(log_entry),
+    }
+
+
 async def store_roll(
     room: Room,
     payload: RollPayload,
     operations: ActionOperations,
 ) -> dict[str, Any]:
+    if payload.flaskThrower:
+        from dnd_board.application.flask import finish_save
+        return await finish_save(room, payload, operations)
+    if payload.exposureAfterSave:
+        from dnd_board.application.exposure import finish_save
+        return await finish_save(room, payload, operations)
+    if payload.ridingSave:
+        from dnd_board.application.riding import finish_save
+        return await finish_save(room, payload, operations)
+    if payload.fallFeet is not None:
+        from dnd_board.application.falling import impact
+        sheet = next(s for s in operations.all_sheets(room) if s.id == payload.sheetId)
+        return await impact(room, sheet, payload.fallFeet, f"Fall {payload.fallFeet} ft · liquid", operations, payload)
+    if payload.jumpLandingSpent is not None:
+        from dnd_board.application.movement import land
+        land(room, payload, operations)
+        await operations.broadcast_room(room)
+        await operations.broadcast_sheets(room)
+        return await log_dice(room, payload, operations)
+    if payload.utilizeTask:
+        if payload.sampleInquiry:
+            payload.label += " · DM reveals the answer privately" if payload.testSucceeded else " · Inconclusive"
+        if payload.scrapName and payload.testSucceeded:
+            from dnd_board.application.scrap import assemble
+            assemble(operations.inventory(room, payload.sheetId), payload.scrapName)
+            payload.label += " · Assembled for 1 minute"
+        if payload.footwearWearer and payload.testSucceeded:
+            from dnd_board.application.utilize import modify_footwear
+            modify_footwear(room, payload)
+        if payload.ignitePatch and payload.testSucceeded:
+            from dnd_board.application.ground_oil import ignite
+            patch = room.ground_oil.get(payload.ignitePatch)
+            if not patch or patch.lit:
+                raise ActionServiceError(409, "Check the Oil square")
+            ignite(room, patch)
+            payload.label += " · Oil lit"
+        await operations.broadcast_room(room)
+        await operations.broadcast_sheets(room)
+        return await log_dice(room, payload, operations)
     # First aid uses the final kept check, including Inspiration and D20 prompts.
     # It has a fixed recipient and never creates a reusable roll card.
     if payload.firstAidTarget:
@@ -1282,37 +1386,7 @@ async def store_roll(
             operations.all_sheets(room),
             operations.state_persistence,
         )
-        if resolution.concentrationUpdates:
-            operations.save(room)
-        resolution_data = roll_resolution_to_dict(resolution)
-        log_entry = append_roll_log_entry(
-            room,
-            RollLogEntry(
-                id=f"log-{resolution.id}",
-                entryType=RollLogEntryType.ROLL_RESOLVED,
-                createdAt=resolution.createdAt,
-                roll=payload,
-                resolution=resolution,
-            ),
-            operations.history_limit,
-        )
-        operations.save(room)
-        await operations.broadcast(
-            room,
-            {
-                "type": "roll_resolved",
-                "rollId": payload.id,
-                "tokenId": payload.tokenId,
-                "resolution": resolution_data,
-                "logEntry": roll_log_entry_to_dict(log_entry),
-            },
-        )
-        return {
-            "roomId": room.id,
-            "roll": roll_payload_to_dict(payload),
-            "resolution": resolution_data,
-            "logEntry": roll_log_entry_to_dict(log_entry),
-        }
+        return await publish_self_resolution(room, payload, resolution, operations)
 
     if room.selection and room.selection.actor == payload.sheetId and room.selection.roll_id is None:
         room.selection.roll_id = payload.id
@@ -1626,7 +1700,8 @@ def clear_conditions_after_outgoing_roll(
     roll: RollPayload,
     operations: ActionOperations,
 ) -> bool:
-    is_spell = not roll.conjuredStrike and roll.source.section == SheetSectionType.SPELLS and (not roll.areaStrike or roll.areaStrike == 1)
+    is_spell = (not roll.conjuredStrike and not roll.repeatedAttack
+                and roll.source.section == SheetSectionType.SPELLS and (not roll.areaStrike or roll.areaStrike == 1))
     is_attack = (
         roll.source.actionId == enum_key(RollResolutionMode.ATTACK_VS_ARMOR_CLASS)
         or roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS
@@ -1704,7 +1779,7 @@ def clear_conditions_after_event(
     return True
 
 
-def find_attack(sheet: CharacterSheet, attack_id: str):
+def find_attack(sheet: CharacterSheet, attack_id: str, *, damage_only: bool = False):
     sanitized = sanitize_identifier(attack_id)
     attack = next(
         (candidate for candidate in sheet.attacks if sanitize_identifier(candidate.id) == sanitized),
@@ -1714,6 +1789,8 @@ def find_attack(sheet: CharacterSheet, attack_id: str):
         attack = sheet.attacks[0]
     if attack is None:
         raise ActionServiceError(404, "Attack not found")
+    if damage_only and attack.attackType == AttackActionType.TORCH:
+        raise ActionServiceError(409, "Resolve Torch damage with the Attack action")
     return attack
 
 
@@ -1877,6 +1954,10 @@ async def offer_spell_interrupt(
 ) -> bool:
     # Declines apply only to this declaration. Spent Reactions and reserved
     # payments apply across the entire chain, even outside initiative.
+    if payload.automaticMiss:
+        # A countered spell never reaches its weapon attack.
+        payload = replace(payload, label=payload.sourceLabel, attackHit=None, automaticMiss=False,
+                          resolution=RollResolutionMode.NONE)
     candidate = spell_interrupt_prompt(
         payload, sheet, ignored | unavailable, operations.all_sheets(room), room.encounter,
     )
@@ -1898,7 +1979,8 @@ async def replace_concentration(room: Room, sheet: CharacterSheet, operations: A
     # A retained or unassigned card cannot re-establish the prior concentration later.
     # An already released strike can finish damaging its remaining recipients.
     stale = [key for key, roll in room.pending_rolls.items()
-             if roll.tokenId == sheet.tokenId and not roll.areaStrike and concentration_spell_for_roll(sheet, roll)]
+             if roll.tokenId == sheet.tokenId and not roll.areaStrike
+             and roll.repeatedAttack is None and concentration_spell_for_roll(sheet, roll)]
     for key in stale:
         del room.pending_rolls[key]
     replacing = sheet.id in room.active_concentrations

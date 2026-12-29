@@ -3,7 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 import re
-from typing import TYPE_CHECKING
+
+from dnd_board.rules.shared.tool_types import ToolType
 
 from dnd_board.character_sheet import (
     ArmorCategory,
@@ -23,9 +24,6 @@ from dnd_board.character_sheet import (
     enum_label,
     enum_value,
 )
-
-if TYPE_CHECKING:
-    from dnd_board.rules.backgrounds import ToolType
 
 
 CLASS_ARMOR_TRAINING: dict[ClassType, tuple[tuple[ArmorCategory, ...], bool]] = {
@@ -68,6 +66,28 @@ class EquipmentId(Enum):
     WHIP = "Whip"
     HELM_OF_COMPREHENDING_LANGUAGES = "Helm of Comprehending Languages"
     ACID = "Acid"
+    ALCHEMISTS_SUPPLIES = ToolType.ALCHEMISTS_SUPPLIES.value
+    BREWERS_SUPPLIES = ToolType.BREWERS_SUPPLIES.value
+    CARTOGRAPHERS_TOOLS = ToolType.CARTOGRAPHERS_TOOLS.value
+    NAVIGATORS_TOOLS = ToolType.NAVIGATORS_TOOLS.value
+    CARPENTERS_TOOLS = ToolType.CARPENTERS_TOOLS.value
+    SMITHS_TOOLS = ToolType.SMITHS_TOOLS.value
+    CALLIGRAPHERS_SUPPLIES = ToolType.CALLIGRAPHERS_SUPPLIES.value
+    FORGERY_KIT = ToolType.FORGERY_KIT.value
+    DISGUISE_KIT = ToolType.DISGUISE_KIT.value
+    LEATHERWORKERS_TOOLS = ToolType.LEATHERWORKERS_TOOLS.value
+    MASONS_TOOLS = ToolType.MASONS_TOOLS.value
+    PAINTERS_SUPPLIES = ToolType.PAINTERS_SUPPLIES.value
+    WEAVERS_TOOLS = ToolType.WEAVERS_TOOLS.value
+    WOODCARVERS_TOOLS = ToolType.WOODCARVERS_TOOLS.value
+    TINKERS_TOOLS = ToolType.TINKERS_TOOLS.value
+    COBBLERS_TOOLS = ToolType.COBBLERS_TOOLS.value
+    COOKS_UTENSILS = ToolType.COOKS_UTENSILS.value
+    GLASSBLOWERS_TOOLS = ToolType.GLASSBLOWERS_TOOLS.value
+    JEWELERS_TOOLS = ToolType.JEWELERS_TOOLS.value
+    POTTERS_TOOLS = ToolType.POTTERS_TOOLS.value
+    HERBALISM_KIT = ToolType.HERBALISM_KIT.value
+    POISONERS_KIT = ToolType.POISONERS_KIT.value
     ALCHEMISTS_FIRE = "Alchemist's Fire"
     ARCANE_FOCUS = "Arcane Focus"
     ARROWS = "Arrows"
@@ -92,6 +112,21 @@ class EquipmentId(Enum):
     DAGGER = "Dagger"
     FINE_CLOTHES = "Fine Clothes"
     GAMING_SET = "Gaming Set"
+    BAGPIPES = ToolType.BAGPIPES.value
+    DRUM = ToolType.DRUM.value
+    DULCIMER = ToolType.DULCIMER.value
+    FLUTE = ToolType.FLUTE.value
+    HORN = ToolType.HORN.value
+    LUTE = ToolType.LUTE.value
+    LYRE = ToolType.LYRE.value
+    PAN_FLUTE = ToolType.PAN_FLUTE.value
+    SHAWM = ToolType.SHAWM.value
+    VIOL = ToolType.VIOL.value
+    THIEVES_TOOLS = ToolType.THIEVES_TOOLS.value
+    DICE_SET = ToolType.DICE_SET.value
+    DRAGONCHESS_SET = ToolType.DRAGONCHESS_SET.value
+    PLAYING_CARD_SET = ToolType.PLAYING_CARD_SET.value
+    THREE_DRAGON_ANTE_SET = ToolType.THREE_DRAGON_ANTE_SET.value
     GLASS_BOTTLE = "Glass Bottle"
     GRAPPLING_HOOK = "Grappling Hook"
     GREATCLUB = "Greatclub"
@@ -146,6 +181,47 @@ class EquipmentId(Enum):
     TRAVELERS_CLOTHES = "Traveler's Clothes"
     VIAL = "Vial"
     WATERSKIN = "Waterskin"
+
+
+SAMPLE_TOOLS = {
+    ToolType.BAGPIPES: EquipmentId.BAGPIPES,
+    ToolType.DRUM: EquipmentId.DRUM,
+    ToolType.DULCIMER: EquipmentId.DULCIMER,
+    ToolType.FLUTE: EquipmentId.FLUTE,
+    ToolType.HORN: EquipmentId.HORN,
+    ToolType.LUTE: EquipmentId.LUTE,
+    ToolType.LYRE: EquipmentId.LYRE,
+    ToolType.PAN_FLUTE: EquipmentId.PAN_FLUTE,
+    ToolType.SHAWM: EquipmentId.SHAWM,
+    ToolType.VIOL: EquipmentId.VIOL,
+    ToolType.THIEVES_TOOLS: EquipmentId.THIEVES_TOOLS,
+    ToolType.DICE_SET: EquipmentId.DICE_SET,
+    ToolType.DRAGONCHESS_SET: EquipmentId.DRAGONCHESS_SET,
+    ToolType.PLAYING_CARD_SET: EquipmentId.PLAYING_CARD_SET,
+    ToolType.THREE_DRAGON_ANTE_SET: EquipmentId.THREE_DRAGON_ANTE_SET,
+    ToolType.DISGUISE_KIT: EquipmentId.DISGUISE_KIT,
+    ToolType.CALLIGRAPHERS_SUPPLIES: EquipmentId.CALLIGRAPHERS_SUPPLIES,
+    ToolType.FORGERY_KIT: EquipmentId.FORGERY_KIT,
+    ToolType.CARPENTERS_TOOLS: EquipmentId.CARPENTERS_TOOLS,
+    ToolType.SMITHS_TOOLS: EquipmentId.SMITHS_TOOLS,
+    ToolType.CARTOGRAPHERS_TOOLS: EquipmentId.CARTOGRAPHERS_TOOLS,
+    ToolType.NAVIGATORS_TOOLS: EquipmentId.NAVIGATORS_TOOLS,
+    ToolType.LEATHERWORKERS_TOOLS: EquipmentId.LEATHERWORKERS_TOOLS,
+    ToolType.MASONS_TOOLS: EquipmentId.MASONS_TOOLS,
+    ToolType.PAINTERS_SUPPLIES: EquipmentId.PAINTERS_SUPPLIES,
+    ToolType.WEAVERS_TOOLS: EquipmentId.WEAVERS_TOOLS,
+    ToolType.WOODCARVERS_TOOLS: EquipmentId.WOODCARVERS_TOOLS,
+    ToolType.TINKERS_TOOLS: EquipmentId.TINKERS_TOOLS,
+    ToolType.COBBLERS_TOOLS: EquipmentId.COBBLERS_TOOLS,
+    ToolType.ALCHEMISTS_SUPPLIES: EquipmentId.ALCHEMISTS_SUPPLIES,
+    ToolType.BREWERS_SUPPLIES: EquipmentId.BREWERS_SUPPLIES,
+    ToolType.COOKS_UTENSILS: EquipmentId.COOKS_UTENSILS,
+    ToolType.GLASSBLOWERS_TOOLS: EquipmentId.GLASSBLOWERS_TOOLS,
+    ToolType.JEWELERS_TOOLS: EquipmentId.JEWELERS_TOOLS,
+    ToolType.POTTERS_TOOLS: EquipmentId.POTTERS_TOOLS,
+    ToolType.HERBALISM_KIT: EquipmentId.HERBALISM_KIT,
+    ToolType.POISONERS_KIT: EquipmentId.POISONERS_KIT,
+}
 
 
 class EquipmentCategory(Enum):
@@ -322,6 +398,8 @@ def valid_equipment_slots(item: EquipmentItem) -> set[EquipmentSlot]:
         return {EquipmentSlot.CARRIED, definition.wornSlot}
     if item.itemType == EquipmentType.ARMOR:
         return {EquipmentSlot.CARRIED, EquipmentSlot.ARMOR}
+    if item.definitionId == EquipmentId.TORCHES and item.quantity == 1:
+        return {EquipmentSlot.CARRIED, EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND}
     if item.itemType == EquipmentType.SHIELD:
         return {EquipmentSlot.CARRIED, EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND}
     if item.itemType != EquipmentType.WEAPON:
@@ -366,6 +444,10 @@ def equipment_item_id(equipment_id: EquipmentId, name: str | None = None) -> str
 
 
 def tool_equipment_item(tool_type: ToolType, *, quantity: int = 1) -> EquipmentItem:
+    if tool_type in SAMPLE_TOOLS:
+        item = equipment_item(SAMPLE_TOOLS[tool_type], quantity=quantity)
+        item.id = enum_key(tool_type)
+        return item
     return EquipmentItem(
         id=enum_key(tool_type),
         name=enum_label(tool_type),
@@ -535,6 +617,21 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.COSTUME: gear_definition(EquipmentId.COSTUME, 4, cost_gp(5), category=EquipmentCategory.CLOTHING),
     EquipmentId.CROWBAR: gear_definition(EquipmentId.CROWBAR, 5, cost_gp(2)),
     EquipmentId.FINE_CLOTHES: gear_definition(EquipmentId.FINE_CLOTHES, 6, cost_gp(15), category=EquipmentCategory.CLOTHING),
+    EquipmentId.BAGPIPES: gear_definition(EquipmentId.BAGPIPES, 6, cost_gp(30), category=EquipmentCategory.TOOL),
+    EquipmentId.DRUM: gear_definition(EquipmentId.DRUM, 3, cost_gp(6), category=EquipmentCategory.TOOL),
+    EquipmentId.DULCIMER: gear_definition(EquipmentId.DULCIMER, 10, cost_gp(25), category=EquipmentCategory.TOOL),
+    EquipmentId.FLUTE: gear_definition(EquipmentId.FLUTE, 1, cost_gp(2), category=EquipmentCategory.TOOL),
+    EquipmentId.HORN: gear_definition(EquipmentId.HORN, 2, cost_gp(3), category=EquipmentCategory.TOOL),
+    EquipmentId.LUTE: gear_definition(EquipmentId.LUTE, 2, cost_gp(35), category=EquipmentCategory.TOOL),
+    EquipmentId.LYRE: gear_definition(EquipmentId.LYRE, 2, cost_gp(30), category=EquipmentCategory.TOOL),
+    EquipmentId.PAN_FLUTE: gear_definition(EquipmentId.PAN_FLUTE, 2, cost_gp(12), category=EquipmentCategory.TOOL),
+    EquipmentId.SHAWM: gear_definition(EquipmentId.SHAWM, 1, cost_gp(2), category=EquipmentCategory.TOOL),
+    EquipmentId.VIOL: gear_definition(EquipmentId.VIOL, 1, cost_gp(30), category=EquipmentCategory.TOOL),
+    EquipmentId.THIEVES_TOOLS: gear_definition(EquipmentId.THIEVES_TOOLS, 1, cost_gp(25), category=EquipmentCategory.TOOL),
+    EquipmentId.DICE_SET: gear_definition(EquipmentId.DICE_SET, 0, cost_sp(1), category=EquipmentCategory.TOOL),
+    EquipmentId.DRAGONCHESS_SET: gear_definition(EquipmentId.DRAGONCHESS_SET, 0, cost_gp(1), category=EquipmentCategory.TOOL),
+    EquipmentId.PLAYING_CARD_SET: gear_definition(EquipmentId.PLAYING_CARD_SET, 0, cost_sp(5), category=EquipmentCategory.TOOL),
+    EquipmentId.THREE_DRAGON_ANTE_SET: gear_definition(EquipmentId.THREE_DRAGON_ANTE_SET, 0, cost_gp(1), category=EquipmentCategory.TOOL),
     EquipmentId.GAMING_SET: gear_definition(EquipmentId.GAMING_SET, 0, VARIABLE_COST, category=EquipmentCategory.TOOL),
     EquipmentId.GLASS_BOTTLE: gear_definition(EquipmentId.GLASS_BOTTLE, 2, cost_gp(2)),
     EquipmentId.GRAPPLING_HOOK: gear_definition(EquipmentId.GRAPPLING_HOOK, 4, cost_gp(2)),
@@ -559,6 +656,30 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.MIRROR: gear_definition(EquipmentId.MIRROR, 0.5, cost_gp(5)),
     EquipmentId.MUSICAL_INSTRUMENT: gear_definition(EquipmentId.MUSICAL_INSTRUMENT, 0, VARIABLE_COST, category=EquipmentCategory.TOOL),
     EquipmentId.NET: gear_definition(EquipmentId.NET, 3, cost_gp(1)),
+    EquipmentId.ACID: gear_definition(EquipmentId.ACID, 1, cost_gp(25)),
+    EquipmentId.ALCHEMISTS_SUPPLIES: gear_definition(EquipmentId.ALCHEMISTS_SUPPLIES, 8, cost_gp(50), category=EquipmentCategory.TOOL),
+    EquipmentId.BREWERS_SUPPLIES: gear_definition(EquipmentId.BREWERS_SUPPLIES, 9, cost_gp(20), category=EquipmentCategory.TOOL),
+    EquipmentId.CARTOGRAPHERS_TOOLS: gear_definition(EquipmentId.CARTOGRAPHERS_TOOLS, 6, cost_gp(15), category=EquipmentCategory.TOOL),
+    EquipmentId.NAVIGATORS_TOOLS: gear_definition(EquipmentId.NAVIGATORS_TOOLS, 2, cost_gp(25), category=EquipmentCategory.TOOL),
+    EquipmentId.CARPENTERS_TOOLS: gear_definition(EquipmentId.CARPENTERS_TOOLS, 6, cost_gp(8), category=EquipmentCategory.TOOL),
+    EquipmentId.SMITHS_TOOLS: gear_definition(EquipmentId.SMITHS_TOOLS, 8, cost_gp(20), category=EquipmentCategory.TOOL),
+    EquipmentId.CALLIGRAPHERS_SUPPLIES: gear_definition(EquipmentId.CALLIGRAPHERS_SUPPLIES, 5, cost_gp(10), category=EquipmentCategory.TOOL),
+    EquipmentId.FORGERY_KIT: gear_definition(EquipmentId.FORGERY_KIT, 5, cost_gp(15), category=EquipmentCategory.TOOL),
+    EquipmentId.DISGUISE_KIT: gear_definition(EquipmentId.DISGUISE_KIT, 3, cost_gp(25), category=EquipmentCategory.TOOL),
+    EquipmentId.LEATHERWORKERS_TOOLS: gear_definition(EquipmentId.LEATHERWORKERS_TOOLS, 5, cost_gp(5), category=EquipmentCategory.TOOL),
+    EquipmentId.MASONS_TOOLS: gear_definition(EquipmentId.MASONS_TOOLS, 8, cost_gp(10), category=EquipmentCategory.TOOL),
+    EquipmentId.PAINTERS_SUPPLIES: gear_definition(EquipmentId.PAINTERS_SUPPLIES, 5, cost_gp(10), category=EquipmentCategory.TOOL),
+    EquipmentId.WEAVERS_TOOLS: gear_definition(EquipmentId.WEAVERS_TOOLS, 5, cost_gp(1), category=EquipmentCategory.TOOL),
+    EquipmentId.WOODCARVERS_TOOLS: gear_definition(EquipmentId.WOODCARVERS_TOOLS, 5, cost_gp(1), category=EquipmentCategory.TOOL),
+    EquipmentId.TINKERS_TOOLS: gear_definition(EquipmentId.TINKERS_TOOLS, 10, cost_gp(50), category=EquipmentCategory.TOOL),
+    EquipmentId.COBBLERS_TOOLS: gear_definition(EquipmentId.COBBLERS_TOOLS, 5, cost_gp(5), category=EquipmentCategory.TOOL),
+    EquipmentId.COOKS_UTENSILS: gear_definition(EquipmentId.COOKS_UTENSILS, 8, cost_gp(1), category=EquipmentCategory.TOOL),
+    EquipmentId.GLASSBLOWERS_TOOLS: gear_definition(EquipmentId.GLASSBLOWERS_TOOLS, 5, cost_gp(30), category=EquipmentCategory.TOOL),
+    EquipmentId.JEWELERS_TOOLS: gear_definition(EquipmentId.JEWELERS_TOOLS, 2, cost_gp(25), category=EquipmentCategory.TOOL),
+    EquipmentId.POTTERS_TOOLS: gear_definition(EquipmentId.POTTERS_TOOLS, 3, cost_gp(10), category=EquipmentCategory.TOOL),
+    EquipmentId.HERBALISM_KIT: gear_definition(EquipmentId.HERBALISM_KIT, 3, cost_gp(5), category=EquipmentCategory.TOOL),
+    EquipmentId.POISONERS_KIT: gear_definition(EquipmentId.POISONERS_KIT, 2, cost_gp(50), category=EquipmentCategory.TOOL),
+    EquipmentId.ALCHEMISTS_FIRE: gear_definition(EquipmentId.ALCHEMISTS_FIRE, 1, cost_gp(50)),
     EquipmentId.OIL: gear_definition(EquipmentId.OIL, 1, cost_sp(1)),
     EquipmentId.PAPER: gear_definition(EquipmentId.PAPER, 0, cost_sp(2)),
     EquipmentId.PARCHMENT: gear_definition(EquipmentId.PARCHMENT, 0, cost_sp(1)),

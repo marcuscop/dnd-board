@@ -63,7 +63,7 @@
   },
   "batches": {
     "Actions and timing": {
-      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105 · Monsters pp. 254, 318 · Fighter p. 48 · Marilith p. 306 · Knock pp. 143–144 · Items pp. 64, 92, 177, 204–206, 215, 220, 226, 239, 244 · Slot exceptions pp. 26, 54, 58, 65–67, 72–74, 78, 88, 117, 120, 125, 187",
+      "reference": "SRD 5.2.1 · pp. 7–18 and glossary pp. 177–191 · Tools pp. 93–94 · Magic pp. 104–105 · Monsters pp. 254, 318 · Fighter p. 48 · Marilith p. 306 · Knock pp. 143–144 · Items pp. 64, 92, 94–95, 97–100, 177, 204–206, 215, 220, 226, 239, 244 · Slot exceptions pp. 26, 54, 58, 65–67, 72–74, 78, 88, 117, 120, 125, 187",
       "audited": false,
       "requirements": [
         {
@@ -100,22 +100,417 @@
           "test": "tests/test_d20_audit.py::test_utilize_inherits_variant_tasks_and_enforces_catalog"
         },
         {
-          "rule": "Spend one action per listed tool task in an encounter and retain the cost after reload",
+          "rule": "Spend one Action per listed tool task or a qualifying Fast Hands Bonus Action and retain the cost after reload",
           "mode": "automated",
           "status": "Complete",
+          "notes": "SRD pp. 64, 93–94, 191. Decision 071. See test_utilize.py test_fast_hands and test_other_tool.",
           "test": "tests/test_d20_audit.py::test_utilize_spends_one_action_and_rejects_stale_or_spent_turn"
         },
         {
           "rule": "Confirm tool availability, relevance and specific prerequisites",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "The sheet asks for DM confirmation. Check each prerequisite against carried items, targets and materials."
+          "status": "Complete",
+          "notes": "Decisions 071–082. All 58 listed tasks check the kit and confirmation. Shared Gaming Sets require explicit selection. The DM judges access and skill relevance. See test_thieves.py test_stale for approval checks.",
+          "test": "tests/test_d20_audit.py::test_all_reviewed_tool_tasks"
         },
         {
           "rule": "Resolve individual Utilize outcomes and expiration",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "The roll reports success or failure. Review each task for mechanical effects such as footwear benefits and temporary repairs."
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decisions 071–082. Record all 58 listed outcomes. See test_utilize.py test_ignite, test_footwear.py test_consume and test_tinkering.py test_round for state changes and expiration. Decision 084 extends footwear tracking and separates private answers from public outcomes. See outcome-review.md.",
+          "test": "tests/test_d20_audit.py::test_all_reviewed_tool_tasks"
+        },
+        {
+          "rule": "Identify a substance using Alchemist’s Supplies with a DC 15 Intelligence check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decisions 071 and 084. The DM reveals sample information privately on success. See test_training for combined proficiency.",
+          "test": "tests/test_utilize.py::test_task"
+        },
+        {
+          "rule": "Start a fire using Alchemist’s Supplies with a DC 15 Intelligence check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 93, 98. Decisions 067, 071. See utilize-source.md. Confirm materials, reach and off-board results. See test_ignite for rerolls.",
+          "test": "tests/test_utilize.py::test_review"
+        },
+        {
+          "rule": "Detect poisoned drink using Brewer’s Supplies with a DC 15 Intelligence check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decisions 072 and 084. The DM supplies the answer privately on success. Failure is inconclusive. Access and skill relevance confirmed at the table.",
+          "test": "tests/test_samples.py::test_samples"
+        },
+        {
+          "rule": "Identify alcohol using Brewer’s Supplies with a DC 10 Intelligence check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decisions 072 and 084. The DM supplies the answer privately on success. Failure is inconclusive. Access and skill relevance confirmed at the table.",
+          "test": "tests/test_samples.py::test_samples"
+        },
+        {
+          "rule": "Improve food's flavor using Cook’s Utensils with a DC 10 Wisdom check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decision 072. See utilize-source.md. Taste only. No cleansing. Access and skill relevance confirmed at the table.",
+          "test": "tests/test_samples.py::test_samples"
+        },
+        {
+          "rule": "Detect spoiled or poisoned food using Cook’s Utensils with a DC 15 Wisdom check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decisions 072 and 084. The DM supplies the answer privately on success. Failure is inconclusive. Access and skill relevance confirmed at the table.",
+          "test": "tests/test_samples.py::test_samples"
+        },
+        {
+          "rule": "Discern what a glass object held in the past 24 hours using Glassblower’s Tools with a DC 15 Intelligence check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decisions 072 and 084. The DM supplies the answer privately on success. Failure is inconclusive. Access and skill relevance confirmed at the table.",
+          "test": "tests/test_samples.py::test_samples"
+        },
+        {
+          "rule": "Discern what a ceramic object held in the past 24 hours using Potter’s Tools with a DC 15 Intelligence check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decisions 072 and 084. The DM supplies the answer privately on success. Failure is inconclusive. Access and skill relevance confirmed at the table.",
+          "test": "tests/test_samples.py::test_samples"
+        },
+        {
+          "rule": "Discern a gem's value using Jeweler’s Tools with a DC 15 Intelligence check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decisions 072 and 084. The DM supplies the answer privately on success. Failure is inconclusive. Access and skill relevance confirmed at the table.",
+          "test": "tests/test_samples.py::test_samples"
+        },
+        {
+          "rule": "Identify a plant using Herbalism Kit with a DC 10 Intelligence check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 94. Decisions 072 and 084. The DM supplies the answer privately on success. Failure is inconclusive. Access and skill relevance confirmed at the table.",
+          "test": "tests/test_samples.py::test_samples"
+        },
+        {
+          "rule": "Detect a poisoned object using Poisoner’s Kit with a DC 10 Intelligence check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 94. Decisions 072 and 084. The DM supplies the answer privately on success. Failure is inconclusive. Access and skill relevance confirmed at the table.",
+          "test": "tests/test_samples.py::test_samples"
+        },
+        {
+          "rule": "Modify worn footwear with Cobbler’s Tools using a DC 10 Dexterity check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decisions 073 and 084. One worn pair per character. Table confirms wear and access. See test_review and test_inspiration.",
+          "test": "tests/test_footwear.py::test_modify"
+        },
+        {
+          "rule": "Grant Advantage on the wearer’s next Dexterity (Acrobatics) check and consume it even on cancellation",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 8, 93. Decision 073. Tracked pairs. See test_consume, test_movement and test_lucky for timing and rollback.",
+          "test": "tests/test_footwear.py::test_help"
+        },
+        {
+          "rule": "Preserve modified footwear through changes of wearer until the qualifying check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decisions 073 and 084. The DM confirms transfer and removal. See test_take_off and test_npc for storage and private assignments.",
+          "test": "tests/test_footwear.py::test_transfer"
+        },
+        {
+          "rule": "Modify unworn footwear and keep it inactive until equipped",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decision 084. See test_unworn_review for approval on success and failure and failed writes.",
+          "test": "tests/test_footwear.py::test_unworn"
+        },
+        {
+          "rule": "Take off a modified pair without consuming the benefit or replacing another pair",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 084. Keep each pair distinct and reject stale assignments.",
+          "test": "tests/test_footwear.py::test_take_off"
+        },
+        {
+          "rule": "Apply modified footwear to NPCs while protecting private wearer identities",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 084. Target public NPCs directly. Only the DM can assign a pair to a private NPC.",
+          "test": "tests/test_footwear.py::test_npc"
+        },
+        {
+          "rule": "Have the DM adjudicate changes of wearer, fit and physical access",
+          "mode": "manual",
+          "status": "Manual",
+          "notes": "SRD p. 93 does not specify a footwear slot or transfer procedure. Decision 084. See tests/e2e/footwear.spec.ts for DM controls.",
+          "test": "tests/test_footwear.py::test_transfer"
+        },
+        {
+          "rule": "Assemble a Tiny item from scrap with Tinker’s Tools using a DC 20 Dexterity check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 94. Decision 074. Confirm scrap, size, access and function at the table. See test_review and test_inspiration for Fast Hands and final results.",
+          "test": "tests/test_tinkering.py::test_assemble"
+        },
+        {
+          "rule": "Have each Tiny scrap item fall apart after one minute",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 94. Decisions 068 and 074. Six seconds per round change. DM enters elapsed time per item outside initiative. See test_rest and test_interrupted_rest for completed rests.",
+          "test": "tests/test_tinkering.py::test_round"
+        },
+        {
+          "rule": "Keep a Tiny scrap item’s remaining time through transfer and reload",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decisions 004 and 074. Preserve individual item identity. Reject stale timer changes. See test_legacy_history for canonical owner and cleanup.",
+          "test": "tests/test_tinkering.py::test_transfer"
+        },
+        {
+          "rule": "Add a design to a leather item with Leatherworker’s Tools using a DC 10 Dexterity check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decision 075. Named work and final check in History. See test_denials for requirements and test_background for legacy kits.",
+          "test": "tests/test_artisan.py::test_result"
+        },
+        {
+          "rule": "Chisel a symbol or hole in stone with Mason’s Tools using a DC 10 Strength check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decision 075. Named work and final check in History. See test_denials for requirements and test_background for legacy kits.",
+          "test": "tests/test_artisan.py::test_result"
+        },
+        {
+          "rule": "Paint a recognizable image of a previously seen subject with Painter’s Supplies using a DC 10 Wisdom check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 93. Decision 075. Named work and final check in History. See test_denials for requirements and test_background for legacy kits.",
+          "test": "tests/test_artisan.py::test_result"
+        },
+        {
+          "rule": "Mend a tear in clothing with Weaver’s Tools using a DC 10 Dexterity check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 94. Decision 075. Named work and final check in History. See test_denials for requirements and test_background for legacy kits.",
+          "test": "tests/test_artisan.py::test_result"
+        },
+        {
+          "rule": "Sew a Tiny design with Weaver’s Tools using a DC 10 Dexterity check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 94. Decision 075. Named work and final check in History. See test_denials for requirements and test_background for legacy kits.",
+          "test": "tests/test_artisan.py::test_result"
+        },
+        {
+          "rule": "Carve a pattern in wood with Woodcarver’s Tools using a DC 10 Dexterity check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 94. Decision 075. Named work and final check in History. See test_denials for requirements and test_background for legacy kits.",
+          "test": "tests/test_artisan.py::test_result"
+        },
+        {
+          "rule": "Confirm the materials, previous sight or Tiny size where required and apply the artisan result to the scene",
+          "mode": "manual",
+          "status": "Manual",
+          "notes": "SRD pp. 93–94. Decision 075. The board does not model individual tears, artwork, stonework or prior observations. See tests/e2e/artisan.spec.ts for both views.",
+          "test": "tests/test_artisan.py::test_review"
+        },
+        {
+          "rule": "Draft a map of a small area with Cartographer’s Tools using Wisdom DC 15",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 93. Confirm small area. Record the draft separately from Craft and Map accuracy. Decision 076.",
+          "test": "tests/test_navigation.py::test_task"
+        },
+        {
+          "rule": "Plot a course with Navigator’s Tools using Wisdom DC 10",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 94. No Map or Survival requirement. Decision 076.",
+          "test": "tests/test_navigation.py::test_task"
+        },
+        {
+          "rule": "Determine position by stargazing with Navigator’s Tools using Wisdom DC 15",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 94. Require stargazing confirmation. See test_denials and test_review. Decision 076.",
+          "test": "tests/test_navigation.py::test_task"
+        },
+        {
+          "rule": "Apply +5 once for consulting an accurate Map on a Wisdom (Survival) wayfinding check in the depicted area",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 98. Recheck carried Maps on approval. See test_transfer, test_combined and test_interrupted for Expertise, cancellation, retry and rerolls. Decision 076.",
+          "test": "tests/test_navigation.py::test_bonus"
+        },
+        {
+          "rule": "Keep area size, sky visibility, accuracy, geographic coverage and revealed information with the DM",
+          "mode": "manual",
+          "status": "Manual",
+          "notes": "SRD pp. 93–94, 98. Decision 001. The board can be unscaled or absent. Use public task labels without exposing geography. See tests/e2e/navigation.spec.ts. Decision 076.",
+          "test": "tests/test_navigation.py::test_review"
+        },
+        {
+          "rule": "Seal a door or container with Carpenter’s Tools using Strength DC 20",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 93. Require the operation and a public object name. Decision 077.",
+          "test": "tests/test_prying.py::test_task"
+        },
+        {
+          "rule": "Pry open a door or container with Carpenter’s Tools using Strength DC 20",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 93. Check both targets at totals 19 and 20. Decision 077.",
+          "test": "tests/test_prying.py::test_task"
+        },
+        {
+          "rule": "Pry open a door or container with Smith’s Tools using Strength DC 20",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 93–94. Reject sealing. See test_denials. Decision 077.",
+          "test": "tests/test_prying.py::test_task"
+        },
+        {
+          "rule": "Grant Advantage on ordinary and tool Strength checks when using a Crowbar where leverage applies",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 97. Require confirmed use. See test_transfer and test_review for approval and retry. Decision 077.",
+          "test": "tests/test_prying.py::test_leverage"
+        },
+        {
+          "rule": "Have the DM judge leverage, access and protections and apply the operation to the scene",
+          "mode": "manual",
+          "status": "Manual",
+          "notes": "SRD pp. 93–94, 97. Decision 001. Keep private objects off the public record. See tests/e2e/prying.spec.ts. Decision 077.",
+          "test": "tests/test_prying.py::test_review"
+        },
+        {
+          "rule": "Write protective flourishes with Calligrapher’s Supplies using Dexterity DC 15",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 93. Confirm the carried supplies and record the final result. See test_background. Decision 078.",
+          "test": "tests/test_writing.py::test_result"
+        },
+        {
+          "rule": "Mimic up to ten words of another person’s handwriting with a Forgery Kit using Dexterity DC 15",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 94. Require a declared count of 1–10. See test_result and test_review for the upper boundary, History and retry. Decision 078.",
+          "test": "tests/test_writing.py::test_count"
+        },
+        {
+          "rule": "Duplicate a wax seal with a Forgery Kit using Dexterity DC 20",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 94. Separate action without a word count. See test_denials and test_transfer. Decision 078.",
+          "test": "tests/test_writing.py::test_result"
+        },
+        {
+          "rule": "Leave document contents, word boundaries, protection and acceptance to the table",
+          "mode": "manual",
+          "status": "Manual",
+          "notes": "SRD pp. 93–94. Use public labels only. See tests/e2e/writing.spec.ts. Decision 078.",
+          "test": "tests/test_writing.py::test_review"
+        },
+        {
+          "rule": "Apply makeup to yourself or another public character with a Disguise Kit using Charisma DC 10",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 93–94. Choose the wearer and public label. See test_denials, test_review, test_stale and test_inspiration for checks, approval, retry and rerolls. Decision 079.",
+          "test": "tests/test_makeup.py::test_result"
+        },
+        {
+          "rule": "Have the DM assess physical access, other recipients, duration and any impersonation checks for makeup",
+          "mode": "manual",
+          "status": "Manual",
+          "notes": "SRD pp. 94, 97, 124. Keep matching Costume and Disguise Self separate. See tests/e2e/makeup.spec.ts for direct card selection and sheet review. Decision 079.",
+          "test": "tests/test_makeup.py::test_review"
+        },
+        {
+          "rule": "Use separate stock, Soldier equipment choices and proficiencies for the four Gaming Set variants",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 83, 93–94. See test_inventory.py and test_combined for prices and Expertise with cancellation. Decision 080.",
+          "test": "tests/test_gaming.py::test_variant"
+        },
+        {
+          "rule": "Discern whether a participant is cheating with a Wisdom DC 10 Gaming Set check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 93–94. Select a public participant or identify someone to the DM. See test_denials, test_stale and test_review for privacy and approval. Decision 080.",
+          "test": "tests/test_gaming.py::test_result"
+        },
+        {
+          "rule": "Win a game with a separate Wisdom DC 20 Gaming Set check",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 93–94. Resolve one task per action with the selected set. See test_utilize.py test_other_tool for Fast Hands. Decision 080.",
+          "test": "tests/test_gaming.py::test_result"
+        },
+        {
+          "rule": "Have the DM confirm shared set access and participation, reveal the answer privately and adjudicate stakes",
+          "mode": "manual",
+          "status": "Manual",
+          "notes": "SRD pp. 93–94. The public result gives no verdict on cheating. See tests/e2e/gaming.spec.ts for card and sheet controls. Decision 080.",
+          "test": "tests/test_gaming.py::test_review"
+        },
+        {
+          "rule": "Use the listed prices, weights and separate proficiencies for all ten Musical Instruments",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 93–94. See test_inventory.py for prices and test_combined for Performance Expertise and cancellation. Decision 081.",
+          "test": "tests/test_instruments.py::test_variant"
+        },
+        {
+          "rule": "Play a known tune with a Charisma DC 10 check after confirming familiarity",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 93–94. See test_denials and test_review for task requirements, Fast Hands and approval retry. Decision 081.",
+          "test": "tests/test_instruments.py::test_result"
+        },
+        {
+          "rule": "Improvise a song with a Charisma DC 15 check without requiring a known tune",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 93–94. See test_stale for a transferred instrument and tests/e2e/instruments.spec.ts for changing tasks. Decision 081.",
+          "test": "tests/test_instruments.py::test_result"
+        },
+        {
+          "rule": "Have the DM confirm playing conditions and skill relevance, then adjudicate audience reactions",
+          "mode": "manual",
+          "status": "Manual",
+          "notes": "SRD pp. 93–94. Keep Influence, Bard spell components and rest benefits separate. Decision 081.",
+          "test": "tests/test_instruments.py::test_review"
+        },
+        {
+          "rule": "Pick a mundane lock or disarm a located trap with Thieves’ Tools at Dexterity DC 15",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 93–94. Decision 082. Use public labels and separate tasks. See test_denials and test_stale for confirmation, possession and approval.",
+          "test": "tests/test_thieves.py::test_result"
+        },
+        {
+          "rule": "Apply Sleight of Hand to a standard Lock or Manacles without the key",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 98. Decision 082. See test_result and test_denials for the skill restriction. Binding, escaping and bursting are distinct checks.",
+          "test": "tests/test_thieves.py::test_legacy"
+        },
+        {
+          "rule": "Distinguish Fast Hands Sleight of Hand from Use an Object for listed Thieves’ Tools checks",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 64, 94. Decision 082. See tests/e2e/thieves.spec.ts for both routes. Track picking pockets separately.",
+          "test": "tests/test_thieves.py::test_review"
+        },
+        {
+          "rule": "Have the DM confirm magical protections and trap exceptions and apply consequences privately",
+          "mode": "manual",
+          "status": "Manual",
+          "notes": "SRD pp. 98, 110, 199–201. Decision 082. The board does not know hidden mechanisms. Withhold confirmation for blocked locks and traps with their own procedures.",
+          "test": "tests/test_thieves.py::test_denials"
         },
         {
           "rule": "Help a nearby ally with a proficient skill or tool, subject to GM judgment",
@@ -295,14 +690,100 @@
         {
           "rule": "Establish positions before determining turn order",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+          "status": "Complete",
+          "notes": "SRD pp. 13–14, 184, 187–188. DM confirms positions, directions and distances in setup. See encounter-order.spec.ts and decision 001. Decision 087.",
+          "test": "tests/test_combat_order.py::test_mapless_order"
         },
         {
           "rule": "Roll a Dexterity check for each combatant with the applicable initiative modifiers",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+          "status": "Partial",
+          "notes": "SRD pp. 13–14, 184, 187–188. Base checks, surprise, grouped and printed monsters, temporary modifiers and inspiration covered. See 088 for Champion and Alert. See 089 for Improve Fate and 091 for Thief’s Reflexes. Additional modifiers, turn exceptions and recovery remain open.",
+          "test": "tests/test_initiative_circumstance.py::test_initiative_combines_dexterity_and_initiative_sources"
+        },
+        {
+          "rule": "Apply Remarkable Athlete Advantage to Champion Initiative from Fighter 3",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 49, 184. Combine with other sources, surprise and fixed scores. Athletics and movement after critical hits are separate. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_champion"
+        },
+        {
+          "rule": "Add Alert proficiency once to rolled Initiative and exclude it from fixed scores",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 87, 184. Preserve older catalog snapshots and printed scores. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_proficiency_and_scores"
+        },
+        {
+          "rule": "Allow declining Initiative proficiency independently of the swap",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 87. The DM records the holder’s decision for the next roll. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_declining_proficiency_keeps_swap"
+        },
+        {
+          "rule": "Offer an Initiative swap only after the final kept die",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 8, 87. Wait for Inspiration. Share batch details only with the DM. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_final_inspiration"
+        },
+        {
+          "rule": "Exchange Initiative with a willing ally, once per holder in setup",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 87. The DM confirms willingness and order. Apply exchanges sequentially and preserve on reload. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_exchange"
+        },
+        {
+          "rule": "Reject invalid, repeated or stale Initiative exchanges",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD p. 87. Require the latest matching roster and totals, including after a new roll or restart. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_denials"
+        },
+        {
+          "rule": "Exclude Incapacitated holders and allies from Initiative swaps",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 87, 184. Recheck both when the DM accepts the order. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_incapacity"
+        },
+        {
+          "rule": "Refresh Improve Fate on rolled Initiative independently of scores, manual orders and combat start",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 87–88, 184. Decision 089.",
+          "test": "tests/test_initiative_recovery.py::test_roll_boundary"
+        },
+        {
+          "rule": "Wait for the last Initiative reroll decision before restoring spent uses",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 87–88, 184. Decision 089.",
+          "test": "tests/test_initiative_recovery.py::test_final_decision"
+        },
+        {
+          "rule": "Record physical rolls for selected combatants and limit Alert exchanges to those rollers",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 87–88, 184. Decision 089.",
+          "test": "tests/test_initiative_recovery.py::test_table_rolls"
+        },
+        {
+          "rule": "Reject stale or invalid table rolls before applying recovery",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 87–88, 184. Decision 089.",
+          "test": "tests/test_initiative_recovery.py::test_invalid_rolls"
+        },
+        {
+          "rule": "Save table roll history and recovery together across retries and restart",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 87–88, 184. Decision 089.",
+          "test": "tests/test_initiative_recovery.py::test_table_checkpoint"
         },
         {
           "rule": "Use one Initiative roll per group of identical monsters and retain each turn across rounds and reloads",
@@ -419,9 +900,9 @@
         {
           "rule": "Use descending initiative order and retain it between rounds",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188 · The accepted order repeats across reloads. Browser coverage in encounter-order.spec.ts checks DM entry of a tie. Review mixed ties, mid-round edits and elapsed time.",
-          "test": "tests/test_encounter_order.py::test_accepted_tie_order_repeats_once_per_round_across_restarts"
+          "status": "Complete",
+          "notes": "SRD pp. 13–14, 184, 187–188. Stable descending totals, negative scores and deliberate DM overrides. See encounter-order.spec.ts and decision 014. Decision 087.",
+          "test": "tests/test_combat_order.py::test_mixed_ties"
         },
         {
           "rule": "Reject duplicate encounter starts without resetting spent actions or turn order",
@@ -474,28 +955,99 @@
         {
           "rule": "Let players break player ties and the DM break monster and mixed ties",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188 · The accepted order repeats across reloads. Browser coverage in encounter-order.spec.ts checks DM entry of a tie. Review mixed ties, mid-round edits and elapsed time.",
-          "test": "tests/test_encounter_order.py::test_accepted_tie_order_repeats_once_per_round_across_restarts"
+          "status": "Complete",
+          "notes": "SRD pp. 13–14, 184, 187–188. Players agree their relative order. DM confirms mixed and monster ties. See test_accepted_tie_order_repeats_once_per_round_across_restarts and both order and group browser flows. Decision 087.",
+          "test": "tests/test_combat_order.py::test_mixed_ties"
+        },
+        {
+          "rule": "Offer Thief’s Reflexes only to a Thief with at least 17 Rogue levels",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_progression"
+        },
+        {
+          "rule": "Require an optional DM-confirmed opening order and reject extra or misplaced slots",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_optional_and_denials"
+        },
+        {
+          "rule": "Place a second turn at final Initiative minus 10 after Alert exchanges",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_exchange"
+        },
+        {
+          "rule": "Resolve first-round ties with multiple extra turns",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_tie"
+        },
+        {
+          "rule": "Run full turn boundaries and restore turn budgets on the second turn, including after reload",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_boundaries"
+        },
+        {
+          "rule": "Keep round limits while refreshing turn limits on consecutive turns",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_consecutive"
+        },
+        {
+          "rule": "Require separate death save opportunities on both unstable turns",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_death_saves"
+        },
+        {
+          "rule": "Share both rider turns with a controlled mount",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_controlled_mount"
+        },
+        {
+          "rule": "Preserve spent extra turns and current resources through edits and failed saves",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_edits"
+        },
+        {
+          "rule": "Keep Initiative recovery separate from a second turn",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 13, 64. Decision 091.",
+          "test": "tests/test_opening_turns.py::test_no_second_initiative"
         },
         {
           "rule": "Give each participant one turn in a round representing about six seconds",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188 · The accepted order repeats across reloads. Browser coverage in encounter-order.spec.ts checks DM entry of a tie. Review mixed ties, mid-round edits and elapsed time.",
-          "test": "tests/test_encounter_order.py::test_accepted_tie_order_repeats_once_per_round_across_restarts"
+          "status": "Complete",
+          "notes": "SRD pp. 13–14, 184, 187–188. Ordinary independent participants. Tick six seconds per wrap. See test_tinkering.py::test_round. Keep 014 for deliberate roster changes and 056 for controlled mounts. Extra-turn features remain separate. Decision 087.",
+          "test": "tests/test_combat_order.py::test_mixed_ties"
         },
         {
           "rule": "Let the current turn’s controller order simultaneous events",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+          "status": "Partial",
+          "notes": "SRD pp. 13–14, 184, 187–188. Round reminder only. Automatic effect sequences still need controller selection. Decision 087."
         },
         {
           "rule": "Allow combat to end on defeat or agreement",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Initiative and rounds · pp. 13–14, 184, 187–188"
+          "status": "Complete",
+          "notes": "SRD pp. 13–14, 184, 187–188. DM ends combat directly. Stop mid-round without a final six-second tick. Check authorization, stale encounter, retry and reload. Decision 087.",
+          "test": "tests/test_combat_order.py::test_end_mid_round"
         },
         {
           "rule": "Resolve only one action at a time including during exploration and social interactions",
@@ -692,8 +1244,9 @@
         {
           "rule": "Apply Bonus Action timing to potion use and qualifying Thief Fast Hands activations",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Activation exceptions · pp. 64, 204"
+          "status": "Partial",
+          "notes": "SRD pp. 64, 204. Decisions 067–068 and 071 cover Thief level 3+ pouring Oil, extinguishing lamps and listed tool tasks. See test_lighting.py test_thief. Other activations and potion timing open.",
+          "test": "tests/test_ground_oil.py::test_fast_hands"
         },
         {
           "rule": "Block Knock from a Chime while wearing untrained armor before paying an action or charge",
@@ -816,6 +1369,230 @@
           "status": "Complete",
           "notes": "SRD pp. 48, 105–106, 120–121, 140, 179, 186–187. Decision 034. See held-source.md 6, 8–10. See test_damage for failed and successful saves, test_competing_reaction for voluntary loss.",
           "test": "tests/test_held.py::test_checkpoint"
+        },
+        {
+          "rule": "Throw one Oil flask in place of one attack against a creature or object within 20 feet",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 13, 15–17, 98, 177. Decision 066. See oil-source.md. No explicit sight requirement. See test_denial and test_review for cover and fixed target review. Objects, special allowances and handling remain open.",
+          "test": "tests/test_oil.py::test_attack"
+        },
+        {
+          "rule": "Coat a target on a failed Oil Dexterity save against 8 plus Dexterity modifier and proficiency bonus",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 13, 15–17, 98, 177. Decision 066. See oil-source.md. No immediate damage or ignition. See test_attack for equality. Objects and exceptional saves remain open.",
+          "test": "tests/test_oil.py::test_choice"
+        },
+        {
+          "rule": "Dry an Oil coating after a minute",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 13, 15–17, 98, 177. Decision 066. See oil-source.md. See test_ready, test_rest and test_refresh_and_dry for timing. DM tracks time outside initiative. Refresh and anchor provisional.",
+          "test": "tests/test_oil.py::test_expiry"
+        },
+        {
+          "rule": "Apply 5 extra Fire damage when a coated target takes Fire damage before drying",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 13, 15–17, 98, 177. Decision 066. See oil-source.md. See test_damage, test_components and test_spell. Repeated triggers and grouping provisional. Objects and thresholds open.",
+          "test": "tests/test_oil.py::test_repeated_fire"
+        },
+        {
+          "rule": "Pour Oil on a level 5-foot square within 5 feet using Utilize",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 64, 98, 191. Decision 067. See oil-source.md. DM confirms ignition separately. Geometry and ignition source remain assisted.",
+          "test": "tests/test_ground_oil.py::test_pour"
+        },
+        {
+          "rule": "Apply 5 Fire on entering or ending a turn in lit ground Oil, at most once per turn",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 98. Decision 067. See oil-source.md. Shared limit across patches provisional. See test_overlap_and_rest, test_shared_turn, test_coated and test_concentration.",
+          "test": "tests/test_ground_oil.py::test_entry_and_end"
+        },
+        {
+          "rule": "Expire lit ground Oil at the end of the turn two rounds later or after 12 seconds",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 98. Decision 067. See oil-source.md. DM confirms elapsed time without an anchor.",
+          "test": "tests/test_ground_oil.py::test_entry_and_end"
+        },
+        {
+          "rule": "Light other exposed fuel with a Tinderbox as a Bonus Action",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 98–100. Decision 070. See light-source.md and oil-source.md. Confirm reach and fuel. Other named fires are recorded in history.",
+          "test": "tests/test_tinderbox.py::test_exposed"
+        },
+        {
+          "rule": "Light a confirmed exposed ground Oil square with a Tinderbox",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 98–100. Decision 070. See light-source.md and oil-source.md. Check the exact square and share decision 067 ignition and expiry. See test_review.",
+          "test": "tests/test_tinderbox.py::test_light"
+        },
+        {
+          "rule": "Spend one minute lighting any other fire with a Tinderbox",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 98–100. Decision 070. See light-source.md and oil-source.md. Ten subsequent starts and confirmation. See test_stop and test_outside. Interruptions and elapsed time outside initiative are table rulings.",
+          "test": "tests/test_tinderbox.py::test_minute"
+        },
+        {
+          "rule": "Burn a Candle for one hour with 5 feet of bright light and 5 more of dim light",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 14–16, 95–96, 100. Decision 069. See light-source.md. See torch.spec.ts. Visibility and elapsed time assisted.",
+          "test": "tests/test_torch.py::test_burn"
+        },
+        {
+          "rule": "Burn a Torch for one hour with 20 feet of bright light and 20 more of dim light",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 14–16, 95–96, 100. Decision 069. See light-source.md. See test_burn and torch.spec.ts. Assisted visibility and expiry outside initiative.",
+          "test": "tests/test_torch.py::test_transfer_expiry"
+        },
+        {
+          "rule": "Light one Candle or Torch with a Tinderbox using a Bonus Action",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 14–16, 95–96, 100. Decision 069. See light-source.md. See test_stack for individual units. Snuff timing and interrupted burns provisional.",
+          "test": "tests/test_torch.py::test_timing"
+        },
+        {
+          "rule": "Use a Torch as a Simple Melee weapon during the Attack action for fixed 1 Fire on a hit",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 14–16, 95–96, 100. Decision 069. See light-source.md. Lit prerequisite provisional. See test_review_and_coating, test_opportunity, test_readied and test_inspiration.",
+          "test": "tests/test_torch.py::test_attack"
+        },
+        {
+          "rule": "Track six cumulative hours of Oil fuel per Lamp or Lantern flask",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 64, 98–100. Decision 068. See light-source.md. See test_transfer, test_rest and test_interrupted_rest. Elapsed seconds assisted, completed round and rest timing provisional.",
+          "test": "tests/test_lighting.py::test_fuel"
+        },
+        {
+          "rule": "Light or relight a fueled Lamp or Lantern with a Tinderbox as a Bonus Action",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 64, 98–100. Decision 068. See light-source.md. Other ignition sources and external effects need DM confirmation.",
+          "test": "tests/test_lighting.py::test_round"
+        },
+        {
+          "rule": "Extinguish burning Oil with Utilize or qualifying Fast Hands and preserve remaining fuel",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 64, 98–100. Decision 068. See light-source.md. See test_round and test_fuel. Includes relighting.",
+          "test": "tests/test_lighting.py::test_thief"
+        },
+        {
+          "rule": "Raise or lower a Hooded Lantern hood as a Bonus Action while retaining its flame",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 64, 98–100. Decision 068. See light-source.md. See lighting.spec.ts for Dim Light and the other two device patterns. Visibility and cone geometry assisted.",
+          "test": "tests/test_lighting.py::test_round"
+        },
+        {
+          "rule": "Spend a Holy Water flask to replace one Attack action attack",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 95, 97, 177, 179. Decision 065. See holy-water-source.md. Spend on success and failure. See test_authored_stack for repeat use. Retrieval and special allowances remain open.",
+          "test": "tests/test_holy_water.py::test_attack"
+        },
+        {
+          "rule": "Choose a visible creature within 20 feet for Holy Water and recheck on approval",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 95, 97, 177, 179. Decision 065. See holy-water-source.md. See test_denial and test_stale_approval. Use recorded cover. Special senses and non-character targets remain open.",
+          "test": "tests/test_holy_water.py::test_review"
+        },
+        {
+          "rule": "Resolve the Holy Water Dexterity save against 8 plus Dexterity modifier and proficiency bonus for every target type",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 95, 97, 177, 179. Decision 065. See holy-water-source.md. See test_attack for DC equality and test_unaffected for voluntary failure. Exceptional save features remain open.",
+          "test": "tests/test_holy_water.py::test_defender_choice"
+        },
+        {
+          "rule": "Deal 2d8 Radiant on a failed Holy Water save only to Fiends and Undead",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 95, 97, 177, 179. Decision 065. See holy-water-source.md. See test_defenses for dual types, immunity, resistance and vulnerability and test_inspiration for rerolls. Monster exceptions remain open.",
+          "test": "tests/test_holy_water.py::test_types"
+        },
+        {
+          "rule": "Replace one Attack action attack with a carried vial of Acid",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177. Decision 064. See acid-source.md. Even a successful save costs one vial. See test_repeat for another attack. Retrieval and special action allowances remain open.",
+          "test": "tests/test_acid.py::test_replace"
+        },
+        {
+          "rule": "Choose a visible Acid target within 20 feet and recheck the throw on approval",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177. Decision 064. See acid-source.md. Use recorded cover. See test_denial and test_stale_approval. Special senses and objects remain open.",
+          "test": "tests/test_acid.py::test_review"
+        },
+        {
+          "rule": "Resolve an Acid Dexterity save against 8 plus Dexterity modifier and proficiency bonus",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177. Decision 064. See acid-source.md. See test_replace for equality and test_damage for forced failure. Special features and objects remain open.",
+          "test": "tests/test_acid.py::test_defender_choice"
+        },
+        {
+          "rule": "Deal 2d6 Acid once on failure with no splash or ignition",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177. Decision 064. See acid-source.md. Apply defenses to the combined damage. Object thresholds and special spell interactions remain open.",
+          "test": "tests/test_acid.py::test_damage"
+        },
+        {
+          "rule": "Keep Acid damage dice with the thrower and Concentration with the defender",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177. Decision 064. See acid-source.md. See test_restart for recovery. Other reroll features remain open.",
+          "test": "tests/test_acid.py::test_inspiration"
+        },
+        {
+          "rule": "Replace one Attack action attack with one carried flask of Alchemist’s Fire",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177–178. Decision 063. See alchemists-fire-source.md. Preserve Extra Attack and spend the flask even on success. Retrieval interactions and special allowances remain open.",
+          "test": "tests/test_alchemists_fire.py::test_attack"
+        },
+        {
+          "rule": "Choose one visible Alchemist’s Fire target within 20 feet",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177–178. Decision 063. See alchemists-fire-source.md. Confirm access, range and sight. Check a free hand and total cover. Objects and special senses remain open.",
+          "test": "tests/test_alchemists_fire.py::test_rejection"
+        },
+        {
+          "rule": "Resolve Alchemist’s Fire with a Dexterity save against 8 plus Dexterity modifier and proficiency bonus",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177–178. Decision 063. See alchemists-fire-source.md. Apply cover and ordinary save rules. Exceptional class features and objects remain open.",
+          "test": "tests/test_alchemists_fire.py::test_save"
+        },
+        {
+          "rule": "Deal 1d4 Fire and start Burning on a failed Alchemist’s Fire save",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177–178. Decision 063. See alchemists-fire-source.md. Apply defenses, ignition at zero damage and submersion. Decision 066 covers coated characters in tests/test_oil.py::test_repeated_fire. Objects remain open.",
+          "test": "tests/test_alchemists_fire.py::test_defenses"
+        },
+        {
+          "rule": "Keep Alchemist’s Fire save and damage choices with their respective owners",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 94–95, 177–178. Decision 063. See alchemists-fire-source.md. See also test_response and test_restart_before_damage. Other reroll features remain open.",
+          "test": "tests/test_alchemists_fire.py::test_cross_owner"
         },
         {
           "rule": "Grant one weapon attack or Unarmed Strike for the Attack action unless modified",
@@ -1015,9 +1792,10 @@
         },
         {
           "rule": "Track a controlled mount’s Dodge separately from the rider",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 15."
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 15–16, 180–181. Dodge ends at the mount’s next start or loss of eligibility. See test_mount_dodge_not_rider. Decisions 055–056.",
+          "test": "tests/test_controlled_mounts.py::test_dodge"
         },
         {
           "rule": "Apply Bestow Curse and Mace of Terror Dodge restrictions",
@@ -2973,9 +3751,10 @@
         },
         {
           "rule": "Resolve monster Multiattack and specialized readied attack replacements",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 17–19. Monster, item, species and familiar variants remain open."
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 17–19. Decisions 063–066 cover Alchemist’s Fire, Acid, Holy Water and Oil against participating characters. See tests/test_oil.py::test_ready. See tests/test_acid.py::test_ready and tests/test_holy_water.py::test_ready. Monster, other item, species and familiar variants remain open.",
+          "test": "tests/test_alchemists_fire.py::test_ready"
         },
         {
           "rule": "Keep a readied hit’s Concentration decision private through retry",
@@ -3074,7 +3853,7 @@
           "rule": "Adjudicate separation and dragging costs with Tiny and relative size exceptions",
           "mode": "manual",
           "status": "Partial",
-          "notes": "DM uses the displayed guidance and Release. Carrying and movement need separate review."
+          "notes": "See 085 for movement costs and Fast Wrestler guidance. Keep separation, carrying limits and multiple targets open."
         },
         {
           "rule": "Resolve resisted shoves, Prone and a DM-directed push 5 feet away",
@@ -3096,15 +3875,17 @@
         },
         {
           "rule": "Split movement before and after an action, Bonus Action or Reaction and between attacks",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "mode": "automated",
+          "status": "Partial",
+          "notes": "SRD pp. 14, 179–182, 186, 188. Record separate segments between attacks and around actions. Keep exceptional movement and reaction timing open. Decision 051.",
+          "test": "tests/test_prone_movement.py::test_split_attacks"
         },
         {
           "rule": "When changing movement modes subtract distance already traveled from the new Speed",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "mode": "automated",
+          "status": "Partial",
+          "notes": "SRD pp. 14, 179–182, 186, 188. Subtract earlier costs across authored modes. Mixed Dash grants and unusual movement remain provisional. Decision 051.",
+          "test": "tests/test_prone_movement.py::test_single_and_mixed_cost"
         },
         {
           "rule": "Propagate Speed adjustments to other speeds unless specifically excluded",
@@ -3116,188 +3897,309 @@
         {
           "rule": "Charge one extra foot per foot of Difficult Terrain regardless of overlapping causes",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 179–182, 186, 188. One terrain toggle per recorded segment. Table checks exceptions. Decisions 051 and 085.",
+          "test": "tests/test_prone_movement.py::test_single_and_mixed_cost"
+        },
+        {
+          "rule": "Add dragging separately to Difficult Terrain and any ordinary crawl, climb or swim surcharge",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 87, 178–182, 189. DM confirms drag and route exceptions. Count terrain once even with a matching speed. Decision 085.",
+          "test": "tests/test_terrain.py::test_terrain_and_drag"
+        },
+        {
+          "rule": "Carry terrain and traversal costs across speed changes and retain the original Dash grant",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 14, 180, 188. Provisional shared expenditure under 051 and 085. A zero rate blocks the mode.",
+          "test": "tests/test_terrain.py::test_switch_with_costs"
+        },
+        {
+          "rule": "Distinguish check-only costs from completed travel during DM approval",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 179, 189 and decisions 035, 052, 085. Check the budget but spend only on approved travel.",
+          "test": "tests/test_terrain.py::test_review_costs"
         },
         {
           "rule": "Charge one extra foot per foot climbed or swum unless using the matching special speed",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "status": "Complete",
+          "notes": "SRD pp. 179, 181, 189. Choose a speed and confirm terrain and dragging separately. Decision 052.",
+          "test": "tests/test_climb_swim.py::test_cost"
+        },
+        {
+          "rule": "Allow climbing and swimming without special speeds and reject ordinary travel while Prone",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 14, 186. Check remaining movement before recording travel. Decision 052.",
+          "test": "tests/test_climb_swim.py::test_ordinary_and_denials"
+        },
+        {
+          "rule": "Apply prior travel and Dash when switching to a matching Climb or Swim Speed",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 180, 188. Reject mismatched speeds and travel at zero Speed. Mixed costs follow 051. Decision 052.",
+          "test": "tests/test_climb_swim.py::test_switch"
+        },
+        {
+          "rule": "Grant Ranger Roving speeds from level 6 and withhold the Speed increase in Heavy armor",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD p. 59. Apply temporary changes after class benefits. Decision 052.",
+          "test": "tests/test_climb_swim.py::test_roving"
+        },
+        {
+          "rule": "Grant Thief Second-Story Work Climb Speed at level 3",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD p. 64. Retain a higher authored rate. See Jumper separately under 053. Decision 052.",
+          "test": "tests/test_climb_swim.py::test_thief"
         },
         {
           "rule": "Charge one extra foot per foot crawled and combine with Difficult Terrain",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 179–182, 186, 188. Check dragging independently and resolve departures before recording a segment. Decision 051.",
+          "test": "tests/test_prone_movement.py::test_crawl"
         },
         {
           "rule": "Offer DC 15 Athletics at DM discretion for difficult climbing or rough water",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "status": "Complete",
+          "notes": "SRD pp. 9, 179, 189. A DC 15 Strength check using Athletics can precede a segment. The DM determines consequences. Decision 052.",
+          "test": "tests/test_climb_swim.py::test_athletics"
+        },
+        {
+          "rule": "Separate DM review of traversal checks from movement and revalidate posture",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 14, 179, 186, 189. Approval of a check records no travel. Decision 052.",
+          "test": "tests/test_climb_swim.py::test_review"
+        },
+        {
+          "rule": "Consume applicable Athletics Help on a traversal check and preserve it on movement alone",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 182–183. Use the shared skill check. Decision 052.",
+          "test": "tests/test_climb_swim.py::test_help"
+        },
+        {
+          "rule": "Resolve Heroic Inspiration before recording further movement",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD p. 183. Retry a failed checkpoint without committing distance. Decision 052.",
+          "test": "tests/test_climb_swim.py::test_inspiration"
+        },
+        {
+          "rule": "Reconcile exceptional climbing and swimming permission, cost waivers and checks",
+          "mode": "assisted",
+          "status": "Missing",
+          "notes": "See climb-source.md for magical grants, gear, special checks and exceptions. Authored rates are supported. Keep these source-specific rules open. Decision 052."
         },
         {
           "rule": "Retain space guidance by size from four Tiny creatures per square to Gargantuan occupying at least 4×4",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 86, 181. Sheet size takes precedence. See tests/e2e/occupied.spec.ts for all six grid footprints. Decision 086.",
+          "test": "tests/test_occupied.py::test_size_and_review"
         },
         {
           "rule": "Allow passage through allies, Tiny or Incapacitated creatures and those at least two sizes apart",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 86, 181. Use a gap of two or more provisionally. Confirm allegiance, incapacity, size and Halfling Nimbleness. Decision 086.",
+          "test": "tests/test_occupied.py::test_passage"
         },
         {
           "rule": "Treat occupied spaces as Difficult Terrain except allies or Tiny occupants",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 86, 181. Occupancy combines once with underlying terrain. A Tiny mover gets no blanket exemption. Decision 086.",
+          "test": "tests/test_occupied.py::test_entry"
         },
         {
           "rule": "Forbid voluntary movement ending in another creature’s space",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 86, 181. Reject declared voluntary stops even where passage is permitted. Specific exceptions stay with the DM. Decision 086.",
+          "test": "tests/test_occupied.py::test_stop"
         },
         {
           "rule": "At turn end apply Prone for shared space unless Tiny or larger than the other creature",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 86, 181. DM confirms involuntary overlap at End Turn. See also test_immunity, test_zero_speed and tests/test_ground_oil.py::test_shared_space_before_end_hazard. Decision 086.",
+          "test": "tests/test_occupied.py::test_end_turn"
         },
         {
           "rule": "Drop Prone for free on one’s turn only with positive Speed",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 14, 179–182, 186, 188. Positive Speed required even with Dash. No action or movement payment. Decision 051.",
+          "test": "tests/test_prone_movement.py::test_budget"
         },
         {
           "rule": "Require crawling while Prone or spend half Speed rounded down to stand, disallow standing with zero Speed",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Movement · pp. 14, 177–179, 188–189"
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 14, 179–182, 186, 188. Speed 25 costs 12 feet to stand. Switching speeds does not refund spent movement. Decision 051.",
+          "test": "tests/test_prone_movement.py::test_speed"
         },
         {
           "rule": "Deduct jump distance from movement and halve standing jumps without the required 10-foot approach",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 64, 99, 183–185. Confirm immediately preceding actual distance or charge a fresh approach. See test_limits for standing jumps. Decision 053.",
+          "test": "tests/test_jumping.py::test_budget"
         },
         {
           "rule": "Limit running high jumps to 3 + Strength modifier feet with a minimum of zero",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 64, 99, 183–185. Require an approach on foot. See test_zero for the minimum. Decision 053.",
+          "test": "tests/test_jumping.py::test_limits"
         },
         {
           "rule": "Include one and a half times height for extended reach during a high jump",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 64, 99, 183–185. Enter height in inches. Show whole feet without spending extra movement. Decision 053.",
+          "test": "tests/test_jumping.py::test_reach"
         },
         {
           "rule": "Limit running long jumps to Strength score in feet",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 64, 99, 183–185. Use score and round down standing distance. Decision 053.",
+          "test": "tests/test_jumping.py::test_limits"
         },
         {
           "rule": "Require DC 10 Acrobatics on Difficult Terrain landings to avoid Prone",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 64, 99, 183–185. Long Jump only. Resolve final Dexterity check and payment together. Decision 053.",
+          "test": "tests/test_jumping.py::test_landing"
         },
         {
           "rule": "Allow DM to call for DC 10 Athletics to clear obstacles up to a quarter of jump distance",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 64, 99, 183–185. Long Jump only. Display the threshold. Failure hits the obstacle. Table handles consequences. Decision 053.",
+          "test": "tests/test_jumping.py::test_obstacle"
+        },
+        {
+          "rule": "Allow Thief 3 to choose Dexterity for High and Long Jump distance",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 14, 64, 99, 183–185. Keep obstacle checks on Strength. Decision 053.",
+          "test": "tests/test_jumping.py::test_thief"
+        },
+        {
+          "rule": "Apply Pole vault Advantage to low obstacle Athletics checks",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 14, 64, 99, 183–185. Confirm vault at the table. Other exceptional checks remain separate. Decision 053.",
+          "test": "tests/test_jumping.py::test_obstacle"
         },
         {
           "rule": "Fall when flying and Prone, Incapacitated or reduced to zero Fly Speed unless hovering",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 16–18, 182–183. Table confirms flight and hover. Check current triggers once per landing. Decision 054.",
+          "test": "tests/test_falling.py::test_flight"
         },
         {
           "rule": "Apply 1d6 Bludgeoning per full 10 feet fallen up to 20d6",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 16–18, 182–183. Cap at twenty dice. Resolve against the falling creature. Decision 054.",
+          "test": "tests/test_falling.py::test_damage"
         },
         {
           "rule": "Apply Prone on landing if fall damage was taken",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 16–18, 182–183. Count temporary HP and honor immunity. See test_mitigation for reduction to zero. Decision 054.",
+          "test": "tests/test_falling.py::test_prone"
         },
         {
           "rule": "Offer a Reaction for DC 15 Athletics or Acrobatics to halve damage when falling into liquid",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Jumping, flight and falling · pp. 182–185"
+          "status": "Complete",
+          "notes": "SRD pp. 16–18, 182–183. Resolve the kept check before defenses. See test_resume for decisions and retry. Decision 054.",
+          "test": "tests/test_falling.py::test_liquid"
         },
         {
           "rule": "Require a willing mount with suitable anatomy at least one size larger within 5 feet",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "status": "Complete",
+          "notes": "SRD pp. 15–16, 180–181. Confirm willingness, proximity and anatomy. Check sizes. See test_mounting_turn for the separate training requirement. Decisions 055–056.",
+          "test": "tests/test_riding.py::test_eligibility"
         },
         {
           "rule": "Charge half Speed rounded down for mounting and dismounting",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "status": "Complete",
+          "notes": "SRD pp. 15–16, 180–181. Pay with rider movement, including each remount. See test_remount. Decisions 055–056.",
+          "test": "tests/test_riding.py::test_cost"
         },
         {
           "rule": "Use the rider’s initiative for a controlled trained mount and allow movement on the mounting turn",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "status": "Complete",
+          "notes": "SRD pp. 15–16, 180–181. Trained mount acts and moves on the shared turn. See test_prior_turn_and_no_duplicate_reaction. Decisions 055–056.",
+          "test": "tests/test_controlled_mounts.py::test_mounting_turn"
         },
         {
           "rule": "Limit controlled mount actions to Dash, Disengage or Dodge",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 15–16, 180–181. Only the directed Dash, Disengage and Dodge use shared Action permission. See test_departure and test_dodge. Decisions 055–056.",
+          "test": "tests/test_controlled_mounts.py::test_restrictions"
         },
         {
           "rule": "Keep independent mount initiative and action choices separate",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "status": "Complete",
+          "notes": "SRD pp. 15–16. No transfer of initiative, control or resources. Use displaced departure for the passenger. Decision 055.",
+          "test": "tests/test_riding.py::test_independent"
         },
         {
           "rule": "On forced mount movement or either party falling Prone require a DC 10 Dexterity save from the rider",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "status": "Complete",
+          "notes": "SRD pp. 15–16, 180–181. Declare the event under 055. See test_knockdown for both controlled knockdowns and forced movement. Decisions 055–056.",
+          "test": "tests/test_riding.py::test_save"
         },
         {
           "rule": "On failure land the rider Prone in a vacant space within 5 feet of the mount",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "status": "Complete",
+          "notes": "SRD pp. 15–16, 180–181. Remove control, apply Prone unless immune and surface vacant-space placement. See test_interrupt for immunity. Decisions 055–056.",
+          "test": "tests/test_controlled_mounts.py::test_knockdown"
         },
         {
           "rule": "Apply underwater melee weapon Disadvantage unless swimming speed or Piercing damage qualifies",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "status": "Partial",
+          "notes": "SRD pp. 15–16, 183, 191. Apply Disadvantage on catalog melee weapons using attacker submersion, Swim Speed and the selected mode. See test_opportunity for cancellation. Unclassified weapons and improvised attacks require adjudication under 057.",
+          "test": "tests/test_underwater.py::test_melee"
         },
         {
           "rule": "Apply underwater ranged weapon Disadvantage within normal range and automatic miss beyond it",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "status": "Partial",
+          "notes": "SRD pp. 15–16, 90. Confirm distance for catalog weapons and thrown modes under 058. Check test_review, test_readied, test_inspiration, test_bond, test_true_strike and test_light. Improvised and unclassified weapons, alternate ranges and special miss effects remain open.",
+          "test": "tests/test_underwater_range.py::test_range"
         },
         {
           "rule": "Grant Fire resistance underwater",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Mounted and underwater combat · pp. 15–16"
+          "status": "Partial",
+          "notes": "SRD pp. 16–17, 281, 308. DM confirms submersion per sheet. Check resistance at damage resolution. See test_order, test_defense_edit and test_save_spell. Specific Dragon Turtle and Steam Mephit exceptions and objects without sheets remain open under decision 057.",
+          "test": "tests/test_underwater.py::test_recipient_at_resolution"
         },
         {
           "rule": "Select a legal creature, object or location before determining modifiers",
@@ -3625,8 +4527,9 @@
         {
           "rule": "Apply the attacking ability modifier to rolled weapon damage and omit it from fixed damage unless explicitly granted",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+          "status": "Partial",
+          "notes": "SRD pp. 16–18, 100. Decision 069. Torch covers fixed Fire. Other attack types and explicit grants require separate review.",
+          "test": "tests/test_torch.py::test_attack"
         },
         {
           "rule": "Use the spell’s listed damage dice and modifiers",
@@ -3783,15 +4686,260 @@
           "rule": "Adjudicate Flame Blade components, lighting, noncreature targets and exceptional visibility",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Flame Blade inventory §§2–3, 7–9. The table confirms components and reach, tracks light, and handles total cover, unseen attacks and underwater Fire resistance. Object and location targeting remain open.",
+          "notes": "Flame Blade inventory §§2–3, 7–9. The table confirms components and reach, tracks light, and handles total cover and unseen attacks. Shared damage applies underwater Fire resistance under 057. Object and location targeting remain open.",
           "test": "tests/test_flame_blade.py::test_denials"
         },
         {
           "rule": "Offer knockout on melee spell hits that would reduce a creature to 0 HP",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Spell knockout inventory §§1–6, 10–17. Four initial attacks and Flame Blade follow-up strikes against public characters. Keep Arcane Hand, Arcane Sword, Conjure Fey, later actions and delivery exceptions open.",
+          "notes": "Spell knockout inventory §§1–6, 10–17. Four initial attacks, Flame Blade and repeat strikes for Vampiric Touch and Spiritual Weapon against public characters. Arcane Sword and Conjure Fey now cover public creature attacks. Include Arcane Hand’s Clenched Fist against public creatures. Exclude Crush. Keep other forms and delivery exceptions open.",
           "test": "tests/test_spell_knockout.py::test_direct"
+        },
+        {
+          "rule": "Resolve Clenched Fist as a melee spell attack against a public creature on casting or a later Bonus Action",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. Confirm placement, movement and reach. Apply 5d8 Force plus 2d8 per higher level, doubling dice on a critical hit. Pay once. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_fist"
+        },
+        {
+          "rule": "Preserve the hand after a miss and release its victim when the tenth subsequent caster turn begins",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. Track elapsed time outside initiative at the table. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_duration_and_miss"
+        },
+        {
+          "rule": "Interrupt Arcane Hand before creating the object or imposing a hold",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. A failed caster save preserves the slot. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_counterspell"
+        },
+        {
+          "rule": "Resolve Forceful and Grasping Hand against Strength and Dexterity respectively",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. Offer voluntary failure. Report push distance and follow movement for the DM. Apply a hold at the spell save DC on a failed grasp. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_save"
+        },
+        {
+          "rule": "Exclude Gargantuan creatures from push and grasp while allowing Clenched Fist",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. The DM confirms unknown sizes and reach. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_size"
+        },
+        {
+          "rule": "Crush only the held creature with a separate Bonus Action including on the casting turn",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. Apply 4d6 Bludgeoning plus ability modifier and 2d6 per higher level. Allow an action to escape with Athletics. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_grasp"
+        },
+        {
+          "rule": "Enforce hand grapple penalties and end the hold independently of the caster’s free hands",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. SRD p. 182. Check Acrobatics, release, manual removal, destruction and Concentration loss. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_hold"
+        },
+        {
+          "rule": "Restrict hand holds to public participants and clear holds when a victim leaves public play",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. Do not expose private assets. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_private"
+        },
+        {
+          "rule": "Recheck a proposed grasp and reject substituted or stale crush targets",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. The DM reconfirms geometry for any replacement. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_review"
+        },
+        {
+          "rule": "Apply Interposing Hand to AC and Dexterity saves using only the strongest cover",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. SRD p. 15. The DM switches Half Cover on for applicable paths and off for others. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_interpose"
+        },
+        {
+          "rule": "Offer knockout for lethal opening and repeated Clenched Fist attacks on creatures",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. SRD pp. 17, 184. Spell knockout §14. Independent of subsequent destruction. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_fist_knockout"
+        },
+        {
+          "rule": "Exclude lethal crushing damage from melee knockout",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane Hand inventory. SRD p. 110. Spell knockout §14. No attack roll. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_crush_lethal"
+        },
+        {
+          "rule": "Track the hand as a destructible object and adjudicate movement and terrain",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "Arcane Hand inventory. SRD p. 110. DM edits HP separately. Object targeting, immunities, barriers, dragging, forced movement, applicable paths and difficult terrain still need table resolution. Keep other targets, special defenses and Ready open. Decision 049.",
+          "test": "tests/test_arcane_hand.py::test_denials"
+        },
+        {
+          "rule": "Require a confirmed Arcane Sword opening attack and allow Conjure Fey placement without striking",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Arcane attacks inventory. SRD pp. 110, 118. Reject missing targets, confirmation, insufficient slots and unchecked damage requests. Decision 048.",
+          "test": "tests/test_arcane_attacks.py::test_opening_choices"
+        },
+        {
+          "rule": "Repeat on a later Bonus Action for the original slot and caster modifier without another payment",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane attacks inventory. SRD pp. 110, 118. Confirm relocation and one creature within 5 feet. Cover critical dice, Fey scaling and fixed sword dice. Decision 048.",
+          "test": "tests/test_arcane_attacks.py::test_remote"
+        },
+        {
+          "rule": "Interrupt each opening before creating the manifestation or applying its hit",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane attacks inventory. SRD pp. 110, 118, 120. Counterspell on the casting. Decision 048.",
+          "test": "tests/test_arcane_attacks.py::test_counterspell"
+        },
+        {
+          "rule": "Retarget the opening attack in DM review and offer knockout before zero HP",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Arcane attacks inventory. SRD pp. 17, 110, 118. Include failed saves to disk and retry. Decision 048.",
+          "test": "tests/test_arcane_attacks.py::test_knockout_review"
+        },
+        {
+          "rule": "Keep Fey fear on a hit despite Psychic immunity and offer knockout on repeat attacks of either spell",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane attacks inventory. SRD pp. 17, 110, 118. Force or Psychic immunity prevents damage. Decision 048.",
+          "test": "tests/test_arcane_attacks.py::test_damage_immunity_and_repeat_knockout"
+        },
+        {
+          "rule": "Apply Fey fear to attacks and ability checks while either source is in sight and expire it at the caster’s turn start",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Arcane attacks inventory. SRD pp. 118, 182. DM sets combined sight. Include Initiative, passive Perception, saves and a failed correction. Decision 048.",
+          "test": "tests/test_arcane_attacks.py::test_fear"
+        },
+        {
+          "rule": "Prevent Fey fear on a miss or immunity and end it with the spell without removing separate fear",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane attacks inventory. SRD pp. 118, 179, 182. Independent expiry on early termination is provisional. Decision 048.",
+          "test": "tests/test_arcane_attacks.py::test_fear_exceptions"
+        },
+        {
+          "rule": "Suspend Fey fear during Heroism or Calm Emotions and let the DM expire it outside initiative",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Arcane attacks inventory. SRD pp. 118, 140, 182. Decisions 027 and 048.",
+          "test": "tests/test_arcane_attacks.py::test_suppression_and_manual_expiry"
+        },
+        {
+          "rule": "Reject ambiguous legacy spellcasting abilities before rolling the opening attack",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Arcane attacks inventory. SRD pp. 106, 118. Decision 048.",
+          "test": "tests/test_arcane_attacks.py::test_ambiguous_legacy"
+        },
+        {
+          "rule": "Check placement, weapon component, obstacles, relocation and movement relative to both fear sources",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "Arcane attacks inventory. SRD pp. 14–15, 105–106, 110, 118, 182, 190. DM confirms geometry and the miniature. Private targets, objects, locations, blocked teleportation, automatic movement limits, the out-of-initiative spell clock, Ready, Sanctuary, Dispel Magic and exceptional senses remain open. The DM can expire fear separately. Use caster distance against Prone targets under decision 050.",
+          "test": "tests/test_arcane_attacks.py::test_opening_choices"
+        },
+        {
+          "rule": "Keep the original casting level after a miss and pay the correct action to attack another creature until expiry",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§1–6, 8. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_cast_miss_repeat_and_expiry"
+        },
+        {
+          "rule": "Place Spiritual Weapon without attacking, then move up to 20 feet and optionally attack on a later turn",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§4–5, 11. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_optional_attack_and_move"
+        },
+        {
+          "rule": "Choose the target before each repeat and recheck the DM’s replacement before rolling",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§2, 5, 9. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_retarget_and_decline_stale"
+        },
+        {
+          "rule": "Recheck placement and reject private recipients or expired spells during approval",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§4–6, 8. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_private_and_stale_review"
+        },
+        {
+          "rule": "Reject missing reach confirmation, stale uses, extra targets and attacks after incapacitation",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§1–2, 5, 8. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_controls_and_termination"
+        },
+        {
+          "rule": "Charge one slot for ordinary preparations with legacy empty costs and no additional slots for repeats",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§6. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_empty_costs"
+        },
+        {
+          "rule": "Keep Vampiric Touch healing tied to the strike and reject untyped private targets on repeat",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§1–3, 9. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_combined_only_and_private_target"
+        },
+        {
+          "rule": "Pay Pact Magic and Quickened Spell once and allow a remaining Magic action for Vampiric Touch",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§6–7. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_quickened_and_pact"
+        },
+        {
+          "rule": "Counter the casting of Spiritual Weapon before placement and keep the repeat outside the casting window",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§4, 6. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_interruption"
+        },
+        {
+          "rule": "Offer knockout on qualifying repeat hits and keep Vampiric Touch healing based on damage dealt",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§3, 9, 11. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_knockout"
+        },
+        {
+          "rule": "End repeats on failed saves, rest, replacement or dismissal and prevent late rolls from restoring the spell",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Repeated melee spell inventory §§8, 11. Decision 047.",
+          "test": "tests/test_repeated_attacks.py::test_concentration"
+        },
+        {
+          "rule": "Adjudicate Spiritual Weapon placement, movement and barriers, caster proximity and exceptional casting features",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "Repeated melee spell inventory §§4–11. Table tracks geometry. Use caster distance against Prone targets under decision 050. Extended and Distant Spell, special grants, dispelling and unseen targets remain open.",
+          "test": "tests/test_spell_knockout.py::test_origin"
         },
         {
           "rule": "Choose the victim of Vampiric Touch inline and apply DM target review before rolling and paying",
@@ -4015,9 +5163,10 @@
         },
         {
           "rule": "Make a Constitution save on damage while concentrating with DC half damage rounded down, minimum 10 and maximum 30",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Damage and Hit Points · pp. 16–18, 179–180, 186, 191"
+          "mode": "automated",
+          "status": "Partial",
+          "test": "tests/test_concentration_inspiration.py::test_before_roll",
+          "notes": "SRD pp. 16–18, 179, 183. See 062, test_no_roll, test_modifier, test_multiple_hits and test_save_state.py::test_concentration_dc_limits_and_rounding. Compound damage and healing, grouping and exceptional protections remain open."
         },
         {
           "rule": "End Concentration on a failed save, new concentration, Incapacitated, death or voluntary release without an action",
@@ -4157,13 +5306,17 @@
         },
         {
           "rule": "Resolve falling on Incapacitation, Prone or zero Fly Speed unless hovering",
-          "mode": "unsupported",
-          "status": "Unverified"
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 16–18, 182–183. Shared flight-loss check on declared landings. Table confirms hover and altitude. Decision 054.",
+          "test": "tests/test_falling.py::test_flight"
         },
         {
           "rule": "Apply Prone on landing after fall damage",
-          "mode": "unsupported",
-          "status": "Unverified"
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 16–18, 182–183. Shared landing rule including temporary HP, immunity and zero HP. Decision 054.",
+          "test": "tests/test_falling.py::test_prone"
         }
       ]
     },
@@ -4364,7 +5517,7 @@
       ]
     },
     "Rests and time": {
-      "reference": "SRD 5.2.1 · pp. 12–13, 17–18, 22–23, 25, 54, 59, 71, 85, 102–106, 180–185, 187, 189, 191–194, 242, 257",
+      "reference": "SRD 5.2.1 · pp. 12–13, 17–18, 22–23, 25, 54, 59, 71, 85, 102–106, 178, 180–185, 187, 189, 191–195, 242, 257",
       "audited": false,
       "requirements": [
         {
@@ -4408,6 +5561,13 @@
           "rule": "Allow eligible nonplayer creatures to rest and spend available Hit Dice",
           "mode": "unsupported",
           "status": "Unverified"
+        },
+        {
+          "rule": "Show party Short Rests since the last Long Rest and an optional shared target",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 090. A display preference with no rules cap. See tests/e2e/charges.spec.ts for both views.",
+          "test": "tests/test_rest_counter.py::test_counter"
         },
         {
           "rule": "Require one hour of at most light activity for a Short Rest, including watch",
@@ -4546,9 +5706,60 @@
           "status": "Unverified"
         },
         {
+          "rule": "Apply 1d4 Fire damage at the start of each burning creature or object's own turn",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 178. Under 061 the DM confirms ignition on characters. See test_defenses, test_shared_turn and test_concentration. Objects, automatic ignition sources and simultaneous ordering remain open.",
+          "test": "tests/test_burning.py::test_timing"
+        },
+        {
+          "rule": "Spend an Action to extinguish yourself by taking Prone and rolling on the ground",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 14, 178, 186. Under 061 confirm the ground and stay Prone. See test_block and test_review. Exceptional movement and special fires remain open.",
+          "test": "tests/test_burning.py::test_action"
+        },
+        {
+          "rule": "End Burning immediately when the fire is doused, submerged or suffocated",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 178. Under 061 submersion clears Burning. DM confirms other means. Automatic spell, weather and item interactions and objects remain open.",
+          "test": "tests/test_burning.py::test_submerged"
+        },
+        {
+          "rule": "After each hour swimming in water over 100 feet deep, save Constitution DC 10 or gain one Exhaustion unless the swimmer has a Swim Speed",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 195. DM records qualifying minutes under 060. See test_exemptions and test_interrupt. Simultaneous ordering and untyped assets remain open.",
+          "test": "tests/test_exposure.py::test_depth"
+        },
+        {
+          "rule": "After Constitution score minutes immersed in frigid water, save Constitution DC 10 each additional minute or gain one Exhaustion",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 195. DM records continuous immersion under 060. See test_mixed for recovery. Simultaneous ordering and untyped assets remain open.",
+          "test": "tests/test_exposure.py::test_frigid"
+        },
+        {
+          "rule": "Automatically succeed against frigid water with Cold resistance, Cold immunity or natural adaptation to ice-cold water",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD p. 195. Use current defenses and DM confirmation of natural adaptation under 060. Untyped assets and special traits remain open.",
+          "test": "tests/test_exposure.py::test_exemptions"
+        },
+        {
+          "rule": "Hold breath for 1 plus Constitution modifier minutes with a minimum of 30 seconds",
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 13, 189. See 059 and test_shared_turn. DM adjudicates fractions and special breathing traits.",
+          "test": "tests/test_breathing.py::test_duration"
+        },
+        {
           "rule": "Gain Exhaustion at each suffocating turn end and clear only those levels on breathing",
-          "mode": "unsupported",
-          "status": "Unverified"
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "SRD pp. 181, 187, 189. See 059, test_mixed, test_death and test_two_suffocating_turns. Specific causes and simultaneous ordering remain open.",
+          "test": "tests/test_breathing.py::test_choking"
         },
         {
           "rule": "Apply Sewer Plague penalties to Hit Dice, Long Rest HP and Exhaustion independently of dawn saves",

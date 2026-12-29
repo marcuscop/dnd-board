@@ -27,9 +27,11 @@ class TurnBoundary(Enum):
 
 class EncounterTransitionPhase(Enum):
     END_EFFECTS = "endEffects"
+    END_HAZARDS = "endHazards"
     ADVANCE = "advance"
     START_EFFECTS = "startEffects"
     START_TRIGGERS = "startTriggers"
+    START_HAZARDS = "startHazards"
     COMPLETE = "complete"
 
 
@@ -53,6 +55,7 @@ class UsageScope(Enum):
 
 
 class ActionCategory(Enum):
+    MOUNT = "mount"
     ATTACK = "attack"
     MAGIC = "magic"
     FEATURE = "feature"
@@ -160,6 +163,14 @@ class CheckHelp:
 
 
 @dataclass(frozen=True)
+class Kindling:
+    id: str
+    item: str
+    location: str
+    turns: int = 10
+
+
+@dataclass(frozen=True)
 class EncounterParticipantState:
     participantId: str
     resources: tuple[ResourceState, ...]
@@ -179,6 +190,21 @@ class EncounterParticipantState:
     attackHelp: tuple[AttackHelp, ...] = ()
     checkHelp: tuple[CheckHelp, ...] = ()
     readied: tuple[ReadiedAction, ...] = ()
+    movementSpent: int = 0
+    mountId: str | None = None
+    controlling: bool = False
+    directedRound: int | None = None
+    kindling: Kindling | None = None
+    directedTurn: str | None = None
+
+
+@dataclass(frozen=True)
+class OpeningTurn:
+    participantId: str
+    penalty: int
+    # Number of regular slots before this turn, including the holder's first.
+    after: int
+    spent: bool = False
 
 
 @dataclass(frozen=True)
@@ -193,6 +219,23 @@ class EncounterState:
     transitionBoundary: TurnBoundary | None = None
     transitionPhase: EncounterTransitionPhase | None = None
     pendingOrder: tuple[EncounterParticipant, ...] | None = None
+    boundaryMount: str | None = None
+    openingTurns: tuple[OpeningTurn, ...] = ()
+    extraTurn: bool = False
+
+    def turn_slots(self) -> list[tuple[str, bool]]:
+        slots = []
+        for index, participant in enumerate(self.participants, 1):
+            slots.append((participant.participantId, False))
+            slots.extend((turn.participantId, True) for turn in self.openingTurns if turn.after == index)
+        return slots
+
+    def controlled_mount(self, rider: str) -> str | None:
+        return next((s.mountId for s in self.participantStates if s.participantId == rider and s.controlling), None)
+
+    @property
+    def boundaryActor(self) -> str:
+        return self.boundaryMount or self.currentParticipantId
 
     def __post_init__(self) -> None:
         if not self.participants:
@@ -202,6 +245,14 @@ class EncounterState:
             raise ValueError("Encounter participants must be unique")
         if self.currentIndex < 0 or self.currentIndex >= len(self.participants):
             raise ValueError("Encounter current participant is out of range")
+        holders = set()
+        for turn in self.openingTurns:
+            if (self.round != 1 or turn.participantId in holders or turn.participantId not in ids
+                    or not ids.index(turn.participantId) < turn.after <= len(ids) or turn.penalty <= 0):
+                raise ValueError("Invalid opening turn")
+            holders.add(turn.participantId)
+        if self.extraTurn and self.currentParticipantId not in holders:
+            raise ValueError("Missing active opening turn")
         if self.round < 1:
             raise ValueError("Encounter round must be positive")
 
@@ -281,7 +332,9 @@ def authorize_activation(
         ResourceId.ACTION,
         ResourceId.BONUS_ACTION,
     }
-    if own_turn_required and encounter.currentParticipantId != participant_id:
+    directed = (category == ActionCategory.MOUNT and activation == TimeEconomy.ACTION
+                and encounter.controlled_mount(encounter.currentParticipantId) == participant_id)
+    if own_turn_required and encounter.currentParticipantId != participant_id and not directed:
         return ActivationAuthorization(False, "It is not this character's turn")
 
     if resource_id is None:
@@ -409,12 +462,34 @@ def spend_activation(
 
 def transition_encounter(encounter: EncounterState, turn_id: str) -> EncounterState:
     outgoing_id = encounter.currentParticipantId
-    next_index = (encounter.currentIndex + 1) % len(encounter.participants)
-    next_round = encounter.round + 1 if next_index == 0 else encounter.round
-    incoming_id = encounter.participants[next_index].participantId
+    # Keep the independent slots for restoration. A released mount has already
+    # shared its rider's turn and must not take a second slot in that round.
+    controlled = {s.mountId for s in encounter.participantStates if s.controlling}
+    directed = {s.participantId for s in encounter.participantStates if s.directedRound == encounter.round}
+    slots = encounter.turn_slots()
+    cursor = slots.index((outgoing_id, encounter.extraTurn))
+    spent = {turn.participantId for turn in encounter.openingTurns if turn.spent}
+    regular = [p.participantId for p in encounter.participants]
+    for incoming_id, extra in slots[cursor + 1:]:
+        if encounter.pendingOrder and incoming_id == outgoing_id:
+            continue
+        if incoming_id in controlled or incoming_id in directed or (extra and incoming_id in spent):
+            continue
+        next_round = encounter.round
+        break
+    else:
+        extra = False
+        next_round = encounter.round + 1
+        incoming_id = next((key for key in regular if key not in controlled
+                            and not (encounter.pendingOrder and key == outgoing_id)), None)
+        if incoming_id is None:
+            raise ValueError("No independent initiative participant")
+    next_index = regular.index(incoming_id)
+    incoming_mount = encounter.controlled_mount(incoming_id)
     states: list[EncounterParticipantState] = []
     for participant in encounter.participantStates:
-        if participant.participantId == outgoing_id:
+        ending = participant.participantId == outgoing_id or participant.directedTurn == encounter.turnId
+        if ending:
             participant = participant_state_after_turn_end(
                 participant,
                 round_ended=next_round != encounter.round,
@@ -422,7 +497,7 @@ def transition_encounter(encounter: EncounterState, turn_id: str) -> EncounterSt
         elif participant.dashes or participant.disengaged:
             # A readied Dash or Disengage can belong to someone other than the turn owner.
             participant = replace(participant, dashes=(), disengaged=False)
-        if participant.participantId != outgoing_id and next_round != encounter.round:
+        if not ending and next_round != encounter.round:
             participant = replace(
                 participant,
                 allowances=tuple(
@@ -431,15 +506,22 @@ def transition_encounter(encounter: EncounterState, turn_id: str) -> EncounterSt
                     if allowance.expires != AllowanceExpiration.ROUND_END
                 ),
             )
-        if participant.participantId == incoming_id:
+        if participant.participantId in (incoming_id, incoming_mount):
             participant = participant_state_after_turn_start(
                 participant,
                 round_number=next_round,
             )
+            if participant.participantId == incoming_mount:
+                participant = replace(participant, directedRound=next_round, directedTurn=turn_id)
         states.append(participant)
     return replace(
         encounter,
         currentIndex=next_index,
+        extraTurn=extra,
+        openingTurns=tuple(
+            replace(turn, spent=True) if extra and turn.participantId == incoming_id else turn
+            for turn in encounter.openingTurns
+        ) if next_round == 1 else (),
         round=next_round,
         turnId=turn_id,
         status=EncounterStatus.TRANSITIONING,
@@ -458,6 +540,8 @@ def participant_state_after_turn_end(
         participant,
         dashes=(),
         disengaged=False,
+        movementSpent=0,
+        directedTurn=None,
         healingBlockedThisTurn=(),
         resources=tuple(
             replace(entry, current=0)
@@ -485,6 +569,8 @@ def participant_state_after_turn_start(
         dodging=False,
         hitDefense=None,
         opportunityBlocked=False,
+        kindling=replace(participant.kindling, turns=participant.kindling.turns - 1)
+        if participant.kindling and participant.kindling.turns else participant.kindling,
         healingBlockedThisTurn=participant.healingBlockedNextTurn,
         healingBlockedNextTurn=(),
         attackHelp=(),

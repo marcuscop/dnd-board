@@ -1,3 +1,16 @@
+import { useCheckEquipment } from "./CheckEquipment";
+import { Footwear, Utilize } from "./Utilize";
+import { Tinderbox } from "./Tinderbox";
+import { Lighting, devices, pattern } from "./Lighting";
+import { PourOil, GroundOil } from "./GroundOil";
+import { Flask, thrownGear, type Gear } from "./Flask";
+import { Coating, coatingLabel } from "./Coating";
+import { Burning } from "./Burning";
+import { WaterExposure } from "./WaterExposure";
+import { Breathing, breathLabel } from "./Breathing";
+import { RidingControl, DirectMount } from "./RidingControl";
+import { FallControl } from "./FallControl";
+import { RepeatedAttack } from "./RepeatedAttack";
 import type { ResolvedCard } from "./sheetUtils";
 import { CardTargets, RegisterTargets, type CardSelection } from "./Targets";
 import { ConjuredWeapon, missingPreparation } from "./ConjuredWeapon";
@@ -16,7 +29,7 @@ import { NpcInitiative } from "./NpcInitiative";
 import { Trade } from "./Trade";
 import { Inventory } from "./Inventory";
 import { CampaignHistory, HitPointCorrection } from "./CampaignHistory";
-import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { AbilityRollType, RollResolutionMode, SheetSectionType, TokenKind } from "../types";
 import type {
@@ -52,12 +65,15 @@ import { MarkControl, type MarkContext } from "./MarkControl";
 import { UnarmedActions } from "./UnarmedActions";
 import { ArmorPreference, SavePreference } from "./SaveChoicePanel";
 import { RestGrantPromptPanel } from "./RestGrantPromptPanel";
+import { RestSettings, SheetCharges } from "./Charges";
+import type { ShortRests } from "../types";
 import { RestControls } from "./RestControls";
 import type { RestHitDieSelection } from "./RestControls";
 import { InlineRolls, isTargetableRoll, RollCard, RollLogRow } from "./Rolls";
 import {
   canRollSheet,
   cardResolvedRolls,
+  characterLabel,
   cleanName,
   equipmentSlotOptions,
   formatHp,
@@ -181,9 +197,10 @@ const DAMAGE_TYPE_OPTIONS: DamageType[] = [
   "thunder"
 ];
 
-type SheetContext = MarkContext & { loadingTurn: boolean; readyReview: boolean; targetedReview: boolean; pendingProposal: boolean };
+type SheetContext = MarkContext & { encounter: EncounterState | null; loadingTurn: boolean; readyReview: boolean; targetedReview: boolean; pendingProposal: boolean };
 
 export type SheetViewProps = {
+  shortRests?: ShortRests;
   onUpdateSheetLevel: (sheet: CharacterSheet, delta: 1 | -1) => void;
   lastReview: string | null;
   actionPolicy: ActionPolicy;
@@ -241,11 +258,32 @@ function readClearedRolls(key: string): Set<string> {
   }
 }
 
-export function SheetView({ lastReview, actionPolicy, proposals, connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToRestGrantPrompt, playerKey, roomId, rollHeld, restPrompts, inspirationPending, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
+export function SheetView({ shortRests, lastReview, actionPolicy, proposals, connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToRestGrantPrompt, playerKey, roomId, rollHeld, restPrompts, inspirationPending, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
   const offers = sheets.filter(s => s.temporaryOffer != null);
   const pendingDecision = rollHeld || offers.length > 0;
   const [refreshSlot, setRefreshSlot] = useState<HTMLDivElement | null>(null);
   const [history, showHistory] = useState(false);
+  const [activitySize, sizeActivity] = useState<"collapsed" | "normal" | "expanded">("normal");
+  const collapsed = activitySize === "collapsed";
+  const panel = useRef<HTMLDivElement>(null);
+  const followKey = JSON.stringify(["follow-activity", roomId, playerKey]);
+  const [follow, setFollow] = useState(false);
+  useEffect(() => {
+    try { setFollow(localStorage.getItem(followKey) === "true"); }
+    catch { setFollow(false); }
+  }, [followKey]);
+  function changeFollow(enabled: boolean) {
+    setFollow(enabled);
+    try { localStorage.setItem(followKey, String(enabled)); } catch { /* Session only */ }
+  }
+  function selectActivity(next: boolean) {
+    showHistory(next);
+    if (collapsed) sizeActivity("normal");
+  }
+  const lastRoll = rollHistory[rollHistory.length - 1]?.id;
+  useLayoutEffect(() => {
+    if (follow && !collapsed && !history && panel.current) panel.current.scrollTop = panel.current.scrollHeight;
+  }, [follow, history, activitySize, collapsed, lastRoll]);
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const quickBar = (sheet: CharacterSheet) => !rollHeld && canRollSheet(sheet, playerKey, isDm) && (
     <QuickBar dock={dock} inline={!expandedSheetId} key={roomId + sheet.id} roomId={roomId} playerKey={playerKey} sheet={sheet} sheets={sheets}
@@ -289,7 +327,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
       setDropTargetSheetId(null);
       const roll = rolls.find((candidate) => candidate.id === rollId);
       if (!isDm || !isTargetableRoll(roll)) return;
-      const askDistance = !!target.criticalOnCloseHit || roll?.resolution !== RollResolutionMode.ATTACK_VS_ARMOR_CLASS;
+      const askDistance = !!target.attackNeedsDistance || roll?.resolution !== RollResolutionMode.ATTACK_VS_ARMOR_CLASS;
       if (withinFiveFeet === undefined && roll?.containsAttack && (target.dodging || askDistance)) {
         setDistanceChoice({ rollId, target, preserveRoll, askDistance });
         distanceDialog.current?.showModal();
@@ -333,6 +371,10 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
   }, [applyRollToSheet, sheets]);
   const clearRollsForSheet = useCallback(
     (sheet: CharacterSheet) => {
+      if (sheet.kind === TokenKind.ASSET) {
+        onClearSheetRolls(sheet);
+        return;
+      }
       const ids = rollHistory.filter(entry => entry.resolution &&
         (entry.roll.tokenId === sheet.tokenId || clearedCardRollIds.has(entry.id))).map(entry => entry.id);
       setClearedCardRollIds(new Set(ids));
@@ -352,14 +394,17 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
         <h1>Character Sheets</h1>
         <p className="status">{connection} · You are {formatPlayerName(playerKey, tokens)}</p>
       </div>
-      {isDm && <RestControls sheets={partySheets} disabled={encounter !== null || restPrompts.length > 0} onRest={onRestSheets} />}
-      {(isDm || showCharacterBuilder) && <button className="sheet-settings" aria-label="Settings" title="Settings"
-        aria-haspopup="dialog" onClick={() => setMenu("settings")}>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-          <path strokeLinejoin="round" d="M10 2h4l.7 2.7 2 .9 2.5-1.2 2.1 3.4-2 2.1v4.2l2 2.1-2.1 3.4-2.5-1.2-2 .9L14 22h-4l-.7-2.7-2-.9-2.5 1.2-2.1-3.4 2-2.1V9.9l-2-2.1 2.1-3.4 2.5 1.2 2-.9Z"/>
-          <circle cx="12" cy="12" r="3.5"/>
-        </svg>
-      </button>}
+      <RestControls isDm={isDm} rests={shortRests} sheets={partySheets} disabled={pendingDecision || encounter !== null || restPrompts.length > 0} onRest={onRestSheets} />
+      <div className="sheet-tools">
+        <AdHocDiceRoller onRoll={onRollAdHocDice} />
+        <button className="sheet-settings" aria-label="Settings" title="Settings"
+          aria-haspopup="dialog" onClick={() => setMenu("settings")}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <path strokeLinejoin="round" d="M10 2h4l.7 2.7 2 .9 2.5-1.2 2.1 3.4-2 2.1v4.2l2 2.1-2.1 3.4-2.5-1.2-2 .9L14 22h-4l-.7-2.7-2-.9-2.5 1.2-2.1-3.4 2-2.1V9.9l-2-2.1 2.1-3.4 2.5 1.2 2-.9Z"/>
+            <circle cx="12" cy="12" r="3.5"/>
+          </svg>
+        </button>
+      </div>
       <RegisterTargets.Provider value={setEncounterChoice}>
       <EncounterControls dock={dock} encounter={encounter} inspirationPending={inspirationPending}
         isDm={isDm} onEncounterChange={onEncounterChange} playerKey={playerKey}
@@ -382,6 +427,12 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
           }} playerKey={playerKey} roomId={roomId} sheets={partySheets} /> :
           <>
             {showCharacterBuilder && <button className="new-character" onClick={() => setMenu("builder")}>Add new character</button>}
+            <label className="settings-section activity-follow">
+              <input type="checkbox" checked={follow} onChange={e => changeFollow(e.target.checked)} />
+              Auto-scroll Logs and History
+            </label>
+            {isDm && shortRests && <RestSettings rests={shortRests} roomId={roomId}
+              playerKey={playerKey} reload={onReloadSheets} />}
             {isDm && <details className="settings-section">
               <summary>Action review</summary>
               <ActionReview settings lastReview={null} roomId={roomId} playerKey={playerKey} isDm
@@ -413,7 +464,8 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
           <button onClick={() => distanceDialog.current?.close()}>Cancel</button>
         </> : <>
           <h2 id="attack-distance-title">Is the attacker within 5 feet of {distanceChoice?.target.name}?</h2>
-          <p>The attack still has to hit. Within 5 feet, hits against a Paralyzed or Unconscious target become critical hits.</p>
+          <p>Against a Prone target, attacks have Advantage within 5 feet and Disadvantage farther away.
+            The attack still has to hit. Hits against a Paralyzed or Unconscious target become critical within 5 feet.</p>
           <div className="roll-action-buttons">
             <button onClick={() => chooseDistance(true)}>Within 5 feet</button>
             <button onClick={() => chooseDistance(false)}>Farther away</button>
@@ -431,7 +483,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
             {quickBar(expandedSheet)}
             {expandedSheet.kind === TokenKind.ASSET && interaction(expandedSheet)}
             {isDm && <HitPointCorrection roomId={roomId} playerKey={playerKey} sheet={expandedSheet} reload={onReloadSheets} />}
-            <button aria-label="Back to sheets" title="Close sheet" onClick={() => onExpand(null)}>×</button>
+            <button data-close-sheet aria-label="Back to sheets" title="Close sheet" onClick={() => onExpand(null)}>×</button>
           </div>}
           {offers.filter(s => canRollSheet(s, playerKey, isDm)).map(sheet =>
             <TemporaryChoice key={sheet.id} sheet={sheet} sheets={sheets} roomId={roomId} playerKey={playerKey}
@@ -450,7 +502,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
             <CircumstanceControl key={"CircumstanceControl-" + expandedSheet.id} sheet={expandedSheet} playerKey={playerKey}
               roomId={roomId} disabled={pendingDecision} reload={onReloadSheets} />
           ) : <QueuedRuling ruling={expandedSheet.circumstance} />}
-          markContext={{ roomId, playerKey, sheets, loadingTurn: connection === "connecting", readyReview: !isDm && actionPolicy === "approval",
+          markContext={{ roomId, playerKey, sheets, encounter, loadingTurn: connection === "connecting", readyReview: !isDm && actionPolicy === "approval",
             targetedReview: !isDm && actionPolicy !== "automatic",
             pendingProposal: proposals.some(p => p.actor === expandedSheet.id), turnId: encounter?.turnId, reload: onReloadSheets,
             disabled: pendingDecision || !canRollSheet(expandedSheet, playerKey, isDm) }}
@@ -516,15 +568,26 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
           isDm={isDm}
         />
       )}
-      {expandedSheet && <AdHocDiceRoller onRoll={onRollAdHocDice} />}
       </SheetFrame>
       <CardTargets.Provider value={encounterChoice ?? selection}>
       <RegisterTargets.Provider value={setSelection}>
       <div className="sheet-workspace" aria-hidden={!!expandedSheet} inert={!!expandedSheet}>
         <div className="sheet-sections" aria-busy={sheetStatus === "loading"}>
           <SheetSection
-            interaction={sheet => !expandedSheet && quickBar(sheet)}
+            interaction={sheet => {
+              const rider = encounter?.participantStates.find(p => p.participantId === sheet.id);
+              const mountId = rider?.mountId;
+              const mount = mountId && partySheets.find(s => s.id === mountId);
+              return !expandedSheet && <>
+                {rider?.kindling && <span className="condition-pill">
+                  Kindling · {rider.kindling.location} · {rider.kindling.turns ? rider.kindling.turns + " turns left" : "Ready to finish"}
+                </span>}
+                {mount && <span className="condition-pill">Riding {mount.name} · {rider?.controlling ? "controlled" : "independent"}</span>}
+                {quickBar(sheet)}
+              </>;
+            }}
             title="Party"
+            currentParticipantId={encounter?.currentParticipantId}
             sheets={partySheets}
             canDrop={canDropRoll}
             dropTargetSheetId={dropTargetSheetId}
@@ -553,6 +616,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
           {otherSheets.length > 0 && (
             <SheetSection
               title="NPCs"
+              currentParticipantId={encounter?.currentParticipantId}
               interaction={sheet => !expandedSheet && <>{quickBar(sheet)}{interaction(sheet)}</>}
               sheets={otherSheets}
               canDrop={canDropRoll}
@@ -585,9 +649,8 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
       </div>
       </RegisterTargets.Provider>
       </CardTargets.Provider>
-      {!expandedSheet && <AdHocDiceRoller onRoll={onRollAdHocDice} />}
 
-      <aside className="roll-log" inert={choosing} aria-label="Campaign activity">
+      <aside className="roll-log" data-size={activitySize} inert={choosing} aria-label="Campaign activity">
         <div className="activity-toolbar">
         <div className="activity-tabs" role="tablist" aria-label="Campaign activity">
           {["Logs", "History"].map((title, i) => (
@@ -597,16 +660,26 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
                 if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
                 event.preventDefault();
                 const next = event.key === "Home" ? false : event.key === "End" ? true : !history;
-                showHistory(next);
+                selectActivity(next);
                 document.getElementById("activity-" + Number(next))?.focus();
               }}
-              onClick={() => showHistory(!!i)}>{title}</button>
+              onClick={() => selectActivity(!!i)}>{title}</button>
           ))}
         </div>
         <div ref={setRefreshSlot} />
+        <div className="activity-size">
+          <button aria-label="Expand activity" title="Expand activity" aria-controls="activity-panel"
+            disabled={activitySize === "expanded"} onClick={() => sizeActivity(collapsed ? "normal" : "expanded")}>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 11l5-5 5 5" stroke="currentColor" strokeWidth="2" fill="none"/></svg>
+          </button>
+          <button aria-label="Shrink activity" title="Shrink activity" aria-controls="activity-panel"
+            disabled={collapsed} onClick={() => sizeActivity(activitySize === "expanded" ? "normal" : "collapsed")}>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5l5 5 5-5" stroke="currentColor" strokeWidth="2" fill="none"/></svg>
+          </button>
         </div>
-        <div key={String(history)} id="activity-panel" role="tabpanel" aria-labelledby={"activity-" + Number(history)}>
-        {history ? !expandedSheet && <CampaignHistory refreshSlot={refreshSlot} key={roomId + "/" + playerKey} roomId={roomId} playerKey={playerKey} /> :
+        </div>
+        <div key={String(history)} ref={panel} hidden={collapsed} id="activity-panel" role="tabpanel" aria-labelledby={"activity-" + Number(history)}>
+        {history ? !expandedSheet && !collapsed && <CampaignHistory follow={follow} panel={panel} refreshSlot={refreshSlot} key={roomId + "/" + playerKey} roomId={roomId} playerKey={playerKey} /> :
           rollHistory.length > 0 && (
           <ol>
             {rollHistory.map((entry) => (
@@ -626,6 +699,9 @@ function Popup({ label, close, children, className }: {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current!;
+    // Opening the sheet should not activate search or summon a mobile keyboard.
+    const closeSheet = dialog.querySelector<HTMLButtonElement>("[data-close-sheet]");
+    if (closeSheet) closeSheet.autofocus = true;
     dialog.showModal();
     return () => dialog.close();
   }, []);
@@ -652,6 +728,7 @@ function SheetFrame({ sheet, close, children }: {
 }
 
 function SheetSection({
+  currentParticipantId,
   interaction,
   title,
   sheets,
@@ -672,6 +749,7 @@ function SheetSection({
   clearedCardRollIds,
   preserveDraggingRollRef
 }: {
+  currentParticipantId?: string;
   interaction?: (npc: CharacterSheet) => React.ReactNode;
   title: string;
   sheets: CharacterSheet[];
@@ -700,6 +778,8 @@ function SheetSection({
       <div className="sheet-grid">
         {sheets.map((sheet) => (
           <SheetCard
+            currentTurn={currentParticipantId === sheet.id}
+            targetLabel={characterLabel(sheet, sheets)}
             interaction={interaction?.(sheet)}
             key={sheet.id}
             sheet={sheet}
@@ -726,6 +806,8 @@ function SheetSection({
 }
 
 function SheetCard({
+  currentTurn,
+  targetLabel,
   interaction,
   sheet,
   canClearRolls,
@@ -744,6 +826,8 @@ function SheetCard({
   resolvedRolls,
   rollDraggable
 }: {
+  currentTurn: boolean;
+  targetLabel: string;
   interaction?: React.ReactNode;
   sheet: CharacterSheet;
   canClearRolls: boolean;
@@ -770,6 +854,7 @@ function SheetCard({
 
   return (
     <article
+      aria-current={currentTurn ? "step" : undefined}
       data-roll-drop-sheet-id={sheet.id}
       inert={picking && !eligible}
       data-targetable={eligible || undefined}
@@ -801,18 +886,36 @@ function SheetCard({
       }}
     >
       <button className="sheet-portrait" onClick={onExpand} aria-pressed={eligible ? selected : undefined}
-        aria-label={(eligible ? selection?.encounter ? "Include " : "Target " : "Open ") + sheet.name}>
+        aria-label={eligible ? (selection?.encounter ? "Include " : "Target ") + targetLabel : "Open " + sheet.name}>
         {sheet.avatarUrl ? <img src={sheet.avatarUrl} alt="" draggable={false} /> : sheet.name.slice(0, 2).toUpperCase()}
       </button>
       <div className="sheet-card-main">
         <button className="text-button" onClick={onExpand}>
-          {sheet.name}
+          {eligible ? targetLabel : sheet.name}
         </button>
         <p className="status">
           HP {formatHp(sheet.hp)} · AC {sheet.armorClass} · {sheet.characterClass.nameLabel} {sheet.characterClass.level}
         </p>
+        {devices(sheet).filter(i => i.lamp?.lit).map(i =>
+          <span className="condition-pill" key={"lit-" + i.id}>{i.name} · {pattern(i)}</span>)}
+        {sheet.groundOil?.filter(area => area.inside).map(area =>
+          <span className="condition-pill" key={area.id}>Oil · {area.location} · {area.lit ? "Lit" : "Unlit"}</span>)}
+        {sheet.coating && <span className="condition-pill">{coatingLabel(sheet.coating)}</span>}
+        {sheet.burning && <span className="condition-pill">Burning · 1d4 Fire</span>}
+        {sheet.breathing && <span className="condition-pill">{breathLabel(sheet)}</span>}
+        {sheet.equipment.filter(i => i.scrap).map(i =>
+          <span className="condition-pill" key={i.id}>{i.name} · {i.scrap?.seconds}s left</span>)}
+        {sheet.footwear && <span className="condition-pill">{sheet.footwear.name} · Acrobatics Advantage</span>}
+        {sheet.underwater && <span className="condition-pill">Underwater · Fire resistance</span>}
         {sheet.disengaged && <span className="condition-pill">Disengaged</span>}
         {sheet.dodging && <span className="condition-pill">Dodging</span>}
+        {Object.keys(sheet.feyFearSources ?? {}).length > 0 && <span className="condition-pill">
+          Frightened of caster and Fey · Cannot willingly approach either
+          {Object.values(sheet.feyFearSources ?? {}).some(Boolean) ? " · Disadvantage on checks and attacks" : " · Both out of sight"}
+        </span>}
+        {sheet.handHolds?.map(h => <span className="condition-pill" key={h.startedAt}>
+          Grappled by {h.name}’s Arcane Hand · DC {h.dc} · Search Escape
+        </span>)}
         {sheet.healingBlocked && <span className="condition-pill">Cannot regain HP</span>}
         {sheet.opportunityBlocked && <span className="condition-pill">No Opportunity Attacks until next turn</span>}
         {sheet.hitDefense && <span className="condition-pill">{cleanName(sheet.hitDefense)}</span>}
@@ -900,17 +1003,19 @@ function pendingChoiceSummary(sheet: CharacterSheet): string {
 }
 
 function ConditionPanel({
-  canRoll,
+  trackProne, canRoll,
   sheet,
   onUpdateCondition,
   onUpdateExhaustion
 }: {
   canRoll: boolean;
   sheet: CharacterSheet;
+  trackProne: boolean;
   onUpdateCondition: (sheet: CharacterSheet, condition: ConditionType, active: boolean) => void;
   onUpdateExhaustion: (sheet: CharacterSheet, level: number) => void;
 }) {
   const activeConditions = new Set(sheet.conditions);
+  if (sheet.handHolds?.length) activeConditions.add("grappled");
   const exhaustionLevel = sheet.exhaustionLevel ?? (activeConditions.has("exhaustion") ? 1 : 0);
 
   return (
@@ -930,7 +1035,8 @@ function ConditionPanel({
           return (
             <button
               className={active ? "active" : ""}
-              disabled={!canRoll}
+              disabled={!canRoll || (trackProne && condition === "prone")}
+              title={trackProne && condition === "prone" ? "Use Drop Prone or Stand Up on your turn" : undefined}
               key={condition}
               onClick={() => onUpdateCondition(sheet, condition, !active)}
               type="button"
@@ -942,6 +1048,30 @@ function ConditionPanel({
       </div>
     </section>
   );
+}
+
+function Submersion({ sheet, roomId, playerKey, reload, disabled }: MarkContext & { sheet: CharacterSheet }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  async function update() {
+    setSaving(true);
+    setError("");
+    try {
+      const params = new URLSearchParams({ playerKey, active: String(!sheet.underwater) });
+      const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/underwater?${params}`, { method: "POST" });
+      if (!response.ok) setError((await response.json()).detail);
+      await reload();
+    } catch {
+      setError("Could not confirm submersion. Refresh the sheet.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  return <div>
+    <label><input type="checkbox" disabled={disabled || saving} checked={sheet.underwater} onChange={update} /> Underwater</label>
+    {sheet.underwater && <span className="condition-pill">Fire resistance</span>}
+    {error && <p role="alert">{error}</p>}
+  </div>;
 }
 
 function DamageDefensePanel({
@@ -1318,7 +1448,9 @@ function SheetAbilityList({
                     <button
                       disabled={!canRoll || Boolean(resource && resource.currentUses === 0)}
                       key={`${control.effectIndex ?? 0}:${control.attackId}`}
-                      onClick={() => onRollResourceAction(sheet, ability.id, control.attackId!)}
+                      onClick={() => sheet.attacks.find(a => a.id === control.attackId)?.underwaterRanges?.[""]
+                        ? openQuickAction({ sheetId: sheet.id, abilityKey: "ability/" + ability.id + "/" + control.attackId })
+                        : onRollResourceAction(sheet, ability.id, control.attackId!)}
                     >
                       {control.label}
                     </button>
@@ -1472,23 +1604,23 @@ function FullSheet({
   const inspiration = sheet.resources.find((resource) => resource.resource === "heroicInspiration");
   const proactiveResources = sheet.resources.filter((resource) => resource !== inspiration && resource.proactiveReroll);
   const [checkSkill, setCheckSkill] = useState("");
+  const map = useCheckEquipment(sheet, checkSkill === "survival" ? "map" : undefined, "Wayfinding");
+  const bar = useCheckEquipment(sheet, "crowbar", "Leverage");
+  const equipmentFor = (ability: string) => ability === "strength" ? bar : ability === "wisdom" ? map : undefined;
   const [checkTool, setCheckTool] = useState("");
   const selectedTool = sheet.checkTools.find((tool) => tool.id === checkTool);
   const [testDc, setTestDc] = useState<number | "">("");
   const invalidDc = testDc !== "" && (!Number.isInteger(testDc) || testDc < 1 || testDc > 99);
+  const currentActor = encounter?.participantStates.find(p => p.participantId === encounter.currentParticipantId);
+  const sharesTurn = currentActor?.controlling && currentActor.mountId === sheet.id;
   const deathSaveDue = sheet.hp.current === 0 && !sheet.deathSaves?.stable && !sheet.conditions.includes("dead") &&
-    (!encounter || (encounter.currentParticipantId === sheet.id && encounter.turnId !== sheet.deathSaves?.lastTurn));
+    (!encounter || ((encounter.currentParticipantId === sheet.id || sharesTurn) && encounter.turnId !== sheet.deathSaves?.lastTurn));
   const encounterParticipant = encounter?.participantStates.find((participant) => participant.participantId === sheet.id);
   const slotCastUsed = encounterParticipant?.interactionUsages.some(usage =>
     usage.resource === "spellSlot" && usage.turnId === encounter?.turnId
   );
   const actionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "action");
   const canAct = canRoll && !!encounter && canTakeAction(encounter, sheet.id);
-  const extraItemAction = encounterParticipant?.allowances.some(grant =>
-    grant.resource === "action" && (!grant.allowedCategories.length || grant.allowedCategories.includes("item"))
-  );
-  const canUtilize = canRoll && (!encounter ||
-    (encounter.currentParticipantId === sheet.id && ((actionBudget?.current ?? 0) > 0 || !!extraItemAction)));
   const bonusActionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "bonusAction");
   const reactionBudget = encounterParticipant?.resources.find((resource) => resource.resource === "reaction");
 
@@ -1503,6 +1635,7 @@ function FullSheet({
             <p className="status">
               {sheet.characterClass.nameLabel} {sheet.characterClass.level}
               {metadata ? ` · ${metadata}` : ""}
+              {isDm && sheet.creatureTypes.length > 0 && <span> · Creature type · {sheet.creatureTypes.map(t => cleanName(t)).join(", ")}</span>}
             </p>
             {canRoll && (pendingRolls.length > 0 || resolvedRolls.length > 0) && (
               <button className="clear-rolls-button" onClick={() => onClearSheetRolls(sheet)} type="button">
@@ -1512,7 +1645,39 @@ function FullSheet({
           </div>
         </div>
       </div>
+      <SheetCharges sheet={sheet} participant={encounterParticipant} />
       {circumstance}
+      {isDm ? <Submersion key={"Submersion-" + sheet.id} sheet={sheet} {...markContext} /> :
+        sheet.underwater && <p>Underwater · Fire resistance</p>}
+      {sheet.kind === TokenKind.CHARACTER &&
+        <Burning key={sheet.id + sheet.burning + markContext.turnId} {...markContext} sheet={sheet}
+          canAct={canRoll && (!encounter || canAct)} review={markContext.readyReview}
+          disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
+      {canRoll && sheet.kind === TokenKind.CHARACTER &&
+        <Lighting key={"lighting-" + sheet.id + markContext.turnId} {...markContext} sheet={sheet} review={markContext.readyReview}
+          disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
+      {canRoll && sheet.kind === TokenKind.CHARACTER &&
+        <Tinderbox {...markContext} sheet={sheet} review={markContext.targetedReview}
+          disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
+      <GroundOil {...markContext} sheet={sheet} disabled={markContext.disabled || markContext.loadingTurn} />
+      {canRoll && sheet.kind === TokenKind.CHARACTER &&
+        <PourOil key={"pour-" + sheet.id + markContext.turnId} {...markContext} sheet={sheet} review={markContext.targetedReview}
+          disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
+      {sheet.coating && <Coating key={sheet.coating.revision} {...markContext} sheet={sheet} dm={isDm}
+        disabled={markContext.disabled || markContext.loadingTurn} />}
+      {sheet.kind === TokenKind.CHARACTER && <WaterExposure key={"WaterExposure-" + sheet.id} sheet={sheet} dm={isDm} {...markContext}
+        disabled={markContext.disabled || markContext.loadingTurn} />}
+      {isDm ? <Breathing key={"Breathing-" + sheet.id} sheet={sheet} {...markContext} inInitiative={!!encounterParticipant}
+        disabled={markContext.disabled || markContext.loadingTurn} /> : sheet.breathing && <p>{breathLabel(sheet)}</p>}
+      {canRoll && <details>
+        <summary>Resolve fall{sheet.flightLoss && " · if flying, check hover (" + sheet.flightLoss + ")"}</summary>
+        <FallControl key={sheet.id + markContext.turnId} {...markContext} sheet={sheet} review={markContext.readyReview}
+          disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />
+      </details>}
+      {canRoll && sheet.kind === TokenKind.CHARACTER &&
+        (Object.keys(thrownGear) as Gear[]).map(gear =>
+          <Flask key={gear + sheet.id + markContext.turnId} gear={gear} {...markContext} sheet={sheet} review={markContext.targetedReview}
+            disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />)}
       {canRoll && <FirstAid key={`aid-${sheet.id}-${encounter?.turnId}`} {...markContext} sheet={sheet}
         encounter={encounter} review={markContext.targetedReview} />}
       {canRoll && sheet.pendingChoices.length > 0 && (
@@ -1526,6 +1691,13 @@ function FullSheet({
           {encounterParticipant?.usedQuickenedSpell && <span> · Quickened Spell used. Only cantrips for the rest of this turn.</span>}
           {slotCastUsed && <span> · Spell slot used this turn</span>}
           {sheet.hitDefense && <DefenseControl key={`defense-${sheet.id}`} {...markContext} sheet={sheet} canRoll={canRoll} />}
+          {encounterParticipant && canRoll && sheet.kind === TokenKind.CHARACTER &&
+            <RidingControl key={sheet.id + encounter.turnId + encounterParticipant.mountId} {...markContext} sheet={sheet}
+              encounter={encounter} review={markContext.targetedReview}
+              disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
+          {encounterParticipant?.controlling && canRoll && encounter.currentParticipantId === sheet.id &&
+            <DirectMount {...markContext} key={encounter.turnId + encounterParticipant.mountId} sheet={sheet} encounter={encounter}
+              review={markContext.readyReview} disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
           {encounterParticipant && (canRoll || sheet.dodging) && (
             <DodgeControl key={sheet.id} {...markContext} sheet={sheet} available={canAct} />
           )}
@@ -1538,7 +1710,9 @@ function FullSheet({
               review={markContext.readyReview} pendingProposal={markContext.pendingProposal} />
           )}
           {encounterParticipant && (canRoll || sheet.disengaged || sheet.dashes.length > 0) && (
-            <MovementControl key={sheet.id + encounter.turnId} {...markContext} sheet={sheet} isDm={isDm} participants={encounter.participantStates}
+            <MovementControl current={canRoll && encounter.status === "active" && encounter.currentParticipantId === sheet.id}
+              review={markContext.readyReview} key={sheet.id + encounter.turnId} {...markContext}
+              disabled={markContext.disabled || (!isDm && markContext.pendingProposal)} sheet={sheet} isDm={isDm} participants={encounter.participantStates}
               actionAvailable={canAct} bonusAvailable={canRoll && encounter.currentParticipantId === sheet.id &&
                 encounter.status === "active" && (bonusActionBudget?.current ?? 0) > 0} />
           )}
@@ -1555,9 +1729,12 @@ function FullSheet({
       )}
 
       <section className="sheet-panel proactive-resource-panel">
+        {sheet.stowedFootwear?.map(pair =>
+          <Footwear key={pair.revision} {...markContext} sheet={sheet} pair={pair} stored />)}
+        {sheet.footwear && <Footwear key={sheet.footwear.revision} {...markContext} sheet={sheet} pair={sheet.footwear} />}
         <label className="proactive-dc-input">
           Skill for checks
-          <select value={checkSkill} onChange={(event) => setCheckSkill(event.target.value)}>
+          <select value={checkSkill} onChange={(event) => { map.reset(); bar.reset(); setCheckSkill(event.target.value); }}>
             <option value="">No skill</option>
             {sheet.skills.map((skill) => (
               <option key={skill.name} value={skill.name}>
@@ -1568,7 +1745,7 @@ function FullSheet({
         </label>
         <label className="proactive-dc-input">
           Tool for checks
-          <select value={checkTool} onChange={(event) => setCheckTool(event.target.value)}>
+          <select value={checkTool} onChange={(event) => { map.reset(); bar.reset(); setCheckTool(event.target.value); }}>
             <option value="">No tool</option>
             {sheet.checkTools.map((tool) => (
               <option key={tool.id} value={tool.id}>
@@ -1577,35 +1754,13 @@ function FullSheet({
             ))}
           </select>
         </label>
-        {selectedTool && (
-          <div className="tool-tasks">
-            <small>Confirm with the DM that the tool is available, applies to the task and meets any special requirements.</small>
-            {selectedTool.tasks.length > 0 && (
-              <>
-                <strong>Utilize · 1 Action</strong>
-                <div className="tool-task-buttons">
-                  {selectedTool.tasks.map((task, index) => (
-                    <button
-                      key={index}
-                      type="button"
-                      disabled={!canUtilize}
-                      onClick={() => onRollAbilityCheck(sheet, {
-                        ability: selectedTool.ability,
-                        difficultyClass: task.dc,
-                        skill: checkSkill || undefined,
-                        tool: selectedTool.id,
-                        task: index,
-                      })}
-                    >
-                      {task.description} · {cleanName(selectedTool.ability)} DC {task.dc}
-                    </button>
-                  ))}
-                </div>
-                <small>The DM resolves the effects of each task.</small>
-              </>
-            )}
-          </div>
-        )}
+        {map.control}
+        {bar.control}
+        {selectedTool && selectedTool.tasks.length > 0 &&
+          <Utilize {...markContext} sheet={sheet} tool={selectedTool} skill={checkSkill}
+            sheetEquipment={equipmentFor(selectedTool.ability)}
+            review={selectedTool.requiresSample ? markContext.targetedReview : markContext.readyReview}
+            disabled={!canRoll || markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
         <label className="proactive-dc-input">
           Check or save DC
           <input
@@ -1627,12 +1782,13 @@ function FullSheet({
             <strong>{score}</strong>
             <small>{formatSigned(Math.floor((score - 10) / 2))}</small>
             <div className="ability-roll-actions">
-              <button disabled={!canRoll || invalidDc} onClick={() => onRollAbilityCheck(sheet, {
-                ability,
-                difficultyClass: testDc || undefined,
-                skill: checkSkill || undefined,
-                tool: selectedTool?.id,
-              })}>
+              <button disabled={!canRoll || invalidDc || equipmentFor(ability)?.invalid} onClick={() => {
+                onRollAbilityCheck(sheet, {
+                  ability, difficultyClass: testDc || undefined, skill: checkSkill || undefined,
+                  tool: selectedTool?.id, ...equipmentFor(ability)?.params,
+                });
+                map.reset(); bar.reset();
+              }}>
                 Roll Check
               </button>
             </div>
@@ -1763,7 +1919,7 @@ function FullSheet({
           </div>
         </section>
 
-        <ConditionPanel canRoll={canRoll} sheet={sheet} onUpdateCondition={onUpdateCondition} onUpdateExhaustion={onUpdateExhaustion} />
+        <ConditionPanel trackProne={!isDm && !!encounterParticipant} canRoll={canRoll} sheet={sheet} onUpdateCondition={onUpdateCondition} onUpdateExhaustion={onUpdateExhaustion} />
         {sheet.ongoingEffects.length > 0 && (
           <section className="sheet-panel">
             <h2>Active Effects</h2>
@@ -1865,7 +2021,9 @@ function FullSheet({
             <button
               disabled={!canRoll || !attack.available}
               title={attack.unavailableReason}
-              onClick={() => onRollAttack(sheet, attack.id, weaponOption)}
+              onClick={() => attack.underwaterRanges?.[weaponOption ?? ""]
+                ? openQuickAction({ sheetId: sheet.id, attackId: attack.id, weaponOption })
+                : onRollAttack(sheet, attack.id, weaponOption)}
             >
               Attack
             </button>
@@ -2011,13 +2169,17 @@ function SheetSpellList({
   const [quickened, setQuickened] = useState<string>();
   const [selectedSpellSlots, setSelectedSpellSlots] = useState<Record<string, string>>({});
   const [selectedSpellChoices, setSelectedSpellChoices] = useState<Record<string, number>>({});
-  if (!missingPreparation(sheet) && !sheet.tableCasts?.length && !sheet.activeConcentration?.ritualActionsLeft && sheet.spells.length === 0 && sheet.spellbook.length === 0) return null;
+  const repeated = sheet.activeConcentration?.repeatedAttack;
+  if (!repeated && !missingPreparation(sheet) && !sheet.tableCasts?.length && !sheet.activeConcentration?.ritualActionsLeft && sheet.spells.length === 0 && sheet.spellbook.length === 0) return null;
 
   return (
     <section className="sheet-panel">
       <h2>Spells</h2>
+      {repeated && <RepeatedAttack {...markContext} sheet={sheet} review={markContext.targetedReview}
+        disabled={markContext.disabled || markContext.pendingProposal}
+        key={[markContext.turnId, repeated.startedAt, repeated.revision].join("/")} />}
       {missingPreparation(sheet) && <ConjuredWeapon {...markContext} sheet={sheet} />}
-      <TableCasting key={sheet.id} {...markContext} sheet={sheet} slotUsed={slotCastUsed} quickened={usedQuickened} />
+      <TableCasting key={"TableCasting-" + sheet.id} {...markContext} sheet={sheet} slotUsed={slotCastUsed} quickened={usedQuickened} />
       {sheet.spells.length > 0 && <div className="spell-list">
         {sheet.spells.map((spell) => {
           const resource = spell.resourceId ? sheet.resources.find((candidate) => candidate.resource === spell.resourceId) : undefined;
@@ -2121,6 +2283,10 @@ function SheetSpellList({
                         key={sheet.id + spell.castKey + prefix + selectedSlotLevel + markContext.turnId}
                         {...markContext} sheet={sheet} name={spell.nameLabel} castKey={prefix + spell.castKey}
                         slot={selectedSlotLevel} protection={!!spell.protection} canCast={spellCanRoll} />}
+                      {spell.repeatedAttack?.optionalOpening && <RepeatedAttack {...markContext} sheet={sheet}
+                        key={[castingKey, selectedSlotLevel, markContext.turnId].join("/")}
+                        placement={{ spell, castKey: castingKey, slot: selectedSlotLevel }} review={markContext.targetedReview}
+                        disabled={markContext.disabled || markContext.pendingProposal || !spellCanRoll} />}
                       {spell.conjuredWeapon && <ConjuredWeapon {...markContext} sheet={sheet} spell={spell}
                         key={[castingKey, selectedSlotLevel, markContext.turnId, sheet.activeConcentration?.conjuredWeapon?.startedAt,
                           sheet.activeConcentration?.conjuredWeapon?.revision].join("/")}
@@ -2165,7 +2331,7 @@ function SheetSpellList({
                             {action.kind === "attack" && (
                               <button disabled={!spellCanRoll} onClick={() => onRollSpellAttack(sheet, castKey(), selectedSlotLevel)}>{action.label}</button>
                             )}
-                            {action.kind === "damage" && Array.from({ length: action.instanceCount }, (_value, instanceIndex) => (
+                            {action.kind === "damage" && !spell.repeatedAttack?.opening && Array.from({ length: action.instanceCount }, (_value, instanceIndex) => (
                               <button
                                 disabled={(!!dart && markContext.pendingProposal) || (paid ? !canRoll || !paid.remaining.includes(instanceIndex) : !spellCanRoll)}
                                 key={instanceIndex}
@@ -2184,7 +2350,11 @@ function SheetSpellList({
                               <button disabled={!spellCanRoll} onClick={() => onRollSpellEffect(sheet, castKey(), effectIndex, selectedSlotLevel, choiceIndex)}>{action.label}</button>
                             )}
                             {action.kind === "boundWeaponAttack" && action.attackId && (
-                              <button disabled={!spellCanRoll} onClick={() => onRollBoundWeaponSpell(sheet, castKey(), effectIndex, action.attackId!, choiceIndex)}>{action.label}</button>
+                              <button disabled={!spellCanRoll} onClick={() =>
+                                sheet.attacks.find(a => a.id === action.attackId)?.underwaterRanges?.[""]
+                                  ? openQuickAction({ sheetId: sheet.id, castKey: spell.castKey, cost: payment,
+                                      quicken: selected, boundWeapon: action.attackId, choice: choiceIndex })
+                                  : onRollBoundWeaponSpell(sheet, castKey(), effectIndex, action.attackId!, choiceIndex)}>{action.label}</button>
                             )}
                             {action.kind === "boundWeaponEffect" && action.attackId && (
                               <button disabled={!spellCanRoll} onClick={() => onRollSpellEffect(sheet, castKey(), effectIndex, selectedSlotLevel, choiceIndex, action.attackId!)}>{action.label}</button>

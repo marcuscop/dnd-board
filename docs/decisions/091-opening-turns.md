@@ -1,0 +1,9 @@
+# 091 · Extra turns in the first round
+
+Provisional 2026-12-29. See [Thief’s Reflexes](../../coverage/reviews/thief-turn-source.md), [014](014-encounter-edits.md), [087](087-combat-order.md), [088](088-initiative-features.md) and [089](089-initiative-recovery.md).
+
+Ask each eligible player during encounter setup. The DM records the choice beside the roster before Start. Leave it off until confirmed. Use the final agreed Initiative, including any exchange or fixed score. Subtract ten for the Thief’s second turn, allowing negative counts and consecutive turns. Players order their own ties and the DM settles mixed or monster ties. Keep manual overrides available when the regular order is manual. The extra turn must follow the holder’s ordinary turn. There is no additional roll, recovery on Initiative or action payment. This is a setup choice without targets, outside quick actions and action review under [035](035-action-declarations.md).
+
+Keep one participant and one resource pool. Run normal end and start effects with a new turn ID. A controlled mount shares each rider turn. The ordinary round clock advances only when the queue wraps. Discard all extra slots on entering round two or ending combat. Older snapshots and clients without an explicit first-round order keep the ordinary queue.
+
+Keep the original grants through edits. Removing a holder drops the grant and adding participants never inserts a new grant mid-combat. Preserve the active slot and spent budgets. Select a replacement for a removed actor in the previous order. Preserve ties on removal. Recalculate placement after changed scores, additions or reordering, putting extra turns after matching regular counts by default. As in 014, deliberate changes can skip a turn. Never repeat a spent extra turn. Keep unrelated extra-turn effects, class activations and simultaneous ordering open.

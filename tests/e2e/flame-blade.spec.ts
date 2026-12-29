@@ -11,7 +11,7 @@ test("evoke on Self and choose a melee target only for the Magic action", async 
   const dialog = page.getByRole("dialog", { name });
   async function select() {
     await expect(page.getByText("Round 1", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name }).click();
+    await page.getByRole("searchbox", { name: "Search actions for Rose" }).click();
     await dialog.getByLabel("Find an action").fill("Flame Blade");
     await dialog.getByRole("option", { name: /Flame Blade/ }).click();
   }
@@ -22,11 +22,29 @@ test("evoke on Self and choose a melee target only for the Magic action", async 
   await dialog.getByRole("button", { name: /Evoke · Bonus Action/ }).click();
   await expect(dialog).not.toBeVisible();
   // Simulate an edited preparation on reload, while the casting is still live.
+  let edited = true;
+  function removePreparation(state: { sheets: { id: string; spells: unknown[] }[] }) {
+    state.sheets.find(s => s.id === "player-1")!.spells = [];
+  }
+  await page.routeWebSocket("**/ws", socket => {
+    const server = socket.connectToServer();
+    server.onMessage(message => {
+      if (edited && typeof message === "string") {
+        const state = JSON.parse(message);
+        if (state.type === "sheet_state") {
+          removePreparation(state);
+          socket.send(JSON.stringify(state));
+          return;
+        }
+      }
+      socket.send(message);
+    });
+  });
   const sheetUrl = "**/api/rooms/flame-blade/sheet?playerKey=*";
   await page.route(sheetUrl, async route => {
     const response = await route.fetch();
     const json = await response.json();
-    json.sheets.find((s: { id: string }) => s.id === "player-1").spells = [];
+    removePreparation(json);
     await route.fulfill({ response, json });
   });
   await page.reload();
@@ -34,7 +52,9 @@ test("evoke on Self and choose a melee target only for the Magic action", async 
   await expect(dialog.getByRole("button", { name: "End Concentration" })).toBeEnabled();
   await expect(dialog.getByRole("button", { name: "Let go" })).toBeEnabled();
   await expect(dialog.getByLabel("Find a target")).toHaveCount(0);
-  await page.unroute(sheetUrl);
+  // The socket can render the edited sheet before the HTTP intercept finishes.
+  await page.unrouteAll({ behavior: "wait" });
+  edited = false;
   await page.reload();
   await select();
   await expect(dialog).toContainText("Level 3 · In hand");

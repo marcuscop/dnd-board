@@ -7,7 +7,7 @@ from functools import cache
 from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 
-from dnd_board.character_sheet import AbilityType, ConditionDuration, ConditionType, DamageType, EquipmentSlot, Grapple
+from dnd_board.character_sheet import AbilityType, BreathState, DamageCoating, WaterExposure, ConditionDuration, ConditionType, DamageType, EquipmentSlot, Grapple
 from dnd_board.rules.encounter import ActiveActionActivation, EncounterState
 from dnd_board.rules.dying import DeathSaves, Knockout
 from dnd_board.rules.shared.resources import ResourceId
@@ -37,10 +37,29 @@ class ActionPolicy(StrEnum):
     APPROVAL = "approval"
 
 
+@dataclass
+class GroundPatch:
+    revision: str
+    location: str
+    occupants: list[str] = field(default_factory=list)
+    lit: bool = False
+    anchor: str | None = None
+    litTurn: str | None = None
+    remaining: int = 2
+
+
+# Display target only. Completing further party rests remains possible.
+MAX_SHORT_REST_TARGET = 8
+
+
 @dataclass(kw_only=True)
 class CampaignRuntime:
+    ground_oil: dict[str, GroundPatch] = field(default_factory=dict)
+    ground_hits: dict[str, str] = field(default_factory=dict)
     knockouts: dict[str, Knockout] = field(default_factory=dict)
     action_policy: ActionPolicy = ActionPolicy.AUTOMATIC
+    short_rests_taken: int = 0
+    short_rest_target: int | None = None
     merchant_open: bool = False
     long_rest_capacity: dict[str, dict[ResourceId, int]] = field(default_factory=dict)
     hit_points: dict[str, int] = field(default_factory=dict)
@@ -48,6 +67,14 @@ class CampaignRuntime:
     condition_overrides: dict[str, list[ConditionType]] = field(default_factory=dict)
     condition_durations: dict[str, dict[ConditionType, ConditionDuration]] = field(default_factory=dict)
     condition_removals: dict[str, dict[ConditionType, ConditionRemovalSave]] = field(default_factory=dict)
+    exposures: dict[str, WaterExposure] = field(default_factory=dict)
+    coatings: dict[str, DamageCoating] = field(default_factory=dict)
+    burning: dict[str, str] = field(default_factory=dict)
+    breathing: dict[str, BreathState] = field(default_factory=dict)
+    footwear: dict[str, dict[str, str]] = field(default_factory=dict)
+    # Holder -> revision -> public pair name. Only worn pairs affect checks.
+    stowed_footwear: dict[str, dict[str, str]] = field(default_factory=dict)
+    underwater: dict[str, bool] = field(default_factory=dict)
     damage_resistances: dict[str, list[DamageType]] = field(default_factory=dict)
     damage_vulnerabilities: dict[str, list[DamageType]] = field(default_factory=dict)
     damage_immunities: dict[str, list[DamageType]] = field(default_factory=dict)

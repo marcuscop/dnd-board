@@ -1,0 +1,32 @@
+import { expect, test } from "@playwright/test";
+
+test("DM clears pending and resolved NPC cards for a connected player without clearing Logs", async ({ page, context, request }) => {
+  const base = "/api/rooms/npc-clear";
+  const { id } = await (await request.post(base + "/npcs?playerKey=dm", {data:{name:"Scout"}})).json();
+  expect((await request.post(base + "/interactions/trade?playerKey=dm", {data:{npc:id, opened:false}})).ok()).toBeTruthy();
+  const path = base + "/sheet/" + id + "/rolls/";
+  const dm = await context.newPage();
+  await dm.goto("/npc-clear/player=dm/sheet");
+  await page.goto("/npc-clear/player=player-1/sheet");
+  const selector = '[data-roll-drop-sheet-id="' + id + '"]';
+  const actor = page.locator(selector);
+  await expect(actor).toBeVisible();
+  const attack = () => request.post(path + "attack", {params:{playerKey:"dm", targets:JSON.stringify(["player-2"])}});
+  expect((await attack()).ok()).toBeTruthy();
+  await expect(actor.locator(".roll-targets").first()).toBeVisible();
+  expect((await request.post(path + "ability-check?playerKey=dm&ability=strength")).ok()).toBeTruthy();
+  await expect(actor.locator(".roll-card").filter({hasText:"Strength Check"})).toBeVisible();
+  await expect(actor.getByRole("button", {name:"Clear Rolls"})).toHaveCount(0);
+  const logs = page.getByRole("tabpanel").locator("li");
+  const count = await logs.count();
+  expect(count).toBeGreaterThan(0);
+  await dm.locator(selector).getByRole("button", {name:"Clear Rolls"}).click();
+  await expect(actor.locator(".roll-card")).toHaveCount(0, {timeout:5000});
+  await expect(logs).toHaveCount(count);
+  await page.reload();
+  await expect(page.locator(selector)).toBeVisible();
+  await expect(actor.locator(".roll-card")).toHaveCount(0);
+  await expect(logs).toHaveCount(count);
+  expect((await attack()).ok()).toBeTruthy();
+  await expect(actor.locator(".roll-targets").first()).toBeVisible();
+});

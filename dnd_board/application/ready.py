@@ -10,13 +10,12 @@ from dnd_board.application.resolution_service import ResolutionOperations
 from dnd_board.application.encounter_service import commit_action_authorization
 from dnd_board.application.history import public_subject, record_event
 from dnd_board.application.room_state import Player, Room
-from dnd_board.character_sheet import AttackKind, CharacterSheet, MovementAction, ReadiedAction, ReadyResponse, SpeedMode, TimeEconomy
+from dnd_board.character_sheet import AttackKind, CharacterSheet, MovementAction, ReadiedAction, ReadyResponse, SpeedMode, TimeEconomy, attack_needs_distance
 from dnd_board.rules.encounter import (
     ActionCategory, ActivationKey, ActivationKind, ActiveActionActivation, EncounterState, EncounterStatus,
     participant_state, replace_participant_state,
 )
 from dnd_board.rules.shared.character_effects import character_allocation_value
-from dnd_board.rules.shared.condition_effects import critical_on_close_hit
 from dnd_board.rules.shared.effects import CalculationType
 
 
@@ -89,9 +88,16 @@ async def take(room: Room, player: Player, sheet: CharacterSheet, turn: str, req
         else:
             rate = movement.current_rate(sheet, request.mode)
             if plan.response == ReadyResponse.MOVE:
+                if state.mountId:
+                    raise ActionServiceError(409, "Dismount before moving independently")
                 if not rate.feet:
                     raise ActionServiceError(409, "Cannot move at zero Speed")
-                outcome = f"Move up to {rate.feet} ft ({rate.mode.value}). Check departures before moving."
+                if movement.is_prone(sheet):
+                    if rate.mode != SpeedMode.SPEED:
+                        raise ActionServiceError(409, "Crawl using ground Speed while Prone")
+                    outcome = f"Crawl up to {rate.feet // 2} ft on ordinary ground. Check costs and departures."
+                else:
+                    outcome = f"Move up to {rate.feet} ft ({rate.mode.value}). Check departures before moving."
             else:
                 state, outcome = movement.apply(state, MovementAction(plan.response.value), rate)
         outcome = f"Reaction · {plan.response.value} · {outcome}"
@@ -109,7 +115,7 @@ async def respond_attack(room: Room, player: Player, sheet: CharacterSheet, turn
     if target is None:
         raise ActionServiceError(409, "Choose a current encounter participant")
     if not attack.control and player.player_key != "dm" and (
-        target.dodging or critical_on_close_hit(target.conditions, target.suppressedConditions)
+        target.dodging or attack_needs_distance(target)
     ):
         raise ActionServiceError(409, "Ask the DM to confirm distance or sight for this attack")
     own_turn = room.encounter.currentParticipantId == sheet.id
@@ -117,6 +123,13 @@ async def respond_attack(room: Room, player: Player, sheet: CharacterSheet, turn
         sheet, CalculationType.ATTACKS_PER_ACTION, participant_sheets=sheets,
     ) if own_turn else 1
     result = await reaction_attack.strike(room, player, sheet, target, turn, attack, AttackKind.READIED, resolution)
+    finish_attack(room, player, sheet, plan, count)
+    await resolution.broadcast_room(room)
+    await resolution.action_operations.broadcast_sheets(room)
+    return {**result, "outcome": "Reaction · Readied Attack"}
+
+
+def finish_attack(room, player, sheet, plan, count):
     # Keep the declaration on a denied attack. A successful response may already
     # have changed the participant's Reaction, even if a later decision is pending.
     state = participant_state(room.encounter, sheet.id)
@@ -130,6 +143,3 @@ async def respond_attack(room: Room, player: Player, sheet: CharacterSheet, turn
         state = replace(state, activeActions=(*(a for a in state.activeActions if a.key != key), remaining))
     room.encounter = replace_participant_state(room.encounter, state)
     record_event(room, player, sheet.id, "ready", f"{sheet.name} · Reaction · Readied Attack")
-    await resolution.broadcast_room(room)
-    await resolution.action_operations.broadcast_sheets(room)
-    return {**result, "outcome": "Reaction · Readied Attack"}

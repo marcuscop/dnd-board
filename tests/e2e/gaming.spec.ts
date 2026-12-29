@@ -1,0 +1,51 @@
+import { expect, test } from "@playwright/test";
+
+test("check a game participant by card and review a separate attempt to win", async ({page, context, request}) => {
+  const base = "/api/rooms/gaming";
+  const actor = base + "/sheet/player-1";
+  expect((await request.post(actor + "/inventory?playerKey=dm", {
+    data:{action:"grant", item:"dragonchessSet"}
+  })).ok()).toBeTruthy();
+  await request.post(base + "/action-policy?playerKey=dm&policy=adjudication");
+  const dm = await context.newPage();
+  await dm.goto("/gaming/player=dm/sheet");
+  await page.goto("/gaming/player=player-1/sheet");
+  await page.getByLabel("Search actions for Rose").fill("cheating");
+  const quick = page.getByRole("dialog", {name:"Quick action for Rose"});
+  await quick.getByRole("option", {name:/^Utilize · Dragonchess Set/}).click();
+  const send = quick.getByRole("button", {name:/Send to DM · Discern/});
+  await quick.getByLabel("Public game label").fill("Guild final");
+  const confirm = quick.getByLabel(/Confirm access to this game/);
+  await confirm.check();
+  await expect(send).toBeDisabled();
+  await expect(page.getByRole("button", {name:"Target Rose"})).toHaveCount(0);
+  await page.getByRole("button", {name:"Target Guard"}).click();
+  await expect(quick.getByRole("combobox", {name:"Participant"})).toHaveValue("player-2");
+  await expect(confirm).not.toBeChecked();
+  await confirm.check();
+  await send.click();
+  const review = dm.getByRole("article", {name:"Pending action"});
+  const approve = review.getByRole("button", {name:"Approve"});
+  await expect(review).toContainText("Guild final · Participant · Guard");
+  await expect(review).toContainText("Wisdom DC 10");
+  await approve.click();
+  await expect(review).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", {name:"Open Rose"}).click();
+  await page.getByLabel("Tool for checks").selectOption("threeDragonAnteSet");
+  await page.getByLabel(/Use a shared Three-Dragon Ante Set/).check();
+  await page.getByRole("combobox", {name:"Participant"}).selectOption("@table");
+  await page.getByLabel("Public game label").fill("First match");
+  await page.getByLabel("Tool task").selectOption("1");
+  await expect(page.getByRole("combobox", {name:"Participant"})).toHaveCount(0);
+  await expect(page.getByLabel("Public game label")).toHaveValue("");
+  await page.getByLabel("Public game label").fill("Second match");
+  await page.getByLabel(/Confirm access to this game/).check();
+  await page.getByRole("button", {name:/Send to DM · Win the game/}).click();
+  await expect(review).toContainText("Second match");
+  await expect(review).toContainText("Shared set");
+  await expect(review).toContainText("Wisdom DC 20");
+  await expect(review).not.toContainText("Participant");
+  await approve.click();
+  await expect(review).toHaveCount(0);
+});

@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { apiUrl, postJson } from "../api/client";
 import type { CharacterSheet } from "../types";
 
@@ -13,31 +13,46 @@ type Entry = {
 
 type Props = { roomId: string; playerKey: string };
 
-export function CampaignHistory({ roomId, playerKey, refreshSlot }: Props & { refreshSlot: HTMLElement | null }) {
+export function CampaignHistory({ roomId, playerKey, refreshSlot, follow, panel }: Props & {
+  refreshSlot: HTMLElement | null; follow: boolean; panel: RefObject<HTMLDivElement | null>;
+}) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
   const [revision, refresh] = useState(0);
+  const latest = entries[0]?.id;
+  useLayoutEffect(() => {
+    if (follow && panel.current) panel.current.scrollTop = 0;
+  }, [follow, latest, panel]);
   useEffect(() => {
+    let timer: number | undefined;
     const controller = new AbortController();
-    async function load() {
-      setBusy(true);
-      setError("");
+    async function load(manual = false) {
+      if (manual) setBusy(true);
       try {
         const path = "/api/rooms/" + encodeURIComponent(roomId) + "/events";
         const response = await fetch(apiUrl(path, { playerKey }), { signal: controller.signal });
         if (!response.ok) throw new Error();
         const data: Entry[] = await response.json();
-        if (!controller.signal.aborted) setEntries(data.reverse());
+        if (!controller.signal.aborted) {
+          setError("");
+          setEntries(data.reverse());
+        }
       } catch {
         if (!controller.signal.aborted) setError("Could not load campaign history.");
       } finally {
-        if (!controller.signal.aborted) setBusy(false);
+        if (!controller.signal.aborted) {
+          setBusy(false);
+          if (follow) timer = window.setTimeout(load, 3000);
+        }
       }
     }
-    void load();
-    return () => controller.abort();
-  }, [roomId, playerKey, revision]);
+    void load(true);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [roomId, playerKey, revision, follow]);
 
   return <div className="history-feed">
       {refreshSlot && createPortal(<button type="button" className="refresh-history" aria-label="Refresh history"

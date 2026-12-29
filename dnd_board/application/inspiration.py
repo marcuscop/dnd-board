@@ -26,7 +26,12 @@ class PendingInspiration:
     resume: Resume
 
     def public(self) -> dict[str, Any]:
-        return dict(id=self.id, sheetId=self.sheet.id, label=self.roll.label,
+        label = self.roll.label
+        if self.roll.source.actionId == "concentration-save":
+            label += f" · {self.roll.total} vs DC {self.roll.testDifficultyClass}"
+            if self.roll.die in ("2d20kh1", "2d20kl1"):
+                label += " · Advantage" if self.roll.die == "2d20kh1" else " · Disadvantage"
+        return dict(id=self.id, sheetId=self.sheet.id, label=label,
                     dice=inspiration.options(self.roll))
 
 

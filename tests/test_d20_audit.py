@@ -3,6 +3,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from dnd_board import server
+from dnd_board.rules.equipment import SAMPLE_TOOLS, tool_equipment_item
+from dnd_board.rules.shared.tool_types import ToolType
 from dnd_board.character_sheet import (
     AbilityScores, AbilityType, CharacterClassLevel, ClassType, ConditionType,
     PartyManifest, PartyMemberConfig, PartyMemberSheet, ProficiencyLevel,
@@ -212,10 +214,12 @@ def test_utilize_inherits_variant_tasks_and_enforces_catalog(roll):
     roll("strength", tool="diceSet", task=0, status=400)
     roll("wisdom", save=True, task=1, status=400)
     assert not server.get_or_create_room("audit-d20").roll_history
-    result = roll("wisdom", tool="diceSet", task=1)
+    result = roll("wisdom", tool="diceSet", task=1, item="@shared", confirmed=True, subject="Tavern")
     assert result["testDifficultyClass"] == 20 and not result["testSucceeded"]
     assert result["label"].startswith("Win the game")
-    assert roll("dexterity", tool="thievesTools", task=0)["testDifficultyClass"] == 15
+    server.get_or_create_room("audit-d20").party.members[0].sheet.equipment = [tool_equipment_item(ToolType.THIEVES_TOOLS)]
+    assert roll("dexterity", tool="thievesTools", task=0, item="thievesTools", confirmed=True,
+                subject="Gate", detail="Standard Lock", qualified=True)["testDifficultyClass"] == 15
     server.rooms.clear()
     assert "Pick a lock" in server.get_or_create_room("audit-d20").events[-1].summary
 
@@ -225,13 +229,13 @@ def test_utilize_spends_one_action_and_rejects_stale_or_spent_turn(roll):
     encounter = client.post("/api/rooms/audit-d20/encounter?playerKey=dm",
                             json=[{"participantId": "player-1", "initiative": 16}])
     turn = encounter.json()["encounter"]["turnId"]
-    params = dict(tool="diceSet", task=0)
+    params = dict(tool="diceSet", task=0, item="@shared", confirmed=True, subject="Tavern", detail="@table")
     roll("wisdom", status=409, turnId="stale", **params)
     roll("wisdom", status=409, **params)
     result = roll("wisdom", turnId=turn, **params)
     assert result["resourcesSpent"][0]["current"] == 0
     server.rooms.clear()
-    roll("wisdom", status=409, tool="diceSet", task=1, turnId=turn)
+    roll("wisdom", status=409, tool="diceSet", task=1, turnId=turn, item="@shared", confirmed=True, subject="Tavern")
 
 
 def test_all_reviewed_tool_tasks(roll):
@@ -257,6 +261,8 @@ def test_all_reviewed_tool_tasks(roll):
         ("charisma", [10], "disguiseKit"),
         ("charisma", [10, 15], "bagpipes drum dulcimer flute lute lyre horn panFlute shawm viol"),
     ]
+    kits = [tool_equipment_item(tool) for tool in SAMPLE_TOOLS]
+    server.get_or_create_room("audit-d20").party.members[0].sheet.equipment = kits
     response = TestClient(server.app).get("/api/rooms/audit-d20/sheet/player-1?playerKey=player-1")
     options = response.json()["sheet"]["checkTools"]
     expected = {key: (ability, dcs) for ability, dcs, keys in groups for key in keys.split()}
@@ -264,9 +270,24 @@ def test_all_reviewed_tool_tasks(roll):
     assert sum(len(t["tasks"]) for t in options) == 58
     for tool in options:
         ability, dcs = expected[tool["id"]]
-        assert tool["ability"] == ability
+        assert tool["requiresSample"] and tool["ability"] == ability
         assert [task["dc"] for task in tool["tasks"]] == dcs
         for index, dc in enumerate(dcs):
-            result = roll(ability, tool=tool["id"], task=index)
+            target = dict(item=tool["id"], subject="Sample", confirmed=True)
+            if work := tool["tasks"][index].get("work"):
+                if work.get("participant"):
+                    target["detail"] = "@table"
+                if work.get("detail"):
+                    target["detail"] = work["choices"][0] if work["choices"] else "Star"
+                if work.get("requirement"):
+                    target["qualified"] = True
+            if tool["id"] in ("cobblersTools", "disguiseKit"):
+                target["wearer"] = "player-1"
+            for invalid in (dict(item="missing"), dict(confirmed=False)):
+                roll(ability, tool=tool["id"], task=index, status=409, **(target | invalid))
+            result = roll(ability, tool=tool["id"], task=index, **target)
+            event = server.get_or_create_room("audit-d20").events[-1]
+            assert tool["tasks"][index]["description"] in event.summary
+            assert ("Success" if result["testSucceeded"] else "Failure") in event.summary
             assert result["testDifficultyClass"] == dc
             assert result["label"].startswith(tool["tasks"][index]["description"])

@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from copy import deepcopy
+from dataclasses import dataclass, replace
 from typing import Any
 
 from dnd_board.application.character_state_service import (
@@ -185,18 +186,25 @@ async def delete_token(room: Room, player: Player, token_id: str, operations: Bo
     token = room.tokens.get(token_id)
     if token is None or token.kind == TokenKind.CHARACTER:
         return
-    room.tokens.pop(token_id)
-    operations.remove_pending_rolls(room, token_id)
-    for state in (
-        room.hit_points, room.temporary_hit_points, room.max_hit_point_increases,
-        room.max_hit_point_reductions, room.exhaustion_levels, room.condition_overrides,
-        room.suppressed_conditions, room.condition_durations, room.condition_removals,
-        room.damage_resistances, room.damage_vulnerabilities, room.damage_immunities,
-        room.ongoing_effects, room.scheduled_effects, room.equipment_slots, room.resource_uses, room.long_rest_capacity,
-    ):
-        state.pop(token_id, None)
-    clear_active_concentration(room, token_id, operations.state_persistence)
-    operations.state_persistence.save_room(room)
+    before = deepcopy({k: v for k, v in vars(room).items() if k != "players"})
+    try:
+        room.tokens.pop(token_id)
+        operations.remove_pending_rolls(room, token_id)
+        for state in (
+            room.hit_points, room.temporary_hit_points, room.max_hit_point_increases,
+            room.max_hit_point_reductions, room.exhaustion_levels, room.condition_overrides,
+            room.suppressed_conditions, room.condition_durations, room.condition_removals,
+            room.coatings, room.burning, room.exposures, room.breathing, room.footwear, room.stowed_footwear, room.underwater, room.damage_resistances, room.damage_vulnerabilities, room.damage_immunities,
+            room.ongoing_effects, room.scheduled_effects, room.equipment_slots, room.resource_uses, room.long_rest_capacity,
+        ):
+            state.pop(token_id, None)
+        # Commit concentration cleanup together with the token and all its overlays.
+        clear_active_concentration(room, token_id, replace(operations.state_persistence, save_room=lambda _: None))
+        operations.state_persistence.save_room(room)
+    except (OSError, ValueError):
+        vars(room).update(before)
+        await operations.send(player, {"type": "token_delete_failed", "reason": "Couldn’t save the deletion. The token is still on the board."})
+        return
     await operations.broadcast(room, {"type": "token_deleted", "tokenId": token_id})
 
 

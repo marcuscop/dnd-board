@@ -6,13 +6,13 @@ from typing import Any, Awaitable, Callable
 from uuid import uuid4
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict, StrictBool
+from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt
 
+from dnd_board.application import arcane_hand
 from dnd_board.application.action_service import ActionServiceError, find_attack, find_spell
 from dnd_board.application.campaign_state import ActionPolicy
-from dnd_board.character_sheet import CharacterSheet, RollPayload, SpellAreaShape, SpellRangeType, enum_label
+from dnd_board.character_sheet import CharacterSheet, RollPayload, SpellId, SpellAreaShape, SpellRangeType, attack_needs_distance, enum_label
 from dnd_board.rules.shared.character_effects import first_attack_roll_effect
-from dnd_board.rules.shared.condition_effects import critical_on_close_hit
 
 
 class Kind(StrEnum):
@@ -26,13 +26,25 @@ class Kind(StrEnum):
     FEATURE = "Feature"
     TABLE = "Table spell"
     AREA = "Sustained area"
+    REPEAT = "Sustained melee spell"
     CONJURED = "Conjured weapon"
     PROTECTION = "Protection"
     MARK = "Mark"
     READY = "Ready"
     MOVEMENT = "Movement"
+    RIDE = "Riding"
     FIRST_AID = "First aid"
     HELP = "Help"
+    HOLY_WATER = "Holy Water"
+    LIGHTING = "Lighting"
+    SAMPLE = "Sample task"
+    ALCHEMY = "Alchemist’s Supplies"
+    TINDERBOX = "Tinderbox"
+    POUR = "Pour Oil"
+    OIL = "Oil"
+    ACID = "Acid"
+    FLASK = "Alchemist's Fire"
+    EXTINGUISH = "Extinguish self"
     DODGE = "Dodge"
     BOND = "Weapon bond"
     EXCHANGE = "Exchange"
@@ -49,6 +61,7 @@ class TargetMode(StrEnum):
 class Ruling(BaseModel):
     model_config = ConfigDict(extra="forbid")
     targets: list[str] | None = None
+    distanceFeet: StrictInt | None = None
     withinFiveFeet: StrictBool | None = None
     defenderSeesAttacker: StrictBool | None = None
 
@@ -66,11 +79,13 @@ class Proposal:
     intent: str
     attack: bool
     eligible: list[str]
+    ranges: tuple[int, int] | None = None
     id: str = field(default_factory=lambda: uuid4().hex)
 
     def public(self):
         return dict(id=self.id, actor=self.actor, label=self.label, mode=self.mode,
-                    targets=self.targets, eligible=self.eligible, intent=self.intent, attack=self.attack)
+                    targets=self.targets, eligible=self.eligible, intent=self.intent, attack=self.attack,
+                    **(dict(ranges=self.ranges, distanceFeet=self.arguments["distanceFeet"]) if self.ranges else {}))
 
 
 @dataclass
@@ -80,6 +95,7 @@ class Selection:
     close: bool
     sees: bool | None
     roll_id: str | None = None
+    distanceFeet: int | None = None
     # A readied volley binds one independent roll to each preselected recipient.
     defenseChecked: set[str] = field(default_factory=set)
     projectiles: list[tuple[str, RollPayload]] = field(default_factory=list)
@@ -95,8 +111,61 @@ def describe(kind: Kind, sheet: CharacterSheet, args: dict):
     detail = ""
     try:
         if kind in (Kind.ATTACK, Kind.DAMAGE):
-            weapon = find_attack(sheet, args["attackId"])
+            weapon = find_attack(sheet, args["attackId"], damage_only=kind == Kind.DAMAGE)
             detail, mode, attack = weapon.name, TargetMode.SINGLE, kind == Kind.ATTACK
+        elif kind == Kind.REPEAT:
+            if not args["confirmed"]:
+                raise HTTPException(409, "Confirm placement or reach")
+            command = args.get("hand")
+            if args["action"] in ("athletics", "acrobatics"):
+                hold = next((h for h in sheet.handHolds if (h.startedAt, h.revision) ==
+                             (args["startedAt"], args["revision"])), None)
+                if not hold or command:
+                    raise HTTPException(409, "Check the current hold")
+                detail = f"Escape {hold.name}’s Arcane Hand · {args['action']} · DC {hold.dc}"
+            elif args["action"] in ("place", "open"):
+                spell = find_spell(sheet, args.get("castKey") or "")
+                rule = spell.mechanics and spell.mechanics.repeatedAttack
+                attack = args["action"] == "open"
+                if not rule or not (rule.opening if attack else rule.optionalOpening):
+                    raise HTTPException(409, "Choose a valid opening for this spell")
+                placement = rule.opening or "Place the force within 60 feet."
+                detail = f"{enum_label(spell.name)} · {enum_label(spell.castingTime)} · {placement}"
+                if bool(command) != (spell.id == SpellId.BIGBY_S_HAND) or command == arcane_hand.Mode.CRUSH:
+                    raise HTTPException(409, "Choose a valid hand effect")
+                if not command:
+                    detail += " Target within 5 feet." if attack else " · no attack"
+                if attack:
+                    mode = TargetMode.SINGLE
+                if args["castKey"].strip().lower().startswith("pact-"):
+                    detail += " · Pact Magic"
+            else:
+                active = sheet.activeConcentration
+                state = active.repeatedAttack if active else None
+                if not state or (args["startedAt"], args["revision"]) != (state.startedAt, state.revision):
+                    raise HTTPException(409, "Check the active spell")
+                if args["action"] == "move" and (not state.moveFeet or state.relocation):
+                    raise HTTPException(409, "This spell cannot move")
+                detail = f"{active.spellName} · level {state.level}"
+                if bool(command) != bool(state.hand):
+                    raise HTTPException(409, "Check the current hand effect")
+                if command:
+                    detail += " · Bonus Action"
+                    if command != arcane_hand.Mode.CRUSH:
+                        detail += " · " + state.relocation
+                elif state.relocation:
+                    detail += f" · Bonus Action · {state.relocation} Target within 5 feet."
+                elif state.moveFeet:
+                    detail += " · Bonus Action · move up to 20 feet"
+                    detail += " · target within 5 feet of the force" if args["action"] == "strike" else " · no attack"
+                else:
+                    detail += " · Magic action · target within reach"
+                if args["action"] == "strike":
+                    mode, attack = TargetMode.SINGLE, True
+            if command:
+                detail += " · " + arcane_hand.LABEL[command]
+                mode = TargetMode.NONE if command == arcane_hand.Mode.INTERPOSE else TargetMode.SINGLE
+                attack = command == arcane_hand.Mode.FIST
         elif kind == Kind.CONJURED:
             if args["action"] == "cast":
                 spell = find_spell(sheet, args.get("castKey") or "", conjured=True)
@@ -176,7 +245,7 @@ def validate_targets(mode, ids, actor, visible):
 def needs_ruling(attack, target, ruling):
     if not attack or not target:
         return False
-    close = critical_on_close_hit(target.conditions, target.suppressedConditions)
+    close = attack_needs_distance(target)
     return ((close and ruling.withinFiveFeet is None)
             or (target.dodging and ruling.defenderSeesAttacker is None))
 
@@ -185,6 +254,6 @@ def needs_review(policy, kind, mode):
     return policy == ActionPolicy.APPROVAL or (
         policy == ActionPolicy.ADJUDICATION and (
             mode in (TargetMode.SINGLE, TargetMode.AREA)
-            or kind in (Kind.VOLLEY, Kind.PROTECTION, Kind.MARK, Kind.AREA, Kind.FIRST_AID, Kind.HELP, Kind.UNARMED)
+            or kind in (Kind.SAMPLE, Kind.ALCHEMY, Kind.TINDERBOX, Kind.POUR, Kind.OIL, Kind.HOLY_WATER, Kind.ACID, Kind.FLASK, Kind.REPEAT, Kind.VOLLEY, Kind.PROTECTION, Kind.MARK, Kind.AREA, Kind.FIRST_AID, Kind.RIDE, Kind.HELP, Kind.UNARMED)
         )
     )

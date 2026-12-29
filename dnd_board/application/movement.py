@@ -1,15 +1,19 @@
 """Movement allowances and ordinary departures, SRD 5.2.1 pp. 14–15, 180–181, 185, 188."""
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
-from dnd_board.application.action_service import ActionOperations, ActionServiceError, assert_activation_allowed
+from dnd_board.application.action_service import ActionOperations, ActionServiceError, assert_activation_allowed, assisted_check, finish_test
+from dnd_board.application.character_state_service import update_condition_state
 from dnd_board.application.encounter_service import commit_action_authorization
 from dnd_board.application.history import record_event
+from dnd_board.application.occupied import Passage, Space
 from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
-    CharacterSheet, MovementAction, MovementRate, SpeedMode, TimeEconomy, condition_adjusted_speed_for_exhaustion,
+    RollPayload, ability_modifier, thief_level_three, AbilityType, CharacterSheet, ConditionType, MovementAction, MovementRate, SkillType, SpeedMode, SpellId, TimeEconomy,
+    condition_adjusted_speed_for_exhaustion, condition_immunity_blocks,
 )
-from dnd_board.rules.encounter import ActionCategory, EncounterParticipantState, EncounterState, participant_state, replace_participant_state
+from dnd_board.rules.shared.condition_effects import incapacitating_conditions
+from dnd_board.rules.encounter import ActionCategory, EncounterParticipantState, EncounterState, EncounterStatus, participant_state, replace_participant_state
 
 
 class Departure(StrEnum):
@@ -19,7 +23,7 @@ class Departure(StrEnum):
 
 
 def actors(encounter: EncounterState | None) -> set[str]:
-    return {p.participantId for p in encounter.participantStates if p.dashes or p.disengaged} if encounter else set()
+    return {p.participantId for p in encounter.participantStates if p.dashes or p.disengaged or p.movementSpent} if encounter else set()
 
 
 def project(sheet: CharacterSheet, encounter: EncounterState | None) -> None:
@@ -31,8 +35,19 @@ def project(sheet: CharacterSheet, encounter: EncounterState | None) -> None:
     ]
     if sheet.id in actors(encounter):
         state = participant_state(encounter, sheet.id)
+        sheet.movementSpent = state.movementSpent
         sheet.dashes = state.dashes
         sheet.disengaged = state.disengaged
+
+
+def project_flight(sheet: CharacterSheet) -> None:
+    active = set(sheet.conditions) - set(sheet.suppressedConditions)
+    if active.intersection(incapacitating_conditions):
+        sheet.flightLoss = "Incapacitated"
+    elif ConditionType.PRONE in active:
+        sheet.flightLoss = "Prone"
+    elif any(rate.mode == SpeedMode.FLY and not rate.feet for rate in sheet.specialSpeeds):
+        sheet.flightLoss = "Fly Speed 0"
 
 
 def departure_provokes(sheet: CharacterSheet, departure: Departure, visible: bool, leaves: bool) -> bool:
@@ -40,7 +55,7 @@ def departure_provokes(sheet: CharacterSheet, departure: Departure, visible: boo
 
 
 async def take(room: Room, player: Player, sheet: CharacterSheet, turn: str, action: MovementAction,
-               bonus: bool, mode: SpeedMode | None, operations: ActionOperations):
+               bonus: bool, mode: SpeedMode | None, operations: ActionOperations, *, directed=False):
     if not room.encounter:
         raise ActionServiceError(409, "Start initiative to track movement actions")
     if bonus and action not in sheet.bonusMovementActions:
@@ -51,7 +66,7 @@ async def take(room: Room, player: Player, sheet: CharacterSheet, turn: str, act
     label = action.value.capitalize()
     cost = TimeEconomy.BONUS_ACTION if bonus else TimeEconomy.ACTION
     authorization = await assert_activation_allowed(
-        room, sheet, player, cost, label, label, operations, ActionCategory.OTHER, turn,
+        room, sheet, player, cost, label, label, operations, ActionCategory.MOUNT if directed else ActionCategory.OTHER, turn,
     )
     commit_action_authorization(room, sheet.id, authorization)
     state, outcome = apply(participant_state(room.encounter, sheet.id), action, rate)
@@ -81,3 +96,190 @@ def apply(state: EncounterParticipantState, action: MovementAction, rate: Moveme
         state = replace(state, disengaged=True)
         outcome = "movement no longer provokes Opportunity Attacks this turn"
     return state, outcome
+
+
+class Step(StrEnum):
+    HIGH = "high"
+    LONG = "long"
+    DROP = "drop"
+    STAND = "stand"
+    CRAWL = "crawl"
+    CLIMB = "climb"
+    SWIM = "swim"
+    MOVE = "move"
+    CORRECT = "correct"
+
+
+def is_prone(sheet: CharacterSheet) -> bool:
+    return ConditionType.PRONE in sheet.conditions and ConditionType.PRONE not in sheet.suppressedConditions
+
+
+def laughter_blocks_standing(room: Room, actor: str) -> bool:
+    return any(active.spellId == SpellId.TASHA_S_HIDEOUS_LAUGHTER and any(
+        source.targetSheetId == actor and source.condition == ConditionType.PRONE
+        for source in active.conditionSources
+    ) for active in room.active_concentrations.values())
+
+
+class Approach(StrEnum):
+    STANDING = "standing"
+    FRESH = "fresh"
+    PAID = "paid"
+
+
+@dataclass(frozen=True)
+class Jump:
+    approach: Approach = Approach.STANDING
+    dexterity: bool = False
+    landing: bool = False
+    vault: bool = False
+    height_inches: int = 0
+
+    def describe(self, sheet: CharacterSheet, step: Step, feet: int, check_only: bool) -> tuple[str, int]:
+        high = step == Step.HIGH
+        if (high and (self.landing or check_only) or self.landing and check_only
+                or self.vault and not check_only
+                or self.height_inches < 0 or self.height_inches and not high):
+            raise ActionServiceError(400, "Check jump options")
+        if self.dexterity and not thief_level_three(sheet.classes):
+            raise ActionServiceError(409, "Jumper requires Thief level 3")
+        if self.approach == Approach.PAID and sheet.movementSpent < 10:
+            raise ActionServiceError(409, "Record the approach first")
+        score = sheet.abilityScores.dexterity if self.dexterity else sheet.abilityScores.strength
+        limit = max(0, 3 + ability_modifier(score)) if high else score
+        if self.approach == Approach.STANDING:
+            limit //= 2
+        if feet > limit:
+            raise ActionServiceError(409, "Beyond ordinary jump distance")
+        approach = {Approach.STANDING: "standing", Approach.FRESH: "add 10 ft on foot",
+                    Approach.PAID: "confirmed prior 10 ft" + (" on foot" if high else "")}[self.approach]
+        ability = "Dexterity" if self.dexterity else "Strength"
+        label = f"{step.value.capitalize()} Jump {feet} ft · {approach} · {ability} limit {limit} ft"
+        if self.height_inches:
+            label += f" · height {self.height_inches} in · reach {feet + self.height_inches // 8} ft"
+        if self.landing:
+            label += " · Difficult Terrain landing · DC 10 Dexterity (Acrobatics) or Prone"
+        if check_only:
+            label += f" · obstacle up to {feet / 4:g} ft · DC 10 Strength (Athletics) check only"
+            if self.vault:
+                label += " · Pole vault (Advantage)"
+        return label, 10 if self.approach == Approach.FRESH else 0
+
+
+def land(room: Room, payload: RollPayload, operations: ActionOperations):
+    # Pending choices block other writes. Charge only the final kept landing check.
+    sheet = next(s for s in operations.all_sheets(room) if s.id == payload.sheetId)
+    state = participant_state(room.encounter, sheet.id)
+    room.encounter = replace_participant_state(room.encounter, replace(state, movementSpent=payload.jumpLandingSpent))
+    if not payload.testSucceeded:
+        if condition_immunity_blocks(sheet, ConditionType.PRONE):
+            payload.label += " · immune to Prone"
+        else:
+            update_condition_state(room, sheet, ConditionType.PRONE, True, operations.state_persistence)
+            payload.label += " · landed Prone"
+
+
+def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Step, spent: int,
+         feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, jump: Jump, space: Space = Space()) -> tuple[str, int]:
+    encounter = room.encounter
+    if (not encounter or encounter.status != EncounterStatus.ACTIVE or encounter.turnId != turn
+            or sheet.id not in (encounter.currentParticipantId, encounter.controlled_mount(encounter.currentParticipantId))
+            or spent != sheet.movementSpent):
+        raise ActionServiceError(409, "Check the current turn and movement spent")
+    # Older clients submit a matching special speed through Move.
+    if step == Step.MOVE and mode in (SpeedMode.CLIMB, SpeedMode.SWIM):
+        step = Step(mode.value)
+    traversal = step in (Step.CLIMB, Step.SWIM)
+    jumping = step in (Step.HIGH, Step.LONG)
+    moving = jumping or traversal or step in (Step.MOVE, Step.CRAWL)
+    if (feet < 0 or (moving and not feet) or (not moving and (difficult or drag))
+            or (step in (Step.DROP, Step.STAND) and feet)
+            or (check_only and not (traversal or step == Step.LONG))
+            or (not jumping and jump != Jump())
+            or (step != Step.MOVE and mode != SpeedMode.SPEED and mode.value != step.value)):
+        raise ActionServiceError(400, "Check distance, mode and travel costs")
+    crossing = ""
+    if space != Space():
+        if not moving:
+            raise ActionServiceError(400, "Passage requires travel")
+        crossing, terrain = space.crossing(sheet)
+        difficult = difficult or terrain
+    if step == Step.CORRECT:
+        if player.player_key != "dm":
+            raise ActionServiceError(403, "Only the DM can correct movement")
+        return f"Movement spent corrected from {spent} to {feet} ft", feet
+    if moving and participant_state(encounter, sheet.id).mountId:
+        raise ActionServiceError(409, "Dismount before moving independently")
+    rate = current_rate(sheet, mode)
+    if not rate.feet or ConditionType.DEAD in sheet.conditions:
+        raise ActionServiceError(409, "This creature cannot move with that speed")
+    prone = is_prone(sheet)
+    if step == Step.DROP:
+        if (ConditionType.PRONE in sheet.conditions or ConditionType.PRONE in sheet.suppressedConditions
+                or condition_immunity_blocks(sheet, ConditionType.PRONE)):
+            raise ActionServiceError(409, "Cannot take Prone")
+        return "Drop Prone · free", spent
+    if step == Step.STAND:
+        if not prone or sheet.cannotStand:
+            raise ActionServiceError(409, "Cannot stand now")
+        cost = rate.feet // 2
+        label = "Stand Up"
+    else:
+        if prone and step != Step.CRAWL:
+            raise ActionServiceError(409, "Crawl or stand first")
+        surcharge = step == Step.CRAWL or (traversal and mode == SpeedMode.SPEED)
+        label = f"{step.value.capitalize()} {feet} ft ({mode.value})"
+        charges = []
+        if surcharge:
+            charges.append(f"{step.value} with ordinary Speed")
+        if difficult:
+            charges.append("Difficult Terrain")
+        if drag:
+            charges.append("dragging")
+        cost = feet * (1 + len(charges))
+        if jumping:
+            label, approach = jump.describe(sheet, step, feet, check_only)
+            cost += approach * (1 + drag)
+            if difficult:
+                label += " · Difficult Terrain during jump"
+            if drag:
+                label += " · dragging"
+        else:
+            for charge in charges:
+                label += f" · +{feet} ft {charge}"
+    if crossing:
+        label += f" · {crossing}"
+    allowance = rate.feet + sum(grant.feet for grant in sheet.dashes)
+    if spent + cost > allowance:
+        raise ActionServiceError(409, "Not enough movement left")
+    if check_only and jumping:
+        return label, spent
+    if check_only:
+        return f"{label} · DC 15 Strength (Athletics) check only · no movement spent", spent
+    return f"{label} · spend {cost} ft · {allowance - spent - cost} ft left", spent + cost
+
+
+async def travel(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Step, spent: int,
+                 feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, jump: Jump, operations: ActionOperations, space: Space = Space()):
+    label, total = plan(room, player, sheet, turn, step, spent, feet, mode, difficult, drag, check_only, jump, space)
+    if jump.landing:
+        roll = assisted_check(room, sheet, player.player_key, AbilityType.DEXTERITY, SkillType.ACROBATICS)
+        roll.label = f"{label} · {roll.label}"
+        roll.testDifficultyClass = 10
+        roll.jumpLandingSpent = total
+        return await finish_test(room, sheet, roll, operations)
+    if check_only:
+        roll = assisted_check(room, sheet, player.player_key, AbilityType.STRENGTH, SkillType.ATHLETICS, vault=jump.vault)
+        roll.label = f"{label} · {roll.label}"
+        roll.testDifficultyClass = 10 if step == Step.LONG else 15
+        return await finish_test(room, sheet, roll, operations)
+    if step == Step.CORRECT and total == spent:
+        return {"movementSpent": spent, "unchanged": True}
+    state = participant_state(room.encounter, sheet.id)
+    room.encounter = replace_participant_state(room.encounter, replace(state, movementSpent=total))
+    if step in (Step.DROP, Step.STAND):
+        update_condition_state(room, sheet, ConditionType.PRONE, step == Step.DROP, operations.state_persistence)
+    record_event(room, player, sheet.id, "movement", f"{sheet.name} · {label}")
+    await operations.broadcast_room(room)
+    await operations.broadcast_sheets(room)
+    return {"movementSpent": total, "outcome": label}

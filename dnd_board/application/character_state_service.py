@@ -26,7 +26,7 @@ from dnd_board.application.room_state import (
 from dnd_board.character_sheet import (
     ActiveConcentrationStatus, CharacterStateUpdate,
     ActiveConcentrationUpdate,
-    AbilityType, ClassType, SpellId,
+    AbilityType, ClassType, D20TestType, SpellId,
     CharacterSheet,
     TokenKind,
     ConditionDuration,
@@ -45,6 +45,7 @@ from dnd_board.character_sheet import (
     SpellEntry,
     spell_for_cast,
     SpellSaveOutcome,
+    active_roll_modifier_breakdown, exhaustion_d20_modifier_breakdown,
     condition_saving_throw_forced_failure_conditions,
     enum_key,
     enum_label,
@@ -114,7 +115,7 @@ def apply_roll_result_flow(
     sheets: list[CharacterSheet],
     persistence: CharacterStatePersistence,
     *, target_modifiers_applied: bool = False,
-) -> Generator[object, bool, RollResolution]:
+) -> Generator[object, bool | RollPayload, RollResolution]:
     from dnd_board.application.save_choice import choose_failure
 
     prompt_only = roll.resolution == RollResolutionMode.NONE and roll.pendingEffect is None
@@ -151,7 +152,7 @@ def apply_roll_result_flow(
         room, roll, target, resolution,
     )
     # Stage the last choice before mutating HP, concentration, or the saved party.
-    voluntary_concentration = False
+    concentration_roll = None
     active = room.active_concentrations.get(target.id)
     damage_taken = _hit_point_damage_taken(target.hp, resolution.targetHp)
     if resolution.roll.attackHit is not None:
@@ -161,11 +162,20 @@ def apply_roll_result_flow(
         p.sheet.id == target.id and p.state.interruptedConcentration
         for p in effect_resolution.participants
     )
-    if (active and damage_taken > 0 and not protected_mark(target, active)
+    concentration_damage = max(damage_taken, resolution.damageTaken)
+    if (active and concentration_damage > 0 and not protected_mark(target, active)
             and not interrupted_concentration and not _concentration_ends_without_save(resolution)):
-        voluntary_concentration = yield from choose_failure(
-            target, AbilityType.CONSTITUTION, _concentration_dc(damage_taken), f"Concentration · {active.spellName}",
-        )
+        from dnd_board.application.inspiration import available
+        from dnd_board.application.save_choice import voluntary_save
+
+        dc = _concentration_dc(concentration_damage)
+        label = f"Concentration · {active.spellName}"
+        if (yield from choose_failure(target, AbilityType.CONSTITUTION, dc, label)):
+            concentration_roll = voluntary_save(target, AbilityType.CONSTITUTION, dc, label)
+        else:
+            concentration_roll = _concentration_save(room, target, source, roll, active, dc)
+            if available(room, target):
+                concentration_roll = yield target, concentration_roll
     # Secondary participants can recover too, e.g. the caster of Vampiric Touch.
     knockouts = {target.id: next_knockout}
     if effect_resolution:
@@ -223,16 +233,18 @@ def apply_roll_result_flow(
         room.knockouts.pop(target.id, None)
     if death_outcome:
         resolution.outcome = f"{resolution.outcome}; {death_outcome}"
-    concentration_outcome, concentration_roll = _resolve_concentration_save_after_damage(
-        room,
-        target,
-        source,
-        roll,
-        resolution,
-        persistence,
-        voluntary_concentration,
-        interrupted_concentration,
+    prior_conditions = set(room.condition_overrides.get(target.id, target.conditions))
+    concentration_outcome = _settle_concentration(
+        room, target, resolution, persistence, concentration_roll, interrupted_concentration,
     )
+    # Losing a self-sourced effect such as Bless must survive the final condition write.
+    if active and target.id not in room.active_concentrations:
+        removed = prior_conditions.difference(room.condition_overrides.get(target.id, target.conditions))
+        if removed:
+            resolution.targetConditions = [c for c in resolution.targetConditions if c not in removed]
+            for update in resolution.sheetUpdates or []:
+                if update.sheetId == target.id and update.conditions is not None:
+                    update.conditions = [c for c in update.conditions if c not in removed]
     if concentration_outcome:
         resolution.outcome = f"{resolution.outcome}; {concentration_outcome}"
         concentration_update_sheet_ids.add(target.id)
@@ -298,7 +310,7 @@ def active_concentration_status(
         return None
     return ActiveConcentrationStatus(active.spellId, active.spellName, active.markedTargetId,
                                      active.markHours, active.canMoveMark if active.markedTargetId else None,
-                                     active.ritualActionsLeft, active.ritualTurn, active.protection, active.area, active.conjuredWeapon)
+                                     active.ritualActionsLeft, active.ritualTurn, active.protection, active.area, active.conjuredWeapon, active.repeatedAttack)
 
 
 def protected_mark(sheet: CharacterSheet, active: ActiveConcentration) -> bool:
@@ -759,6 +771,14 @@ def update_condition_state(
     return sheet_id
 
 
+def _reduce_suffocation(room, actor, decrease):
+    from uuid import uuid4
+
+    state = room.breathing.get(actor)
+    if state and state.levels and decrease > 0:
+        room.breathing[actor] = replace(state, levels=max(0, state.levels - decrease), revision=uuid4().hex)
+
+
 def update_exhaustion_state(
     room: Room,
     sheet: CharacterSheet,
@@ -767,6 +787,7 @@ def update_exhaustion_state(
 ) -> str:
     next_level = min(6, max(0, level))
     sheet_id = sheet.tokenId
+    _reduce_suffocation(room, sheet_id, sheet.exhaustionLevel - next_level)
     if next_level:
         room.exhaustion_levels[sheet_id] = next_level
     else:
@@ -779,13 +800,13 @@ def update_exhaustion_state(
         room.knockouts.pop(sheet_id, None)
         next_conditions = normalize_conditions([*next_conditions, ConditionType.DEAD])
     room.condition_overrides[sheet_id] = next_conditions
-    if next_level >= 6 and (active := room.active_concentrations.get(sheet_id)) and active.timed:
+    if next_level >= 6 and sheet_id in room.active_concentrations:
         clear_active_concentration(room, sheet_id, persistence)
     if next_level:
         room.condition_durations.setdefault(sheet_id, {})[ConditionType.EXHAUSTION] = ConditionDuration.MANUAL
     else:
         room.condition_durations.setdefault(sheet_id, {}).pop(ConditionType.EXHAUSTION, None)
-    persistence.persist_conditions(room.id, sheet.id, next_conditions)
+    persistence.persist_conditions(room.id, sheet.id, room.condition_overrides[sheet_id])
     persistence.save_room(room)
     return sheet_id
 
@@ -807,6 +828,7 @@ def _reset_exhaustion(
 ) -> None:
     current_level = room.exhaustion_levels.get(sheet.tokenId, sheet.exhaustionLevel)
     next_level = max(0, current_level - 1)
+    _reduce_suffocation(room, sheet.tokenId, current_level - next_level)
     if next_level > 0:
         room.exhaustion_levels[sheet.tokenId] = next_level
     else:
@@ -942,42 +964,10 @@ def _concentration_dc(damage_taken: int) -> int:
     return min(30, max(10, damage_taken // 2))
 
 
-def _resolve_concentration_save_after_damage(
-    room: Room,
-    target: CharacterSheet,
-    source: CharacterSheet | None,
-    triggering_roll: RollPayload,
-    resolution: RollResolution,
-    persistence: CharacterStatePersistence,
-    voluntary_failure: bool,
-    interrupted_concentration: bool,
-) -> tuple[str | None, RollPayload | None]:
-    active = room.active_concentrations.get(target.id)
-    damage_taken = _hit_point_damage_taken(target.hp, resolution.targetHp)
-    if active is None:
-        return None, None
-    if interrupted_concentration or _concentration_ends_without_save(resolution):
-        removed_conditions = clear_active_concentration(room, target.id, persistence)
-        removed_label = (
-            f" and removes {_text_list_label(removed_conditions)}" if removed_conditions else ""
-        )
-        return (
-            f"{target.name} loses concentration; "
-            f"{active.spellName} ends{removed_label}",
-            None,
-        )
-    if damage_taken <= 0 or protected_mark(target, active):
-        return None, None
-    save_dc = _concentration_dc(damage_taken)
-    if voluntary_failure:
-        from dnd_board.application.save_choice import voluntary_save
-
-        removed = clear_active_concentration(room, target.id, persistence)
-        removed_label = f" and removes {_text_list_label(removed)}" if removed else ""
-        return (
-            f"{target.name} voluntarily fails DC {save_dc} Concentration save. {active.spellName} ends{removed_label}",
-            voluntary_save(target, AbilityType.CONSTITUTION, save_dc, f"Concentration · {active.spellName}"),
-        )
+def _concentration_save(
+    room: Room, target: CharacterSheet, source: CharacterSheet | None,
+    triggering_roll: RollPayload, active: ActiveConcentration, dc: int,
+) -> RollPayload:
     source_modifiers = (
         applicable_character_modifiers(
             source,
@@ -1013,9 +1003,18 @@ def _resolve_concentration_save_after_damage(
         label="Concentration Save",
         source_label=active.spellName,
         modifier=save_modifier(target, AbilityType.CONSTITUTION),
-        modifier_target=RollModifierEffectTarget.CONCENTRATION_SAVE,
+        modifier_target=RollModifierEffectTarget.SAVING_THROW,
         advantage=owner_advantage,
         disadvantage=source_disadvantage,
+    )
+    extra = active_roll_modifier_breakdown(
+        target, RollModifierEffectTarget.CONCENTRATION_SAVE, AbilityType.CONSTITUTION,
+    ) + exhaustion_d20_modifier_breakdown(target)
+    adjustment = sum(part.value for part in extra)
+    response_roll = replace(
+        response_roll, modifierBreakdown=[*response_roll.modifierBreakdown, *extra],
+        total=response_roll.total + adjustment, modifier=response_roll.modifier + adjustment,
+        d20TestType=D20TestType.SAVING_THROW, automaticSaveFailure=False, testDifficultyClass=dc,
     )
     consume_circumstance(room, target, response_roll)
     if source_disadvantage or owner_advantage:
@@ -1035,22 +1034,29 @@ def _resolve_concentration_save_after_damage(
                 ),
             ],
         )
-    advantage_label = roll_advantage_log_label(response_roll)
-    if response_roll.total >= save_dc:
-        return (
-            f"{target.name} passes DC {save_dc} Concentration save{advantage_label} "
-            f"for {active.spellName}",
-            response_roll,
-        )
-    removed_conditions = clear_active_concentration(room, target.id, persistence)
-    removed_label = (
-        f" and removes {_text_list_label(removed_conditions)}" if removed_conditions else ""
-    )
-    return (
-        f"{target.name} fails DC {save_dc} Concentration save{advantage_label}; "
-        f"{active.spellName} ends{removed_label}",
-        response_roll,
-    )
+    return response_roll
+
+
+def _settle_concentration(
+    room: Room, target: CharacterSheet, resolution: RollResolution, persistence: CharacterStatePersistence,
+    save: RollPayload | None, interrupted: bool,
+) -> str | None:
+    active = room.active_concentrations.get(target.id)
+    if not active:
+        return None
+    if interrupted or _concentration_ends_without_save(resolution):
+        reason = f"{target.name} loses concentration"
+    elif save is None:
+        return None
+    else:
+        label = f"DC {save.testDifficultyClass} Concentration save{roll_advantage_log_label(save)}"
+        if save.testSucceeded:
+            return f"{target.name} passes {label} for {active.spellName}"
+        failure = "voluntarily fails" if save.voluntarySaveFailure else "fails"
+        reason = f"{target.name} {failure} {label}"
+    removed = clear_active_concentration(room, target.id, persistence)
+    removed_label = f" and removes {_text_list_label(removed)}" if removed else ""
+    return f"{reason}; {active.spellName} ends{removed_label}"
 
 
 def concentration_spell_for_roll(
@@ -1127,7 +1133,7 @@ def _record_active_concentration_conditions(
     persistence: CharacterStatePersistence,
 ) -> None:
     # Sustained areas start at declaration. A delayed strike never restarts one.
-    if roll.areaStrike or roll.conjuredStrike:
+    if roll.areaStrike or roll.conjuredStrike or roll.repeatedAttack is not None:
         return
     spell = concentration_spell_for_roll(source, roll)
     if spell is None or source is None:

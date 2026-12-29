@@ -6,7 +6,7 @@ test("quick bar assigns every readied dart before release", async ({ page, reque
   const dialog = page.getByRole("dialog", { name: "Quick action for Merlin" });
   const search = dialog.getByLabel("Find an action");
   async function searchFor(label: string) {
-    await page.getByRole("button", { name: "Quick action for Merlin" }).click();
+    await page.getByRole("searchbox", { name: "Search actions for Merlin" }).click();
     await search.fill(label);
     return dialog.getByRole("option", { name: new RegExp(label) });
   }

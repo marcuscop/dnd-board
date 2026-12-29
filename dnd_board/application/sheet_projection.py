@@ -15,6 +15,7 @@ from dnd_board.character_sheet import (
     enum_label,
     serialize_dataclass,
     attack_requires_wielded_weapon,
+    attack_needs_distance,
     weapon_attack_is_wielded,
 )
 from dnd_board.rules.shared.condition_effects import critical_on_close_hit
@@ -109,6 +110,7 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
     projected = serialize_dataclass(sheet)
     if projected.pop("knockout", None) is not None:
         projected["knockoutResting"] = sheet.knockoutResting
+    projected["attackNeedsDistance"] = attack_needs_distance(sheet)
     projected["criticalOnCloseHit"] = critical_on_close_hit(sheet.conditions, sheet.suppressedConditions)
     projected["attacks"] = [
         {
@@ -134,6 +136,14 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
                 if attack.activeSpellConditions:
                     options.extend(data.get("weaponAttackOptions", []))
                 data["weaponAttackOptions"] = options
+    if sheet.underwater:
+        from dnd_board.application.underwater import limits
+        for attack, data in zip(sheet.attacks, projected["attacks"]):
+            options = [*data.get("weaponAttackOptions", []), *data.get("readyOptions", [])]
+            keys = {"", *(o["id"] for o in options)}
+            ranges = {key: bounds for key in keys if (bounds := limits(sheet, attack, key or None))}
+            if ranges:
+                data["underwaterRanges"] = ranges
     projected["stock"] = catalog()
     projected["equipment"] = [
         {
@@ -170,6 +180,8 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
             **serialized,
             "castKey": spell_cast_key(sheet, spell),
             "canHold": can_hold(spell),
+            **({"repeatedAttack": serialize_dataclass(spell.mechanics.repeatedAttack)}
+               if spell.mechanics and spell.mechanics.repeatedAttack else {}),
             **({"conjuredWeapon": serialize_dataclass(spell.mechanics.conjuredWeapon)}
                if spell.mechanics and spell.mechanics.conjuredWeapon else {}),
             **({"area": serialize_dataclass(spell.mechanics.sustainedArea)}
@@ -209,6 +221,8 @@ def spell_control_projection(sheet: CharacterSheet, spell: SpellEntry) -> SpellC
 
 
 def spell_slot_options(sheet: CharacterSheet, spell: SpellEntry) -> tuple[tuple[int, bool], ...]:
+    if spell.mechanics and spell.mechanics.repeatedAttack and spell.resourceId and not allows_slot_instead(spell.resourceId):
+        return ()
     requires_spell_slot = any(cost.resource == ResourceId.SPELL_SLOT for cost in (spell.resourceCosts or ()))
     scales_by_spell_slot = any(
         effect_scales_by_spell_slot(effect)

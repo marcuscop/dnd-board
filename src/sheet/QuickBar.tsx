@@ -1,3 +1,16 @@
+import { useCheckEquipment } from "./CheckEquipment";
+import { Utilize } from "./Utilize";
+import { Tinderbox, hasTinderbox } from "./Tinderbox";
+import { Lighting, devices } from "./Lighting";
+import { PourOil } from "./GroundOil";
+import { Flask, flasks, thrownGear, type Gear } from "./Flask";
+import { Burning } from "./Burning";
+import { UnderwaterRange, rangeError } from "./UnderwaterRange";
+import { RidingControl, DirectMount } from "./RidingControl";
+import { FallControl } from "./FallControl";
+import { steps, TravelControl, type Step } from "./TravelControl";
+import { HandChoice, type HandMode } from "./ArcaneHand";
+import { RepeatedAttack } from "./RepeatedAttack";
 import { createPortal } from "react-dom";
 import { compact, Targets } from "./Targets";
 import { ConjuredWeapon, missingPreparation } from "./ConjuredWeapon";
@@ -5,7 +18,7 @@ import { FirstAid } from "./FirstAid";
 import { HelpControl } from "./HelpControl";
 import { DartVolley, ManualDartHint } from "./DartVolley";
 import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from "react";
-import { ReadyControl } from "./ReadyControl";
+import { ReadyControl, canTakeAction } from "./ReadyControl";
 import { DefenseHint } from "./DefenseControl";
 import { HoldSpell, ReleaseSpell } from "./HeldSpell";
 import { postJson } from "../api/client";
@@ -34,14 +47,18 @@ type Payment = SpellControlProjection["castOptions"][number];
 type Query = Record<string, string | number | undefined>;
 type Action = {
   id: string;
+  utilize?: CharacterSheet["checkTools"][number];
+  gear?: Gear;
   name: string;
   detail: string;
   terms?: string;
   reason?: string;
   spell?: Spell;
   ready?: Spell;
+  step?: Step;
   readyAttack?: "declare" | "respond";
   release?: boolean;
+  boundWeapon?: string;
   attack?: CharacterSheet["attacks"][number];
   path?: string;
   params?: Query;
@@ -52,9 +69,42 @@ type Action = {
 const encode = encodeURIComponent;
 const slotKey = (p: Pick<Payment, "slotLevel" | "pactSlot">) => (p.pactSlot ? "pact-" : "") + p.slotLevel;
 
-function actions(sheet: CharacterSheet, turnId?: string): Action[] {
-  const list: Action[] = [];
+function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterState | null): Action[] {
+  const list: Action[] = [{ id: "fall", name: "Resolve fall", terms: "falling flight flying landing water hover",
+    detail: sheet.flightLoss ? sheet.flightLoss + " · check hover if flying" : "Distance and landing damage" }];
+  if (sheet.kind === TokenKind.CHARACTER) {
+    if (hasTinderbox(sheet, encounter)) list.push({id:"tinderbox", name:"Tinderbox", detail:"Light ground Oil or start a fire",
+      terms:"kindle fire oil ignition ignite exposed fuel light campfire"});
+    if (devices(sheet).length) list.push({id:"lighting", name:"Lighting", detail:"Manage portable lights",
+      terms:"oil fuel fill lamp lantern hooded bullseye raise lower tinderbox light ignite extinguish fast hands snuff " + devices(sheet).map(i => i.name).join(" ")});
+    if (flasks(sheet, "oil").length) list.push({id:"pour-oil", name:"Pour Oil", detail:"Utilize · Level 5-foot square", terms:"ground oil pour spill flask fast hands"});
+    for (const gear of Object.keys(thrownGear) as Gear[]) {
+      if (flasks(sheet, gear).length) {
+        const spec = thrownGear[gear];
+        list.push({id: gear, gear, name: "Throw " + spec.name, detail: "Replace one attack · 20 ft", terms: spec.terms});
+      }
+    }
+  }
+  if (sheet.burning && (!encounter || canTakeAction(encounter, sheet.id))) {
+    list.push({ id: "extinguish", name: "Extinguish self", detail: "Action · Roll on the ground and stay Prone",
+      terms: "burning fire stop drop roll put out flames" });
+  }
   if (turnId) {
+    const participant = encounter?.participantStates.find(p => p.participantId === sheet.id);
+    if (participant && sheet.kind === TokenKind.CHARACTER && (participant.mountId || encounter?.currentParticipantId === sheet.id)) {
+      list.push({ id: "ride", name: participant.mountId ? "Dismount or stay mounted" : "Mount a creature",
+        detail: participant?.controlling ? "Controlled mount" : "Riding", terms: "riding ride unseat fall prone saddle" });
+    }
+    if (encounter?.currentParticipantId === sheet.id) {
+      if (participant?.controlling) list.push({ id: "direct-mount", name: "Direct mount", detail: "Shared turn",
+        terms: "riding command dash disengage dodge move travel" });
+      for (const { step, name } of steps(sheet, !!participant?.mountId)) list.push({
+        id: "travel/" + step, step, name,
+        terms: "movement " + (step === "stand" || step === "drop" ? "" : "difficult terrain dragging occupied space passage ") +
+          (step === "long" ? "jumping athletics acrobatics vault" : step === "high" ? "jumping reach" : step === "stand" ? "prone rise" : step === "move" ? "walk" : step === "climb" ? "climbing athletics" : step === "swim" ? "swimming athletics" : ""),
+        detail: "No action · " + sheet.movementSpent + " ft spent"
+      });
+    }
     list.push({ id: "help-attack", name: "Help with an attack", terms: "distract enemy advantage allies",
       detail: "Action · Distract an enemy within 5 feet" });
     list.push({ id: "help-check", name: "Help with a check", terms: "assist skill tool ally advantage",
@@ -66,6 +116,18 @@ function actions(sheet: CharacterSheet, turnId?: string): Action[] {
         detail: "Reaction · Choose attack and target", terms: "release attack react" });
     }
   }
+  for (const hold of sheet.handHolds ?? []) {
+    for (const skill of ["Athletics", "Acrobatics"]) {
+      list.push({ id: "escape/" + hold.startedAt + "/" + skill, name: "Escape Arcane Hand · " + skill,
+        detail: hold.name + " · Action · DC " + hold.dc, terms: "grapple escape bigby " + skill,
+        path: "repeat/" + skill.toLowerCase(),
+        params: { confirmed: "true", startedAt: hold.startedAt, revision: hold.revision } });
+    }
+  }
+  const ongoing = sheet.activeConcentration;
+  if (ongoing?.repeatedAttack) list.push({ id: "repeat/" + ongoing.repeatedAttack.castKey,
+    name: "Repeat " + ongoing.spellName, terms: "attack move strike end concentration" + (ongoing.repeatedAttack.hand ? " Repeat Arcane Hand command crush release grasping forceful interposing clenched fist" : ongoing.spellId === "mordenkainenSSword" ? " Repeat Arcane Sword" : ""),
+    detail: (ongoing.repeatedAttack.moveFeet ? "Bonus Action" : "Magic action") + " · No new slot" });
   if (missingPreparation(sheet)) list.push({ id: "dismiss", name: "End " + sheet.activeConcentration?.spellName,
     detail: "Original preparation missing", terms: "let go release concentration" });
   if (sheet.heldSpell) list.push({ id: "release", release: true,
@@ -83,13 +145,15 @@ function actions(sheet: CharacterSheet, turnId?: string): Action[] {
       id: "ready/" + spell.castKey, name: "Ready " + spell.nameLabel, ready: spell,
       detail: spell.sourceLabel + " · Cast now, choose targets on release", terms: "hold spell"
     });
+    if (spell.repeatedAttack?.optionalOpening) list.push({ id: "place/" + spell.castKey, spell,
+      name: "Place " + spell.nameLabel, terms: "cast skip attack", detail: spell.castingTimeLabel + " · No attack · " + spell.sourceLabel });
     const weapon = sheet.activeConcentration?.conjuredWeapon;
     const wielding = weapon?.castKey === spell.castKey;
     const live = spell.conjuredWeapon || spell.controls.actions.length || spell.controls.castOptions.some(o => o.actions.length);
     list.push({ id: "spell/" + spell.castKey, name: spell.nameLabel, spell,
       detail: wielding ? (weapon.present ? "Strike · Magic action" : "Evoke again · Bonus Action")
         : [spell.level ? "Level " + spell.level : "Cantrip", spell.sourceLabel, spell.castingTimeLabel].filter(Boolean).join(" · "),
-      terms: "spell cast " + spell.nameLabel + " " + spell.schoolLabel
+      terms: (spell.id === "bigbySHand" ? "Arcane Hand clenched fist forceful grasping interposing " : spell.id === "mordenkainenSSword" ? "Arcane Sword " : "") + "spell cast " + spell.nameLabel + " " + spell.schoolLabel
         + (wielding ? " strike release let go evoke end concentration" : spell.conjuredWeapon ? " evoke" : ""),
       reason: spell.conjuredWeapon ? undefined : !live ? "Use sheet" : spell.controls.requiresSpellSlot && !hasSlots ? "No slots"
         : source && !source.currentUses && !(hasSlots && spell.controls.allowsFreeCast) ? "No uses left" : undefined });
@@ -108,6 +172,7 @@ function actions(sheet: CharacterSheet, turnId?: string): Action[] {
       list.push({ id: "ability/" + a.id + "/" + b.key, name: a.name,
         detail: [b.label, a.activationLabel, pool && pool.currentUses + "/" + pool.maxUses + " left"].filter(Boolean).join(" · "),
         terms: "feature ability " + a.source,
+        boundWeapon: a.controls.find(c => c.kind === "boundWeaponAttack" && c.attackId === b.key)?.attackId,
         reason: pool && !pool.currentUses ? "No uses left" : undefined,
         path: "abilities/" + encode(a.id) + "/rolls/" + encode(b.key) });
     }
@@ -128,18 +193,24 @@ function actions(sheet: CharacterSheet, turnId?: string): Action[] {
   for (const skill of sheet.skills) {
     list.push({ id: "skill/" + skill.name, name: cleanName(skill.name), check: true,
       detail: shortAbilityName(skill.ability) + " · Skill check " + formatSigned(skill.modifier),
-      terms: skill.ability, path: "rolls/ability-check", params: { skill: skill.name, ability: skill.ability } });
+      terms: skill.name === "survival" ? "wisdom map wayfinding" : skill.ability, path: "rolls/ability-check", params: { skill: skill.name, ability: skill.ability } });
   }
   for (const save of sheet.savingThrows) {
     const name = cleanName(save.ability);
     list.push({ id: "check/" + save.ability, name: name + " check", check: true,
-      detail: "Ability " + formatSigned(sheet.abilityModifiers[save.ability]), terms: shortAbilityName(save.ability) + " check",
+      detail: "Ability " + formatSigned(sheet.abilityModifiers[save.ability]), terms: shortAbilityName(save.ability) + (save.ability === "strength" ? " check crowbar leverage" : " check"),
       path: "rolls/ability-check", params: { ability: save.ability } });
     list.push({ id: "save/" + save.ability, name: name + " save", check: true,
       detail: "Saving throw " + formatSigned(save.modifier), terms: shortAbilityName(save.ability) + " save",
       path: "rolls/saving-throw", params: { ability: save.ability } });
   }
   for (const tool of sheet.checkTools) {
+    if (tool.tasks.length && sheet.kind === TokenKind.CHARACTER) list.push({
+      id: "utilize/" + tool.id, name: "Utilize · " + tool.name, utilize: tool,
+      detail: tool.tasks.map(t => t.description).join(" · "),
+      terms: "fast hands " + (tool.ability === "strength" ? "crowbar leverage " : "") +
+        tool.tasks.flatMap(t => [t.description, ...(t.work?.choices ?? [])]).join(" ")
+    });
     list.push({ id: "tool/" + tool.id, name: tool.name, check: true, terms: "tool check",
       detail: cleanName(tool.ability) + " · " + (tool.trained ? "Trained" : "Untrained"),
       path: "rolls/ability-check", params: { ability: tool.ability, tool: tool.id } });
@@ -177,6 +248,9 @@ function writeList(key: string, value: string[]) {
 }
 
 type OpenRequest = {
+  abilityKey?: string;
+  boundWeapon?: string;
+  choice?: number;
   query?: string;
   sheetId: string;
   attackId?: string;
@@ -192,7 +266,7 @@ export function openQuickAction(detail: OpenRequest) {
 
 export function QuickBar(props: Props) {
   const { sheet, disabled } = props;
-  const launcher = useRef<HTMLButtonElement>(null);
+  const launcher = useRef<HTMLInputElement>(null);
   const [request, open] = useState<OpenRequest>();
   useEffect(() => {
     const onOpen = (event: Event) => {
@@ -204,10 +278,10 @@ export function QuickBar(props: Props) {
       if (disabled || event.defaultPrevented || event.key !== "/" || event.altKey || event.metaKey || event.ctrlKey ||
           document.querySelector("dialog[open]:not(.sheet-popup), .encounter-setup") ||
           (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]"))) return;
-      const buttons = [...document.querySelectorAll<HTMLButtonElement>(".quick-launch:not(:disabled)")];
+      const first = document.querySelector<HTMLInputElement>(".quick-launch:enabled");
       const currentCard = event.target instanceof Element && event.target.closest(".sheet-card");
-      const preferred = currentCard && currentCard.querySelector(".quick-launch:not(:disabled)");
-      if ((preferred || buttons[0]) === launcher.current) {
+      const preferred = currentCard && currentCard.querySelector(".quick-launch:enabled");
+      if (launcher.current && (preferred || first) === launcher.current) {
         event.preventDefault();
         openQuickAction({ sheetId: sheet.id });
       }
@@ -220,25 +294,23 @@ export function QuickBar(props: Props) {
     };
   }, [sheet.id, disabled]);
 
-  return <>
-    {!request && props.inline && <input className="card-search" type="search" autoComplete="off"
-      aria-label={"Search actions for " + sheet.name} placeholder="Quick action…" disabled={disabled}
+  if (request) return <Palette {...props} request={request} close={() => open(undefined)} />;
+
+  const search = (query = "") => openQuickAction({ sheetId: sheet.id, query });
+  return <span className="quick-search">
+    <input className="quick-launch card-search" ref={launcher} type="search" autoComplete="off"
+      aria-label={"Search actions for " + sheet.name} placeholder="Quick search…" disabled={disabled}
+      aria-keyshortcuts="/" aria-haspopup="listbox"
+      onClick={() => search()}
       onKeyDown={event => {
-        if (event.key === "ArrowDown" || event.key === "Enter") {
+        if (event.key === "ArrowDown" || event.key === "Enter" || event.key === "/") {
           event.preventDefault();
-          openQuickAction({ sheetId: sheet.id });
+          search();
         }
       }}
-      onChange={event => openQuickAction({ sheetId: sheet.id, query: event.currentTarget.value })} />}
-    {request && <Palette {...props} request={request} close={() => open(undefined)} />}
-    {(!request || props.inline) && <button type="button" className="quick-launch" ref={launcher} disabled={disabled}
-      aria-label={"Quick action for " + sheet.name} aria-haspopup="dialog" onClick={() => request ? open(undefined) : openQuickAction({ sheetId: sheet.id })}>
-      <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true">
-        <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
-      </svg>
-      {!props.inline && "Quick action"} <kbd>/</kbd>
-    </button>}
-  </>;
+      onChange={event => search(event.currentTarget.value)} />
+    <kbd aria-hidden="true">/</kbd>
+  </span>;
 }
 
 function Palette(props: Props & { request: OpenRequest; close: () => void }) {
@@ -246,14 +318,15 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
   const key = JSON.stringify(["quick-actions", roomId, playerKey, sheet.id]);
   const dialog = useRef<HTMLDialogElement>(null);
   const dropdown = useRef<HTMLDivElement>(null);
+  const sheetField = useRef<HTMLDivElement>(null);
   const listId = useId();
   const [pinned, setPinned] = useState(() => readList(key + "pins"));
   const [recent] = useState(() => readList(key + "recent"));
   const [query, setQuery] = useState(request.query ?? "");
   const [cursor, setCursor] = useState(0);
   const [active, choose] = useState(request.attackId ? "attack/" + request.attackId
-    : request.castKey ? "spell/" + request.castKey : "");
-  const catalog = useMemo(() => actions(sheet, props.turnId), [sheet, props.turnId]);
+    : request.castKey ? "spell/" + request.castKey : request.abilityKey ?? "");
+  const catalog = useMemo(() => actions(sheet, props.turnId, props.encounter), [sheet, props.turnId, props.encounter]);
   const [text, ...mentions] = query.split("@");
   const term = compact(text);
   const results = catalog.map(entry => ({ entry, rank: score(entry, term) }))
@@ -264,27 +337,30 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
   const focused = Math.min(cursor, results.length - 1);
   const selected = catalog.find(x => x.id === active);
 
+  const sheetSearch = !props.inline && !active;
   useEffect(() => {
-    if (!props.inline) {
+    if (!props.inline && !sheetSearch) {
       dialog.current?.showModal();
       return;
     }
     const cancel = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !document.querySelector("dialog:modal")) close();
+      if (event.key !== "Escape" || document.querySelector("dialog:modal:not(.sheet-popup)")) return;
+      event.preventDefault();
+      close();
     };
     window.addEventListener("keydown", cancel);
     return () => window.removeEventListener("keydown", cancel);
-  }, [props.inline, close]);
+  }, [props.inline, sheetSearch, close]);
   useEffect(() => {
-    dialog.current?.querySelector<HTMLElement>("[data-initial]")?.focus();
+    (sheetField.current ?? dialog.current)?.querySelector<HTMLElement>("[data-initial]")?.focus();
   }, [active]);
   useEffect(() => {
     document.getElementById(listId + "-" + focused)?.scrollIntoView({ block: "nearest" });
   }, [listId, focused]);
 
   useLayoutEffect(() => {
-    if (!props.inline || active) return;
-    const anchor = dialog.current!;
+    if (active) return;
+    const anchor = (sheetField.current ?? dialog.current)!;
     const list = dropdown.current!;
     function place() {
       const rect = anchor.getBoundingClientRect();
@@ -301,8 +377,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       });
     }
     const outside = (event: PointerEvent) => {
-      if (!(event.target instanceof Element) || anchor.contains(event.target) ||
-          event.target.closest(".quick-launch")) return;
+      if (!(event.target instanceof Element) || anchor.contains(event.target)) return;
       close();
     };
     place();
@@ -320,23 +395,57 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
     if (selected && !selected.release) writeList(key + "recent", [...recent.filter(id => id !== selected.id).slice(-5), selected.id]);
     close();
   }
-  const palette = <dialog open={props.inline || undefined} className="quick-dialog" ref={dialog} aria-label={"Quick action for " + sheet.name}
-    onCancel={close} onClick={event => event.stopPropagation()}>
-    {(!props.inline || active) && <header>
-      {active && <button type="button" onClick={() => choose("")}>← Back</button>}
+  const content = <>
+    {active && <header>
+      <button type="button" onClick={() => choose("")}>← Back</button>
       <strong>{sheet.name}</strong>
       <button type="button" aria-label="Close quick actions" onClick={close}>✕</button>
     </header>}
-    {selected?.id === "first-aid"
+    {selected?.id === "direct-mount" && props.encounter
+      ? <DirectMount {...props} key={props.turnId} encounter={props.encounter} done={remember}
+          review={playerKey !== "dm" && props.policy === "approval"} disabled={props.disabled || props.loadingTurn} />
+      : selected?.id === "ride" && props.encounter
+      ? <RidingControl key={selected.id + props.turnId} {...props} encounter={props.encounter}
+          review={playerKey !== "dm" && props.policy !== "automatic"} disabled={props.disabled || props.loadingTurn} done={remember} />
+      : selected?.id === "extinguish"
+      ? <Burning {...props} key={sheet.burning} done={remember} canAct={!props.encounter || canTakeAction(props.encounter, sheet.id)}
+          review={playerKey !== "dm" && props.policy === "approval"} disabled={props.disabled || props.loadingTurn} />
+      : selected?.id === "fall"
+      ? <FallControl key={selected.id + props.turnId} {...props} review={playerKey !== "dm" && props.policy === "approval"}
+          disabled={props.disabled || props.loadingTurn} done={remember} />
+      : selected?.utilize
+      ? <Utilize {...props} tool={selected.utilize} done={remember}
+          review={playerKey !== "dm" && (props.policy === "approval" || (props.policy === "adjudication" && selected.utilize.requiresSample))}
+          disabled={props.disabled || props.loadingTurn} />
+      : selected?.id === "tinderbox"
+      ? <Tinderbox {...props} done={remember} review={playerKey !== "dm" && props.policy !== "automatic"}
+          disabled={props.disabled || props.loadingTurn} />
+      : selected?.id === "lighting"
+      ? <Lighting {...props} key={props.turnId} done={remember} review={playerKey !== "dm" && props.policy === "approval"}
+          disabled={props.disabled || props.loadingTurn} />
+      : selected?.id === "pour-oil"
+      ? <PourOil {...props} key={props.turnId} done={remember} review={playerKey !== "dm" && props.policy !== "automatic"}
+          disabled={props.disabled || props.loadingTurn} />
+      : selected?.gear
+      ? <Flask {...props} gear={selected.gear} key={selected.gear + props.turnId} mentions={mentions} done={remember}
+          review={playerKey !== "dm" && props.policy !== "automatic"} disabled={props.disabled || props.loadingTurn} />
+      : selected?.id === "first-aid"
       ? <FirstAid key={selected.id + props.turnId} {...props} review={playerKey !== "dm" && props.policy !== "automatic"} done={remember} />
       : (selected?.id === "help-check" || selected?.id === "help-attack") && props.encounter
       ? <HelpControl attack={selected.id === "help-attack"} key={selected.id + props.turnId} {...props} encounter={props.encounter}
           review={playerKey !== "dm" && props.policy !== "automatic"} done={remember} />
+      : selected?.step && props.encounter
+      ? <TravelControl {...props} key={selected.id + props.turnId} initial={selected.step}
+          disabled={props.disabled || props.loadingTurn || props.encounter.status !== "active"}
+          review={playerKey !== "dm" && props.policy === "approval"} done={remember} />
       : selected?.readyAttack && props.encounter
       ? <ReadyControl key={selected.id + props.turnId} {...props} encounter={props.encounter} quick={selected.readyAttack}
           review={playerKey !== "dm" && props.policy === "approval"} done={remember} />
+      : selected?.id.startsWith("repeat/") ? <RepeatedAttack {...props} mentions={mentions} done={remember}
+          review={playerKey !== "dm" && props.policy !== "automatic"}
+          key={[props.turnId, sheet.activeConcentration?.repeatedAttack?.startedAt, sheet.activeConcentration?.repeatedAttack?.revision].join("/")} />
       : selected?.id === "dismiss" ? <ConjuredWeapon {...props} done={remember} />
-      : selected?.spell?.conjuredWeapon ? <QuickWeapon key={selected.id + props.turnId} {...props}
+      : selected?.spell && (selected.spell.conjuredWeapon || selected.id.startsWith("place/")) ? <QuickWeapon key={selected.id + props.turnId} {...props}
           spell={selected.spell} mentions={mentions} done={remember} />
       : selected?.ready ? <QuickHold key={selected.id + props.turnId} {...props} spell={selected.ready} done={remember} />
       : selected?.release ? <ReleaseSpell key={sheet.heldSpell?.id + ":" + props.turnId} {...props} done={remember}
@@ -345,7 +454,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       : active ? selected ? <Composer {...props} entry={selected} mentions={mentions} done={remember} />
       : <p>This action is no longer on the sheet.</p>
       : <>
-        <input data-initial role="combobox" autoComplete="off" aria-label="Find an action"
+        <input className="card-search" data-initial role="combobox" autoComplete="off" aria-label="Find an action"
           aria-expanded aria-controls={listId} aria-activedescendant={focused >= 0 ? listId + "-" + focused : undefined}
           value={query} placeholder="Attack, spell, skill or save…"
           onChange={e => { setQuery(e.target.value); setCursor(0); }}
@@ -382,6 +491,11 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
         </div>
         </div>
       </>}
+  </>;
+  if (sheetSearch) return <div ref={sheetField} className="quick-dialog quick-dropdown">{content}</div>;
+  const palette = <dialog open={props.inline || undefined} className="quick-dialog" ref={dialog} aria-label={"Quick action for " + sheet.name}
+    onCancel={close} onClick={event => event.stopPropagation()}>
+    {content}
   </dialog>;
   if (active && props.inline && props.dock) return <>
     <span className="card-search current-action">{selected?.name ?? "Quick action"}</span>
@@ -403,6 +517,9 @@ function composerRequest(entry: Action, payment: Payment | undefined, effect: nu
   const action = (payment?.actions ?? spell.controls.actions)[effect];
   if (!action) return { path: undefined, params: {} };
   const casts = castingKey(spell, payment, quicken);
+  if (spell.repeatedAttack?.opening) return {
+    path: "repeat/open", params: { castKey: casts, spellSlotLevel: payment?.slotLevel, confirmed: true }
+  };
   const endpoint = {
     temporaryHitPoints: "temporary-hit-points", boundWeaponAttack: "weapon-attack", boundWeaponEffect: "effect",
     attack: "attack", damage: "damage", healing: "healing", effect: "effect",
@@ -420,6 +537,8 @@ function composerRequest(entry: Action, payment: Payment | undefined, effect: nu
 function Composer(props: Props & { request: OpenRequest; entry: Action; mentions: string[]; done: () => void; close: () => void }) {
   const { sheet, sheets, entry, playerKey, turnId, encounter, disabled, mentions } = props;
   const { spell, attack } = entry;
+  const equipment = useCheckEquipment(sheet, entry.id === "skill/survival" ? "map" :
+    entry.path === "rolls/ability-check" && entry.params?.ability === "strength" ? "crowbar" : undefined, "Skill check");
   const preset = props.request;
   const participant = encounter?.participantStates.find(p => p.participantId === sheet.id);
   const usedSlot = participant?.interactionUsages.some(u => u.resource === "spellSlot" && u.turnId === turnId);
@@ -436,8 +555,9 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   });
   const payment = payments.find(p => slotKey(p) === cost);
   const buttons = payment?.actions ?? spell?.controls.actions ?? [];
-  const [effect, selectEffect] = useState(0);
-  const [choice, selectChoice] = useState<number>();
+  const [effect, selectEffect] = useState(() => preset.castKey === spell?.castKey && preset.boundWeapon
+    ? Math.max(0, buttons.findIndex(b => b.attackId === preset.boundWeapon)) : 0);
+  const [choice, selectChoice] = useState<number | undefined>(preset.castKey === spell?.castKey ? preset.choice : undefined);
   const button = buttons[effect];
   const choiceIndex = choice ?? button?.choices[0]?.index;
   const paid = parts.find(p => slotKey(p) === cost && p.effectIndex === (button?.effectIndex ?? 0)
@@ -458,7 +578,13 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const [error, setError] = useState("");
   const spellAttack = !!button?.attackRange || button?.kind === "attack" || button?.kind === "boundWeaponAttack";
   const multi = !!spell && !spellAttack && spell.targeting.area.shape !== "none";
-  const hasTargets = !!attack || (!!spell && (spellAttack || multi || spell.targeting.rangeType !== "self"));
+  const [mode, selectMode] = useState<HandMode>("fist");
+  const hand = spell?.id === "bigbySHand";
+  const interpose = hand && mode === "interpose";
+  const boundId = entry.boundWeapon ?? (button?.kind === "boundWeaponAttack" ? button.attackId : undefined);
+  const bounds = attack?.underwaterRanges?.[weapon ?? ""] ??
+    (boundId ? sheet.attacks.find(a => a.id === boundId)?.underwaterRanges?.[""] : undefined);
+  const hasTargets = !interpose && (!!bounds || !!attack || (!!spell && (spellAttack || multi || spell.targeting.rangeType !== "self")));
   const creatures = sheets.filter(s => s.kind === TokenKind.CHARACTER || s.tradeOpen != null);
   const [targets, pick] = useState(() => {
     const matches = mentions.flatMap(mention => {
@@ -468,12 +594,20 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     return hasTargets && (multi || matches.length <= 1) ? [...new Set(matches)] : [];
   });
 
+  const [feet, setFeet] = useState("");
+  const remote = !!spell?.repeatedAttack?.opening;
+  const [confirmedTarget, confirmTarget] = useState("");
   const [manual, setManual] = useState(false);
   const canAllocate = spell?.mechanics?.readyDartsBlockedBy && button?.kind === "damage" && !parts.length;
   const volley = canAllocate && !manual;
   const { path, params } = composerRequest(entry, payment, effect, choiceIndex, part, quicken, weapon, dc);
-  const review = playerKey !== "dm" && (props.policy === "approval" || (props.policy === "adjudication" && hasTargets));
+  const review = playerKey !== "dm" && (props.policy === "approval" ||
+    (props.policy === "adjudication" && (hasTargets || hand || entry.id.startsWith("escape/"))));
+  const requiredConfirmation = interpose ? "interpose" : targets[0];
   const invalid = entry.reason ||
+    (equipment.invalid && "Choose current equipment and confirm its use") ||
+    (bounds && (!targets.length ? "Choose a target for the underwater attack" : rangeError(bounds, feet))) ||
+    (remote && (!requiredConfirmation || requiredConfirmation !== confirmedTarget || props.loadingTurn) && "Choose a creature and confirm placement") ||
     (disabled && "Finish the pending decision before declaring another action") ||
     (spell && !payment && (spell.controls.requiresSpellSlot || (free && (cost !== "0" || !spellResource?.currentUses))) && "Choose an available payment") ||
     (parts.length && !paidCosts.has(cost) && "Finish the paid cast first") ||
@@ -491,7 +625,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     setError("");
     try {
       await postJson(`/api/rooms/${encode(props.roomId)}/sheet/${encode(sheet.id)}/${path}`, {
-        playerKey, turnId, ...params,
+        playerKey, turnId, ...params, ...equipment.params, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
         targets: targets.length ? JSON.stringify(targets) : undefined, intent: intent.trim() || undefined
       });
     } catch (reason) {
@@ -525,13 +659,14 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
         {props.onOpenSheet ? "Open sheet" : "Return to sheet"}
       </button>
     </> : <>
-      <fieldset disabled={busy || disabled}>
+      <fieldset disabled={busy || disabled || (remote && props.loadingTurn)}>
+        {equipment.control}
         {entry.check && <label>Difficulty class (optional)
           <input type="number" inputMode="numeric" placeholder="No DC" value={dc} min={0}
             data-initial onChange={e => setDc(e.target.value)} />
         </label>}
         {attack?.weaponAttackOptions && attack.weaponAttackOptions.length > 1 && <label>Attack option
-          <select value={weapon} onChange={e => selectWeapon(e.target.value)}>
+          <select value={weapon} onChange={e => { selectWeapon(e.target.value); setFeet(""); }}>
             {attack.weaponAttackOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select>
         </label>}
@@ -557,7 +692,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
           checked={quicken} onChange={e => setQuicken(e.target.checked)} />
           Quickened Spell · {spell.quickened.amount} Sorcery Points</label>}
         {buttons.length > 1 && <label>Effect
-          <select value={effect} onChange={e => { selectEffect(Number(e.target.value)); selectChoice(undefined); selectInstance(undefined); }}>
+          <select value={effect} onChange={e => { selectEffect(Number(e.target.value)); selectChoice(undefined); selectInstance(undefined); setFeet(""); }}>
             {buttons.map((action, index) => <option key={index} value={index}>{action.label}</option>)}
           </select>
         </label>}
@@ -575,15 +710,24 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
               <option key={i} value={i} disabled={!!paid && !paid.remaining.includes(i)}>{i + 1}</option>)}
           </select>
         </label>}
+        {hand && <HandChoice mode={mode} select={value => { selectMode(value); pick([]); confirmTarget(""); }} />}
         {!volley && hasTargets && <small>Check range, clear path, required sight and cover at the table.
           {multi && " Describe the origin and include everyone affected, even allies."}</small>}
-        {!volley && hasTargets && <Targets multi={multi} creatures={creatures} ids={targets} pick={pick} mentions={mentions} />}
+        {remote && props.loadingTurn && <small role="status">Loading the current turn…</small>}
+        {!volley && hasTargets && !(remote && props.loadingTurn) && <Targets multi={multi} creatures={creatures} ids={targets} pick={ids => { pick(ids); confirmTarget(""); setFeet(""); }} mentions={mentions} />}
+        {bounds && <UnderwaterRange bounds={bounds} value={feet} change={setFeet} />}
+        {remote && <label><input type="checkbox" disabled={!requiredConfirmation}
+          checked={!!confirmedTarget && confirmedTarget === requiredConfirmation}
+          onChange={e => confirmTarget(e.target.checked ? requiredConfirmation : "")} />
+          {hand ? "I confirm the components, placement, movement and effect requirements."
+            : "I confirm the components, placement and target within 5 feet."}
+        </label>}
         {!volley && review && <label>Intent (optional)
           <input data-initial={!hasTargets && !entry.check ? "" : undefined} value={intent} onChange={e => setIntent(e.target.value)} maxLength={160}
             placeholder="Describe what you want to do…" />
         </label>}
       </fieldset>
-      {!volley && hasTargets && !targets.length && <small>Leave targets empty for the DM to assign the roll.</small>}
+      {!volley && !remote && !bounds && hasTargets && !targets.length && <small>Leave targets empty for the DM to assign the roll.</small>}
       {review && <small>The DM will review your declaration before it resolves.</small>}
       {(invalid || error) && <small role="alert">{invalid || error}</small>}
       {volley ? <DartVolley key={[spell.castKey, cost, quicken, turnId, button.instanceCount].join("/")}
@@ -632,12 +776,13 @@ function QuickWeapon(props: Props & { spell: Spell; mentions: string[]; done: ()
   const [cost, select] = useState(allowsFreeCast || !castOptions.length ? "" : slotKey(castOptions[0]));
   const payment = castOptions.find(p => slotKey(p) === cost);
   const state = sheet.activeConcentration?.conjuredWeapon;
-  const active = state?.castKey === spell.castKey;
+  const placing = !!spell.repeatedAttack?.moveFeet;
+  const active = !placing && state?.castKey === spell.castKey;
   const free = !spell.resourceId || sheet.resources.some(r => r.resource === spell.resourceId && r.currentUses > 0);
   const available = cost ? !!payment : !requiresSpellSlot && free;
   return <>
     {!active && castOptions.length > 0 && <label>Casting cost
-      <select value={cost} onChange={e => select(e.target.value)}>
+      <select value={cost} disabled={props.loadingTurn} onChange={e => select(e.target.value)}>
         {allowsFreeCast && <option value="">Free cast</option>}
         {castOptions.map(p => <option key={slotKey(p)} value={slotKey(p)}>
           {p.pactSlot ? "Pact Magic · " : ""}L{p.slotLevel}
@@ -645,8 +790,11 @@ function QuickWeapon(props: Props & { spell: Spell; mentions: string[]; done: ()
       </select>
     </label>}
     {!active && !available && <small>No casting resources available.</small>}
+    {placing ? <RepeatedAttack {...props} key={cost} disabled={props.disabled || !available}
+      placement={{ spell, castKey: castingKey(spell, payment, false), slot: payment?.slotLevel }}
+      review={playerKey !== "dm" && policy !== "automatic"} /> :
     <ConjuredWeapon key={[cost, state?.startedAt, state?.revision].join("/")} {...props}
       review={playerKey !== "dm" && policy !== "automatic"} reviewCast={playerKey !== "dm" && policy === "approval"}
-      canCast={available} slot={payment?.slotLevel} castKey={(payment?.pactSlot ? "pact-" : "") + spell.castKey} />
+      canCast={available} slot={payment?.slotLevel} castKey={(payment?.pactSlot ? "pact-" : "") + spell.castKey} />}
   </>;
 }

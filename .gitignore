@@ -17,3 +17,8 @@ campaigns/test-campaign-sandbox/
 Matt_CLAUDE.md
 
 .campaign-results/
+
+.coverage
+.coverage.*
+htmlcov/
+.asset-generation/

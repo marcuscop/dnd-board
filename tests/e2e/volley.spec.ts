@@ -10,7 +10,7 @@ test("a quick volley sends the complete upcast split to the DM before any damage
   await page.getByRole("button", { name: "Close settings" }).click();
   const caster = await browser.newPage();
   await caster.goto("/volley-review/player=player-1/sheet");
-  await caster.getByRole("button", { name: "Quick action for Merlin" }).click();
+  await caster.getByRole("searchbox", { name: "Search actions for Merlin" }).click();
   const dialog = caster.getByRole("dialog", { name: "Quick action for Merlin" });
   await dialog.getByLabel("Find an action").fill("Magic Missile");
   await dialog.getByLabel("Find an action").press("Enter");

@@ -133,7 +133,14 @@
       "mode": "automated",
       "status": "Partial",
       "test": "tests/test_server.py::test_post_roll_inspiration_rerolls_one_eligible_die_and_spends_once",
-      "notes": "Post-roll choice implemented for sheet and nested rolls. Review feature-specific dice outside the standard roll flow before signing off any-die coverage."
+      "notes": "Post-roll choice covers sheet and some nested rolls. See 062 for damage-triggered Concentration saves, including Burning. Review feature-specific dice before signing off any-die coverage."
+    },
+    {
+      "rule": "Offer Heroic Inspiration on a rolled damage-triggered Concentration save before applying the result",
+      "mode": "automated",
+      "status": "Complete",
+      "test": "tests/test_concentration_inspiration.py::test_decision",
+      "notes": "SRD pp. 8, 179, 183. See 062, test_pair, test_modifier, test_before_roll and test_multiple_hits for either d20, modifier dice, temporary HP and successive choices."
     },
     {
       "rule": "Let the DM award Heroic Inspiration and limit each PC to one use",
@@ -341,6 +348,13 @@
       "mode": "automated",
       "status": "Complete",
       "test": "tests/test_server.py::test_post_roll_inspiration_rerolls_losing_contested_check"
+    },
+    {
+      "rule": "Finish each contestant’s ordinary check decisions before comparing the two totals",
+      "mode": "automated",
+      "status": "Complete",
+      "notes": "Decision 083. Engine behavior only. See test_checkpoint, test_inspiration and test_footwear for retries and additional dice. Lucky and Grappling Strike publication audits remain open.",
+      "test": "tests/test_nested_checks.py::test_both"
     },
     {
       "rule": "Resolve initiative choices per participant without disclosing another roll",

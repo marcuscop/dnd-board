@@ -24,7 +24,7 @@ from dnd_board.character_sheet import (
     active_spell_damage_roll_modifier_breakdown,
     ability_modifier,
     condition_immunity_blocks,
-    damage_after_defenses,
+    damage_with_coating,
     damage_outcome,
     dice_formula,
     enum_key,
@@ -352,6 +352,7 @@ class CharacterEffectExecutionContext:
         self.attackRollPayloads: dict[EffectNodeId, RollPayload] = {}
         self.unaddressedAttackRoll = roll if roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS else None
         self.criticalAttackNodes: set[EffectNodeId] = set()
+        self.coatedAttacks: set[tuple[str, EffectNodeId]] = set()
         self.criticalDamagePreparedNodes: set[EffectNodeId] = set()
         self.pendingDamages: dict[EffectNodeId, PendingDamage] = {}
         self.evaded: dict[EffectNodeId, RollOutcome] = {}
@@ -614,16 +615,20 @@ class CharacterEffectExecutionContext:
             amount = raw_damage * effect.multiplierNumerator // effect.multiplierDenominator
             if node_id in self.evaded:
                 amount = 0 if self.evaded[node_id] == RollOutcome.SUCCESS else raw_damage // 2
-            adjusted_damage = damage_after_defenses(max(0, amount), effect.damageType, current_target, reduction,
-                                                   ignores_resistance=ignores_resistance)
             pending = self.pendingDamages.get(node_id)
             attack = pending.owningAttackNodeId if pending else None
+            adjusted_damage, extra = damage_with_coating(
+                max(0, amount), effect.damageType, current_target, reduction, ignores_resistance,
+                (current_target.id, attack) in self.coatedAttacks,
+            )
+            if extra and attack is not None:
+                self.coatedAttacks.add((current_target.id, attack))
             critical = attack in self.criticalAttackNodes
             self.targetState.take_damage(adjusted_damage, attack, critical,
                                          player=self.target.kind == character_sheet.TokenKind.CHARACTER)
             self.outcomes.append(
                 damage_outcome(
-                    raw_damage,
+                    raw_damage + (extra.bonus if extra else 0),
                     adjusted_damage,
                     effect.damageType,
                     current_target,
@@ -631,7 +636,7 @@ class CharacterEffectExecutionContext:
                     effect.multiplierDenominator > effect.multiplierNumerator,
                     ", ".join(label for label, _modifier in reduction_entries) or None,
                     ignores_resistance=ignores_resistance,
-                )
+                ) + (extra.outcome() if extra else "")
             )
             return AppliedEffectResult(
                 effect=effect, amount=adjusted_damage, effectNodeId=node_id,
@@ -1454,7 +1459,7 @@ def attack_scores_critical(roll: RollPayload, *, hit: bool = False) -> bool:
 
 
 def attack_hits(roll: RollPayload, armor_class: int) -> bool:
-    return attack_scores_critical(roll) or (resolved_d20(roll) != 1 and roll.total >= armor_class)
+    return not roll.automaticMiss and (attack_scores_critical(roll) or (resolved_d20(roll) != 1 and roll.total >= armor_class))
 
 
 def direct_damage_effect_at(mechanics: FeatureMechanics, effect_index: int) -> DamageEffect | None:

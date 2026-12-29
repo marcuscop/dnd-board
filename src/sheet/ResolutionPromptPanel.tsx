@@ -4,10 +4,11 @@ import type { ResolutionInterceptorPrompt } from "../types";
 type ResolutionPromptPanelProps = {
   isDm: boolean;
   prompts: ResolutionInterceptorPrompt[];
+  reload: () => Promise<void>;
   onRespond: (prompt: ResolutionInterceptorPrompt, use: boolean, choice?: string) => Promise<boolean>;
 };
 
-export function ResolutionPromptPanel({ isDm, prompts, onRespond }: ResolutionPromptPanelProps) {
+export function ResolutionPromptPanel({ isDm, prompts, reload, onRespond }: ResolutionPromptPanelProps) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string>();
   const respond = async (prompt: ResolutionInterceptorPrompt, use: boolean, choice?: string) => {
@@ -15,6 +16,8 @@ export function ResolutionPromptPanel({ isDm, prompts, onRespond }: ResolutionPr
     setFailed(undefined);
     const ok = await onRespond(prompt, use, choice);
     if (!ok) setFailed(prompt.id);
+    // Show failures immediately. Board clients need a fresh snapshot before retrying.
+    await reload();
     setBusy(false);
   };
   if (prompts.length === 0) return null;
@@ -32,6 +35,15 @@ export function ResolutionPromptPanel({ isDm, prompts, onRespond }: ResolutionPr
               <strong>{prompt.label}</strong>
               <span>{prompt.ownerName}{isDm ? " · DM override available" : ""}</span>
               <p>{prompt.description}</p>
+              {prompt.trigger === "beforeD20TestFinalizes" && prompt.pendingRoll.sheetId === prompt.ownerSheetId &&
+                prompt.pendingRoll.dice.length > 0 && (
+                  <strong>
+                    d20 · {prompt.pendingRoll.dice.join(", ")}
+                    {prompt.pendingRoll.die === "2d20kh1" ? " · Advantage" :
+                      prompt.pendingRoll.die === "2d20kl1" ? " · Disadvantage" : ""}
+                    {" · Total "}{prompt.pendingRoll.total}
+                  </strong>
+                )}
               {!prompt.choiceOptions && prompt.interaction?.activation === "reaction" && (
                 <small>
                   {prompt.interruptSlots

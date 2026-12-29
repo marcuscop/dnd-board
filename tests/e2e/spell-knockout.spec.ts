@@ -5,7 +5,7 @@ test("choose the melee victim of a Self spell inline before DM approval", async 
   expect((await request.post(base + "/action-policy?playerKey=dm&policy=adjudication")).ok()).toBeTruthy();
   await page.goto("/spell-knockout/player=player-1/sheet");
   const name = "Quick action for Merlin";
-  await page.getByRole("button", { name }).click();
+  await page.getByRole("searchbox", { name: "Search actions for Merlin" }).click();
   const dialog = page.getByRole("dialog", { name });
   await dialog.getByLabel("Find an action").fill("vampiric touch");
   await dialog.getByRole("option", { name: /Vampiric Touch/ }).click();

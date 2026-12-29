@@ -25,11 +25,11 @@ def end(room: Room, actor: str) -> None:
     room.encounter = replace_participant_state(room.encounter, replace(state, dodging=False))
 
 
-async def take(room: Room, player: Player, sheet: CharacterSheet, turn: str, operations: ActionOperations):
+async def take(room: Room, player: Player, sheet: CharacterSheet, turn: str, operations: ActionOperations, *, directed=False):
     if not room.encounter:
         raise ActionServiceError(409, "Start initiative to track Dodge until your next turn")
     authorization = await assert_activation_allowed(
-        room, sheet, player, TimeEconomy.ACTION, "Dodge", "Dodge", operations, ActionCategory.OTHER, turn,
+        room, sheet, player, TimeEconomy.ACTION, "Dodge", "Dodge", operations, ActionCategory.MOUNT if directed else ActionCategory.OTHER, turn,
     )
     commit_action_authorization(room, sheet.id, authorization)
     state = participant_state(room.encounter, sheet.id)

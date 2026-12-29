@@ -180,7 +180,9 @@ def test_reach():
     server.save_room_to_disk(room())
     start()
     assert react(control="push", sizeAllowed=True, withinFiveFeet=False).status_code == 400
-    assert react(attackId="glaive", withinFiveFeet=False).is_success
+    assert condition("prone").is_success
+    result = react(attackId="glaive", withinFiveFeet=False)
+    assert result.is_success and result.json()["resolution"]["roll"]["d20Disadvantage"]
 
 
 def test_finesse():

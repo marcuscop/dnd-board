@@ -22,6 +22,7 @@ import type {
   RollPayload
 } from "../types";
 import {
+  type SheetStateResponse,
   appendRollLogEntry,
   applyResolvedRollToSheetState,
   upsertPendingRoll,
@@ -29,18 +30,6 @@ import {
 } from "./useRoomConnection";
 
 type SheetStatus = "idle" | "loading" | "error";
-type SheetStateResponse = {
-  sheets: CharacterSheet[];
-  pendingRolls: RollPayload[];
-  pendingResolutionPrompts?: ResolutionInterceptorPrompt[];
-  pendingRestPrompts?: RestGrantPrompt[];
-  pendingSaveChoices?: SaveChoice[];
-  pendingInspiration?: InspirationChoice[];
-  inspirationAwards?: InspirationAward[];
-  preparedProactiveResources?: Record<string, ResourceId>;
-  rollHistory: RollLogEntry[];
-};
-
 type SheetActionOptions = {
   roomId: string;
   playerKey: string;
@@ -49,6 +38,7 @@ type SheetActionOptions = {
   setSheets: Dispatch<SetStateAction<CharacterSheet[]>>;
   setRolls: Dispatch<SetStateAction<RollPayload[]>>;
   setResolutionPrompts: Dispatch<SetStateAction<ResolutionInterceptorPrompt[]>>;
+  setShortRests: (rests: SheetStateResponse["shortRests"]) => void;
   setRestPrompts: Dispatch<SetStateAction<RestGrantPrompt[]>>;
   setPendingSaveChoices: Dispatch<SetStateAction<SaveChoice[]>>;
   setPendingInspiration: Dispatch<SetStateAction<InspirationChoice[]>>;
@@ -59,7 +49,7 @@ type SheetActionOptions = {
 };
 
 export function useSheetActions(options: SheetActionOptions) {
-  const { roomId, playerKey, turnId, loadSheets, setSheets, setRolls, setResolutionPrompts, setRestPrompts, setPendingSaveChoices, setPendingInspiration, setInspirationAwards, setPreparedProactiveResources, setRollHistory, setSheetStatus } = options;
+  const { roomId, playerKey, turnId, loadSheets, setSheets, setRolls, setResolutionPrompts, setShortRests, setRestPrompts, setPendingSaveChoices, setPendingInspiration, setInspirationAwards, setPreparedProactiveResources, setRollHistory, setSheetStatus } = options;
   const sheetPath = useCallback((sheet: CharacterSheet) => `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}`, [roomId]);
   const fail = useCallback((error: unknown) => {
     console.error(error);
@@ -77,6 +67,7 @@ export function useSheetActions(options: SheetActionOptions) {
     setSheets((current) => current.map((candidate) => candidate.id === sheet.id ? sheet : candidate));
   }, [setSheets]);
   const applySheetState = useCallback((body: SheetStateResponse) => {
+    setShortRests(body.shortRests);
     setSheets(body.sheets);
     setRolls(body.pendingRolls);
     setResolutionPrompts(body.pendingResolutionPrompts ?? []);
@@ -86,7 +77,7 @@ export function useSheetActions(options: SheetActionOptions) {
     setInspirationAwards(body.inspirationAwards ?? []);
     setPreparedProactiveResources(body.preparedProactiveResources ?? {});
     setRollHistory(body.rollHistory);
-  }, [setResolutionPrompts, setRestPrompts, setPendingSaveChoices, setPendingInspiration, setInspirationAwards, setPreparedProactiveResources, setRollHistory, setRolls, setSheets]);
+  }, [setResolutionPrompts, setShortRests, setRestPrompts, setPendingSaveChoices, setPendingInspiration, setInspirationAwards, setPreparedProactiveResources, setRollHistory, setRolls, setSheets]);
 
   const prepareProactiveResource = useCallback(async (sheet: CharacterSheet, resource: ResourceId, prepared: boolean) => {
     try {
@@ -187,11 +178,8 @@ export function useSheetActions(options: SheetActionOptions) {
     } catch (error) {
       fail(error);
       return false;
-    } finally {
-      // Board clients do not poll. Reconcile stale replies and chained decisions.
-      await loadSheets(false);
     }
-  }, [applySheetState, fail, loadSheets, playerKey, roomId, setResolutionPrompts, setRollHistory, setRolls, setSheets]);
+  }, [applySheetState, fail, playerKey, roomId, setResolutionPrompts, setRollHistory, setRolls, setSheets]);
 
   const restSheets = useCallback(async (rest: "short" | "long", hitDice: RestHitDieSelection[] = []): Promise<boolean> => {
     try {

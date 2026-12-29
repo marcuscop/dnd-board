@@ -107,7 +107,7 @@ def seed_hit_party(work: Path, campaign: str) -> None:
     party = PartyManifest(members=[
         PartyMemberConfig(
             id="player-1", name="Rose", maxHp=40, abilityScores=AbilityScores(14, 10, 10, 10, 10, 16),
-            sheet=PartyMemberSheet(classes=[CharacterClassLevel(ClassType.RANGER if campaign == "mark" else ClassType.PALADIN, 5)],
+            sheet=PartyMemberSheet(classes=[CharacterClassLevel(ClassType.RANGER if campaign in ("mark", "concentration-inspiration") else ClassType.PALADIN, 5)],
                 attacks=[AttackAction("blade", "Blade", AbilityType.STRENGTH, 1, DiceType.D6, toHitBonus=20)]),
         ),
         PartyMemberConfig(
@@ -115,6 +115,53 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
+    if campaign in ("contest", "pending-pair"):
+        from dnd_board.character_sheet import BattleMasterManeuverType, ClassOptionKind, ClassOptionSelection
+        from dnd_board.rules.classes.fighter.base import FighterSubclassType
+        from dnd_board.rules.feats import general_feat_feature
+        party.members[0].sheet.classes = [CharacterClassLevel(
+            ClassType.FIGHTER, 3, subclass=FighterSubclassType.BATTLE_MASTER,
+            classOptions=[ClassOptionSelection(ClassOptionKind.MANEUVER, BattleMasterManeuverType.GRAPPLING_STRIKE)],
+        )]
+        party.members[1].abilityScores = AbilityScores(10, 16, 10, 10, 10, 10)
+        for member in party.members:
+            member.sheet.feats = [general_feat_feature("lucky")]
+    if campaign == "makeup":
+        from dataclasses import replace
+        party.members.append(replace(party.members[1], id="player-3"))
+    if campaign == "tinkering":
+        party.members[0].abilityScores = AbilityScores(14, 30, 10, 10, 10, 16)
+        from dnd_board.character_sheet import ProficiencyLevel
+        party.members[0].sheet.proficiencyBonus = 5
+        party.members[0].sheet.baseSkills = {"sleightOfHand": ProficiencyLevel.EXPERTISE}
+    if campaign in ("footwear", "unworn"):
+        party.members[0].abilityScores = AbilityScores(14, 30, 10, 10, 10, 16)
+    if campaign == "alchemy":
+        from dnd_board.character_sheet import ProficiencyLevel
+        party.members[0].abilityScores = AbilityScores(14, 10, 10, 30, 10, 16)
+        party.members[0].sheet.baseSkills = {"arcana": ProficiencyLevel.EXPERTISE}
+    if campaign == "holy-water":
+        from dnd_board.character_sheet import CreatureType
+        party.members[1].sheet.creatureTypes = [CreatureType.UNDEAD]
+    if campaign in ("acid", "flask", "holy-water", "oil"):
+        party.members[1].sheet.askBeforeSave = True
+    if campaign == "exposure":
+        party.members[0].sheet.askBeforeSave = True
+    if campaign in ("underwater-range", "underwater-ready", "underwater-spell"):
+        from dataclasses import replace
+        from dnd_board.rules.equipment import EquipmentId, equipment_item
+        from dnd_board.character_sheet import EquipmentSlot
+        party.members[0].sheet.equipment = [
+            replace(equipment_item(EquipmentId.DAGGER), slot=EquipmentSlot.MAIN_HAND, inventoryManaged=True)
+        ]
+        if campaign == "underwater-spell":
+            from dnd_board.rules.spells import wizard_spell_entry, SpellId
+            caster = party.members[0].sheet
+            caster.classes = [CharacterClassLevel(ClassType.FIGHTER, 1), CharacterClassLevel(ClassType.WIZARD, 3)]
+            caster.spells = [wizard_spell_entry(SpellId.TRUE_STRIKE)]
+            caster.equipment = [
+                replace(equipment_item(EquipmentId.SHORTBOW), slot=EquipmentSlot.TWO_HANDS, inventoryManaged=True)
+            ]
     if campaign in ("timed-hits", "spell-knockout", "declare", "review", "projectiles", "volley", "volley-review"):
         from copy import deepcopy
         from dnd_board.rules.spells import wizard_spell_entry, SpellId
@@ -133,6 +180,44 @@ def seed_hit_party(work: Path, campaign: str) -> None:
         second = deepcopy(guard)
         second.id, second.name = "player-3", "Grunt 2"
         party.members.append(second)
+    if campaign in ("thief-climb", "thief-jump", "locks"):
+        from dnd_board.rules.classes.rogue.base import RogueSubclassType
+        party.members[0].sheet.classes = [CharacterClassLevel(ClassType.ROGUE, 3, subclass=RogueSubclassType.THIEF)]
+    if campaign == "opening-turn":
+        from dnd_board.rules.classes.rogue.base import RogueSubclassType
+        party.members[0].sheet.classes = [CharacterClassLevel(ClassType.ROGUE, 17, subclass=RogueSubclassType.THIEF)]
+    if campaign == "fate-order":
+        from dnd_board.rules.feats import general_feat_feature
+        party.members[0].sheet.classes = [CharacterClassLevel(ClassType.FIGHTER, 19)]
+        party.members[0].sheet.feats = [general_feat_feature("boonOfFate")]
+    if campaign == "alert-order":
+        from dnd_board.rules.feats import general_feat_feature
+        from dnd_board.rules.classes.fighter.base import FighterSubclassType
+        party.members[0].sheet.feats = [general_feat_feature("alert")]
+        party.members[1].sheet.classes = [CharacterClassLevel(ClassType.FIGHTER, 3, subclass=FighterSubclassType.CHAMPION)]
+    if campaign == "climb":
+        party.members[0].sheet.classes = [CharacterClassLevel(ClassType.RANGER, 6)]
+    if campaign == "arcane-hand":
+        from dnd_board.rules.spells import wizard_spell_entry, SpellId
+        caster = party.members[0].sheet
+        caster.classes = [CharacterClassLevel(ClassType.WIZARD, 11)]
+        caster.spells = [wizard_spell_entry(SpellId.BIGBY_S_HAND)]
+        party.members[1].sheet.askBeforeSave = True
+    if campaign == "remote-sword":
+        from dnd_board.rules.spells import wizard_spell_entry, SpellId
+        caster = party.members[0].sheet
+        caster.classes = [CharacterClassLevel(ClassType.WIZARD, 13)]
+        caster.spells = [wizard_spell_entry(SpellId.MORDENKAINEN_S_SWORD)]
+    if campaign == "remote-fey":
+        from dnd_board.rules.spells import druid_spell_entry, SpellId
+        caster = party.members[0].sheet
+        caster.classes = [CharacterClassLevel(ClassType.DRUID, 13)]
+        caster.spells = [druid_spell_entry(SpellId.CONJURE_FEY)]
+    if campaign == "repeat-weapon":
+        from dnd_board.rules.spells import cleric_spell_entry, SpellId
+        caster = party.members[0].sheet
+        caster.classes = [CharacterClassLevel(ClassType.CLERIC, 5)]
+        caster.spells = [cleric_spell_entry(SpellId.SPIRITUAL_WEAPON)]
     if campaign == "shield":
         from dnd_board.rules.spells import wizard_spell_entry, SpellId
         party.members[0].sheet.classes = [CharacterClassLevel(ClassType.FIGHTER, 1)]
@@ -190,6 +275,62 @@ def main() -> None:
         seed_hit_party(work, "review")
         seed_hit_party(work, "smite")
         seed_hit_party(work, "shield")
+        seed_hit_party(work, "prone")
+        seed_hit_party(work, "thief-climb")
+        seed_hit_party(work, "thief-jump")
+        seed_hit_party(work, "controlled")
+        seed_hit_party(work, "turn-layout")
+        seed_hit_party(work, "activity-layout")
+        seed_hit_party(work, "npc-clear")
+        seed_hit_party(work, "underwater")
+        seed_hit_party(work, "breathing")
+        seed_hit_party(work, "burning")
+        seed_hit_party(work, "flask")
+        seed_hit_party(work, "acid")
+        seed_hit_party(work, "navigation")
+        seed_hit_party(work, "prying")
+        seed_hit_party(work, "writing")
+        seed_hit_party(work, "makeup")
+        seed_hit_party(work, "gaming")
+        seed_hit_party(work, "locks")
+        seed_hit_party(work, "contest")
+        seed_hit_party(work, "pending-pair")
+        seed_hit_party(work, "instruments")
+        seed_hit_party(work, "artisan")
+        seed_hit_party(work, "tinkering")
+        seed_hit_party(work, "footwear")
+        seed_hit_party(work, "unworn")
+        seed_hit_party(work, "alchemy")
+        seed_hit_party(work, "samples")
+        seed_hit_party(work, "tinderbox")
+        seed_hit_party(work, "torch")
+        seed_hit_party(work, "lighting")
+        seed_hit_party(work, "ground-oil")
+        seed_hit_party(work, "oil")
+        seed_hit_party(work, "holy-water")
+        seed_hit_party(work, "holy-water-sheet")
+        seed_hit_party(work, "acid-sheet")
+        seed_hit_party(work, "burning-spent")
+        seed_hit_party(work, "exposure")
+        seed_hit_party(work, "join-race")
+        seed_hit_party(work, "underwater-range")
+        seed_hit_party(work, "underwater-ready")
+        seed_hit_party(work, "underwater-spell")
+        seed_hit_party(work, "ride")
+        seed_hit_party(work, "fall")
+        seed_hit_party(work, "jump")
+        seed_hit_party(work, "charges")
+        seed_hit_party(work, "opening-turn")
+        seed_hit_party(work, "fate-order")
+        seed_hit_party(work, "alert-order")
+        seed_hit_party(work, "climb")
+        seed_hit_party(work, "occupied")
+        seed_hit_party(work, "crawl")
+        seed_hit_party(work, "travel-review")
+        seed_hit_party(work, "arcane-hand")
+        seed_hit_party(work, "remote-sword")
+        seed_hit_party(work, "remote-fey")
+        seed_hit_party(work, "repeat-weapon")
         seed_hit_party(work, "blade")
         seed_hit_party(work, "eldritch")
         seed_multiclass_party(work, "pact")
@@ -200,6 +341,7 @@ def main() -> None:
         seed_hit_party(work, "lightning")
         seed_hit_party(work, "flame-blade")
         seed_hit_party(work, "mark")
+        seed_hit_party(work, "concentration-inspiration")
         seed_hit_party(work, "pact-mark")
         seed_training_party(work, "feat-training")
         seed_training_party(work, "unarmed")

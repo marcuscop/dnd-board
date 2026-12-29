@@ -1,0 +1,7 @@
+# Cobbler’s Tools · 2026-12-28
+
+Compare the independent [inventory](utilize-source.md) frozen in 2dcfaa2 with [073](../../docs/decisions/073-cobblers-tools.md), [Actions and timing](../core.json), [footwear](../../tests/test_footwear.py), [D20](../../tests/test_d20_audit.py), [Help](../../tests/test_check_help.py) and [Chromium](../../tests/e2e/footwear.spec.ts). The catalog already listed the check. Missing pieces were physical tool access, wearer choice, modification tracking and the next qualifying check.
+
+- On 2026-12-28 flame_review cleared 86 focused tests. Independent probes covered water entry, Arcane Hand escape, a contested check, Help with Disadvantage, stale approval and Inspiration. Revalidate the selected transfer recipient on each render. Verified the fix. Keep unequipped pairs and non-character wearers open.
+- On 2026-12-28 flame_checkpoint cleared five Phase 1 records after 132 repository cases and ten independent probes including legacy saves, transfer, removal, contest defender rollback and failed writes. A pending Lucky decision allowed condition edits. Block unrelated writes while resolving a check consuming footwear. The follow-up review cleared 55 cases and verified the contest flag.
+- Existing nested roll handling in run_resolution offers Heroic Inspiration. In a Grappling Strike probe the defender’s Acrobatics check consumed footwear but did not offer Lucky. Review nested D20 feature eligibility separately.

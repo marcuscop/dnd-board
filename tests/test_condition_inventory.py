@@ -43,7 +43,10 @@ def test_incapacitating_conditions_are_distinct(creature, condition, locked, cri
     assert condition_adjusted_speed(30, [condition, C.LONGSTRIDER]) == (0 if locked else 40)
     assert critical_on_close_hit(target.conditions, []) is critical
     attack = build_attack_roll_payload(creature, creature.owner, creature.attacks[0])
-    assert attack_roll_with_target_condition_modifiers(attack, target, creature).die == "2d20kh1"
+    close = attack_roll_with_target_condition_modifiers(replace(attack, withinFiveFeet=True), target, creature)
+    far = attack_roll_with_target_condition_modifiers(replace(attack, withinFiveFeet=False), target, creature)
+    assert close.die == "2d20kh1" and close.criticalOnHit is critical
+    assert far.die == ("d20" if condition == C.UNCONSCIOUS else "2d20kh1") and not far.criticalOnHit
     for ability in AbilityType:
         save = build_saving_throw_roll_payload(target, target.owner, ability)
         assert save.automaticSaveFailure == (ability in (AbilityType.STRENGTH, AbilityType.DEXTERITY))

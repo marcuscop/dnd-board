@@ -1,0 +1,54 @@
+import { expect, test } from "@playwright/test";
+
+test("review a painting from Quick action and stitch a Tiny design from the sheet", async ({page, context, request}) => {
+  const base = "/api/rooms/artisan";
+  const actor = base + "/sheet/player-1";
+  for (const item of ["paintersSupplies", "weaversTools", "masonsTools"]) {
+    expect((await request.post(actor + "/inventory?playerKey=dm", {data:{action:"grant", item}})).ok()).toBeTruthy();
+  }
+  await request.post(base + "/action-policy?playerKey=dm&policy=adjudication");
+  const dm = await context.newPage();
+  await dm.goto("/artisan/player=dm/sheet");
+  await page.goto("/artisan/player=player-1/sheet");
+  await page.getByLabel("Search actions for Rose").fill("paint a recognizable");
+  const quick = page.getByRole("dialog", {name:"Quick action for Rose"});
+  await quick.getByRole("option", {name:/^Utilize · Painter/}).click();
+  await expect(page.getByRole("button", {name:"Target Guard"})).toHaveCount(0);
+  const send = quick.getByRole("button", {name:/Send to DM · Paint a recognizable/});
+  await quick.getByLabel("Subject of painting").fill("Old bridge");
+  await quick.getByLabel(/Confirm access/).check();
+  await expect(send).toBeDisabled();
+  await quick.getByLabel(/painter has seen/).check();
+  await send.click();
+  const review = dm.getByRole("article", {name:"Pending action"});
+  await expect(review).toContainText("Old bridge");
+  await expect(review).toContainText("Wisdom DC 10");
+  await review.getByRole("button", {name:"Approve"}).click();
+  await expect(review).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", {name:"Open Rose"}).click();
+  const tools = page.getByLabel("Tool for checks");
+  await tools.selectOption("weaversTools");
+  await page.getByLabel("Torn garment").fill("Cape");
+  await page.getByLabel(/Confirm access, free hand, materials/).check();
+  await page.getByLabel("Tool task").selectOption("1");
+  await expect(page.getByLabel("Fabric or garment")).toHaveValue("");
+  await page.getByLabel("Fabric or garment").fill("Cuff");
+  await page.getByRole("textbox", {name:"Design", exact:true}).fill("Star");
+  const sew = page.getByRole("button", {name:/Send to DM · Sew a Tiny design/});
+  await page.getByLabel(/Confirm access, free hand, materials/).check();
+  await expect(sew).toBeDisabled();
+  await page.getByLabel(/design is Tiny/).check();
+  await sew.click();
+  await expect(review).toContainText("Cuff · Design · Star");
+  await review.getByRole("button", {name:"Approve"}).click();
+  await expect(review).toHaveCount(0);
+  await tools.selectOption("masonsTools");
+  await page.getByLabel("Stone surface").fill("Arch");
+  await page.getByRole("combobox", {name:"Chisel"}).selectOption("Hole");
+  await page.getByLabel(/Confirm access, free hand, materials/).check();
+  await page.getByRole("button", {name:/Send to DM · Chisel/}).click();
+  await expect(review).toContainText("Arch · Chisel · Hole");
+  await review.getByRole("button", {name:"Approve"}).click();
+  await expect(review).toHaveCount(0);
+});

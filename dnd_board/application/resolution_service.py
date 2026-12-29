@@ -12,9 +12,10 @@ from dnd_board.application.action_service import (
     _declare_spell,
     append_roll_log_entry,
     ability_check_modifier,
-    consume_check_help,
+    consume_check_help, consume_footwear,
     consume_circumstance,
     damage_save_can_succeed,
+    finish_test,
     log_blocked_roll,
     log_roll_note,
     log_roll_payload,
@@ -23,7 +24,7 @@ from dnd_board.application.action_service import (
     resolve_damage_save_for_roll,
     response_ability_roll,
     skill_modifier,
-    store_roll,
+    finalize_test,
 )
 from dnd_board.application.character_state_service import (
     CharacterStatePersistence,
@@ -32,7 +33,6 @@ from dnd_board.application.character_state_service import (
 from dnd_board.application.resolution_interactions import (
     automatic_interaction_effects_for_event,
     interaction_blocker,
-    resolution_prompt_for_d20_test,
     resolution_prompt_for_effect_event,
 )
 from dnd_board.application.resource_service import SpellSlotLimitError, spend_sheet_resources
@@ -145,9 +145,16 @@ from dnd_board.rules.encounter import (
 )
 
 
+@dataclass(frozen=True)
+class NestedCheck:
+    owner: CharacterSheet
+    roll: RollPayload
+    operations: ActionOperations
+
+
 ResolutionResult = RollResolution | ResolutionInterceptorPrompt
 NestedRoll = tuple[CharacterSheet, RollPayload]
-ResolutionFlow = Generator[NestedRoll | SaveRequest, RollPayload | bool, ResolutionResult]
+ResolutionFlow = Generator[NestedRoll | NestedCheck | SaveRequest, RollPayload | bool, ResolutionResult]
 AppliedInterceptorResult = tuple[RollPayload, list[str], list[RollPayload], RollResolution | None]
 
 
@@ -219,9 +226,9 @@ async def resolve_turn_boundary_event(
 _Outcome = TypeVar("_Outcome")
 
 
-async def _run_resolution(
+async def run_resolution(
     room: Room,
-    flow: Generator[NestedRoll | SaveRequest, RollPayload | bool, _Outcome],
+    flow: Generator[NestedRoll | NestedCheck | SaveRequest, RollPayload | bool, _Outcome],
     publish: Callable[[_Outcome], Awaitable[dict[str, Any]]],
 ) -> dict[str, Any]:
     # A nested roll pauses the interpreter at its precise effect node. Sending the
@@ -234,6 +241,8 @@ async def _run_resolution(
                 return await publish(finished.value)
             if isinstance(step, SaveRequest):
                 return offer_save(room, step, resume)
+            if isinstance(step, NestedCheck):
+                return await finish_test(room, step.owner, step.roll, step.operations, continuation=resume)
             owner, original = step
             prompt = await offer_inspiration(room, owner, original, resume)
             if prompt is not None:
@@ -260,7 +269,7 @@ async def resolve_pending_roll(
         operations,
         declaration_event_type=declaration_event_type,
     )
-    return await _run_resolution(
+    return await run_resolution(
         room, flow, lambda result: _publish_resolution(room, roll, preserve_roll, result, operations),
     )
 
@@ -503,8 +512,13 @@ async def _respond_to_d20_test_prompt(
     operations: ResolutionOperations,
 ) -> dict[str, Any]:
     await _claim_prompt(room, prompt, player, owner, use, operations)
+    continuation = room.nested_checks.pop(prompt.id, None)
+
     async def publish(roll: RollPayload):
-        return await _finish_d20_prompt(room, prompt, owner, roll, operations)
+        ignored = {*prompt.ignoredInterceptors, resolution_interceptor_key(prompt)}
+        await operations.broadcast(room, {"type": "resolution_prompt_resolved", "promptId": prompt.id})
+        return await finalize_test(room, owner, roll, operations.action_operations,
+                                   continuation=continuation, ignored=ignored)
 
     if not use:
         return await publish(prompt.pendingRoll)
@@ -515,22 +529,7 @@ async def _respond_to_d20_test_prompt(
             raise ResolutionServiceError(409, "A D20 Test interaction cannot cancel the roll")
         return await publish(roll)
 
-    return await _run_resolution(room, apply_resolution_interceptor(prompt, owner, owner), applied)
-
-
-async def _finish_d20_prompt(room, prompt, owner, roll, operations):
-    ignored = {*prompt.ignoredInterceptors, resolution_interceptor_key(prompt)}
-    next_prompt = resolution_prompt_for_d20_test(roll, owner, ignored, encounter=room.encounter)
-    await operations.broadcast(
-        room,
-        {"type": "resolution_prompt_resolved", "promptId": prompt.id},
-    )
-    if next_prompt is not None:
-        room.pending_resolution_prompts[next_prompt.id] = next_prompt
-        prompt_data = resolution_interceptor_prompt_to_dict(next_prompt)
-        await operations.broadcast(room, {"type": "resolution_prompt_created", "prompt": prompt_data})
-        return {"roomId": room.id, "prompt": prompt_data}
-    return await store_roll(room, roll, operations.action_operations)
+    return await run_resolution(room, apply_resolution_interceptor(prompt, owner, owner), applied)
 
 
 def _offer_runtime_damage(
@@ -834,7 +833,7 @@ def continue_effect_resolution(
                 ),
                 damageSaveSucceeded=advanced.rollOutcome == RollOutcome.SUCCESS,
             )
-        prompt = resolution_prompt_for_effect_event(
+        prompt = None if node_roll.automaticMiss and advanced.eventType == ResolutionEventType.ATTACK_ROLLED else resolution_prompt_for_effect_event(
             pending.roll,
             event_roll,
             current_target,
@@ -918,8 +917,13 @@ def resolve_roll_or_prompt(
         if not defense_checked and not (room.selection and target.id in room.selection.defenseChecked):
             if prompt := defenses.offer(target, roll, roll, room.encounter):
                 return prompt
-    roll = assistance.apply_attack(room, roll, source, target)
-    working_roll = attack_roll_with_target_condition_modifiers(roll, target, source)
+    if roll.automaticMiss:
+        # Resolve the miss branch and attack-triggered effects (including Light)
+        # without drawing modifier dice or consuming a pending Help benefit.
+        working_roll = roll
+    else:
+        roll = assistance.apply_attack(room, roll, source, target)
+        working_roll = attack_roll_with_target_condition_modifiers(roll, target, source)
     if source and working_roll.inspirationAtTarget:
         working_roll = yield source, replace(working_roll, inspirationAtTarget=False)
     elif source and working_roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS:
@@ -940,11 +944,8 @@ def resolve_roll_or_prompt(
                     modifierBreakdown=[*roll.modifierBreakdown, *chosen.modifierBreakdown],
                 )
     working_roll, contest_outcome, contest_rolls = yield from resolve_contested_check_for_roll(
-        room, working_roll, target, source,
+        room, working_roll, target, source, operations.action_operations,
     )
-    for contest_roll in contest_rolls:
-        participant = source if source and source.id == contest_roll.sheetId else target
-        consume_circumstance(room, participant, contest_roll)
     if contest_outcome is not None:
         prefixes.append(contest_outcome)
         pre_response_rolls.extend(contest_rolls)
@@ -995,7 +996,8 @@ def resolve_contested_check_for_roll(
     roll: RollPayload,
     target: CharacterSheet,
     source: CharacterSheet | None,
-) -> Generator[NestedRoll, RollPayload, tuple[RollPayload, str | None, list[RollPayload]]]:
+    operations: ActionOperations,
+) -> Generator[NestedCheck, RollPayload, tuple[RollPayload, str | None, list[RollPayload]]]:
     found = first_contested_check_effect(roll.pendingEffect)
     if found is None:
         return roll, None, []
@@ -1011,31 +1013,39 @@ def resolve_contested_check_for_roll(
     ]
     target_label, target_modifier, target_check = max(target_options, key=lambda option: option[1])
     source_help = consume_check_help(room, source, effect.contest.sourceCheck.skill)
+    source_shoes = consume_footwear(room, source, effect.contest.sourceCheck.ability, effect.contest.sourceCheck.skill)
     source_response = response_ability_roll(
         sheet=source,
-        advantage=source_help,
+        advantage=source_help or source_shoes,
         ability=effect.contest.sourceCheck.ability,
         action_id="contest",
-        label=source_label + (" · Help" if source_help else ""),
+        label=source_label + (" · Help" if source_help else "") + (" · Modified footwear" if source_shoes else ""),
         source_label=roll.label,
         modifier=source_modifier + max(0, roll.total),
         saving_throw_conditions=False,
         modifier_target=RollModifierEffectTarget.ABILITY_CHECK,
     )
-    source_response = yield source, source_response
+    source_response.usedFootwear = source_shoes
+    source_response.d20TestType = D20TestType.ABILITY_CHECK
+    source_response.checkSkill = effect.contest.sourceCheck.skill
+    source_response = yield NestedCheck(source, source_response, operations)
     target_help = consume_check_help(room, target, target_check.skill)
+    target_shoes = consume_footwear(room, target, target_check.ability, target_check.skill)
     target_response = response_ability_roll(
         sheet=target,
-        advantage=target_help,
+        advantage=target_help or target_shoes,
         ability=target_check.ability,
         action_id="contest",
-        label=target_label + (" · Help" if target_help else ""),
+        label=target_label + (" · Help" if target_help else "") + (" · Modified footwear" if target_shoes else ""),
         source_label=roll.label,
         modifier=target_modifier,
         saving_throw_conditions=False,
         modifier_target=RollModifierEffectTarget.ABILITY_CHECK,
     )
-    target_response = yield target, target_response
+    target_response.usedFootwear = target_shoes
+    target_response.d20TestType = D20TestType.ABILITY_CHECK
+    target_response.checkSkill = target_check.skill
+    target_response = yield NestedCheck(target, target_response, operations)
     if source_response.resourcesSpent or target_response.resourcesSpent:
         roll = replace(roll, resourcesSpent=[
             *(roll.resourcesSpent or []), *(source_response.resourcesSpent or []), *(target_response.resourcesSpent or []),
@@ -1071,6 +1081,7 @@ def _ability_check_spec(sheet: CharacterSheet, check: AbilityCheck) -> tuple[str
 
 def character_runtime_snapshot(sheet: CharacterSheet) -> CharacterRuntimeSnapshot:
     return CharacterRuntimeSnapshot(
+        underwater=sheet.underwater,
         hitPoints=sheet.hp,
         conditions=tuple(sheet.conditions),
         suppressedConditions=tuple(sheet.suppressedConditions),
@@ -1777,7 +1788,7 @@ async def _publish_prompt_result(
     operations: ResolutionOperations,
 ) -> dict[str, Any]:
     if isinstance(resolution_or_prompt, Generator):
-        return await _run_resolution(
+        return await run_resolution(
             room, resolution_or_prompt, lambda result: _publish_prompt_result(room, answered_prompt, result, operations),
         )
     if isinstance(resolution_or_prompt, ResolutionInterceptorPrompt):

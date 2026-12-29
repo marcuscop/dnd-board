@@ -50,7 +50,7 @@ test("a player declares one Fireball for two creatures from the quick bar", asyn
   await card.getByRole("button", { name: "Clear Rolls" }).click();
   await expect(damage).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Quick action for Merlin" })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search actions for Merlin" })).toBeVisible();
   await expect(damage).toHaveCount(0);
   await page.keyboard.press("/");
   await expect(dialog.getByRole("option").first()).toContainText("Fireball");
@@ -58,11 +58,54 @@ test("a player declares one Fireball for two creatures from the quick bar", asyn
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Open Merlin" }).click();
   await page.keyboard.press("/");
-  await expect(dialog.getByLabel("Find an action")).toBeVisible();
+  const top = page.locator(".sheet-popup .popup-actions");
+  await expect(top.getByLabel("Find an action")).toHaveValue("");
+  await expect(dialog).toHaveCount(0);
   await page.keyboard.press("Escape");
   const spell = page.locator(".spell-row").filter({ hasText: "Fireball" });
   await spell.getByRole("button", { name: "Quick action…" }).click();
   await expect(dialog.getByRole("heading", { name: "Fireball" })).toBeVisible();
   await expect(dialog.getByLabel("Casting cost")).toHaveValue("3");
   await expect(dialog.getByLabel("Find a target")).toBeFocused();
+});
+
+test("slash badge opens search from the card and the expanded sheet", async ({ page }) => {
+  await page.goto("/declare/player=player-1/sheet");
+  const input = page.getByRole("searchbox", { name: "Search actions for Merlin" });
+  const badge = page.locator(".quick-search kbd");
+  const active = page.getByLabel("Find an action");
+  for (const expanded of [false, true]) {
+    if (expanded) await page.getByRole("button", { name: "Open Merlin" }).click();
+    await expect(input).toHaveAttribute("placeholder", "Quick search…");
+    await expect(badge).toHaveText("/");
+    await expect(badge).toBeVisible();
+    await expect(page.getByRole("button", { name: "Quick action for Merlin" })).toHaveCount(0);
+    const bounds = (await input.boundingBox())!;
+    const key = (await badge.boundingBox())!;
+    expect(bounds.x + bounds.width - key.x - key.width).toBeCloseTo(9, 0);
+    await input.click({ position: { x: bounds.width - 16, y: 16 } });
+    await expect(active).toBeFocused();
+    if (expanded) {
+      await expect(page.locator("dialog:modal")).toHaveCount(1);
+      await expect(page.locator(".popup-actions [role=listbox]")).toBeVisible();
+      expect((await active.boundingBox())!.y).toBeCloseTo(bounds.y, 0);
+    }
+    await expect(badge).toHaveCount(0);
+    await active.fill("frbll");
+    await expect(page.getByRole("option").first()).toContainText("Fireball");
+    await active.press("Escape");
+    await expect(input).toBeVisible();
+    await expect(badge).toBeVisible();
+    await input.fill("frbll");
+    await expect(active).toHaveValue("frbll");
+    if (expanded) {
+      await active.press("Enter");
+      const composer = page.getByRole("dialog", { name: "Quick action for Merlin" });
+      await expect(composer.getByRole("heading", { name: "Fireball" })).toBeVisible();
+      await composer.getByRole("button", { name: "← Back" }).click();
+      await expect(active).toHaveValue("frbll");
+      await expect(page.locator("dialog:modal")).toHaveCount(1);
+    }
+    await active.press("Escape");
+  }
 });

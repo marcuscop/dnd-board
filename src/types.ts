@@ -28,6 +28,7 @@ export enum D20TestType {
 export enum D20DisadvantageSource {
   SURPRISE = "surprise",
   HEAVY_WEAPON = "heavyWeapon",
+  UNDERWATER = "underwater",
   UNTRAINED_ARMOR = "untrainedArmor"
 }
 
@@ -101,6 +102,10 @@ export type Asset = {
 };
 
 export type InitiativeResult = {
+  tableRoll?: boolean;
+  recovered?: string[];
+  swap?: { draft: string; source: string; allies: string[] };
+  advantageFeatures?: string[];
   participantId: string;
   die: number;
   modifier: number;
@@ -108,11 +113,14 @@ export type InitiativeResult = {
 };
 
 export type EncounterParticipant = {
+  independentInitiative?: number;
   participantId: string;
   initiative: number;
 };
 
 export type EncounterState = {
+  openingOrder?: string[];
+  extraTurn?: boolean;
   encounterId: string;
   participants: EncounterParticipant[];
   currentParticipantId: string;
@@ -121,8 +129,11 @@ export type EncounterState = {
   turnId: string;
   status: "active" | "transitioning";
   transitionBoundary?: "start" | "end" | null;
-  transitionPhase?: "endEffects" | "advance" | "startEffects" | "startTriggers" | "complete" | null;
+  transitionPhase?: "endEffects" | "advance" | "startEffects" | "startTriggers" | "startHazards" | "complete" | null;
   participantStates: {
+    kindling?: {id: string; location: string; turns: number};
+    mountId?: string;
+    controlling?: boolean;
     attackHelp: { id: string; target: string; allies: string[] }[];
     checkHelp: { id: string; target: string; label: string }[];
     participantId: string;
@@ -155,7 +166,7 @@ export type EncounterState = {
   }[];
 };
 
-export type AbilityCheckRequest = { skill?: string } & (
+export type AbilityCheckRequest = { skill?: string; mapItem?: string; wayfinding?: boolean; crowbar?: string; leverage?: boolean } & (
   | { ability: string; difficultyClass?: number; tool?: string; task?: never }
   | { ability: AbilityType; difficultyClass: number; tool: string; task: number }
 );
@@ -286,6 +297,7 @@ export type CreatureType =
   | "undead";
 export type DiceType = "d4" | "d6" | "d8" | "d10" | "d12" | "d20";
 export type TimeEconomy = "action" | "bonusAction" | "reaction" | "movement" | "passive" | "special";
+export type ShortRests = { taken: number; target: number | null };
 export type RestType = "none" | "shortRest" | "longRest";
 export type ProficiencyLevel = "none" | "proficient" | "expertise";
 export type WeaponProperty = "ammunition" | "finesse" | "heavy" | "light" | "reach" | "thrown" | "twoHanded" | "versatile";
@@ -293,7 +305,7 @@ export type AttackRangeType = "melee" | "ranged";
 export type WeaponCategory = "melee" | "ranged";
 export type AttackDamageAbilityModifierMode = "included" | "excluded";
 export type AttackKind = "standard" | "twoWeaponFighting" | "opportunity" | "readied";
-export type AttackActionType = "standard" | "unarmedStrike" | "thrownWeapon";
+export type AttackActionType = "standard" | "unarmedStrike" | "thrownWeapon" | "torch";
 export type EquipmentSlot = "head" | "carried" | "mainHand" | "offHand" | "twoHands" | "armor";
 export type EquipmentType = "armor" | "gear" | "shield" | "weapon";
 export type ArmorCategory = "light" | "medium" | "heavy";
@@ -418,6 +430,7 @@ export type EffectNode = {
   };
 };
 export type FeatureMechanics = {
+  firstRoundTurnPenalty?: number;
   readyDartsBlockedBy?: ConditionType;
   hitDefense?: ConditionType;
   activatedEffects: EffectNode[];
@@ -531,6 +544,7 @@ export type ResourceCost = {
 };
 
 export type AttackAction = {
+  underwaterRanges?: Record<string, [number, number]>;
   id: string;
   name: string;
   ability: AbilityType;
@@ -776,6 +790,11 @@ export type MovementRate = { mode: "speed" | "burrow" | "climb" | "fly" | "swim"
 export type CharacterSheet = {
   specialSpeeds: MovementRate[];
   dashes: MovementRate[];
+  creatureSize?: string;
+  movementSpent: number;
+  cannotStand: boolean;
+  flightLoss?: string | null;
+  entryConditionAllowsReaction: boolean;
   heldSpell?: { melee?: boolean; rangeFeet: number; darts: boolean; id: string; trigger: string; level: number; limit: number; protection?: object | null } | null;
   readied: { id: string; trigger: string; response: "move" | "dash" | "dodge" | "disengage" | "attack" }[];
   disengaged: boolean;
@@ -813,6 +832,7 @@ export type CharacterSheet = {
   background: string;
   alignment: string;
   proficiencyBonus: number;
+  feyFearSources?: Record<string, boolean>;
   healingBlocked?: boolean;
   opportunityBlocked?: boolean;
   knockoutResting?: boolean | null;
@@ -828,10 +848,12 @@ export type CharacterSheet = {
   dodging?: boolean;
   hitDefense?: ConditionType;
   criticalOnCloseHit?: boolean;
+  attackNeedsDistance?: boolean;
   armorOptions?: { key: string; label: string; total: number }[];
   armorPreference?: string;
   challengeRating?: string;
   initiativeBonus: number;
+  initiativeProficiency?: number;
   printedInitiative?: { modifier: number; score: number };
   speed: number;
   askBeforeSave?: boolean;
@@ -852,7 +874,13 @@ export type CharacterSheet = {
     name: string;
     trained: boolean;
     ability: AbilityType;
-    tasks: { description: string; dc: number }[];
+    requiresSample: boolean;
+    tasks: {
+      description: string;
+      dc: number;
+      inquiry?: boolean;
+      work?: {subject: string; detail?: string; choices: string[]; requirement?: string; guidance?: string; sharedSet?: boolean; participant?: boolean; sleightChoices?: string[]};
+    }[];
   }[];
   passiveChecks: Record<string, number>;
   pendingChoices: ProgressionChoice[];
@@ -922,11 +950,13 @@ export type CharacterSheet = {
     rollActions?: RollAction[];
     mechanics?: FeatureMechanics;
   }[];
+  handHolds?: { caster: string; name: string; startedAt: number; revision: number; dc: number }[];
   grapples?: { sourceId: string; targetId: string; dc: number }[];
   spellParts: { castKey: string; pactSlot: boolean; effectIndex: number; slotLevel: number; choiceIndex: number; remaining: number[] }[];
   spells: {
     id: string;
     castKey: string;
+    repeatedAttack?: { moveFeet: number; laterTurnsOnly: boolean; optionalOpening: boolean; opening: string };
     conjuredWeapon?: { requirement: string; light: string };
     area?: { placement: string; strike: string; stormDice: number };
     canHold?: boolean;
@@ -987,6 +1017,15 @@ export type CharacterSheet = {
   }[];
   proficiencies: string[];
   conditions: ConditionType[];
+  burning?: string;
+  fastHands: boolean;
+  groundOil: {id:string; revision:string; location:string; lit:boolean; inside:boolean; hit:boolean; canAdvance:boolean; anchor?:string; remaining:number}[];
+  coating?: {revision: string; anchor: string; turns: number; label: string; damageType: string; bonus: number};
+  exposure?: { revision: string; deep: number; frigid: number };
+  breathing?: { remaining: number; levels: number; revision: string };
+  footwear?: {name:string; revision:string} | null;
+  stowedFootwear?: {name:string; revision:string}[];
+  underwater: boolean;
   exhaustionLevel: number;
   protections?: string[];
   temporaryOffer?: number;
@@ -1008,6 +1047,8 @@ export type CharacterSheet = {
     id: string;
     definitionId?: string;
     charges?: number;
+    scrap?: {seconds:number; revision:string};
+    lamp?: {seconds:number; lit:boolean; lowered:boolean; revision:string};
     inventoryManaged?: boolean;
     magicWeapon?: boolean;
     attunedTo?: string;
@@ -1045,6 +1086,9 @@ export type ActiveOngoingEffect = {
 };
 
 export type ActiveConcentrationStatus = {
+  repeatedAttack?: { castKey: string; remaining: number; level: number; startedAt: number; revision: number; moveFeet: number; relocation: string;
+    hand?: { maximum: number; current: number; cover: boolean; interposing: boolean; victim?: string; escapeDC: number };
+    feyFear: Record<string, boolean>; castTurn?: string };
   conjuredWeapon?: { castKey: string; remaining: number; level: number; startedAt: number; present: boolean; revision: number };
   area?: { castKey: string; level: number; storm: boolean; remaining: number; startedAt: number; strikes: number };
   protection?: { targets: string[]; remaining: number; level: number; startedAt: number };
@@ -1065,6 +1109,7 @@ export type RollPayload = {
   checkTool?: string;
   toolAdvantage?: boolean;
   voluntarySaveFailure?: boolean;
+  automaticSaveFailure?: boolean;
   testSucceeded?: boolean;
   id: string;
   sheetId: string;
@@ -1128,6 +1173,7 @@ export type RollPayload = {
   };
   criticalHit?: boolean;
   attackHit?: boolean;
+  automaticMiss?: boolean;
   resolvedDamageIndices?: number[];
   containsAttack?: boolean;
   d20TestType?: D20TestType;
@@ -1224,6 +1270,7 @@ export type ResolutionInterceptorPrompt = {
 };
 
 export type RollLogEntry = {
+  cardCleared?: boolean;
   id: string;
   entryType: RollLogEntryType;
   entryTypeLabel: string;
@@ -1247,6 +1294,7 @@ export type ServerMessage =
     }
   | { type: "token_updated"; token: Token }
   | { type: "token_deleted"; tokenId: string }
+  | { type: "token_delete_failed"; reason: string }
   | { type: "fog_updated"; fog: FogState }
   | { type: "board_updated"; board: Board }
   | { type: "initiative_result"; initiatives: InitiativeResult[] }
@@ -1256,7 +1304,7 @@ export type ServerMessage =
   | { type: "resolution_prompt_resolved"; promptId: string }
   | { type: "rest_prompts_updated"; prompts: RestGrantPrompt[] }
   | { type: "proactive_resource_prepared"; sheetId: string; resource: ResourceId | null }
-  | { type: "sheet_state"; lastReview?: string | null; actionPolicy: ActionPolicy; proposals: Proposal[]; sheets: CharacterSheet[]; pendingRolls: RollPayload[]; pendingResolutionPrompts: ResolutionInterceptorPrompt[]; pendingRestPrompts: RestGrantPrompt[]; pendingSaveChoices: SaveChoice[]; pendingInspiration: InspirationChoice[]; inspirationAwards: InspirationAward[]; preparedProactiveResources: Record<string, ResourceId>; rollHistory: RollLogEntry[] }
+  | { type: "sheet_state"; shortRests: ShortRests; lastReview?: string | null; actionPolicy: ActionPolicy; proposals: Proposal[]; sheets: CharacterSheet[]; pendingRolls: RollPayload[]; pendingResolutionPrompts: ResolutionInterceptorPrompt[]; pendingRestPrompts: RestGrantPrompt[]; pendingSaveChoices: SaveChoice[]; pendingInspiration: InspirationChoice[]; inspirationAwards: InspirationAward[]; preparedProactiveResources: Record<string, ResourceId>; rollHistory: RollLogEntry[] }
   | { type: "roll_blocked"; logEntry: RollLogEntry }
   | { type: "roll_logged"; logEntry: RollLogEntry }
   | { type: "token_lock_denied"; tokenId: string; lockedBy?: string }
@@ -1264,6 +1312,8 @@ export type ServerMessage =
 
 export type ActionPolicy = "automatic" | "approval" | "adjudication";
 export type Proposal = {
+  ranges?: [number, number];
+  distanceFeet?: number;
   id: string;
   actor: string;
   label: string;

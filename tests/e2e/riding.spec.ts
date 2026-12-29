@@ -1,0 +1,50 @@
+import { expect, test } from "@playwright/test";
+
+test("select an independent mount by card, review the cost and resolve forced movement", async ({ page, request, browser }) => {
+  const base = "/api/rooms/ride";
+  const initiative = await request.post(base + "/encounter?playerKey=dm", {
+    data: [1, 2].map(i => ({ participantId: "player-" + i, initiative: 20 - i }))
+  });
+  expect(initiative.ok()).toBeTruthy();
+  expect((await request.post(base + "/action-policy?playerKey=dm&policy=adjudication")).ok()).toBeTruthy();
+  const dm = await browser.newPage();
+  await dm.goto("/ride/player=dm/sheet");
+  await page.goto("/ride/player=player-1/sheet");
+  await page.getByLabel("Search actions for Rose").fill("mount");
+  const dialog = page.getByRole("dialog", { name: "Quick action for Rose" });
+  await dialog.getByRole("option", { name: /^Mount a creature/ }).click();
+  const mount = page.getByRole("button", { name: "Target Guard" });
+  await mount.click();
+  await expect(mount).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("combobox")).toHaveValue("player-2");
+  await dialog.getByLabel(/Within 5 ft/).check();
+  await dialog.getByRole("button", { name: "Send to DM" }).click();
+  const proposal = dm.getByRole("article", { name: "Pending action" });
+  await expect(proposal).toContainText("Mount Guard · independent");
+  await expect(proposal).toContainText("spend 15 ft");
+  await proposal.getByRole("button", { name: "Approve" }).click();
+  await expect(proposal).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("Riding Guard · independent", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Open Rose" }).click();
+  await expect(page.getByRole("region", { name: "Movement", exact: true })).toContainText("15 ft spent");
+  await page.route("**/api/rooms/ride/sheet?*", route => route.abort());
+  const { encounter } = await initiative.json();
+  const advance = (turnId: string) => request.post(base + "/encounter/advance", { params: { playerKey: "dm", turnId } });
+  const next = await advance(encounter.turnId);
+  await expect(page.getByText(/Waiting for Guard/)).toBeVisible();
+  expect((await advance((await next.json()).encounter.turnId)).ok()).toBeTruthy();
+  await expect(page.getByRole("region", { name: "Movement", exact: true })).toContainText("0 ft spent");
+  await page.unroute("**/api/rooms/ride/sheet?*");
+  await page.locator("summary").filter({ hasText: "Riding Guard" }).click();
+  await page.getByLabel("Riding action").selectOption("forced");
+  await expect(page.getByText(/DC 10 Dexterity save. Failure ends/)).toBeVisible();
+  await page.getByLabel(/Confirm this trigger/).check();
+  await page.getByRole("group", { name: "Riding Guard · independent" }).getByRole("button", { name: "Send to DM" }).click();
+  await expect(proposal).toContainText("Stay on Guard");
+  const response = dm.waitForResponse(r => r.url().includes("/approve?"));
+  await proposal.getByRole("button", { name: "Approve" }).click();
+  expect((await response).ok()).toBeTruthy();
+  await expect(proposal).toHaveCount(0);
+  await dm.close();
+});

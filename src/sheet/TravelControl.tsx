@@ -1,0 +1,153 @@
+import { usePassage } from "./OccupiedSpace";
+import { useState } from "react";
+import { postJson } from "../api/client";
+import type { CharacterSheet, MovementRate } from "../types";
+import type { MarkContext } from "./MarkControl";
+
+const names = { long: "Long Jump", high: "High Jump", drop: "Drop Prone", stand: "Stand Up", move: "Move", climb: "Climb", swim: "Swim", crawl: "Crawl", correct: "Correct movement spent" };
+export type Step = keyof typeof names;
+
+export function steps(sheet: CharacterSheet, mounted = false) {
+  const prone = sheet.conditions.includes("prone") && !sheet.suppressedConditions.includes("prone");
+  const options: Step[] = prone ? ["stand", "crawl"] : ["move", "drop", "crawl", "climb", "swim", "long", "high"];
+  return options.filter(step => !mounted || step === "stand" || step === "drop").map(step => ({ step, name: names[step] }));
+}
+
+type Props = MarkContext & { sheet: CharacterSheet; initial?: Step; riderId?: string; mounted?: boolean; review?: boolean; done?: () => void };
+
+export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, reload, initial, riderId, mounted, review, done }: Props) {
+  const choices = steps(sheet, mounted);
+  if (playerKey === "dm" && !initial) choices.push({ step: "correct", name: names.correct });
+  const [step, select] = useState(initial ?? choices[0].step);
+  const [distance, setDistance] = useState(initial === "high" ? "1" : "5");
+  const [selectedMode, setMode] = useState<MovementRate["mode"]>("speed");
+  const [difficult, setDifficult] = useState(false);
+  const [drag, setDrag] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const traversal = step === "climb" || step === "swim";
+  const [approach, setApproach] = useState("standing");
+  const [useDex, setDex] = useState(false);
+  const [landing, setLanding] = useState(false);
+  const [height, setHeight] = useState("");
+  const jumping = step === "long" || step === "high";
+  const thief = sheet.classes.some(c => c.name === "rogue" && c.subclass === "thief" && c.level >= 3);
+  const dexterity = jumping && thief && useDex;
+  const score = dexterity ? sheet.abilityScores.dexterity : sheet.abilityScores.strength;
+  const full = step === "long" ? score : Math.max(0, 3 + Math.floor((score - 10) / 2));
+  const limit = approach === "standing" ? Math.floor(full / 2) : full;
+  const heightInches = step === "high" ? Number(height) : 0;
+  const moving = jumping || traversal || step === "move" || step === "crawl";
+  const space = usePassage(sheet, moving);
+  const correction = step === "correct";
+  const rates: MovementRate[] = [{ mode: "speed", feet: sheet.speed }, ...sheet.specialSpeeds.filter(r =>
+    step === "move" ? r.mode !== "climb" && r.mode !== "swim" : r.mode === step)];
+  const { mode, feet: rate } = rates.find(r => r.mode === selectedMode) ?? rates[0];
+  const speed = Math.max(0, rate);
+  const spent = sheet.movementSpent;
+  const dash = sheet.dashes.reduce((sum, d) => sum + d.feet, 0);
+  const remaining = speed ? Math.max(0, speed + dash - spent) : 0;
+  const feet = moving || correction ? Number(distance) : 0;
+  const startCost = jumping && approach === "fresh" ? 10 * (1 + Number(drag)) : 0;
+  const charges = ["distance"];
+  if (step === "crawl" || (traversal && mode === "speed")) charges.push(names[step].toLowerCase());
+  if (difficult || space.terrain) charges.push("terrain");
+  if (drag) charges.push("dragging");
+  const cost = moving ? startCost + feet * charges.length
+    : step === "stand" ? Math.floor(speed / 2) : 0;
+  const blocked = !choices.some(c => c.step === step) ? "Check the current posture."
+    : !distance || !Number.isSafeInteger(feet) || feet < (moving ? 1 : 0) ? "Enter whole feet."
+    : correction ? (feet === spent ? "Enter the corrected total." : "")
+    : !speed || sheet.conditions.includes("dead") ? "Movement unavailable."
+    : step === "stand" && sheet.cannotStand ? "Hideous Laughter prevents standing."
+    : jumping && approach === "paid" && spent < 10 ? "Record the approach first."
+    : jumping && feet > limit ? "Beyond ordinary jump distance."
+    : heightInches < 0 || !Number.isSafeInteger(heightInches) ? "Enter height in whole inches."
+    : space.reason ? space.reason
+    : cost > remaining ? "Not enough movement left." : "";
+
+  async function submit(checkOnly = false, vault = false) {
+    if (busy || disabled || blocked) return;
+    setBusy(true);
+    setError("");
+    try {
+      await postJson(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(riderId ?? sheet.id)}/travel`,
+        { playerKey, turnId, directMount: riderId ? sheet.id : undefined, step, spent, feet, mode, difficult, drag, checkOnly, ...space.params,
+          approach: jumping ? approach : "standing", dexterity, heightInches, vault,
+          landing: step === "long" && landing && !checkOnly });
+      done?.();
+    } catch {
+      setError("Check the current turn, conditions and movement remaining.");
+    } finally {
+      await reload();
+      setBusy(false);
+    }
+  }
+  return <fieldset disabled={disabled || busy}>
+    <legend>{initial ? names[initial] : "Track movement"} · {spent} ft spent · {remaining} ft left</legend>
+    {!initial && <label>Movement choice <select value={step} onChange={e => {
+      const value = e.target.value as Step;
+      setApproach("standing"); setLanding(false); setDex(false); setHeight("");
+      select(value); setDistance(value === "correct" ? String(spent) : value === "high" ? "1" : "5");
+      space.reset(); setMode("speed"); setDifficult(false); setDrag(false); setError("");
+    }}>{choices.map(c => <option key={c.step} value={c.step}>{c.name}</option>)}</select></label>}
+    {(step === "move" || traversal) && rates.length > 1 && <label>Travel speed <select value={mode}
+      onChange={e => setMode(e.target.value as MovementRate["mode"])}>
+      {rates.map(r => <option key={r.mode} value={r.mode}>{r.mode} · {r.feet} ft</option>)}
+    </select></label>}
+    {jumping && <>
+      <label>Approach <select value={approach} onChange={e => setApproach(e.target.value)}>
+        <option value="standing">Standing</option>
+        <option value="fresh">Add 10 ft on foot over clear ground</option>
+        <option value="paid" disabled={spent < 10}>Already moved 10 ft{step === "high" ? " on foot" : ""} immediately before</option>
+      </select></label>
+      {thief && <label><input type="checkbox" checked={useDex} onChange={e => setDex(e.target.checked)} />Use Dexterity for distance</label>}
+      <strong>{dexterity ? "Dexterity" : "Strength"} limit {limit} ft</strong>
+    </>}
+    {(moving || correction) && <label>{correction ? "Total movement spent" : "Distance in feet"}
+      <input type="number" min={moving ? 1 : 0} step={1} value={distance} onChange={e => setDistance(e.target.value)} />
+    </label>}
+    {moving && <>
+      {space.control}
+      <label><input type="checkbox" disabled={space.terrain} checked={difficult || space.terrain} onChange={e => setDifficult(e.target.checked)} />Difficult Terrain applies{jumping && " throughout jump"}</label>
+      <label><input type="checkbox" checked={drag} onChange={e => setDrag(e.target.checked)} />Dragging surcharge applies</label>
+      <p>Confirm a legal route and resolve departures before recording each segment.
+        Count terrain once. Skip dragging costs for Tiny creatures or those at least two sizes smaller.
+        Fast Wrestler also waives the cost for creatures your size or smaller.</p>
+    </>}
+    {moving && !jumping && <>
+      <p>Up to {Math.floor(remaining / charges.length)} ft on this route
+        {!!dash && speed > 0 && ` · Turn allowance ${speed} ft + ${dash} ft from Dash`}
+        {!!spent && sheet.specialSpeeds.length > 0 && " · Changing speeds keeps earlier costs paid."}</p>
+      {charges.length > 1 && Number.isSafeInteger(feet) && feet > 0 &&
+        <small>{charges.map(charge => `${feet} ft ${charge}`).join(" + ")}</small>}
+    </>}
+    {step === "high" && <>
+      <label>Height in inches (optional)<input type="number" min={0} step={1} value={height} onChange={e => setHeight(e.target.value)} /></label>
+      {!!heightInches && !blocked && <p>Extended reach {feet + Math.floor(heightInches / 8)} ft</p>}
+    </>}
+    {step === "long" && <>
+      <label><input type="checkbox" checked={landing} onChange={e => setLanding(e.target.checked)} />
+        Land in Difficult Terrain · DC 10 Acrobatics or fall Prone</label>
+      <details>
+        <summary>Obstacle check · up to {feet / 4} ft high</summary>
+        <p>At the DM’s request, roll DC 10 Strength (Athletics) before recording travel. Failure hits the obstacle.</p>
+        <button type="button" disabled={!!blocked} onClick={() => submit(true)}>{review ? "Request Athletics" : "Roll Athletics"}</button>
+        <button type="button" disabled={!!blocked} onClick={() => submit(true, true)}>{review ? "Request" : "Roll"} with Pole · Advantage</button>
+      </details>
+    </>}
+    {traversal && <>
+      <small>{step === "climb" ? "For slippery surfaces or few handholds" : "In rough water"}, the DM may call for
+        a DC 15 Strength (Athletics) check even with a special speed. Roll first, then record completed travel separately.</small>
+      <button type="button" disabled={!!blocked} onClick={() => submit(true)}>
+        {review ? "Request Athletics check" : "Roll Athletics"} · DC 15
+      </button>
+    </>}
+    {correction ? <p>Changes only the spent total. Correct Prone separately in Conditions.</p>
+      : <p>{step === "stand" ? "Half Speed, rounded down. " : ""}Cost {cost} ft
+        {moving && !jumping && !blocked && ` · ${remaining - cost} ft left after travel`} · No action required</p>}
+    <button type="button" disabled={!!blocked} onClick={() => submit()}>{review ? "Send to DM" : names[step]}</button>
+    {blocked && <small>{blocked}</small>}
+    {error && <p role="alert">{error}</p>}
+  </fieldset>;
+}

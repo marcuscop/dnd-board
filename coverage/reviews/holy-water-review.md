@@ -1,0 +1,12 @@
+# Holy Water · 2026-12-28
+
+Compare the [independent inventory](holy-water-source.md) frozen in 40a5c4c with [065](../../docs/decisions/065-holy-water.md), [Actions and timing](../core.json), [stock](../../tests/test_inventory.py), [API cases](../../tests/test_holy_water.py) and [Chromium](../../tests/e2e/holy-water.spec.ts).
+
+- The existing 1 lb, 25 GP equipment definition had no shop stock or throw. Verify grants, stack weight, distinct flask identity, substituted items, payment through reload, transfer before approval and repeat use with Extra Attack. Keep the [064](../../docs/decisions/064-acid.md) interpretation.
+- The shared throw path handles sight, 20 feet inclusive, recorded cover, a free hand, fixed target review, an immediate readied response, and a Dexterity save. Reject forged types. Preserve save choices even when damage cannot occur.
+- Check all fourteen type tags. Use current character types after the save. For a default Humanoid or another unaffected target, spend the item and attack but skip damage and Concentration. Preserve a visible failed save. For Fiends and Undead check exactly one 2d8 Radiant roll even with both tags, plus defenses and damage rerolls. Verify separate cards.
+- Check private decisions, failed persistence and retry, interrupted restart, stale approvals and no impact on the two existing throws. Creature assets, monster-specific features such as Undead Fortitude, special action allowances and exceptional senses remain open. Priest’s Pack contents, spell components and sprinkling remains are separate uses.
+
+On 2026-12-28 flame_review cleared the Partial scope after 42 linked cases. A dual-type target with temporary HP took one hit and one Concentration save. Self-targeting with both Radiant Resistance and Vulnerability applied both in order. Review identified that the DM could not see recorded types. The expanded DM sheet now displays them beside the class. Chromium verified inspection during approval and absence of the label on the player sheet.
+
+On 2026-12-28 flame_checkpoint cleared all five affected Phase 1 records after 134 checks including 22 independent probes of damage, no damage, cross-owner prompts, inventory, approval, privacy, restart, rollback and retry. An initial external probe created an ignored fixture save before isolation. The reviewer verified the fixture contents, moved that generated file to temporary storage and repeated the checks in isolation. The existing campaign save remained untouched.

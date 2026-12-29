@@ -127,6 +127,9 @@ def test_boon_recovery_timing_and_persistence():
         return {r["id"]: r["currentUses"] for r in sheet["resources"] if r["id"] in spent}
 
     assert resources(1) == spent
+    assert client.post(base + "/encounter/initiative?playerKey=dm", json=["player-1", "player-2"]).is_success
+    server.rooms.clear()
+    assert resources(1) == resources(2) == {**spent, "boonOfFate": 1}
     order = [{"participantId": "player-1", "initiative": 16}, {"participantId": "player-2", "initiative": 9}]
     assert client.post(base + "/encounter?playerKey=dm", json=order).is_success
     server.rooms.clear()

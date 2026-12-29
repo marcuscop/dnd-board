@@ -4,7 +4,7 @@ test("the attacker decides a lethal hit and can select the knocked-out patient i
   const base = "/api/rooms/knockout";
   expect((await request.post(base + "/sheet/player-2/hp?playerKey=dm", { data: { current: 1 } })).ok()).toBeTruthy();
   await page.goto("/knockout/player=player-1/sheet");
-  const quick = page.getByRole("button", { name: "Quick action for Scout" });
+  const quick = page.getByRole("searchbox", { name: "Search actions for Scout" });
   await expect(quick).toBeVisible();
   // Attack until the first hit. A miss must leave the target at 1 HP.
   for (let i = 0; i < 20; ++i) {

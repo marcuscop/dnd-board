@@ -1,0 +1,40 @@
+# Underwater combat, swimming and suffocation
+
+Independent source audit, 2026-12-26. English SRD 5.2.1 only. Page references use printed numbers. The following is a paraphrased inventory with interpretations identified separately.
+
+## Combat
+
+- **Impeded Weapons (p. 16)**. Underwater, a melee attack roll with a weapon has Disadvantage if the attacker lacks a Swim Speed and the weapon does not deal Piercing damage. Possessing a Swim Speed is sufficient. No movement expenditure is required. The exception concerns the weapon’s damage, so incidental Piercing from a separate effect is insufficient evidence.
+- **Ranged weapon rolls (pp. 15–16, 90)**. At or inside normal range, apply Disadvantage. Beyond normal range, automatically miss. The general prohibition beyond maximum range still applies. No Swim Speed, Piercing, crossbow or thrown exception. Throwing a dagger makes a ranged attack even though it is a Melee weapon. Advantage can cancel Disadvantage (pp. 7–8), never an automatic miss. Close combat can supply another source of Disadvantage (p. 15).
+- **Scope (pp. 15–16, 183, 191)**. Check that the roll uses a weapon. The glossary defines weapons as Simple or Martial objects. Check improvised weapons separately. An Unarmed Strike, spell attack, saving throw or monster body-part attack does not qualify merely because it is an attack or deals physical damage. The text does not resolve mixed air/water trajectories or partial immersion. It gives no blanket underwater penalties to spells, hearing or sight.
+- **Fire (pp. 16–17)**. Anything underwater, including an object, has Resistance to Fire damage. Check the recipient when damage applies, independently of attacker, Swim Speed, breathing, damage source or attack roll. Apply other adjustments first, then halve Fire rounding down once across all applicable Resistances, then apply Vulnerability. Immunity still prevents damage. With Vulnerability, 9 Fire becomes 4 then 8. Other damage types are unaffected by this grant.
+- **Exceptions (pp. 281, 308)**. Dragon Turtle Bite and Steam Breath, and Steam Mephit Steam Breath, deny the underwater grant for their Fire damage, including both save outcomes for the breaths. Independent Resistance still applies. Steam Mephit Claw lacks this exception.
+- **Other water effects**. Submersion extinguishes the Burning hazard (p. 178). This is distinct from reducing incoming Fire damage. Fire Elemental Water Susceptibility inflicts 1d6 Cold per 5 feet moved in water or gallon splashed (p. 285).
+
+## Movement and exposure
+
+- **Swimming (p. 189)**. Each foot costs 1 extra foot, or 2 extra feet in Difficult Terrain. Using a Swim Speed to swim waives this swimming surcharge. Rough water may require a DC 15 Strength (Athletics) check for any distance at GM discretion. The text gives no Swim Speed exemption from that check.
+- **Difficult Terrain (pp. 14, 181)**. Independently costs 1 extra foot per foot, only once regardless of overlapping causes. Shin- to waist-deep liquid qualifies. Swimming and full submersion are separate facts. **Interpretation to document** — adding the two stated surcharges yields 4 feet per foot in difficult water without using a Swim Speed (1 base + 1 terrain + 2 swimming), 2 with it. The Swimming entry does not give a worked total or explicitly say whether the 2 already includes terrain. In ordinary water totals are 2 and 1 respectively.
+- **Speeds (pp. 180, 188)**. On switching speeds subtract distance already moved from the new speed. A nonpositive result precludes using it for that move. Temporary Speed changes also affect special speeds. Each Dash can use a chosen special speed after modifiers.
+- **Deep Water (p. 195)**. After each hour swimming in water more than 100 feet deep, a creature lacking a Swim Speed makes a DC 10 Constitution save or gains 1 Exhaustion. Water breathing alone provides no exemption.
+- **Frigid Water (p. 195)**. Immersion is safe for minutes equal to Constitution score. Each further minute calls for a DC 10 Constitution save or 1 Exhaustion. Cold Resistance, Cold Immunity or natural adaptation to ice-cold water gives automatic success. Neither exposure rule grants suffocation-derived Exhaustion.
+
+## Respiration and timing
+
+- **Suffocation hazard (pp. 13, 189)**. Breath hold lasts 1 + Constitution modifier minutes, minimum 30 seconds. At about 6 seconds per round this gives 5 rounds for −1 or lower, 10 for +0, 30 for +2. Count elapsed time once per round. Running out of breath or choking causes 1 Exhaustion at the end of each of the affected creature’s turns. Explicit suffocation bypasses the breath-hold grace period. When breathing resumes, remove all and only Exhaustion gained from suffocation. Track its origin separately.
+- **Exhaustion (pp. 180–181, 188)**. Each level subtracts 2 from D20 Tests and 5 feet from Speed, including special speeds. At 6 total levels the creature dies. Restoring air does not revive the dead. A Long Rest normally removes 1 level. The text does not specify which source to remove first when levels have mixed origins.
+- **Timing boundaries**. The person whose turn it is orders simultaneous effects on that turn (p. 187). Check this when a repeat save and suffocation coincide. No explicit turn phase for decrementing a breath timer, fractional-round convention, or automatic loss of held breath from attacking, taking damage or speaking appears in the hazard. Verbal components require normal-voice utterance (p. 105). Gelatinous Cube explicitly bars them (p. 287).
+- **Explicit suffocation sources**. Dust of Sneezing and Choking (p. 219) on failed save, repeats at end of turn, Lesser Restoration also ends it. Animated Rug of Smothering (p. 259) during Smother grapple. Darkmantle Crush (p. 279) while covering a Medium or smaller target following a hit with Advantage. Gelatinous Cube (p. 287) while engulfed. Water Elemental Whelm (p. 337) while grappled, expressly exempting creatures able to breathe water. Do not generalize that exemption to other sources.
+
+## Cross-checks for independent capabilities
+
+- **Breathing alone**. Water Breathing (p. 173) grants underwater respiration while retaining normal respiration for up to ten willing creatures within 30 feet for 24 hours. See also Necklace of Adaptation (p. 232) and Potion of Water Breathing (p. 236).
+- **Swim Speed alone**. Freedom of Movement (p. 134) also ignores Difficult Terrain. Gloves of Swimming and Climbing (p. 224) and Ring of Swimming (p. 239) do not grant respiration.
+- **Both**. Gift of the Depths (p. 73), Alter Self’s Aquatic Adaptation (p. 107), Cloak of the Manta Ray (p. 216). Water Walk (pp. 173–174) instead permits surface travel, requires a Bonus Action to cross the surface either way voluntarily, and allows falling through.
+- **Monster traits**. Amphibious allows air and water breathing. Aboleth Mucus Cloud (p. 258) also grants both modes to a slimy target while restricting its HP recovery to underwater. Sahuagin Limited Amphibiousness (p. 321) requires submersion at least every 4 hours to avoid suffocating outside water. Water-only breathers include Giant Octopus (p. 352, 1 hour held breath outside water), Octopus (p. 358, no such extension), sharks (pp. 353, 356, 360) and seahorses (pp. 353, 361).
+- **Hold Breath**. Hydra (p. 300), Crocodile (p. 347), Giant Crocodile (p. 350) and Plesiosaurus (p. 358) get 1 hour. Hippopotamus (p. 355) gets 10 minutes and Killer Whale (p. 356) 30 minutes.
+- **Finite air**. Divide supply by breathing occupants. Apparatus of the Crab (p. 210) holds 10 hours, Bag of Holding (p. 212) and each Handy Haversack pouch (p. 224) 10 minutes, Portable Hole (p. 235) 1 hour. Air supply is distinct from a creature’s breath-hold duration.
+
+## Attribution
+
+This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.

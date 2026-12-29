@@ -1399,7 +1399,7 @@ GENERAL_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
         RuleSource.PLAYERS_HANDBOOK_2024,
         "Add your Proficiency Bonus to Initiative. Immediately after rolling Initiative, you can swap it with one willing, non-Incapacitated ally in the same combat.",
         category=FeatCategory.ORIGIN,
-        mechanics=FeatureMechanics(passiveModifiers=[Modifier(
+        mechanics=FeatureMechanics(initiativeSwap=True, passiveModifiers=[Modifier(
             CalculationType.INITIATIVE,
             ModifierOperation.ADD,
             amount=CalculatedAmount(AmountCalculation.SOURCE_PROFICIENCY_BONUS),
@@ -1965,7 +1965,7 @@ SUPPLEMENTAL_2024_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
     ),
     GeneralFeatType.BOON_OF_FATE: general_feat(
         GeneralFeatType.BOON_OF_FATE, RuleSource.PLAYERS_HANDBOOK_2024,
-        "+1 to one ability score, up to 30. After a D20 Test within 60 feet, add or subtract 2d4 at the table. Refresh on initiative or a Short or Long Rest.",
+        "+1 to one ability score, up to 30. When you or a creature within 60 feet succeeds or fails on a D20 Test, add or subtract 2d4 at the table. Refresh when you roll Initiative or finish a Short or Long Rest.",
         (level_prerequisite(19),),
         category=FeatCategory.EPIC_BOON,
         ability_score_adjustment_choice=AbilityScoreAdjustmentChoice(tuple(AbilityType), maximum=30),
@@ -2428,6 +2428,11 @@ def general_feat_feature(feat_key: str):
 
 def hydrated_feat(feature: SheetFeature, sheet) -> SheetFeature:
     """Refresh only known catalog snapshots, preserving DM-authored overrides."""
+    if feature.id == enum_key(GeneralFeatType.ALERT):
+        current = general_feat_feature(feature.id)
+        previous = replace(current.mechanics, initiativeSwap=False)
+        if feature.mechanics in (None, FeatureMechanics(), previous) and feature == replace(current, mechanics=feature.mechanics):
+            return current
     feat = GeneralFeatType.BOON_OF_SPELL_RECALL
     if feature.id != enum_key(feat) or feature.mechanics not in (None, FeatureMechanics()):
         return feature

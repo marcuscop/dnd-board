@@ -1,0 +1,55 @@
+import { expect, test } from "@playwright/test";
+
+test("review Manacles from the quick bar and a separate trap from the sheet", async ({page, context, request}) => {
+  const base = "/api/rooms/locks";
+  expect((await request.post(base + "/sheet/player-1/inventory?playerKey=dm", {
+    data: {action: "grant", item: "thievesTools"}
+  })).ok()).toBeTruthy();
+  expect((await request.post(base + "/action-policy?playerKey=dm&policy=adjudication")).ok()).toBeTruthy();
+  const dm = await context.newPage();
+  await dm.goto("/locks/player=dm/sheet");
+  await page.goto("/locks/player=player-1/sheet");
+  await page.getByLabel("Search actions for Rose").fill("manacl");
+  const quick = page.getByRole("dialog", {name: "Quick action for Rose"});
+  await quick.getByRole("option", {name: /^Utilize · Thieves/}).click();
+  await quick.getByLabel("Applicable skill").selectOption("stealth");
+  await quick.getByLabel("Public lock label").fill("Cell");
+  await quick.getByLabel("Lock type").selectOption("Manacles");
+  await expect(quick.getByLabel("Applicable skill")).toHaveCount(0);
+  await quick.getByLabel(/Fast Hands/).check();
+  await quick.getByLabel(/Confirm access/).check();
+  const send = quick.getByRole("button", {name: /Send to DM · Pick a lock/});
+  await expect(send).toBeDisabled();
+  await quick.getByLabel(/without a key/).check();
+  await send.click();
+  const review = dm.getByRole("article", {name: "Pending action"});
+  const approve = review.getByRole("button", {name: "Approve"});
+  await expect(review).toContainText("Manacles");
+  await expect(review).toContainText("Cell");
+  await expect(review).toContainText("Fast Hands · Bonus Action · Sleight of Hand");
+  await expect(review).not.toContainText("Stealth");
+  await approve.click();
+  await expect(review).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", {name: "Open Rose"}).click();
+  await page.getByLabel("Tool for checks").selectOption("thievesTools");
+  await page.getByLabel("Lock type").selectOption("Standard Lock");
+  await page.getByLabel("Public lock label").fill("Old label");
+  await page.getByLabel(/without a key/).check();
+  await page.getByLabel(/Confirm access/).check();
+  await page.getByLabel("Tool task").selectOption("1");
+  await expect(page.getByLabel("Lock type")).toHaveCount(0);
+  await expect(page.getByLabel("Public trap label")).toHaveValue("");
+  await expect(page.getByLabel(/Confirm access/)).not.toBeChecked();
+  await page.getByLabel("Public trap label").fill("Courtyard");
+  await page.getByLabel(/Fast Hands · Bonus Action/).check();
+  await page.getByLabel(/The trap is located/).check();
+  await page.getByLabel(/Confirm access/).check();
+  await page.getByRole("button", {name: /Send to DM · Disarm a trap/}).click();
+  await expect(review).toContainText("Courtyard");
+  await expect(review).toContainText("Use an Object");
+  await expect(review).toContainText("Dexterity DC 15");
+  await expect(review).not.toContainText("Old label");
+  await approve.click();
+  await expect(review).toHaveCount(0);
+});

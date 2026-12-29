@@ -38,3 +38,59 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [033 · Ready](033-ready.md) — Phase 2, trigger handling provisional
 - [034 · Ready a spell](034-held-spells.md) — Phase 2, timing provisional
 - [035 · Player declarations and DM review](035-action-declarations.md) — Phase 2, defaults and queue lifetime provisional
+- [036 · Readied attacks and darts](036-readied-projectiles.md) — Phase 2, provisional
+- [037 · Shield on hits and targeting](037-shield.md) — Phase 2, provisional
+- [038 · Declare a direct volley](038-direct-darts.md) — Phase 2, provisional
+- [039 · Readied Attack](039-readied-attack.md) — Phase 2
+- [040 · Help with a check](040-check-help.md) — Phase 2, provisional
+- [041 · Help with an attack](041-attack-help.md) — Phase 2, provisional
+- [042 · First aid at zero HP](042-first-aid.md) — Phase 2
+- [043 · Melee knockout](043-knockout.md) — Phase 2, provisional
+- [044 · Melee spell attacks and knockout](044-spell-knockout.md) — Phase 2, provisional
+- [045 · Restrictions from instantaneous hits](045-timed-hits.md) — Phase 2, provisional
+- [046 · Conjured melee spell attacks](046-conjured-weapons.md) — Phase 2, provisional
+- [047 · Repeated melee spell attacks](047-repeated-attacks.md) — Phase 2, provisional
+- [048 · Arcane Sword and Conjure Fey](048-remote-spell-attacks.md) — Phase 2, provisional
+- [049 · Arcane Hand](049-arcane-hand.md) — Phase 2, provisional
+- [050 · Prone and incoming attacks](050-prone-distance.md) — Phase 2, provisional
+- [051 · Prone and spending movement](051-prone-movement.md) — Phase 2, provisional
+- [052 · Climbing and swimming](052-climb-swim.md) — Phase 2, provisional
+- [053 · Ordinary jumps](053-jumping.md) — Phase 2, provisional
+- [054 · Falling and flight loss](054-falling.md) — Phase 2, provisional
+- [055 · Independent mounts](055-independent-mounts.md) — Phase 2, provisional
+- [056 · Controlled mounts](056-controlled-mounts.md) — Phase 2, provisional
+- [057 · Submersion, Fire resistance and melee weapons](057-submersion.md) — Phase 2, provisional
+- [058 · Underwater ranged weapon attacks](058-underwater-range.md) — Phase 2, provisional
+- [059 · Holding breath and suffocation](059-breathing.md) — Phase 2, provisional
+- [060 · Deep and frigid water](060-water-exposure.md) — Phase 2, provisional
+- [061 · Burning](061-burning.md) — Phase 2, provisional
+- [062 · Heroic Inspiration on Concentration saves](062-concentration-inspiration.md) — Phase 2, provisional
+- [063 · Alchemist’s Fire](063-alchemists-fire.md) — Phase 2, provisional
+- [064 · Acid](064-acid.md) — Phase 2, provisional
+- [065 · Holy Water](065-holy-water.md) — Phase 2, provisional
+- [066 · Oil coating](066-oil-coating.md) — Phase 2, provisional
+- [067 · Ground Oil](067-ground-oil.md) — Phase 2, provisional
+- [068 · Lamps and Lanterns](068-lighting.md) — Phase 2, provisional
+- [069 · Candles and Torches](069-candles-torches.md) — Phase 2, provisional
+- [070 · Tinderbox fires](070-tinderbox.md) — Phase 2, provisional
+- [071 · Tool tasks and Alchemist’s Supplies](071-tool-utilize.md) — Phase 2, provisional
+- [072 · Food, drink and object checks](072-sample-tools.md) — Phase 2, provisional
+- [073 · Cobbler’s Tools](073-cobblers-tools.md) — Phase 2, provisional
+- [074 · Tinker’s Tools](074-tinkers-tools.md) — Phase 2, provisional
+- [075 · Designs, repairs and stonework](075-artisan-work.md) — Phase 2, provisional
+- [076 · Mapping and navigation](076-navigation.md) — Phase 2, provisional
+- [077 · Sealing, prying and Crowbar leverage](077-prying.md) — Phase 2, provisional
+- [078 · Protective writing, handwriting and wax seals](078-writing.md) — Phase 2, provisional
+- [079 · Disguise Kit makeup](079-makeup.md) — Phase 2, provisional
+- [080 · Gaming Sets](080-gaming-sets.md) — Phase 2, provisional
+- [081 · Musical Instruments](081-instruments.md) — Phase 2, provisional
+- [082 · Thieves’ Tools](082-thieves-tools.md) — Phase 2, provisional
+- [083 · Decisions during contested checks](083-contested-checks.md) — Phase 2, provisional
+- [084 · Sample answers and unworn footwear](084-tool-outcomes.md) — Phase 2, provisional
+- [085 · Difficult Terrain and switching speeds](085-terrain.md) — Phase 2, provisional
+- [086 · Occupied spaces](086-occupied.md) — Phase 2, provisional
+- [087 · Combat order and encounter saves](087-combat-order.md) — Phase 2, provisional
+- [088 · Initiative proficiency, Advantage and swaps](088-initiative-features.md) — Phase 2, provisional
+- [089 · Recovery when rolling Initiative](089-initiative-recovery.md) — Phase 2, provisional
+- [090 · Remaining uses on sheets and shared Short Rests](090-charges.md) — Phase 2, provisional
+- [091 · Extra turns in the first round](091-opening-turns.md) — Phase 2, provisional

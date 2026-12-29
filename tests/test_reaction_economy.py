@@ -169,3 +169,24 @@ def test_incapacitation_blocks_bonus_without_spending_it(table):
     assert second_wind(client, room).status_code == 400
     room.condition_overrides[ATTACKER] = []
     assert second_wind(client, room).is_success
+
+
+def test_only_pending_reaction_budget_can_be_corrected(table, monkeypatch):
+    from test_cast_payment import checkpoint
+
+    client, room = table
+    start(client)
+    prompt = attack(client, room)["prompt"]
+    saved = server.save_path(room.id).read_bytes()
+
+    def correct(actor, resource):
+        path = f"{BASE}/encounter/participants/{actor}/resources/{resource}?playerKey=dm&current=0"
+        return client.post(path + "&turnId=" + room.encounter.turnId)
+
+    assert correct(ATTACKER, "reaction").status_code == 409
+    assert correct(GUARD, "action").status_code == 409
+    assert correct(GUARD, "reaction").is_success and remaining(room) == 0
+    assert server.save_path(room.id).read_bytes() == saved
+    assert reply(client, prompt, True).status_code == 409
+    checkpoint(monkeypatch, room, lambda: reply(client, prompt, False))
+    assert remaining(server.get_or_create_room(room.id)) == 0

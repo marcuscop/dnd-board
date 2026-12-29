@@ -1,0 +1,57 @@
+import { expect, test } from "@playwright/test";
+
+test("review handwriting by count, duplicate a seal and add protective flourishes", async ({page, context, request}) => {
+  const base = "/api/rooms/writing";
+  const actor = base + "/sheet/player-1";
+  for (const item of ["calligraphersSupplies", "forgeryKit"]) {
+    expect((await request.post(actor + "/inventory?playerKey=dm", {data:{action:"grant", item}})).ok()).toBeTruthy();
+  }
+  await request.post(base + "/action-policy?playerKey=dm&policy=adjudication");
+  const dm = await context.newPage();
+  await dm.goto("/writing/player=dm/sheet");
+  await page.goto("/writing/player=player-1/sheet");
+  await page.getByLabel("Search actions for Rose").fill("handwriting");
+  const quick = page.getByRole("dialog", {name:"Quick action for Rose"});
+  await quick.getByRole("option", {name:/^Utilize · Forgery Kit/}).click();
+  await expect(page.getByRole("button", {name:"Target Guard"})).toHaveCount(0);
+  const send = quick.getByRole("button", {name:/Send to DM · Mimic/});
+  await quick.getByLabel("Public document label").fill("Exhibit A");
+  const count = quick.getByRole("combobox", {name:"Word count"});
+  await expect(count.locator("option")).toHaveText(["Choose one", ...Array.from({length:10}, (_, i) => String(i + 1))]);
+  await count.selectOption("10");
+  await quick.getByLabel(/Confirm access/).check();
+  await expect(send).toBeDisabled();
+  await quick.getByLabel(/This copies someone/).check();
+  await send.click();
+  const review = dm.getByRole("article", {name:"Pending action"});
+  const approve = review.getByRole("button", {name:"Approve"});
+  await expect(review).toContainText("Exhibit A · Word count · 10");
+  await expect(review).toContainText("Dexterity DC 15");
+  await approve.click();
+  await expect(review).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", {name:"Open Rose"}).click();
+  const tools = page.getByLabel("Tool for checks");
+  await tools.selectOption("forgeryKit");
+  await page.getByLabel("Public document label").fill("Unused");
+  await page.getByRole("combobox", {name:"Word count"}).selectOption("1");
+  await page.getByLabel("Tool task").selectOption("1");
+  await expect(page.getByRole("combobox", {name:"Word count"})).toHaveCount(0);
+  await expect(page.getByLabel("Public seal label")).toHaveValue("");
+  await page.getByLabel("Public seal label").fill("Exhibit B");
+  await page.getByLabel(/Confirm access, free hand, materials/).check();
+  await page.getByRole("button", {name:/Send to DM · Duplicate a wax seal/}).click();
+  await expect(review).toContainText("Exhibit B");
+  await expect(review).toContainText("Dexterity DC 20");
+  await expect(review).not.toContainText("Word count");
+  await approve.click();
+  await expect(review).toHaveCount(0);
+  await tools.selectOption("calligraphersSupplies");
+  await page.getByLabel("Public document label").fill("Exhibit C");
+  await page.getByLabel(/Confirm access, free hand, materials/).check();
+  await page.getByRole("button", {name:/Send to DM · Write text/}).click();
+  await expect(review).toContainText("Exhibit C");
+  await expect(review).toContainText("Dexterity DC 15");
+  await approve.click();
+  await expect(review).toHaveCount(0);
+});

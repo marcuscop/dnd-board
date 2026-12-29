@@ -364,6 +364,7 @@ class SavingThrow:
 
 class HitRestriction(Enum):
     NO_HEALING_UNTIL_SOURCE_TURN_END = auto()
+    FEAR_OF_CASTER_AND_FEY = auto()
     NO_OPPORTUNITY_UNTIL_TARGET_TURN_START = auto()
 
 
@@ -1541,6 +1542,17 @@ class WeaponHitBenefit:
 
 
 @dataclass(frozen=True)
+class RepeatedAttackRule:
+    activation: TimeEconomy
+    casterTurns: int
+    moveFeet: int = 0
+    laterTurnsOnly: bool = False
+    optionalOpening: bool = False
+    opening: str = ""
+    relocation: str = ""
+
+
+@dataclass(frozen=True)
 class ConjuredWeaponRule:
     casterTurns: int
     requirement: str
@@ -1581,6 +1593,7 @@ class FeatureMechanics:
     hitDefense: ConditionType | None = None
     readyDartsBlockedBy: ConditionType | None = None
     conjuredWeapon: ConjuredWeaponRule | None = None
+    repeatedAttack: RepeatedAttackRule | None = None
     sustainedArea: SustainedAreaRule | None = None
     evadeHalfDamageSave: AbilityType | None = None
     weaponHitBenefit: WeaponHitBenefit | None = None
@@ -1590,6 +1603,8 @@ class FeatureMechanics:
     actionCategory: ActionCategory = ActionCategory.FEATURE
     exchanges: tuple[ResourceExchange, ...] = ()
     bonusMovementActions: tuple[MovementAction, ...] = ()
+    initiativeSwap: bool = False
+    firstRoundTurnPenalty: int | None = None
 
 
 class GrantedActionId(Enum):
@@ -2459,6 +2474,7 @@ def effect_model_types() -> list[type[object]]:
         WeaponHitBenefit,
         WeaponBondRule,
         TurnProtectionRule,
+        RepeatedAttackRule,
         ConjuredWeaponRule,
         SustainedAreaRule,
         ResourceExchange,

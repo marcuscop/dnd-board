@@ -9,7 +9,7 @@ test("a selected defender can answer Shield while browsing quick actions and dis
   let turnId = (await started.json()).encounter.turnId;
   const defender = await browser.newPage();
   await defender.goto("/shield/player=player-2/sheet");
-  await defender.getByRole("button", { name: "Quick action for Guard" }).click();
+  await defender.getByRole("searchbox", { name: "Search actions for Guard" }).click();
   const manual = defender.getByRole("dialog", { name: "Quick action for Guard" });
   await manual.getByRole("combobox").fill("Shield");
   await manual.getByRole("combobox").press("Enter");
@@ -20,7 +20,7 @@ test("a selected defender can answer Shield while browsing quick actions and dis
   const dialog = page.getByRole("dialog", { name: "Quick action for Rose" });
   for (let round = 1; round <= 6; round++) {
     await expect(page.locator(".encounter-bar")).toContainText("Round " + round);
-    await page.getByRole("button", { name: "Quick action for Rose" }).click();
+    await page.getByRole("searchbox", { name: "Search actions for Rose" }).click();
     await dialog.getByRole("combobox").fill("Blade");
     await dialog.getByRole("combobox").press("Enter");
     await dialog.getByRole("button", { name: "Guard" }).click();
