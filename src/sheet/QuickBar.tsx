@@ -206,7 +206,8 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
     if (tool.tasks.length && sheet.kind === TokenKind.CHARACTER) list.push({
       id: "utilize/" + tool.id, name: "Utilize · " + tool.name, utilize: tool,
       detail: tool.tasks.map(t => t.description).join(" · "),
-      terms: "fast hands " + (tool.ability === "strength" ? "crowbar leverage " : "") + tool.tasks.map(t => t.description).join(" ")
+      terms: "fast hands " + (tool.ability === "strength" ? "crowbar leverage " : "") +
+        tool.tasks.flatMap(t => [t.description, ...(t.work?.choices ?? [])]).join(" ")
     });
     list.push({ id: "tool/" + tool.id, name: tool.name, check: true, terms: "tool check",
       detail: cleanName(tool.ability) + " · " + (tool.trained ? "Trained" : "Untrained"),

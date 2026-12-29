@@ -135,6 +135,10 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
                     value = (detail or "").strip()
                     if not 1 <= len(value) <= 80 or (work.choices and value not in work.choices):
                         raise ActionServiceError(400, "Check the design or task choice")
+                    if value in work.sleightChoices:
+                        if training not in (None, SkillType.SLEIGHT_OF_HAND):
+                            raise ActionServiceError(400, "Use Sleight of Hand for this lock")
+                        training = SkillType.SLEIGHT_OF_HAND
                     label += f" · {work.detail} · {value}"
                 if work.requirement:
                     label += f" · {work.requirement}"
@@ -159,7 +163,11 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
     if not auth.allowed or activation_blocking_condition(actor.conditions, cost, explicit_suppressions=actor.suppressedConditions):
         raise ActionServiceError(409, auth.reason or "Cannot use this tool now")
     timing = "Fast Hands · Bonus Action" if bonus else "Action"
-    label += f" · Utilize · {timing}"
+    if bonus and selected == ToolType.THIEVES_TOOLS:
+        route = "Sleight of Hand" if training == SkillType.SLEIGHT_OF_HAND else "Use an Object · Utilize"
+        label += f" · {timing} · {route}"
+    else:
+        label += f" · Utilize · {timing}"
     return Plan(selected, training, stat, cost, entry.dc, label, patch, wearer if cobbler else None, footwear, scrap)
 
 

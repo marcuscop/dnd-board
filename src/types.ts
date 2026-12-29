@@ -869,7 +869,7 @@ export type CharacterSheet = {
     tasks: {
       description: string;
       dc: number;
-      work?: {subject: string; detail?: string; choices: string[]; requirement?: string; guidance?: string; sharedSet?: boolean; participant?: boolean};
+      work?: {subject: string; detail?: string; choices: string[]; requirement?: string; guidance?: string; sharedSet?: boolean; participant?: boolean; sleightChoices?: string[]};
     }[];
   }[];
   passiveChecks: Record<string, number>;

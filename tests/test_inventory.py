@@ -43,6 +43,7 @@ def test_stock_and_change():
         "PAN_FLUTE": 1200,
         "SHAWM": 200,
         "VIOL": 3000,
+        "THIEVES_TOOLS": 2500,
         "DICE_SET": 10,
         "DRAGONCHESS_SET": 100,
         "PLAYING_CARD_SET": 50,

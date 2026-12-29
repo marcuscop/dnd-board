@@ -109,15 +109,16 @@
         {
           "rule": "Confirm tool availability, relevance and specific prerequisites",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "Decisions 071–081. Check thirty-six carried tools and revalidate the target and hand on approval. See test_samples.py test_transfer and test_utilize.py test_stale_review. Other prerequisites and tools assisted."
+          "status": "Complete",
+          "notes": "Decisions 071–082. All 58 listed tasks check the kit and confirmation. Shared Gaming Sets require explicit selection. The DM judges access and skill relevance. See test_thieves.py test_stale for approval checks.",
+          "test": "tests/test_d20_audit.py::test_all_reviewed_tool_tasks"
         },
         {
           "rule": "Resolve individual Utilize outcomes and expiration",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Decision 071. Ground Oil ignition uses the final Alchemist’s Supplies result. Decisions 073–074 track worn footwear and temporary items. Decisions 075–081 record artisan work, navigation, door or container operations, writing, makeup, games and performances. Other effects and durations remain open.",
-          "test": "tests/test_utilize.py::test_ignite"
+          "notes": "Decisions 071–082. Record all 58 listed outcomes. See test_utilize.py test_ignite, test_footwear.py test_consume and test_tinkering.py test_round for state changes and expiration. Unequipped footwear and other wearers remain open under 073. Review remaining individual effects under 071–074 separately.",
+          "test": "tests/test_d20_audit.py::test_all_reviewed_tool_tasks"
         },
         {
           "rule": "Identify a substance using Alchemist’s Supplies with a DC 15 Intelligence check",
@@ -454,6 +455,34 @@
           "status": "Manual",
           "notes": "SRD pp. 93–94. Keep Influence, Bard spell components and rest benefits separate. Decision 081.",
           "test": "tests/test_instruments.py::test_review"
+        },
+        {
+          "rule": "Pick a mundane lock or disarm a located trap with Thieves’ Tools at Dexterity DC 15",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 93–94. Decision 082. Use public labels and separate tasks. See test_denials and test_stale for confirmation, possession and approval.",
+          "test": "tests/test_thieves.py::test_result"
+        },
+        {
+          "rule": "Apply Sleight of Hand to a standard Lock or Manacles without the key",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 98. Decision 082. See test_result and test_denials for the skill restriction. Binding, escaping and bursting are distinct checks.",
+          "test": "tests/test_thieves.py::test_legacy"
+        },
+        {
+          "rule": "Distinguish Fast Hands Sleight of Hand from Use an Object for listed Thieves’ Tools checks",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 64, 94. Decision 082. See tests/e2e/thieves.spec.ts for both routes. Track picking pockets separately.",
+          "test": "tests/test_thieves.py::test_review"
+        },
+        {
+          "rule": "Have the DM confirm magical protections and trap exceptions and apply consequences privately",
+          "mode": "manual",
+          "status": "Manual",
+          "notes": "SRD pp. 98, 110, 199–201. Decision 082. The board does not know hidden mechanisms. Withhold confirmation for blocked locks and traps with their own procedures.",
+          "test": "tests/test_thieves.py::test_denials"
         },
         {
           "rule": "Help a nearby ally with a proficient skill or tool, subject to GM judgment",

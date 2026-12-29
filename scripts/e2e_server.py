@@ -169,7 +169,7 @@ def seed_hit_party(work: Path, campaign: str) -> None:
         second = deepcopy(guard)
         second.id, second.name = "player-3", "Grunt 2"
         party.members.append(second)
-    if campaign in ("thief-climb", "thief-jump"):
+    if campaign in ("thief-climb", "thief-jump", "locks"):
         from dnd_board.rules.classes.rogue.base import RogueSubclassType
         party.members[0].sheet.classes = [CharacterClassLevel(ClassType.ROGUE, 3, subclass=RogueSubclassType.THIEF)]
     if campaign == "climb":
@@ -269,6 +269,7 @@ def main() -> None:
         seed_hit_party(work, "writing")
         seed_hit_party(work, "makeup")
         seed_hit_party(work, "gaming")
+        seed_hit_party(work, "locks")
         seed_hit_party(work, "instruments")
         seed_hit_party(work, "artisan")
         seed_hit_party(work, "tinkering")

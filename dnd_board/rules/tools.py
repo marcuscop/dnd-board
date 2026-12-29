@@ -8,6 +8,9 @@ from dnd_board.rules.shared.tool_types import MUSICAL_INSTRUMENT_OPTIONS, ToolTy
 from dnd_board.rules.equipment import EQUIPMENT_DEFINITIONS, SAMPLE_TOOLS, EquipmentCost, VARIABLE_COST, cost_gp, cost_sp
 
 
+SLEIGHT_LOCKS = ("Standard Lock", "Manacles")
+
+
 class ToolCategory(Enum):
     ARTISAN = "Artisan Tools"
     GAMING_SET = "Gaming Set"
@@ -24,6 +27,7 @@ class ToolWork:
     guidance: str | None = None
     sharedSet: bool = False
     participant: bool = False
+    sleightChoices: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -161,5 +165,13 @@ TOOL_DEFINITIONS: dict[ToolType, ToolDefinition] = {
             "Public observation name", requirement="The stars are visible for this observation.",
             guidance="Use a public label. The DM reveals your position on success.")))),
     ToolType.POISONERS_KIT: other_tool(ToolType.POISONERS_KIT, AbilityType.INTELLIGENCE, 2, cost_gp(50), (ToolUtilizeAction("Detect a poisoned object", 10),), ("Basic Poison",)),
-    ToolType.THIEVES_TOOLS: other_tool(ToolType.THIEVES_TOOLS, AbilityType.DEXTERITY, 1, cost_gp(25), (ToolUtilizeAction("Pick a lock", 15), ToolUtilizeAction("Disarm a trap", 15))),
+    ToolType.THIEVES_TOOLS: other_tool(ToolType.THIEVES_TOOLS, AbilityType.DEXTERITY, 1, cost_gp(25), (
+        ToolUtilizeAction("Pick a lock", 15, ToolWork(
+            "Public lock label", detail="Lock type", choices=(*SLEIGHT_LOCKS, "Other mundane lock"), sleightChoices=SLEIGHT_LOCKS,
+            requirement="I am picking without a key and no magical protection prevents this attempt.",
+            guidance="Use a public label. Opening a lock does not disarm a trap.")),
+        ToolUtilizeAction("Disarm a trap", 15, ToolWork(
+            "Public trap label", requirement="The trap is located and the standard DC 15 tool check applies.",
+            guidance="Keep secrets at the table. Check special trap rules with the DM before rolling.")),
+    )),
 }

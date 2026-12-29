@@ -52,6 +52,9 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
   const tinker = tool.id === "tinkersTools";
   const cobbler = tool.id === "cobblersTools";
   const makeup = tool.id === "disguiseKit";
+  const thieves = tool.id === "thievesTools";
+  const fixedSkill = work?.sleightChoices?.includes(detail);
+  const taskSkill = fixedSkill ? "sleightOfHand" : (skill ?? selectedSkill);
   const needsWearer = cobbler || makeup;
   const candidates = sheets.filter(s => s.kind === TokenKind.CHARACTER && (!cobbler || !s.footwear) &&
     (!work?.participant || s.id !== sheet.id));
@@ -90,7 +93,7 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
       const result = await postJson<{proposal?:object}>(
         `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/rolls/ability-check`,
         {playerKey, turnId, ability:tool.ability, tool:tool.id, task, difficultyClass:tool.tasks[task].dc,
-          skill:(skill ?? selectedSkill) || undefined, bonus, confirmed, item:tool.requiresSample ? item : undefined,
+          skill:taskSkill || undefined, bonus, confirmed, item:tool.requiresSample ? item : undefined,
           ...equipment.params, detail:work?.detail ? detail.trim() : participant, qualified:work?.requirement ? qualified : undefined,
           wearer:wearer?.id, subject:tool.requiresSample && !patch ? subject.trim() : undefined, patch:patch?.id, revision:patch?.revision});
       show(result.proposal ? "Sent to the DM." : "");
@@ -109,13 +112,16 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
   return <fieldset className="tool-tasks" disabled={disabled || busy}>
     <legend>{done && tool.name + " · "}Utilize · {bonus ? "Bonus Action" : "1 Action"}</legend>
     <small>Confirm with the DM that the tool is available, applies to the task and meets any special requirements.</small>
-    {skill === undefined && <label>Applicable skill <select value={selectedSkill}
+    {fixedSkill && <small>This task uses Sleight of Hand regardless of the ordinary check selection.</small>}
+    {!fixedSkill && skill === undefined && <label>Applicable skill <select value={selectedSkill}
       onChange={e => { chooseSkill(e.target.value); quickEquipment.reset(); resetConfirmation(); }}>
       <option value="">No skill</option>
       {sheet.skills.map(s => <option key={s.name} value={s.name}>{cleanName(s.name)} · {cleanName(s.proficiency)}</option>)}
     </select></label>}
-    {sheet.fastHands && <label><input type="checkbox" checked={bonus} onChange={e => fast(e.target.checked)} />
+    {sheet.fastHands && <label><input type="checkbox" checked={bonus} onChange={e => { fast(e.target.checked); if (thieves) resetConfirmation(); }} />
       Fast Hands · Bonus Action</label>}
+    {thieves && bonus && <small>{taskSkill === "sleightOfHand" ? "Fast Hands · Sleight of Hand" :
+      "Fast Hands · Use an Object (Utilize). Select Sleight of Hand for the dedicated check."}</small>}
     {tool.requiresSample && <>
       {work?.sharedSet && <label><input type="checkbox" checked={shared}
         onChange={e => { setShared(e.target.checked); resetConfirmation(); }} />
