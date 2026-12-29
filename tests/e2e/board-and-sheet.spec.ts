@@ -227,16 +227,27 @@ test("tool and skill training grant Advantage until cancelled by a condition", a
   expect(params.has("tool")).toBe(false);
 
   await expect(page.getByText("Utilize · 1 Action")).toBeVisible();
-  await expect(page.getByText("The DM resolves the effects of each task.")).toBeVisible();
-  await page.getByLabel("Check or save DC").fill("99");
-  const taskResponse = page.waitForResponse(r => r.url().includes("/rolls/ability-check?"));
-  await page.getByRole("button", { name: "Win the game · Wisdom DC 20" }).click();
-  const taskResult = await taskResponse;
-  expect(taskResult.ok()).toBeTruthy();
-  expect(Object.fromEntries(new URL(taskResult.url()).searchParams)).toMatchObject({
-    ability: "wisdom", difficultyClass: "20", skill: "intimidation", tool: "diceSet", task: "1"
-  });
-  await expect(page.locator(".roll-log-row").filter({ hasText: "Win the game" }).first()).toBeVisible();
+  const sword = page.locator(".equipment-row").filter({ hasText: "Longsword" });
+  await sword.getByRole("combobox").selectOption("carried");
+  try {
+    await expect(sword).toContainText("Weapon · Carried");
+    await page.getByLabel("Tool task").selectOption("1");
+    await page.getByLabel(/Use a shared Dice Set/).check();
+    await page.getByLabel("Public game label").fill("Tavern");
+    await page.getByLabel(/Confirm access to this game/).check();
+    await page.getByLabel("Check or save DC").fill("99");
+    const taskResponse = page.waitForResponse(r => r.url().includes("/rolls/ability-check?"));
+    await page.getByRole("button", { name: "Win the game · Wisdom DC 20" }).click();
+    const taskResult = await taskResponse;
+    expect(taskResult.ok()).toBeTruthy();
+    expect(Object.fromEntries(new URL(taskResult.url()).searchParams)).toMatchObject({
+      ability: "wisdom", difficultyClass: "20", skill: "intimidation", tool: "diceSet", task: "1"
+    });
+    await expect(page.locator(".roll-log-row").filter({ hasText: "Win the game" }).first()).toBeVisible();
+  } finally {
+    await sword.getByRole("combobox").selectOption("mainHand");
+    await expect(sword).toContainText("Weapon · Main Hand");
+  }
 });
 
 test("a rejected new character keeps the draft open for correction", async ({ page }) => {

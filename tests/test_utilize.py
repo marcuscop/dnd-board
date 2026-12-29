@@ -178,7 +178,8 @@ def test_catalog(kit):
 def test_other_tool(kit, monkeypatch):
     configure(level=3)
     assert client.post(BASE + "/action-policy?playerKey=dm&policy=approval").is_success
-    params = dict(playerKey=A, ability="wisdom", tool="diceSet", task=1, turnId=turn(), bonus=True)
+    params = dict(playerKey=A, ability="wisdom", tool="diceSet", task=1, turnId=turn(), bonus=True,
+                  item="@shared", confirmed=True, subject="Tavern")
     proposal = client.post(FIRST + "/rolls/ability-check", params=params).json()["proposal"]
     assert all(s in proposal["label"] for s in ["Win the game", "DC 20", "Fast Hands"])
     url = BASE + "/proposals/" + proposal["id"] + "/approve?playerKey=dm"

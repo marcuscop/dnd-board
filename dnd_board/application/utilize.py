@@ -37,7 +37,7 @@ class Plan:
     scrap: str | None
 
 
-def wearer_label(room, recipient):
+def character_label(room, recipient):
     if any(t.kind == TokenKind.CHARACTER and t.id != recipient.id and t.name == recipient.name
            for t in room.tokens.values()):
         return f"{recipient.name} ({recipient.id})"
@@ -50,7 +50,7 @@ def check_wearer(room, wearer, name):
         raise ActionServiceError(409, "Choose a character without modified footwear")
     if any(pair["name"].casefold() == name.casefold() for pair in room.footwear.values()):
         raise ActionServiceError(409, "Give the pair a distinct public name")
-    return wearer_label(room, token)
+    return character_label(room, token)
 
 
 def modify_footwear(room, roll):
@@ -92,7 +92,7 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
     work = entry.work
     if qualified != bool(work and work.requirement):
         raise ActionServiceError(400, "Check the task's specific requirements")
-    if detail is not None and not (work and work.detail):
+    if detail is not None and not (work and (work.detail or work.participant)):
         raise ActionServiceError(400, "Unexpected task detail")
     cobbler = selected == ToolType.COBBLERS_TOOLS
     makeup = selected == ToolType.DISGUISE_KIT
@@ -103,9 +103,12 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
     if selected in SAMPLE_TOOLS:
         fire = selected == ToolType.ALCHEMISTS_SUPPLIES and index == Alchemy.FIRE
         items = [i for i in actor.equipment if i.id == item]
-        if (actor.kind != TokenKind.CHARACTER or not confirmed or len(items) != 1 or not supplies(items[0], selected)
-                or free_hands(actor) < 1):
-            raise ActionServiceError(409, "Confirm the carried supplies, access, free hand and task requirements")
+        shared = work and work.sharedSet and item == "@shared"
+        carried = len(items) == 1 and supplies(items[0], selected)
+        if actor.kind != TokenKind.CHARACTER or not confirmed or not (shared or carried) or free_hands(actor) < 1:
+            raise ActionServiceError(409, "Confirm the supplies, access, free hand and task requirements")
+        if shared:
+            label += " · Shared set"
         if patch is not None:
             area = room.ground_oil.get(patch)
             if (not fire or subject is not None or not area or area.lit or area.revision != revision):
@@ -119,6 +122,15 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
                 raise ActionServiceError(409, "Select the Oil square directly")
             if work:
                 label += f" · {work.subject} · {name}"
+                if work.participant:
+                    if detail == "@table":
+                        participant = "Identified privately to DM"
+                    else:
+                        token = room.tokens.get(detail)
+                        if not token or token.kind != TokenKind.CHARACTER or token.id == actor.id:
+                            raise ActionServiceError(409, "Choose another character or identify the participant to the DM")
+                        participant = character_label(room, token)
+                    label += f" · Participant · {participant}"
                 if work.detail:
                     value = (detail or "").strip()
                     if not 1 <= len(value) <= 80 or (work.choices and value not in work.choices):
@@ -134,7 +146,7 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
                 recipient = room.tokens.get(wearer)
                 if not recipient or recipient.kind != TokenKind.CHARACTER:
                     raise ActionServiceError(409, "Choose a character to wear the makeup")
-                label += f" · Wearer · {wearer_label(room, recipient)}"
+                label += f" · Wearer · {character_label(room, recipient)}"
             if cobbler:
                 footwear = name
                 label += f" · Worn by {check_wearer(room, wearer, name)}"

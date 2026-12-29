@@ -22,6 +22,8 @@ class ToolWork:
     choices: tuple[str, ...] = ()
     requirement: str | None = None
     guidance: str | None = None
+    sharedSet: bool = False
+    participant: bool = False
 
 
 @dataclass(frozen=True)
@@ -132,7 +134,11 @@ TOOL_DEFINITIONS: dict[ToolType, ToolDefinition] = {
         guidance="Keep the text private. Agree on the word count with the DM. Copying a seal takes a separate action.")),
         ToolUtilizeAction("Duplicate a wax seal", 20, ToolWork(
             "Public seal label", guidance="Keep seal details private. The DM decides whether the copy convinces anyone.")))),
-    ToolType.GAMING_SET: ToolDefinition(ToolType.GAMING_SET, ToolCategory.GAMING_SET, AbilityType.WISDOM, None, VARIABLE_COST, (ToolUtilizeAction("Discern whether someone is cheating", 10), ToolUtilizeAction("Win the game", 20)), hasVariants=True),
+    ToolType.GAMING_SET: ToolDefinition(ToolType.GAMING_SET, ToolCategory.GAMING_SET, AbilityType.WISDOM, None, VARIABLE_COST, (ToolUtilizeAction("Discern whether someone is cheating", 10, ToolWork(
+        "Public game label", sharedSet=True, participant=True,
+        guidance="Choose a player or identify someone privately to the DM. On success the DM tells you whether they are cheating.")),
+        ToolUtilizeAction("Win the game", 20, ToolWork(
+            "Public game label", sharedSet=True, guidance="Success wins the game. The DM handles any stakes."))), hasVariants=True),
     ToolType.DICE_SET: gaming_set(ToolType.DICE_SET, cost_sp(1)),
     ToolType.DRAGONCHESS_SET: gaming_set(ToolType.DRAGONCHESS_SET, cost_gp(1)),
     ToolType.PLAYING_CARD_SET: gaming_set(ToolType.PLAYING_CARD_SET, cost_sp(5)),

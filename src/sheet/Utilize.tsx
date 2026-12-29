@@ -35,6 +35,8 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
   const [detail, setDetail] = useState("");
   const [qualified, qualify] = useState(false);
   const work = tool.tasks[index]?.work;
+  const [shared, setShared] = useState(false);
+  const item = work?.sharedSet && shared ? "@shared" : kit;
   const quickEquipment = useCheckEquipment(sheet, !done ? undefined :
     tool.ability === "strength" ? "crowbar" : tool.ability === "wisdom" && selectedSkill === "survival" ? "map" : undefined, "Utilize");
   const equipment = sheetEquipment ?? quickEquipment;
@@ -51,14 +53,17 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
   const cobbler = tool.id === "cobblersTools";
   const makeup = tool.id === "disguiseKit";
   const needsWearer = cobbler || makeup;
-  const candidates = sheets.filter(s => s.kind === TokenKind.CHARACTER && (!cobbler || !s.footwear));
-  const wearer = needsWearer ? candidates.find(s => s.id === target) : undefined;
-  function chooseWearer(id:string) {
+  const candidates = sheets.filter(s => s.kind === TokenKind.CHARACTER && (!cobbler || !s.footwear) &&
+    (!work?.participant || s.id !== sheet.id));
+  const chosen = candidates.find(s => s.id === target);
+  const wearer = needsWearer ? chosen : undefined;
+  const participant = work?.participant ? (target === "@table" ? target : chosen?.id) : undefined;
+  function chooseCharacter(id:string) {
     select(id);
-    confirm(false);
+    resetConfirmation();
   }
-  useCardTargets(candidates, wearer ? [wearer.id] : [], id => chooseWearer(id === target ? "" : id),
-    !!done && needsWearer && !!kit && !disabled && !busy && !!candidates.length);
+  useCardTargets(candidates, chosen ? [chosen.id] : [], id => chooseCharacter(id === target ? "" : id),
+    !!done && (needsWearer || !!work?.participant) && !!item && !disabled && !busy && !!candidates.length);
   const fire = alchemy && index === 1;
   const patch = fire ? squares.find(p => p.id === target) : undefined;
   const actor = encounter?.participantStates.find(p => p.participantId === sheet.id);
@@ -85,15 +90,16 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
       const result = await postJson<{proposal?:object}>(
         `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/rolls/ability-check`,
         {playerKey, turnId, ability:tool.ability, tool:tool.id, task, difficultyClass:tool.tasks[task].dc,
-          skill:(skill ?? selectedSkill) || undefined, bonus, confirmed, item:tool.requiresSample ? kit : undefined,
-          ...equipment.params, detail:work?.detail ? detail.trim() : undefined, qualified:work?.requirement ? qualified : undefined,
+          skill:(skill ?? selectedSkill) || undefined, bonus, confirmed, item:tool.requiresSample ? item : undefined,
+          ...equipment.params, detail:work?.detail ? detail.trim() : participant, qualified:work?.requirement ? qualified : undefined,
           wearer:wearer?.id, subject:tool.requiresSample && !patch ? subject.trim() : undefined, patch:patch?.id, revision:patch?.revision});
       show(result.proposal ? "Sent to the DM." : "");
       equipment.reset();
       resetConfirmation();
       done?.();
     } catch {
-      show("Check the task, tool, target and available action.");
+      show(tool.requiresSample ? "Check the supplies, free hand, target and available action." :
+        "Check the task, tool, target and available action.");
     } finally {
       wait(false);
       await reload();
@@ -111,8 +117,11 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
     {sheet.fastHands && <label><input type="checkbox" checked={bonus} onChange={e => fast(e.target.checked)} />
       Fast Hands · Bonus Action</label>}
     {tool.requiresSample && <>
-      {!kit && <small>Carry {tool.name} to perform these tasks.</small>}
-      {needsWearer && <label>Wearer <select value={wearer?.id ?? ""} onChange={e => chooseWearer(e.target.value)}>
+      {work?.sharedSet && <label><input type="checkbox" checked={shared}
+        onChange={e => { setShared(e.target.checked); resetConfirmation(); }} />
+        Use a shared {tool.name} provided at the table</label>}
+      {!item && <small>Carry {tool.name}{work?.sharedSet ? " or confirm a shared set" : ""} to perform these tasks.</small>}
+      {needsWearer && <label>Wearer <select value={wearer?.id ?? ""} onChange={e => chooseCharacter(e.target.value)}>
         <option value="">Choose a wearer</option>
         {candidates.map(s => <option key={s.id} value={s.id}>{characterLabel(s, sheets)}</option>)}
       </select></label>}
@@ -120,6 +129,11 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
         choose(Number(e.target.value)); select(""); name(""); setDetail(""); resetConfirmation();
       }}>
         {tool.tasks.map((t,i) => <option key={i} value={i}>{t.description}</option>)}
+      </select></label>}
+      {work?.participant && <label>Participant <select value={participant ?? ""} onChange={e => chooseCharacter(e.target.value)}>
+        <option value="">Choose a participant</option>
+        <option value="@table">Identify privately to DM</option>
+        {candidates.map(s => <option key={s.id} value={s.id}>{characterLabel(s, sheets)}</option>)}
       </select></label>}
       {fire && !!squares.length && <label>Fire target <select value={target}
         onChange={e => { select(e.target.value); confirm(false); }}>
@@ -144,13 +158,14 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
         "Success lights this Oil square without immediate damage." : "The DM handles the fire on success."}</small>
       <label><input type="checkbox" checked={confirmed} onChange={e => confirm(e.target.checked)} />
         {tinker ? "Confirm available scrap, Tiny size, access, free hand and skill relevance." :
+          work?.sharedSet ? "Confirm access to this game and set, free hand and skill relevance." :
           makeup ? "Confirm access to the wearer, reach, free hand, materials and skill relevance." :
           "Confirm access, free hand, materials and skill relevance."}</label>
     </>}
     {quickEquipment.control}
     <div className="tool-task-buttons">
       {tool.tasks.map((t, i) => (!tool.requiresSample || index === i) && <button type="button" key={i}
-        disabled={!available || equipment.invalid || missingDetail || missingRequirement || (needsWearer && !wearer) || (tool.requiresSample && (!kit || !confirmed || (!patch && !subject.trim())))}
+        disabled={!available || equipment.invalid || missingDetail || missingRequirement || (needsWearer && !wearer) || (work?.participant && !participant) || (tool.requiresSample && (!item || !confirmed || (!patch && !subject.trim())))}
         onClick={() => submit(i)}>
         {review && "Send to DM · "}{t.description} · {cleanName(tool.ability)} DC {t.dc}
       </button>)}

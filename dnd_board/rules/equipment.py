@@ -112,6 +112,10 @@ class EquipmentId(Enum):
     DAGGER = "Dagger"
     FINE_CLOTHES = "Fine Clothes"
     GAMING_SET = "Gaming Set"
+    DICE_SET = ToolType.DICE_SET.value
+    DRAGONCHESS_SET = ToolType.DRAGONCHESS_SET.value
+    PLAYING_CARD_SET = ToolType.PLAYING_CARD_SET.value
+    THREE_DRAGON_ANTE_SET = ToolType.THREE_DRAGON_ANTE_SET.value
     GLASS_BOTTLE = "Glass Bottle"
     GRAPPLING_HOOK = "Grappling Hook"
     GREATCLUB = "Greatclub"
@@ -169,6 +173,10 @@ class EquipmentId(Enum):
 
 
 SAMPLE_TOOLS = {
+    ToolType.DICE_SET: EquipmentId.DICE_SET,
+    ToolType.DRAGONCHESS_SET: EquipmentId.DRAGONCHESS_SET,
+    ToolType.PLAYING_CARD_SET: EquipmentId.PLAYING_CARD_SET,
+    ToolType.THREE_DRAGON_ANTE_SET: EquipmentId.THREE_DRAGON_ANTE_SET,
     ToolType.DISGUISE_KIT: EquipmentId.DISGUISE_KIT,
     ToolType.CALLIGRAPHERS_SUPPLIES: EquipmentId.CALLIGRAPHERS_SUPPLIES,
     ToolType.FORGERY_KIT: EquipmentId.FORGERY_KIT,
@@ -587,6 +595,10 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.COSTUME: gear_definition(EquipmentId.COSTUME, 4, cost_gp(5), category=EquipmentCategory.CLOTHING),
     EquipmentId.CROWBAR: gear_definition(EquipmentId.CROWBAR, 5, cost_gp(2)),
     EquipmentId.FINE_CLOTHES: gear_definition(EquipmentId.FINE_CLOTHES, 6, cost_gp(15), category=EquipmentCategory.CLOTHING),
+    EquipmentId.DICE_SET: gear_definition(EquipmentId.DICE_SET, 0, cost_sp(1), category=EquipmentCategory.TOOL),
+    EquipmentId.DRAGONCHESS_SET: gear_definition(EquipmentId.DRAGONCHESS_SET, 0, cost_gp(1), category=EquipmentCategory.TOOL),
+    EquipmentId.PLAYING_CARD_SET: gear_definition(EquipmentId.PLAYING_CARD_SET, 0, cost_sp(5), category=EquipmentCategory.TOOL),
+    EquipmentId.THREE_DRAGON_ANTE_SET: gear_definition(EquipmentId.THREE_DRAGON_ANTE_SET, 0, cost_gp(1), category=EquipmentCategory.TOOL),
     EquipmentId.GAMING_SET: gear_definition(EquipmentId.GAMING_SET, 0, VARIABLE_COST, category=EquipmentCategory.TOOL),
     EquipmentId.GLASS_BOTTLE: gear_definition(EquipmentId.GLASS_BOTTLE, 2, cost_gp(2)),
     EquipmentId.GRAPPLING_HOOK: gear_definition(EquipmentId.GRAPPLING_HOOK, 4, cost_gp(2)),

@@ -212,7 +212,7 @@ def test_utilize_inherits_variant_tasks_and_enforces_catalog(roll):
     roll("strength", tool="diceSet", task=0, status=400)
     roll("wisdom", save=True, task=1, status=400)
     assert not server.get_or_create_room("audit-d20").roll_history
-    result = roll("wisdom", tool="diceSet", task=1)
+    result = roll("wisdom", tool="diceSet", task=1, item="@shared", confirmed=True, subject="Tavern")
     assert result["testDifficultyClass"] == 20 and not result["testSucceeded"]
     assert result["label"].startswith("Win the game")
     assert roll("dexterity", tool="thievesTools", task=0)["testDifficultyClass"] == 15
@@ -225,13 +225,13 @@ def test_utilize_spends_one_action_and_rejects_stale_or_spent_turn(roll):
     encounter = client.post("/api/rooms/audit-d20/encounter?playerKey=dm",
                             json=[{"participantId": "player-1", "initiative": 16}])
     turn = encounter.json()["encounter"]["turnId"]
-    params = dict(tool="diceSet", task=0)
+    params = dict(tool="diceSet", task=0, item="@shared", confirmed=True, subject="Tavern", detail="@table")
     roll("wisdom", status=409, turnId="stale", **params)
     roll("wisdom", status=409, **params)
     result = roll("wisdom", turnId=turn, **params)
     assert result["resourcesSpent"][0]["current"] == 0
     server.rooms.clear()
-    roll("wisdom", status=409, tool="diceSet", task=1, turnId=turn)
+    roll("wisdom", status=409, tool="diceSet", task=1, turnId=turn, item="@shared", confirmed=True, subject="Tavern")
 
 
 def test_all_reviewed_tool_tasks(roll):
@@ -272,6 +272,8 @@ def test_all_reviewed_tool_tasks(roll):
         for index, dc in enumerate(dcs):
             target = dict(item=tool["id"], subject="Sample", confirmed=True) if tool["requiresSample"] else {}
             if work := tool["tasks"][index].get("work"):
+                if work.get("participant"):
+                    target["detail"] = "@table"
                 if work.get("detail"):
                     target["detail"] = work["choices"][0] if work["choices"] else "Star"
                 if work.get("requirement"):
