@@ -1406,8 +1406,43 @@
           "rule": "Apply Bonus Action timing to potion use and qualifying Thief Fast Hands activations",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "SRD pp. 64, 204. Decisions 067–068 and 071 cover Thief level 3+ pouring Oil, extinguishing lamps and listed tool tasks. See test_lighting.py test_thief. Other activations and potion timing open.",
+          "notes": "SRD pp. 64, 204. Decisions 067–068 and 071 cover Thief level 3+ pouring Oil, extinguishing lamps and listed tool tasks. See test_lighting.py test_thief. Decision 096 covers managed kit and chime activations. Other activations and potion timing open.",
           "test": "tests/test_ground_oil.py::test_fast_hands"
+        },
+        {
+          "rule": "Use Fast Hands for a Healer’s Kit or Chime from Thief level 3 while retaining the ordinary action",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 48, 64, 66–67, 97, 139, 206, 215. Decision 096.",
+          "test": "tests/test_item_activation.py::test_fast_hands"
+        },
+        {
+          "rule": "Reject ineligible, unauthorized, stale and incapacitated charged item use before spending",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 48, 64, 66–67, 97, 139, 206, 215. Decision 096.",
+          "test": "tests/test_item_activation.py::test_denied"
+        },
+        {
+          "rule": "Review both types of charged item activation and retry after a failed checkpoint",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 48, 64, 66–67, 97, 139, 206, 215. Decision 096.",
+          "test": "tests/test_item_activation.py::test_item_review"
+        },
+        {
+          "rule": "Pay for the kit but exclude the chime with an extra action limited to Utilize",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 48, 64, 66–67, 97, 139, 206, 215. Decision 096.",
+          "test": "tests/test_item_activation.py::test_utilize_allowance"
+        },
+        {
+          "rule": "Check Quickened Spell against slotless Knock in either order across reload",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 48, 64, 66–67, 97, 139, 206, 215. Decision 096.",
+          "test": "tests/test_item_activation.py::test_item_cast"
         },
         {
           "rule": "Block Knock from a Chime while wearing untrained armor before paying an action or charge",

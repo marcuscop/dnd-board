@@ -98,3 +98,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [093 · Barbarian and Monk sheet foundations](093-martial-foundations.md) — Phase 2, provisional
 - [094 · Optional recovery on Initiative](094-optional-recovery.md) — Phase 2, provisional
 - [095 · Initiative and Perception from held items](095-held-gear.md) — Phase 2, provisional
+- [096 · Action costs for charged equipment](096-item-activation.md) — Phase 2, provisional

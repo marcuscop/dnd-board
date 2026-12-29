@@ -1,0 +1,15 @@
+# Natural sleep and waking
+
+Independent source inventory by sleep_source, 2026-12-29. SRD 5.2.1 printed pages, paraphrased.
+
+- Sleeping confers Unconscious. An ordinary Long Rest lasts at least eight hours, including six or more asleep and at most two of light activity. Start at 1 HP or higher and at least sixteen hours after the last completed Long Rest. Resting need not start with sleep. Finishing restores HP and other resources without an explicit general wake trigger (p. 185).
+- Rolling Initiative, casting a non-cantrip, taking damage or completing an hour of walking or other exertion interrupts a Long Rest. At least an hour rested grants Short Rest benefits. Immediate resumption adds one hour per interruption. Waking alone is absent from the list. Neither damage nor Initiative here expressly wakes the sleeper (p. 185).
+- All combat participants roll Initiative. Incapacitated at that point imposes Disadvantage. Surprise can independently impose it. Multiple sources never stack and any Advantage cancels them (pp. 8, 13, 184, 191).
+- Unconscious imposes Incapacitated and Prone, drops held objects, sets Speed to zero, removes awareness and fails Strength and Dexterity saves automatically. Incapacitated stops actions, Bonus Actions, Reactions, speech and Concentration. Attacks gain Advantage. Hits within 5 feet are critical. Farther away, Prone offsets that Advantage. Prone persists on waking. Standing requires nonzero Speed and costs half Speed rounded down (pp. 8, 184, 186, 191).
+- Preserve other independent causes when one ends. Actual HP recovery ends unconsciousness due to zero HP. Stabilization and temporary HP do not. An unhealed Stable creature gains 1 HP after 1d4 hours. Melee knockout at 1 HP starts a Short Rest. Completion, HP recovery or successful first aid with an action and DC 10 Wisdom (Medicine) ends the knockout. This gives no general natural waking rule (pp. 17–18, 179, 184).
+- Elves need no sleep, resist magical sleep completely and can complete a conscious four-hour Trance Long Rest. Sleep automatically fails against nonsleepers and creatures immune to Exhaustion. The first failed Wisdom save incapacitates. Another failure at the end of the target’s next turn causes Unconscious. Damage or an action to shake within 5 feet ends that target’s effect. Eyebite gives its own ending rules. Alarm’s mental ping wakes its sleeping caster. Weapon of Warning wakes natural sleepers at combat start and excludes magical sleep (pp. 85, 107, 129, 163, 253).
+- No general procedure, cost, check or delay found for entering natural sleep or waking. No universal noise threshold, Perception check, shake action, damage wake or combat wake. Being Unconscious alone does not establish sleep. A manual control and distinct sources would be implementation choices.
+
+## Attribution
+
+This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.

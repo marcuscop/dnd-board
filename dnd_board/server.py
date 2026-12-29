@@ -369,7 +369,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in GEAR_THROWS or execute in (set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, update_exposure, update_breathing, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, update_exposure, update_breathing, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if execute is roll_sheet_ability_check and (room.footwear or helping or kwargs.get("mapItem") or kwargs.get("crowbar") or kwargs.get("task") is not None):
             starts_action = True
@@ -2261,6 +2261,21 @@ async def inventory_command(room_id: str, sheet_id: str, playerKey: str, command
         raise HTTPException(403, "Cannot perform this inventory action")
     if not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision first")
+    if inventory_service.charged_use(source, command):
+        return await activate_inventory(room.id, sheet_id=sheet_id, playerKey=playerKey, command=command)
+    staged, summary = stage_inventory(room, player, source, command)
+    record_event(staged, player, source.id, "inventory", summary)
+    try:
+        save_room_to_disk(staged)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(503, "Inventory changes could not be saved") from exc
+    for field in ("party", "events", "death_saves", "equipment_slots", "encounter"):
+        setattr(room, field, getattr(staged, field))
+    await broadcast_sheet_state(room)
+    return {"summary": summary}
+
+
+def stage_inventory(room, player, source, command):
     target = get_visible_sheet(room, player, command.target) if command.target else None
     staged = copy(room)
     staged.party = deepcopy(room.party)
@@ -2273,17 +2288,27 @@ async def inventory_command(room_id: str, sheet_id: str, playerKey: str, command
         summary = inventory_service.apply(staged, command, source, target, members, all_room_sheets(room))
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
-    record_event(staged, player, source.id, "inventory", summary)
-    try:
-        save_room_to_disk(staged)
-    except (OSError, ValueError) as exc:
-        raise HTTPException(503, "Inventory changes could not be saved") from exc
+    return staged, summary
+
+
+def activation_plan(room, player, actor, command):
+    if command.turnId != declarations.turn(room):
+        raise HTTPException(409, "The turn changed")
+    if not checkpoint_ready(room) or actor.kind != TokenKind.CHARACTER or not inventory_service.charged_use(actor, command):
+        raise HTTPException(409, "Check the item and finish pending decisions")
+    return stage_inventory(room, player, actor, command)
+
+
+@gameplay_checkpoint
+async def activate_inventory(room_id, sheet_id, playerKey, command):
+    room, player, actor = roll_context(room_id, sheet_id, playerKey)
+    staged, summary = activation_plan(room, player, actor, command)
     budget_changed = room.encounter != staged.encounter
-    for field in ("party", "events", "death_saves", "equipment_slots", "encounter"):
-        setattr(room, field, getattr(staged, field))
+    room.party, room.death_saves, room.encounter = staged.party, staged.death_saves, staged.encounter
+    record_event(room, player, actor.id, "inventory", summary)
     if budget_changed:
-        await broadcast_room_state(room)
-    await broadcast_sheet_state(room)
+        await after_checkpoint(broadcast_room_state)(room)
+    await after_checkpoint(broadcast_sheet_state)(room)
     return {"summary": summary}
 
 
@@ -3360,6 +3385,7 @@ def room_state_message(room: Room) -> dict[str, Any]:
 GEAR_THROWS = {throw_oil: Kind.OIL, throw_flask: Kind.FLASK, throw_acid: Kind.ACID, throw_holy_water: Kind.HOLY_WATER}
 ACTION_KINDS = {
     **GEAR_THROWS,
+    activate_inventory: Kind.INVENTORY,
     pour_oil: Kind.POUR,
     change_light: Kind.LIGHTING,
     use_tinderbox: Kind.TINDERBOX,
@@ -3426,6 +3452,9 @@ async def prepare_action(room, handler, kind, args, approved):
             label = utilize.proposal(utilize.plan(room, actor, **args))
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
+        mode, attack, intent = declarations.TargetMode.NONE, False, ""
+    elif handler is activate_inventory:
+        _, label = activation_plan(room, player, actor, args["command"])
         mode, attack, intent = declarations.TargetMode.NONE, False, ""
     elif handler is use_tinderbox:
         try:

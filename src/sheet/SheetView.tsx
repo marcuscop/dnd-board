@@ -495,7 +495,7 @@ export function SheetView({ shortRests, lastReview, actionPolicy, proposals, con
       {expandedSheet && (
         <FullSheet
           inventory={expandedSheet.stock && expandedSheet.kind === TokenKind.CHARACTER && canRollSheet(expandedSheet, playerKey, isDm) ?
-            <Inventory key={roomId + "/" + expandedSheet.id} sheet={expandedSheet} party={partySheets} roomId={roomId}
+            <Inventory key={roomId + "/" + expandedSheet.id} sheet={expandedSheet} party={partySheets} roomId={roomId} review={!isDm && actionPolicy !== "automatic"}
               isDm={isDm} playerKey={playerKey} turnId={encounter?.turnId} reload={onReloadSheets} /> : null}
           sheet={expandedSheet}
           circumstance={isDm ? (

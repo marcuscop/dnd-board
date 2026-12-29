@@ -3,10 +3,14 @@ from enum import Enum
 from uuid import uuid4
 from dataclasses import replace
 
-from pydantic import BaseModel, StrictInt
+from pydantic import BaseModel, StrictBool, StrictInt
 
+from dnd_board.application.utilize import character_label
 from dnd_board.application.encounter_service import authorize_action, commit_action_authorization
-from dnd_board.character_sheet import ConditionType, PartyMemberSheet, TimeEconomy, enum_value, untrained_worn_armor
+from dnd_board.character_sheet import ConditionType, PartyMemberSheet, TimeEconomy, enum_value, thief_level_three, untrained_worn_armor
+from dnd_board.rules.encounter import ActionCategory, record_spell_cast, spell_timing_blocker
+from dnd_board.rules.shared.condition_effects import activation_blocking_condition
+from dnd_board.rules.spells import spell_entry
 from dnd_board.rules.dying import DeathSaves, stabilize
 from dnd_board.rules.equipment import EquipmentId
 from dnd_board.rules.inventory import STOCK, Use, acquire, balance, change, price, take
@@ -24,6 +28,7 @@ class Operation(str, Enum):
 
 class Command(BaseModel):
     action: Operation
+    bonus: StrictBool = False
     quantity: StrictInt = 1
     item: str = ""
     target: str = ""
@@ -43,13 +48,24 @@ def can_act(sheet):
     ))
 
 
+def charged_use(source, cmd):
+    if cmd.action != Operation.USE:
+        return False
+    item = next((i for i in source.equipment if i.id == cmd.item), None)
+    stock = STOCK.get(item.definitionId) if item and item.inventoryManaged else None
+    return bool(stock and stock.use in (Use.STABILIZE, Use.KNOCK))
+
+
 def apply(room, cmd, source, target, members, participants):
     action, count = cmd.action, cmd.quantity
+    activating = charged_use(source, cmd)
+    if cmd.bonus and (not activating or not thief_level_three(source.classes)):
+        raise ValueError("Fast Hands requires a qualifying item and Thief level 3")
     if not 0 <= count <= 1_000_000_000 or (not count and action != Operation.SET):
         raise ValueError("Invalid amount")
     if room.encounter and action not in DM_ONLY and action != Operation.USE:
         raise ValueError("Finish the encounter before trading")
-    if action not in DM_ONLY and not can_act(source):
+    if action not in DM_ONLY and not activating and not can_act(source):
         raise ValueError("This character cannot act")
 
     def config(sheet):
@@ -123,23 +139,38 @@ def apply(room, cmd, source, target, members, participants):
                 or ConditionType.UNCONSCIOUS not in target.conditions):
             raise ValueError("Choose a dying, unconscious character at zero HP")
     elif stock.use == Use.KNOCK:
-        if untrained_worn_armor(source) is not None:
-            raise ValueError("Untrained armor prevents spellcasting")
         object_name = " ".join(cmd.objectName.split())
         if not 1 <= len(object_name) <= 100:
             raise ValueError("Name a visible object within 60 feet (up to 100 characters)")
     else:
         raise ValueError("No use available")
-    authorization = authorize_action(room, source.id, TimeEconomy.ACTION, stock.category,
+    cost = TimeEconomy.BONUS_ACTION if cmd.bonus else TimeEconomy.ACTION
+    if source.hp.current <= 0 or ConditionType.DEAD in source.conditions or activation_blocking_condition(
+            source.conditions, cost, explicit_suppressions=source.suppressedConditions):
+        raise ValueError("This character cannot act")
+    authorization = authorize_action(room, source.id, cost, stock.category,
                                      cmd.turnId, sheet=source, participant_sheets=participants)
     if not authorization.allowed:
         raise ValueError(authorization.reason)
+    if stock.spell:
+        if untrained_worn_armor(source) is not None:
+            raise ValueError("Untrained armor prevents spellcasting")
+        spell = spell_entry(stock.spell)
+        if spell is None:
+            raise ValueError("Unknown item spell")
+        blocker = spell_timing_blocker(room.encounter, source.id, spell.level, False)
+        if blocker:
+            raise ValueError(blocker)
+        room.encounter = record_spell_cast(room.encounter, source.id, spell.level, False)
     commit_action_authorization(room, source.id, authorization)
+    timing = "Magic action" if stock.category == ActionCategory.MAGIC else "Utilize"
+    if cmd.bonus:
+        timing = "Fast Hands · Bonus Action"
     original = next(i for i in owner.equipment if i.id == item.id)
     original.charges -= 1
     if stock.use == Use.KNOCK:
         result = f"{original.charges} uses left" if original.charges else "cracked and unusable"
         return (f"{source.name} cast Knock on {object_name} with {item.name} · "
-                f"ring audible up to 300 feet · {result}")
+                f"ring audible up to 300 feet · {timing} · {result}")
     room.death_saves[target.id] = stabilize(state)
-    return f"{source.name} stabilized {target.name} with {item.name} · {original.charges} uses left"
+    return f"{source.name} stabilized {character_label(room, target)} with {item.name} · {timing} · {original.charges} uses left"

@@ -14,6 +14,7 @@ import { RepeatedAttack } from "./RepeatedAttack";
 import { createPortal } from "react-dom";
 import { compact, Targets } from "./Targets";
 import { ConjuredWeapon, missingPreparation } from "./ConjuredWeapon";
+import { ItemActivation, activation } from "./ItemActivation";
 import { FirstAid } from "./FirstAid";
 import { HelpControl } from "./HelpControl";
 import { DartVolley, ManualDartHint } from "./DartVolley";
@@ -49,6 +50,7 @@ type Action = {
   id: string;
   utilize?: CharacterSheet["checkTools"][number];
   gear?: Gear;
+  item?: CharacterSheet["equipment"][number];
   name: string;
   detail: string;
   terms?: string;
@@ -73,6 +75,14 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
   const list: Action[] = [{ id: "fall", name: "Resolve fall", terms: "falling flight flying landing water hover",
     detail: sheet.flightLoss ? sheet.flightLoss + " · check hover if flying" : "Distance and landing damage" }];
   if (sheet.kind === TokenKind.CHARACTER) {
+    for (const item of sheet.equipment) {
+      const use = activation(sheet, item);
+      if (use && item.charges) list.push({
+        id: "inventory/" + item.id, item, name: item.name,
+        detail: (use === "knock" ? "Cast Knock · Magic" : "Stabilize · Utilize") + " · " + item.charges + " uses",
+        terms: (use === "knock" ? "open unlock" : "first aid dying") + (sheet.fastHands ? " fast hands" : "")
+      });
+    }
     if (hasTinderbox(sheet, encounter)) list.push({id:"tinderbox", name:"Tinderbox", detail:"Light ground Oil or start a fire",
       terms:"kindle fire oil ignition ignite exposed fuel light campfire"});
     if (devices(sheet).length) list.push({id:"lighting", name:"Lighting", detail:"Manage portable lights",
@@ -414,6 +424,9 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       : selected?.id === "fall"
       ? <FallControl key={selected.id + props.turnId} {...props} review={playerKey !== "dm" && props.policy === "approval"}
           disabled={props.disabled || props.loadingTurn} done={remember} />
+      : selected?.item
+      ? <ItemActivation key={selected.id + props.turnId} {...props} item={selected.item} mentions={mentions} done={remember}
+          review={playerKey !== "dm" && props.policy !== "automatic"} disabled={props.disabled || props.loadingTurn} />
       : selected?.utilize
       ? <Utilize {...props} tool={selected.utilize} done={remember}
           review={playerKey !== "dm" && (props.policy === "approval" || (props.policy === "adjudication" && selected.utilize.requiresSample))}

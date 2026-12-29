@@ -1,3 +1,4 @@
+import { ItemActivation, activation } from "./ItemActivation";
 import { useState } from "react";
 import type { CharacterSheet } from "../types";
 
@@ -7,11 +8,12 @@ type Props = {
   roomId: string;
   playerKey: string;
   isDm: boolean;
+  review: boolean;
   turnId?: string;
   reload: () => Promise<void>;
 };
 
-export function Inventory({ sheet, party, roomId, playerKey, isDm, turnId, reload }: Props) {
+export function Inventory({ sheet, party, roomId, playerKey, isDm, turnId, review, reload }: Props) {
   const [target, setTarget] = useState("");
   const [giving, setGiving] = useState("");
   const [recipient, setRecipient] = useState("");
@@ -28,14 +30,14 @@ export function Inventory({ sheet, party, roomId, playerKey, isDm, turnId, reloa
   const others = party.filter(other => other.id !== sheet.id);
   const trading = !turnId;
   const validCoins = coins !== "" && Number.isSafeInteger(Number(coins)) && Number(coins) >= 0;
-  async function send(action: string, item?: string, quantity = 1, objectName?: string, revision?: string) {
+  async function send(action: string, item?: string, quantity = 1, revision?: string) {
     setBusy(true);
     setMessage("");
     try {
       const url = `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/inventory?${new URLSearchParams({ playerKey })}`;
       const response = await fetch(url, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, item, quantity, objectName, revision, target: action === "give" ? recipient : target, turnId })
+        body: JSON.stringify({ action, item, quantity, revision, target: action === "give" ? recipient : target, turnId })
       });
       const data = await response.json();
       if (!response.ok) {
@@ -68,8 +70,8 @@ export function Inventory({ sheet, party, roomId, playerKey, isDm, turnId, reloa
         <button disabled={amount < 1} onClick={() => send("grant", product.id, amount)}>Grant item</button>
       </div></details>}
       <div>
-        <select aria-label="Payment or first aid recipient" value={target} onChange={e => setTarget(e.target.value)}>
-          <option value="">Pay or aid…</option>
+        <select aria-label="Payment recipient" value={target} onChange={e => setTarget(e.target.value)}>
+          <option value="">Pay…</option>
           {others.map(other => <option key={other.id} value={other.id}>{other.name}</option>)}
         </select>
         <input aria-label="Amount in CP" placeholder="CP" type="number" min={0} value={coins} onChange={e => setCoins(e.target.value)} />
@@ -86,7 +88,7 @@ export function Inventory({ sheet, party, roomId, playerKey, isDm, turnId, reloa
           {scrap && isDm && trading && <form className="handoff" key={scrap.revision} onSubmit={e => {
             e.preventDefault();
             const seconds = Number(new FormData(e.currentTarget).get("seconds"));
-            void send("elapse", item.id, seconds, undefined, scrap.revision);
+            void send("elapse", item.id, seconds, scrap.revision);
           }}>
             <label>Elapsed seconds <input name="seconds" type="number" min={1} max={60} required /></label>
             <button type="submit">Advance item timer</button>
@@ -110,18 +112,8 @@ export function Inventory({ sheet, party, roomId, playerKey, isDm, turnId, reloa
             </>}
           </div>}
           {use === "consume" && <button disabled={!trading} onClick={() => send("use", item.id)}>Eat one</button>}
-          {use === "knock" && (item.charges ? (
-            <form className="handoff" onSubmit={event => {
-              event.preventDefault();
-              const name = new FormData(event.currentTarget).get("objectName");
-              if (typeof name === "string") void send("use", item.id, 1, name);
-            }}>
-              <label>Visible object within 60 feet <input name="objectName" required maxLength={100} placeholder="Vault door" /></label>
-              <button type="submit">Cast Knock (Magic action)</button>
-              <small>Ring audible up to 300 feet. The DM releases one mundane lock, bar or jam, or suppresses Arcane Lock for 10 minutes.</small>
-            </form>
-          ) : <small>Cracked and unusable</small>)}
-          {use === "stabilize" && <button disabled={!target || !item.charges} onClick={() => send("use", item.id)}>Stabilize (action)</button>}
+          {activation(sheet, item) && <ItemActivation key={turnId} sheet={sheet} sheets={party} item={item} roomId={roomId}
+            playerKey={playerKey} turnId={turnId} review={review} reload={reload} report={setMessage} />}
         </div>;
       })}
       {held.length === 0 && <small>Items bought or granted will appear here. Starting gear is listed under Equipment.</small>}

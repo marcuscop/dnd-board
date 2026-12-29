@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent held equipment checkpoint review)",
+    "reviewer": "flame_checkpoint (independent inventory activation checkpoint review)",
     "date": "2026-12-29",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "aa98293b50f59d7ee465004247d215de1ae886307e704f0db9c658841ec3e82b"
+    "digest": "09092e0db0d8c081ed59139f952654f9387f4fc1186f63fea9321b012e8d740b"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent held equipment checkpoint review)",
+    "reviewer": "flame_checkpoint (independent inventory activation checkpoint review)",
     "date": "2026-12-29",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "492b3d991b680102f6b01a08dc54df6ad37502cb474e316f9b42f2a77033105e"
+    "digest": "08e3aa5d3950b0f66b9629b1339f80a1cc6e37e9a8615fd6687f8a8be999d237"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent held equipment checkpoint review)",
+    "reviewer": "flame_checkpoint (independent inventory activation checkpoint review)",
     "date": "2026-12-29",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "d9f936a1811969df8c45ca05c520fb7e53f8fb1f11327d3a72a63c1fd80ca3ed"
+    "digest": "881291ae419bae897b56df41981c3b17e86a4cbb16b2c3eb09839ce9744c0c88"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent held equipment checkpoint review)",
+    "reviewer": "flame_checkpoint (independent inventory activation checkpoint review)",
     "date": "2026-12-29",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "607f5f19150d7c70c825707dd35fd52d14b243ae2eabd77c91ab9019118a5029"
+    "digest": "cd4a9152b3d45eaa7a279e68d79ec8a3ff582a88a500256eea884da89494fdb7"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent held equipment checkpoint review)",
+    "reviewer": "flame_checkpoint (independent inventory activation checkpoint review)",
     "date": "2026-12-29",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "14c2d0d2b30654aca2a420b4eb45f5a24f132907cfb81e21dbb11d6b9cb1fdfc"
+    "digest": "ccbbd2489b2acfeffd561af40ccecae875b753081401764ba90641ecb71cc9ca"
   }
 }

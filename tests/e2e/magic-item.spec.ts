@@ -23,3 +23,46 @@ test("the DM grants a chime and the player spends a charge to cast Knock", async
   await expect(bag.locator("strong")).toContainText("9 uses");
   await expect(page.locator(".encounter-turn-notice")).toContainText("Action 0/1");
 });
+
+test("a Thief chooses a patient by card and spends Fast Hands before using the ordinary action", async ({ page, context, request }) => {
+  const base = "/api/rooms/fast-items";
+  const bag = base + "/sheet/player-1/inventory?playerKey=dm";
+  for (const item of ["healersKit", "chimeOfOpening"]) {
+    expect((await request.post(bag, { data: { action: "grant", item } })).ok()).toBeTruthy();
+  }
+  expect((await request.post(base + "/sheet/player-2/hp?playerKey=dm", { data: { current: 0 } })).ok()).toBeTruthy();
+  expect((await request.post(base + "/encounter?playerKey=dm", {
+    data: [{ participantId: "player-1", initiative: 16 }, { participantId: "player-2", initiative: 9 }]
+  })).ok()).toBeTruthy();
+  expect((await request.post(base + "/action-policy?playerKey=dm&policy=adjudication")).ok()).toBeTruthy();
+  const dm = await context.newPage();
+  await dm.goto("/fast-items/player=dm/sheet");
+  const review = dm.getByRole("article", { name: "Pending action" });
+  await page.goto("/fast-items/player=player-1/sheet");
+  const search = page.getByLabel("Search actions for Rose");
+  const dialog = page.getByRole("dialog", { name: "Quick action for Rose" });
+  await search.fill("healers kit");
+  await dialog.getByRole("option").first().click();
+  const confirm = dialog.getByRole("button", { name: "Send to DM", exact: true });
+  await expect(confirm).toBeDisabled();
+  await page.getByRole("button", { name: "Target Guard" }).click();
+  await dialog.getByLabel(/Fast Hands/).check();
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  await expect(review).toContainText("Guard");
+  await expect(review).toContainText("Fast Hands");
+  await review.getByRole("button", { name: "Approve" }).click();
+  await expect(review).toBeHidden();
+  await search.fill("chime");
+  await dialog.getByRole("option").first().click();
+  await dialog.getByLabel("Visible object within 60 feet").fill("Iron gate");
+  await dialog.getByRole("button", { name: "Send to DM" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(review).toContainText("Iron gate");
+  await expect(review).toContainText("Magic action");
+  await review.getByRole("button", { name: "Approve" }).click();
+  await expect(review).toBeHidden();
+  await page.reload();
+  await page.getByRole("button", { name: "Open Rose" }).click();
+  await expect(page.locator(".inventory strong").filter({ hasText: "9 uses" })).toHaveCount(2);
+});

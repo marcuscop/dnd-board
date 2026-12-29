@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from dnd_board.character_sheet import (
     AbilityScores, AbilityType, AttackAction, AttackActionType, AttackRangeType, CurrencyUnit,
-    EquipmentItem, EquipmentSlot, EquipmentType, Purse, WeaponProperty, enum_key, enum_label,
+    EquipmentItem, EquipmentSlot, EquipmentType, Purse, SpellId, WeaponProperty, enum_key, enum_label,
 )
 from dnd_board.rules.encounter import ActionCategory
 from dnd_board.rules.equipment import SAMPLE_TOOLS, EquipmentDefinition, EquipmentId, equipment_definition, equipment_item
@@ -24,6 +24,7 @@ class Stock:
     use: Use | None = None
     charges: int | None = None
     category: ActionCategory = ActionCategory.ITEM
+    spell: SpellId | None = None
 
 
 STOCK = {
@@ -44,7 +45,7 @@ STOCK = {
     EquipmentId.RATIONS: Stock(Use.CONSUME),
     EquipmentId.HEALERS_KIT: Stock(Use.STABILIZE, 10),
     EquipmentId.SENTINEL_SHIELD: Stock(),
-    EquipmentId.CHIME_OF_OPENING: Stock(Use.KNOCK, 10, ActionCategory.MAGIC),
+    EquipmentId.CHIME_OF_OPENING: Stock(Use.KNOCK, 10, ActionCategory.MAGIC, SpellId.KNOCK),
 }
 CP = {CurrencyUnit.GP: 100, CurrencyUnit.SP: 10, CurrencyUnit.CP: 1}
 
