@@ -9,7 +9,7 @@ test("DM can review a player's declaration before payment and add a recipient", 
   await page.getByRole("button", { name: "Close settings" }).click();
   const player = await browser.newPage();
   await player.goto("/review/player=player-1/sheet");
-  await player.getByRole("button", { name: "Quick action for Merlin" }).click();
+  await player.getByRole("searchbox", { name: "Search actions for Merlin" }).click();
   const dialog = player.getByRole("dialog", { name: "Quick action for Merlin" });
   await dialog.getByRole("combobox").fill("fireball");
   await dialog.getByRole("combobox").press("Enter");

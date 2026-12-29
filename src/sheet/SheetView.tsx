@@ -65,6 +65,8 @@ import { MarkControl, type MarkContext } from "./MarkControl";
 import { UnarmedActions } from "./UnarmedActions";
 import { ArmorPreference, SavePreference } from "./SaveChoicePanel";
 import { RestGrantPromptPanel } from "./RestGrantPromptPanel";
+import { RestSettings, SheetCharges } from "./Charges";
+import type { ShortRests } from "../types";
 import { RestControls } from "./RestControls";
 import type { RestHitDieSelection } from "./RestControls";
 import { InlineRolls, isTargetableRoll, RollCard, RollLogRow } from "./Rolls";
@@ -198,6 +200,7 @@ const DAMAGE_TYPE_OPTIONS: DamageType[] = [
 type SheetContext = MarkContext & { encounter: EncounterState | null; loadingTurn: boolean; readyReview: boolean; targetedReview: boolean; pendingProposal: boolean };
 
 export type SheetViewProps = {
+  shortRests?: ShortRests;
   onUpdateSheetLevel: (sheet: CharacterSheet, delta: 1 | -1) => void;
   lastReview: string | null;
   actionPolicy: ActionPolicy;
@@ -255,7 +258,7 @@ function readClearedRolls(key: string): Set<string> {
   }
 }
 
-export function SheetView({ lastReview, actionPolicy, proposals, connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToRestGrantPrompt, playerKey, roomId, rollHeld, restPrompts, inspirationPending, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
+export function SheetView({ shortRests, lastReview, actionPolicy, proposals, connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToRestGrantPrompt, playerKey, roomId, rollHeld, restPrompts, inspirationPending, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
   const offers = sheets.filter(s => s.temporaryOffer != null);
   const pendingDecision = rollHeld || offers.length > 0;
   const [refreshSlot, setRefreshSlot] = useState<HTMLDivElement | null>(null);
@@ -391,7 +394,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
         <h1>Character Sheets</h1>
         <p className="status">{connection} · You are {formatPlayerName(playerKey, tokens)}</p>
       </div>
-      {isDm && <RestControls sheets={partySheets} disabled={encounter !== null || restPrompts.length > 0} onRest={onRestSheets} />}
+      <RestControls isDm={isDm} rests={shortRests} sheets={partySheets} disabled={pendingDecision || encounter !== null || restPrompts.length > 0} onRest={onRestSheets} />
       <div className="sheet-tools">
         <AdHocDiceRoller onRoll={onRollAdHocDice} />
         <button className="sheet-settings" aria-label="Settings" title="Settings"
@@ -428,6 +431,8 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
               <input type="checkbox" checked={follow} onChange={e => changeFollow(e.target.checked)} />
               Auto-scroll Logs and History
             </label>
+            {isDm && shortRests && <RestSettings rests={shortRests} roomId={roomId}
+              playerKey={playerKey} reload={onReloadSheets} />}
             {isDm && <details className="settings-section">
               <summary>Action review</summary>
               <ActionReview settings lastReview={null} roomId={roomId} playerKey={playerKey} isDm
@@ -478,7 +483,7 @@ export function SheetView({ lastReview, actionPolicy, proposals, connection, enc
             {quickBar(expandedSheet)}
             {expandedSheet.kind === TokenKind.ASSET && interaction(expandedSheet)}
             {isDm && <HitPointCorrection roomId={roomId} playerKey={playerKey} sheet={expandedSheet} reload={onReloadSheets} />}
-            <button aria-label="Back to sheets" title="Close sheet" onClick={() => onExpand(null)}>×</button>
+            <button data-close-sheet aria-label="Back to sheets" title="Close sheet" onClick={() => onExpand(null)}>×</button>
           </div>}
           {offers.filter(s => canRollSheet(s, playerKey, isDm)).map(sheet =>
             <TemporaryChoice key={sheet.id} sheet={sheet} sheets={sheets} roomId={roomId} playerKey={playerKey}
@@ -694,6 +699,9 @@ function Popup({ label, close, children, className }: {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current!;
+    // Opening the sheet should not activate search or summon a mobile keyboard.
+    const closeSheet = dialog.querySelector<HTMLButtonElement>("[data-close-sheet]");
+    if (closeSheet) closeSheet.autofocus = true;
     dialog.showModal();
     return () => dialog.close();
   }, []);
@@ -1637,6 +1645,7 @@ function FullSheet({
           </div>
         </div>
       </div>
+      <SheetCharges sheet={sheet} participant={encounterParticipant} />
       {circumstance}
       {isDm ? <Submersion key={"Submersion-" + sheet.id} sheet={sheet} {...markContext} /> :
         sheet.underwater && <p>Underwater · Fire resistance</p>}

@@ -25,7 +25,7 @@ from dnd_board.application import assistance, arcane_hand, repeated_attacks, con
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application import breathing, burning, declarations, exposure, flask, ground_oil, lighting, check_equipment, scrap, tinderbox, underwater, utilize, volley
 from dnd_board.application.declarations import Kind
-from dnd_board.application.campaign_state import ActionPolicy, CampaignEvent, CampaignRuntime
+from dnd_board.application.campaign_state import MAX_SHORT_REST_TARGET, ActionPolicy, CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
 from dnd_board.application.room_state import (
     ActiveMaxHitPointIncrease,
@@ -380,7 +380,7 @@ def gameplay_checkpoint(endpoint):
                 action.key.kind == ActivationKind.ATTACK_ACTION
                 for state in room.encounter.participantStates for action in state.activeActions
             )
-        if execute in (rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
+        if execute in (set_short_rest_target, rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
             starts_action = True
         if (execute in (start_room_encounter, edit_room_encounter, advance_room_encounter,
                         end_room_encounter, adjust_room_encounter_resource)
@@ -1916,6 +1916,20 @@ async def update_sheet_progression_choice(room_id: str, sheet_id: str, choice_id
     return await commit()
 
 
+@app.post("/api/rooms/{room_id}/short-rest-target")
+@gameplay_checkpoint
+async def set_short_rest_target(room_id: str, playerKey: str, target: int | None = Query(None, ge=0, le=MAX_SHORT_REST_TARGET)):
+    room = get_or_create_room(sanitize_room_id(room_id))
+    player = Player("http-rest-target", "DM", normalize_player_key(playerKey, room.id), None, room.id)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can change the Short Rest target")
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish pending decisions first")
+    room.short_rest_target = target
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"target": target}
+
+
 class RestHitDieRequest(BaseModel):
     sheetId: str
     resourceId: str
@@ -1943,6 +1957,8 @@ async def rest_room_sheets(
         raise HTTPException(status_code=409, detail="End the encounter before resting")
     if room.pending_rest is not None:
         raise HTTPException(status_code=409, detail="Finish the pending rest choices first")
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish pending decisions before resting")
     if rest_type == RestType.LONG_REST and hitDice:
         raise HTTPException(status_code=400, detail="Hit Dice can only be spent during a Short Rest")
 
@@ -2087,6 +2103,7 @@ async def complete_room_rest(
     for caster, active in list(room.active_concentrations.items()):
         if active.timed:
             del room.active_concentrations[caster]
+    room.short_rests_taken = room.short_rests_taken + 1 if rest_type == RestType.SHORT_REST else 0
     record_event(room, player, "", "rest", enum_label(rest_type))
     save_room_to_disk(room)
     await after_checkpoint(broadcast_sheet_state)(room)
@@ -3620,6 +3637,7 @@ def sheet_state_message(room: Room, player: Player) -> dict[str, Any]:
     return {
         "type": "sheet_state",
         "actionPolicy": room.action_policy.value,
+        "shortRests": {"taken": room.short_rests_taken, "target": room.short_rest_target},
         "lastReview": room.last_review.get(player.player_key),
         "proposals": [p.public() for p in room.proposals.values() if is_dm(player) or p.owner == player.player_key],
         "roomId": room.id,

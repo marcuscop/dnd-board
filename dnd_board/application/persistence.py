@@ -7,7 +7,7 @@ from tempfile import NamedTemporaryFile
 from pathlib import Path
 from typing import Any
 
-from dnd_board.application.campaign_state import CampaignRuntime, decode, encode
+from dnd_board.application.campaign_state import MAX_SHORT_REST_TARGET, CampaignRuntime, decode, encode
 from dnd_board.application.room_state import (
     ActiveConcentration,
     ActiveConditionSource,
@@ -85,6 +85,17 @@ def load_room(path: Path) -> CampaignState | None:
     if version not in (0, SCHEMA_VERSION):
         raise ValueError(f"Unsupported campaign version {version}")
     runtime = decode(data["runtime"], CampaignRuntime) if version else CampaignRuntime()
+    if runtime.short_rest_target is not None:
+        runtime.short_rest_target = max(0, min(runtime.short_rest_target, MAX_SHORT_REST_TARGET))
+    if version and "short_rests_taken" not in data["runtime"]:
+        # Older snapshots have one public history event per completed party rest.
+        for event in reversed(runtime.events):
+            if event.kind != "rest" or event.subjectId or event.dmOnly:
+                continue
+            if event.summary == enum_label(RestType.LONG_REST):
+                break
+            if event.summary == enum_label(RestType.SHORT_REST):
+                runtime.short_rests_taken += 1
     party = typed_json_to_value(data.get("party"), PartyManifest)
     if data.get("party") is not None and not isinstance(party, PartyManifest):
         raise ValueError("Invalid saved party")

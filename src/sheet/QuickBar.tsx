@@ -266,7 +266,7 @@ export function openQuickAction(detail: OpenRequest) {
 
 export function QuickBar(props: Props) {
   const { sheet, disabled } = props;
-  const launcher = useRef<HTMLButtonElement>(null);
+  const launcher = useRef<HTMLInputElement>(null);
   const [request, open] = useState<OpenRequest>();
   useEffect(() => {
     const onOpen = (event: Event) => {
@@ -278,10 +278,10 @@ export function QuickBar(props: Props) {
       if (disabled || event.defaultPrevented || event.key !== "/" || event.altKey || event.metaKey || event.ctrlKey ||
           document.querySelector("dialog[open]:not(.sheet-popup), .encounter-setup") ||
           (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]"))) return;
-      const buttons = [...document.querySelectorAll<HTMLButtonElement>(".quick-launch:not(:disabled)")];
+      const first = document.querySelector<HTMLInputElement>(".quick-launch:enabled");
       const currentCard = event.target instanceof Element && event.target.closest(".sheet-card");
-      const preferred = currentCard && currentCard.querySelector(".quick-launch:not(:disabled)");
-      if ((preferred || buttons[0]) === launcher.current) {
+      const preferred = currentCard && currentCard.querySelector(".quick-launch:enabled");
+      if (launcher.current && (preferred || first) === launcher.current) {
         event.preventDefault();
         openQuickAction({ sheetId: sheet.id });
       }
@@ -294,25 +294,23 @@ export function QuickBar(props: Props) {
     };
   }, [sheet.id, disabled]);
 
-  return <>
-    {!request && props.inline && <input className="card-search" type="search" autoComplete="off"
-      aria-label={"Search actions for " + sheet.name} placeholder="Quick action…" disabled={disabled}
+  if (request) return <Palette {...props} request={request} close={() => open(undefined)} />;
+
+  const search = (query = "") => openQuickAction({ sheetId: sheet.id, query });
+  return <span className="quick-search">
+    <input className="quick-launch card-search" ref={launcher} type="search" autoComplete="off"
+      aria-label={"Search actions for " + sheet.name} placeholder="Quick search…" disabled={disabled}
+      aria-keyshortcuts="/" aria-haspopup="listbox"
+      onClick={() => search()}
       onKeyDown={event => {
-        if (event.key === "ArrowDown" || event.key === "Enter") {
+        if (event.key === "ArrowDown" || event.key === "Enter" || event.key === "/") {
           event.preventDefault();
-          openQuickAction({ sheetId: sheet.id });
+          search();
         }
       }}
-      onChange={event => openQuickAction({ sheetId: sheet.id, query: event.currentTarget.value })} />}
-    {request && <Palette {...props} request={request} close={() => open(undefined)} />}
-    {(!request || props.inline) && <button type="button" className="quick-launch" ref={launcher} disabled={disabled}
-      aria-label={"Quick action for " + sheet.name} aria-haspopup="dialog" onClick={() => request ? open(undefined) : openQuickAction({ sheetId: sheet.id })}>
-      <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true">
-        <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
-      </svg>
-      {!props.inline && "Quick action"} <kbd>/</kbd>
-    </button>}
-  </>;
+      onChange={event => search(event.currentTarget.value)} />
+    <kbd aria-hidden="true">/</kbd>
+  </span>;
 }
 
 function Palette(props: Props & { request: OpenRequest; close: () => void }) {
@@ -320,6 +318,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
   const key = JSON.stringify(["quick-actions", roomId, playerKey, sheet.id]);
   const dialog = useRef<HTMLDialogElement>(null);
   const dropdown = useRef<HTMLDivElement>(null);
+  const sheetField = useRef<HTMLDivElement>(null);
   const listId = useId();
   const [pinned, setPinned] = useState(() => readList(key + "pins"));
   const [recent] = useState(() => readList(key + "recent"));
@@ -338,27 +337,30 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
   const focused = Math.min(cursor, results.length - 1);
   const selected = catalog.find(x => x.id === active);
 
+  const sheetSearch = !props.inline && !active;
   useEffect(() => {
-    if (!props.inline) {
+    if (!props.inline && !sheetSearch) {
       dialog.current?.showModal();
       return;
     }
     const cancel = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !document.querySelector("dialog:modal")) close();
+      if (event.key !== "Escape" || document.querySelector("dialog:modal:not(.sheet-popup)")) return;
+      event.preventDefault();
+      close();
     };
     window.addEventListener("keydown", cancel);
     return () => window.removeEventListener("keydown", cancel);
-  }, [props.inline, close]);
+  }, [props.inline, sheetSearch, close]);
   useEffect(() => {
-    dialog.current?.querySelector<HTMLElement>("[data-initial]")?.focus();
+    (sheetField.current ?? dialog.current)?.querySelector<HTMLElement>("[data-initial]")?.focus();
   }, [active]);
   useEffect(() => {
     document.getElementById(listId + "-" + focused)?.scrollIntoView({ block: "nearest" });
   }, [listId, focused]);
 
   useLayoutEffect(() => {
-    if (!props.inline || active) return;
-    const anchor = dialog.current!;
+    if (active) return;
+    const anchor = (sheetField.current ?? dialog.current)!;
     const list = dropdown.current!;
     function place() {
       const rect = anchor.getBoundingClientRect();
@@ -375,8 +377,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       });
     }
     const outside = (event: PointerEvent) => {
-      if (!(event.target instanceof Element) || anchor.contains(event.target) ||
-          event.target.closest(".quick-launch")) return;
+      if (!(event.target instanceof Element) || anchor.contains(event.target)) return;
       close();
     };
     place();
@@ -394,10 +395,9 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
     if (selected && !selected.release) writeList(key + "recent", [...recent.filter(id => id !== selected.id).slice(-5), selected.id]);
     close();
   }
-  const palette = <dialog open={props.inline || undefined} className="quick-dialog" ref={dialog} aria-label={"Quick action for " + sheet.name}
-    onCancel={close} onClick={event => event.stopPropagation()}>
-    {(!props.inline || active) && <header>
-      {active && <button type="button" onClick={() => choose("")}>← Back</button>}
+  const content = <>
+    {active && <header>
+      <button type="button" onClick={() => choose("")}>← Back</button>
       <strong>{sheet.name}</strong>
       <button type="button" aria-label="Close quick actions" onClick={close}>✕</button>
     </header>}
@@ -454,7 +454,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       : active ? selected ? <Composer {...props} entry={selected} mentions={mentions} done={remember} />
       : <p>This action is no longer on the sheet.</p>
       : <>
-        <input data-initial role="combobox" autoComplete="off" aria-label="Find an action"
+        <input className="card-search" data-initial role="combobox" autoComplete="off" aria-label="Find an action"
           aria-expanded aria-controls={listId} aria-activedescendant={focused >= 0 ? listId + "-" + focused : undefined}
           value={query} placeholder="Attack, spell, skill or save…"
           onChange={e => { setQuery(e.target.value); setCursor(0); }}
@@ -491,6 +491,11 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
         </div>
         </div>
       </>}
+  </>;
+  if (sheetSearch) return <div ref={sheetField} className="quick-dialog quick-dropdown">{content}</div>;
+  const palette = <dialog open={props.inline || undefined} className="quick-dialog" ref={dialog} aria-label={"Quick action for " + sheet.name}
+    onCancel={close} onClick={event => event.stopPropagation()}>
+    {content}
   </dialog>;
   if (active && props.inline && props.dock) return <>
     <span className="card-search current-action">{selected?.name ?? "Quick action"}</span>

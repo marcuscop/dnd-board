@@ -5493,6 +5493,13 @@
           "status": "Unverified"
         },
         {
+          "rule": "Show party Short Rests since the last Long Rest and an optional shared target",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 090. A display preference with no rules cap. See tests/e2e/charges.spec.ts for both views.",
+          "test": "tests/test_rest_counter.py::test_counter"
+        },
+        {
           "rule": "Require one hour of at most light activity for a Short Rest, including watch",
           "mode": "assisted",
           "status": "Partial",

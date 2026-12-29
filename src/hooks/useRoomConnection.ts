@@ -17,6 +17,7 @@ import type {
   PlayerSummary,
   ResolutionInterceptorPrompt,
   RestGrantPrompt,
+  ShortRests,
   RollLogEntry,
   RollPayload,
   ResourceId,
@@ -57,6 +58,7 @@ export function useRoomConnection({
   const [boards, setBoards] = useState<Board[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [lastReview, setLastReview] = useState<string | null>(null);
+  const [shortRests, setShortRests] = useState<ShortRests>();
   const [actionPolicy, setActionPolicy] = useState<ActionPolicy>("automatic");
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [sheets, setSheets] = useState<CharacterSheet[]>([]);
@@ -175,6 +177,7 @@ export function useRoomConnection({
           sheetRevision.current++;
           setSheetStatus("idle");
           setLastReview(message.lastReview ?? null);
+          setShortRests(message.shortRests);
           setActionPolicy(message.actionPolicy ?? "automatic");
           setProposals(message.proposals ?? []);
           setSheets(message.sheets);
@@ -218,6 +221,7 @@ export function useRoomConnection({
       // An earlier GET must not overwrite a newer full snapshot from the socket.
       if (request !== sheetLoadInFlightRef.current || revision !== sheetRevision.current) return;
       setLastReview(body.lastReview ?? null);
+      setShortRests(body.shortRests);
       setActionPolicy(body.actionPolicy ?? "automatic");
       setProposals(body.proposals ?? []);
       setSheets(body.sheets);
@@ -297,6 +301,7 @@ export function useRoomConnection({
     setFog,
     setResolutionPrompts,
     setRestPrompts,
+    setShortRests,
     setPendingSaveChoices,
     setPendingInspiration,
     setInspirationAwards,
@@ -309,12 +314,13 @@ export function useRoomConnection({
     deletionError,
     dismissDeletionError: () => setDeletionError(""),
     sheetStatus,
-    lastReview, actionPolicy, proposals, sheets,
+    lastReview, shortRests, actionPolicy, proposals, sheets,
     tokens
   };
 }
 
 export type SheetStateResponse = {
+  shortRests: ShortRests;
   lastReview?: string | null;
   actionPolicy: ActionPolicy;
   proposals: Proposal[];

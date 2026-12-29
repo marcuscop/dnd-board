@@ -10,7 +10,7 @@ test("choose an ally and tool inline, review Help, and rule on proximity before 
   const player = await browser.newPage();
   await player.goto("/help-check/player=player-1/sheet");
   const name = "Quick action for Scout";
-  await player.getByRole("button", { name }).click();
+  await player.getByRole("searchbox", { name: "Search actions for Scout" }).click();
   const dialog = player.getByRole("dialog", { name });
   await dialog.getByLabel("Find an action").fill("Help with a check");
   await expect(dialog.getByRole("option", { name: /Help with a check/ })).toHaveAttribute("aria-selected", "true");

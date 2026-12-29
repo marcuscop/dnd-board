@@ -11,7 +11,7 @@ test("evoke on Self and choose a melee target only for the Magic action", async 
   const dialog = page.getByRole("dialog", { name });
   async function select() {
     await expect(page.getByText("Round 1", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name }).click();
+    await page.getByRole("searchbox", { name: "Search actions for Rose" }).click();
     await dialog.getByLabel("Find an action").fill("Flame Blade");
     await dialog.getByRole("option", { name: /Flame Blade/ }).click();
   }

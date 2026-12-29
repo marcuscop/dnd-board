@@ -44,6 +44,8 @@ def test_rest_waits_for_each_owner_and_keeps_paid_uses_across_recovery(party):
         {"sheetId": "player-1", "resourceId": "hitDieD10", "count": 2},
         {"sheetId": "player-2", "resourceId": "hitDieD8", "count": 1},
     ])
+    assert response.json()["shortRests"]["taken"] == 0
+    assert client.post(BASE + "/short-rest-target?playerKey=dm&target=2").status_code == 409
     prompt, = response.json()["pendingInspiration"]
     assert prompt["sheetId"] == "player-1"
     assert [die["value"] for die in prompt["dice"]] == [1, 7]
@@ -63,6 +65,7 @@ def test_rest_waits_for_each_owner_and_keeps_paid_uses_across_recovery(party):
     assert any(entry.roll.dice == [1, 2] and "7 → 2" in entry.roll.label for entry in room.roll_history)
     server.rooms.clear()
     restored = server.get_or_create_room("inspired-rest")
+    assert restored.short_rests_taken == 1
     assert restored.hit_points["player-1"] == 7
     assert restored.hit_points["player-2"] == 12
     assert restored.resource_uses["player-1"]["hitDieD10"] == 0

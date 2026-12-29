@@ -8,6 +8,10 @@ Run `npm run test:local` after each batch. Once local checks and independent rev
 
 ## Current work
 
+Phase 2 · [Remaining uses](decisions/090-charges.md). See the [display inventory](../coverage/reviews/charge-source.md) and [review](../coverage/reviews/charge-review.md). Both headers show party Short Rests. Sheet popups show turn balances, spell slots and tracked resources. New tracker types belong in the shared display.
+
+**Provisional assumptions.** Count completed party rests. An optional DM target indicates rests left and never blocks resting. Use the recorded history for older campaigns. Keep individual balances off the cards for now.
+
 Phase 2 · [Initiative recovery](decisions/089-initiative-recovery.md). See the [inventory](../coverage/reviews/initiative-features-source.md) and [review](../coverage/reviews/initiative-recovery-review.md). Improve Fate recovers when the roll batch finishes, including any Inspiration choices. Fixed scores and combat start leave spent uses alone.
 
 **Provisional assumptions.** The DM can confirm final physical rolls for selected creatures. Each confirmation is a new roll. Only confirmed rollers recover, interrupt tracked knockout rest and qualify for precombat exchanges together. In-app rulings stay queued. Leave the 2d4 adjustment at the table.

@@ -316,6 +316,7 @@ def main() -> None:
         seed_hit_party(work, "ride")
         seed_hit_party(work, "fall")
         seed_hit_party(work, "jump")
+        seed_hit_party(work, "charges")
         seed_hit_party(work, "fate-order")
         seed_hit_party(work, "alert-order")
         seed_hit_party(work, "climb")

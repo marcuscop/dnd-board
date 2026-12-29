@@ -21,7 +21,7 @@ test("choose the patient inline and review first aid before spending the action"
   });
   await player.goto("/first-aid-action/player=player-1/sheet");
   const name = "Quick action for Scout";
-  const quick = player.getByRole("button", { name });
+  const quick = player.getByRole("searchbox", { name: "Search actions for Scout" });
   await quick.click();
   const dialog = player.getByRole("dialog", { name });
   await dialog.getByLabel("Find an action").fill("stabilize");

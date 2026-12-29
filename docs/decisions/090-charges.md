@@ -1,0 +1,9 @@
+# 090 · Remaining uses on sheets and shared Short Rests
+
+Provisional 2026-12-29. See the [display inventory](../../coverage/reviews/charge-source.md) and [campaign state](002-campaign-state.md).
+
+Show completed party Short Rests since the last completed party Long Rest in both headers. Place a grid beside the mug inside the DM button. Players see a read-only mug with the same dots. Filled dots are remaining rests and hollow dots are spent. A blank target hides the grid. Cap targets at eight for two rows of four, including targets loaded from earlier saves. Explain the units and any overrun on hover and to screen readers. The rules give no fixed allowance. The DM may set a shared target in Settings or clear it to show the count alone. Display remaining rests down to zero, describe overruns in the tooltip and allow further rests. Changing the target preserves the count. Count each completed party rest command once, including a Short Rest explicitly recorded following an interrupted Long Rest. Individual recovery effects, pending requests and rejected rests do not count. Finish outstanding roll decisions before starting a rest so recovery and the count can be saved together. Older snapshots use identifiable public party rest events, starting at zero if there is no record.
+
+Keep character counters inside the sheet popup. Display current and maximum balances from the existing resource trackers, including exhausted pools, and turn resources from the encounter participant. Separate Pact Magic from ordinary slots. Keep restricted extra actions separate. Counters describe balances only. Timing, conditions, targets and costs still govern eligibility. Future tracked resources appear without adding a card control. Leave card-specific counters to later design.
+
+The target is DM configuration and the counters are read-only. No new player declaration, selection or approval is needed under [035](035-action-declarations.md).

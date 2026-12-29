@@ -48,12 +48,18 @@ class GroundPatch:
     remaining: int = 2
 
 
+# Display target only. Completing further party rests remains possible.
+MAX_SHORT_REST_TARGET = 8
+
+
 @dataclass(kw_only=True)
 class CampaignRuntime:
     ground_oil: dict[str, GroundPatch] = field(default_factory=dict)
     ground_hits: dict[str, str] = field(default_factory=dict)
     knockouts: dict[str, Knockout] = field(default_factory=dict)
     action_policy: ActionPolicy = ActionPolicy.AUTOMATIC
+    short_rests_taken: int = 0
+    short_rest_target: int | None = None
     merchant_open: bool = False
     long_rest_capacity: dict[str, dict[ResourceId, int]] = field(default_factory=dict)
     hit_points: dict[str, int] = field(default_factory=dict)

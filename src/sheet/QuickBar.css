@@ -1,19 +1,25 @@
-button.quick-launch {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 4px 12px;
-  font: bold 16px Georgia, serif;
-  min-height: 36px;
+.quick-search {
+  position: relative;
+  display: flex;
+  flex: 1 1 9rem;
+  min-width: 0;
 }
-
-.quick-launch kbd {
-  padding: 0 6px;
-  border: 1px solid #b38a55;
+.quick-search .card-search { width: 100%; padding-right: 38px; }
+.quick-search kbd {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: #dfbd88;
+  background: #362414;
+  border: 1px solid #997349;
+  border-bottom-width: 2px;
   border-radius: 4px;
+  padding: 0 6px;
   font: 14px/1.35 monospace;
 }
+.quick-search input:is(:focus, :disabled, :not(:placeholder-shown)) + kbd { display: none; }
 
 .quick-dialog {
   color-scheme: dark;
@@ -69,11 +75,3 @@ button.quick-launch {
 .quick-targets .quick-clear { justify-self: start; border: none; background: transparent; font-size: 14px; min-height: 28px; }
 .quick-dialog .quick-submit { width: 100%; margin-top: 10px; min-height: 44px; }
 .quick-dialog .quick-submit:hover:enabled { background: #ffdf9d; }
-
-.sheet-card-main:has(> .quick-launch) { container-type: inline-size; }
-.sheet-card-main > .quick-launch { margin-top: 6px; max-width: 100%; }
-
-@container (width < 146px) {
-  .sheet-card-main > .quick-launch { padding-inline: 4px; font-size: 14px; gap: 4px; }
-  .sheet-card-main > .quick-launch kbd, .sheet-card-main > .quick-launch svg { display: none; }
-}

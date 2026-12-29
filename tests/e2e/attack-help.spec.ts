@@ -10,7 +10,7 @@ test("distract an enemy inline and let the DM review and correct alliances", asy
   const player = await browser.newPage();
   await player.goto("/help-attack/player=player-1/sheet");
   const name = "Quick action for Scout";
-  await player.getByRole("button", { name }).click();
+  await player.getByRole("searchbox", { name: "Search actions for Scout" }).click();
   const dialog = player.getByRole("dialog", { name });
   await dialog.getByLabel("Find an action").fill("distract");
   await expect(dialog.getByRole("option", { name: /Help with an attack/ })).toHaveAttribute("aria-selected", "true");

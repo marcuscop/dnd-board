@@ -2054,6 +2054,7 @@ canvas.is-dragging,
 .card-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .card-search { flex: 1 1 9rem; min-width: 0; height: 38px; padding: 4px 10px; color: #ffe3ab; background: #120b0699; border: 1px solid #9f754c; border-radius: 6px; }
 .card-search::placeholder { color: #dec29b; }
+.popup-actions > .quick-dropdown,
 .card-tools > .quick-dialog[open] {
   position: static;
   flex: 1 1 9rem;
@@ -2068,8 +2069,10 @@ canvas.is-dragging,
   border: 0;
   box-shadow: none;
 }
+.popup-actions > .quick-dropdown > input,
 .card-tools > .quick-dialog > input { width: 100%; height: 38px; padding: 4px 10px; }
 .current-action { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 26px; }
+.quick-dropdown .quick-options,
 .card-tools .quick-options {
   position: fixed;
   z-index: 50;
@@ -2080,6 +2083,7 @@ canvas.is-dragging,
   padding: 6px 10px;
   overflow-y: auto;
 }
+.quick-dropdown .quick-list,
 .card-tools .quick-list { max-height: none; overflow: visible; margin-top: 4px; }
 .sheet-card[data-targetable] { border-color: #dda856; cursor: crosshair; }
 .sheet-card[data-targetable]:hover { background: #523619; }
@@ -2307,3 +2311,52 @@ canvas.is-dragging,
   border: 1px solid #db8383;
   border-radius: .5rem;
 }
+
+.sheet-charges {
+  font-size: 0.87rem;
+  color: #e5cfaf;
+  font-variant-numeric: tabular-nums;
+}
+.rest-actions .short-rest {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  height: 40px;
+  padding: 0 10px;
+}
+.rest-actions span.short-rest { color: #f7dfaa; }
+.rest-dots { display: grid; gap: 4px; }
+.rest-dots i {
+  width: 7px;
+  height: 7px;
+  box-sizing: border-box;
+  border: 1px solid #dbba80;
+  border-radius: 50%;
+}
+.rest-dots i[data-filled=true] { background: #ffda95; border-color: #ffda95; }
+.charge b { color: #ffda95; white-space: nowrap; }
+.rest-target, .sheet-charges > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.rest-target { padding: 0 14px 14px; }
+.rest-target input { width: 6em; }
+.rest-target small { flex-basis: 100%; }
+.sheet-charges {
+  display: grid;
+  gap: 8px;
+  border-block: 1px solid #b88a5544;
+  padding: 10px 0;
+}
+.sheet-charges strong { min-width: 6em; color: #f2dfbf; }
+.charge {
+  background: #382315;
+  border-radius: 5px;
+  padding: 4px 7px;
+  overflow-wrap: anywhere;
+}
+.charge[data-empty=true] { background: #251c16; color: #c2b4a5; }
+.charge[data-empty=true] b { color: #ffa899; }

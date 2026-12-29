@@ -33,6 +33,7 @@ export function App() {
     setRolls: room.setRolls,
     setResolutionPrompts: room.setResolutionPrompts,
     setRestPrompts: room.setRestPrompts,
+    setShortRests: room.setShortRests,
     setPendingSaveChoices: room.setPendingSaveChoices,
     setPendingInspiration: room.setPendingInspiration,
     setInspirationAwards: room.setInspirationAwards,
@@ -86,7 +87,7 @@ export function App() {
   if (view === "sheet") {
     return (<>
       <SheetView
-        lastReview={room.lastReview} actionPolicy={room.actionPolicy} proposals={room.proposals}
+        shortRests={room.shortRests} lastReview={room.lastReview} actionPolicy={room.actionPolicy} proposals={room.proposals}
         connection={room.connection}
         encounter={room.encounter}
         expandedSheetId={room.expandedSheetId}

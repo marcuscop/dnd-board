@@ -10,7 +10,7 @@ async function start(request: APIRequestContext, base: string) {
 
 async function quick(page: Page, name: string) {
   const button = "Quick action for Scout";
-  await page.getByRole("button", { name: button }).click();
+  await page.getByRole("searchbox", { name: "Search actions for Scout" }).click();
   const dialog = page.getByRole("dialog", { name: button });
   await dialog.getByLabel("Find an action").fill(name);
   await expect(dialog.getByRole("option", { name: new RegExp(name) })).toHaveAttribute("aria-selected", "true");

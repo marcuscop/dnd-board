@@ -1,6 +1,7 @@
 import { useState } from "react";
 
-import type { CharacterSheet, ResourceId } from "../types";
+import { maxShortRestTarget } from "./Charges";
+import type { CharacterSheet, ResourceId, ShortRests } from "../types";
 
 export type RestHitDieSelection = {
   sheetId: string;
@@ -9,12 +10,14 @@ export type RestHitDieSelection = {
 };
 
 type RestControlsProps = {
+  rests?: ShortRests;
+  isDm: boolean;
   sheets: CharacterSheet[];
   disabled: boolean;
   onRest: (rest: "short" | "long", hitDice?: RestHitDieSelection[]) => Promise<boolean>;
 };
 
-export function RestControls({ sheets, disabled, onRest }: RestControlsProps) {
+export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestControlsProps) {
   const [mode, setMode] = useState<"short" | "long" | null>(null);
   const [selections, setSelections] = useState<RestHitDieSelection[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -41,24 +44,41 @@ export function RestControls({ sheets, disabled, onRest }: RestControlsProps) {
     }
   };
 
+  const target = Math.min(maxShortRestTarget, rests?.target ?? 0);
+  const left = Math.max(0, target - (rests?.taken ?? 0));
+  const hint = rests ? `Short Rests · ${rests.target === null ? "" : left + " of " + target + " left · "}${rests.taken} taken since the last Long Rest` : "Short Rest";
+  const mug = <>
+    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 9h14v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 10h2a3 3 0 0 1 0 6h-2"/>
+      <path d="M6 6c1.6-1.5-1.6-2.5 0-4M10 6c1.6-1.5-1.6-2.5 0-4M14 6c1.6-1.5-1.6-2.5 0-4"/>
+    </svg>
+    {target > 0 && <span className="rest-dots" aria-hidden="true"
+      style={{ gridTemplateColumns: `repeat(${target <= 4 ? target : Math.ceil(target / 2)}, 7px)` }}>
+      {Array.from({ length: target }, (_, index) => <i key={index} data-filled={index < left} />)}
+    </span>}
+  </>;
+
   return (
     <div className="rest-actions">
-      <button type="button" disabled={disabled} title="Short Rest" aria-label="Short Rest"
-        aria-expanded={mode === "short"} onClick={() => setMode(mode === "short" ? null : "short")}>
-        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M3 9h14v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 10h2a3 3 0 0 1 0 6h-2"/>
-          <path d="M6 6c1.6-1.5-1.6-2.5 0-4M10 6c1.6-1.5-1.6-2.5 0-4M14 6c1.6-1.5-1.6-2.5 0-4"/>
-        </svg>
-      </button>
-      <button type="button" disabled={disabled} title="Long Rest" aria-label="Long Rest"
-        aria-expanded={mode === "long"} onClick={() => setMode(mode === "long" ? null : "long")}>
-        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
-          <path d="M21 14A9.4 9.4 0 0 1 10 3a9.4 9.4 0 1 0 11 11Z"/>
-        </svg>
-      </button>
-      {mode && (
+      {isDm ? (
+        <button type="button" className="short-rest" disabled={disabled} title={hint} aria-label="Short Rest"
+          aria-description={hint} aria-expanded={mode === "short"} onClick={() => setMode(mode === "short" ? null : "short")}>
+          {mug}
+        </button>
+      ) : rests && (
+        <span className="short-rest" role="img" title={hint} aria-label={hint}>{mug}</span>
+      )}
+      {isDm && (
+        <button type="button" disabled={disabled} title="Long Rest" aria-label="Long Rest"
+          aria-expanded={mode === "long"} onClick={() => setMode(mode === "long" ? null : "long")}>
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 14A9.4 9.4 0 0 1 10 3a9.4 9.4 0 1 0 11 11Z"/>
+          </svg>
+        </button>
+      )}
+      {isDm && mode && (
         <div className="rest-panel" role="dialog" aria-label={`${mode === "short" ? "Short" : "Long"} Rest`}>
           <div className="rest-panel-heading">
             <strong>{mode === "short" ? "Short Rest" : "Long Rest"}</strong>
