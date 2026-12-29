@@ -102,6 +102,8 @@ export type Asset = {
 };
 
 export type InitiativeResult = {
+  swap?: { draft: string; source: string; allies: string[] };
+  advantageFeatures?: string[];
   participantId: string;
   die: number;
   modifier: number;
@@ -845,6 +847,7 @@ export type CharacterSheet = {
   armorPreference?: string;
   challengeRating?: string;
   initiativeBonus: number;
+  initiativeProficiency?: number;
   printedInitiative?: { modifier: number; score: number };
   speed: number;
   askBeforeSave?: boolean;

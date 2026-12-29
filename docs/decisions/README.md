@@ -90,3 +90,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [085 · Difficult Terrain and switching speeds](085-terrain.md) — Phase 2, provisional
 - [086 · Occupied spaces](086-occupied.md) — Phase 2, provisional
 - [087 · Combat order and encounter saves](087-combat-order.md) — Phase 2, provisional
+- [088 · Initiative proficiency, Advantage and swaps](088-initiative-features.md) — Phase 2, provisional

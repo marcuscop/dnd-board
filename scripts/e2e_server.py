@@ -183,6 +183,11 @@ def seed_hit_party(work: Path, campaign: str) -> None:
     if campaign in ("thief-climb", "thief-jump", "locks"):
         from dnd_board.rules.classes.rogue.base import RogueSubclassType
         party.members[0].sheet.classes = [CharacterClassLevel(ClassType.ROGUE, 3, subclass=RogueSubclassType.THIEF)]
+    if campaign == "alert-order":
+        from dnd_board.rules.feats import general_feat_feature
+        from dnd_board.rules.classes.fighter.base import FighterSubclassType
+        party.members[0].sheet.feats = [general_feat_feature("alert")]
+        party.members[1].sheet.classes = [CharacterClassLevel(ClassType.FIGHTER, 3, subclass=FighterSubclassType.CHAMPION)]
     if campaign == "climb":
         party.members[0].sheet.classes = [CharacterClassLevel(ClassType.RANGER, 6)]
     if campaign == "arcane-hand":
@@ -307,6 +312,7 @@ def main() -> None:
         seed_hit_party(work, "ride")
         seed_hit_party(work, "fall")
         seed_hit_party(work, "jump")
+        seed_hit_party(work, "alert-order")
         seed_hit_party(work, "climb")
         seed_hit_party(work, "occupied")
         seed_hit_party(work, "crawl")

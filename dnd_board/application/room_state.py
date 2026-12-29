@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Awaitable, Callable, Any
 
 if TYPE_CHECKING:
     from .declarations import Proposal, Selection
+    from .initiative import InitiativeDraft
     from .save_choice import PendingSave
     from .action_service import PendingCast
     from .inspiration import InspirationAward, PendingInspiration, Resume
@@ -261,6 +262,7 @@ class Room(CampaignRuntime):
     area_hits: dict[str, tuple[str, set[str]]] = field(default_factory=dict)
     pending_cast: PendingCast | None = None
     last_review: dict[str, str] = field(default_factory=dict)
+    initiative_draft: InitiativeDraft | None = None
     proposals: dict[str, Proposal] = field(default_factory=dict)
     selection: Selection | None = None
     retry_decision: Callable[..., Awaitable[dict[str, Any]]] | None = None

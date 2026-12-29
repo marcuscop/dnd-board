@@ -20,6 +20,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, StrictBool, StrictInt
 
+from dnd_board.application import initiative
 from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application import breathing, burning, declarations, exposure, flask, ground_oil, lighting, check_equipment, scrap, tinderbox, underwater, utilize, volley
@@ -695,6 +696,7 @@ async def roll_encounter_initiative(
     participantIds: list[str] | GroupedInitiativeRequest = Body(),
     fixed: bool = False,
     surprised: list[str] | None = Query(default=None),
+    skipProficiency: list[str] | None = Query(default=None),
 ) -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
     player = Player("http-encounter-initiative", "DM", normalize_player_key(playerKey, room.id), None, room.id)
@@ -707,8 +709,16 @@ async def roll_encounter_initiative(
             groups = participantIds.groups
             participantIds = participantIds.participants
         surprised_ids = frozenset(surprised or [])
+        if skipProficiency:
+            eligible = {s.id for s in sheets if s.initiativeProficiency and s.id in participantIds}
+            if fixed or not set(skipProficiency) <= eligible:
+                raise HTTPException(400, "Only selected combatants with Initiative proficiency can decline it on rolls")
+            sheets = [replace(s, initiativeBonus=s.initiativeBonus - s.initiativeProficiency)
+                      if s.id in skipProficiency else s for s in sheets]
         if fixed:
-            return {"initiatives": initiative_scores(participantIds, sheets, surprised=surprised_ids, groups=groups)}
+            scores = initiative_scores(participantIds, sheets, surprised=surprised_ids, groups=groups)
+            room.initiative_draft = None
+            return {"initiatives": scores}
         rolls = {}
         results = roll_initiatives(participantIds, sheets, rolls=rolls, surprised=surprised_ids, groups=groups)
     except EncounterServiceError as error:
@@ -722,8 +732,13 @@ async def roll_encounter_initiative(
     def commit(entry, sheet, chosen):
         kept = chosen.total - chosen.modifier
         entry.update(die=kept, modifier=chosen.modifier, total=chosen.total)
-        if sheet.id in surprised_ids or chosen.circumstance or chosen.dieReplacements:
+        advantages = initiative.advantage_features(sheet)
+        if advantages:
+            entry["advantageFeatures"] = advantages
+        if sheet.id in surprised_ids or chosen.circumstance or chosen.dieReplacements or advantages:
             summary = f"{sheet.name} · Initiative"
+            for feature in advantages:
+                summary += f" · {feature} grants Advantage"
             if sheet.id in surprised_ids:
                 summary += " · Surprise imposes Disadvantage"
                 if chosen.d20Advantage:
@@ -747,6 +762,7 @@ async def roll_encounter_initiative(
                 return await advance(True)
 
             return await offer_inspiration(room, sheet, roll, resume)
+        initiative.finish_roll(room, by_id, results)
         for subject, summary in outcomes:
             record_event(room, player, subject, "initiative", summary)
         interrupted = room.knockouts.keys() & rolls.keys()
@@ -773,22 +789,34 @@ async def roll_encounter_initiative(
 async def start_room_encounter(
     room_id: str,
     playerKey: str,
-    participants: list[EncounterParticipant] = Body(),
+    participants: list[EncounterParticipant] | initiative.ExchangedOrder = Body(),
 ) -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
     player = Player("http-encounter-start", "DM", normalize_player_key(playerKey, room.id), None, room.id)
     if room.pending_rest is not None:
         raise HTTPException(status_code=409, detail="Finish the pending rest choices before starting an encounter")
+    sheets = visible_sheets(room, player)
+    if isinstance(participants, initiative.ExchangedOrder):
+        if not is_dm(player):
+            raise HTTPException(403, "Only the DM can confirm Initiative")
+        try:
+            initiative.validate_order(room, participants, {sheet.id: sheet for sheet in sheets})
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
+        for swap in participants.swaps:
+            record_event(room, player, swap.holder, "initiative", "Initiative swapped with a willing ally")
+        participants = participants.participants
     try:
         encounter = await begin_encounter(
             room,
             player,
             participants,
-            visible_sheets(room, player),
+            sheets,
             encounter_operations(),
         )
     except EncounterServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
+    room.initiative_draft = None
     record_event(room, player, "", "encounter", "Encounter started")
     save_room_to_disk(room)
     return {"roomId": room.id, "encounter": encounter_to_dict(encounter)}

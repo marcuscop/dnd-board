@@ -1,0 +1,9 @@
+# 088 · Initiative proficiency, Advantage and swaps
+
+Provisional 2026-12-29. See the [feature inventory](../../coverage/reviews/initiative-features-source.md), [007](007-dm-circumstances.md), [015](015-group-initiative.md) and [087](087-combat-order.md).
+
+Keep Alert proficiency enabled by default on rolls. The DM can decline it for the next roll at the holder’s request. Declining leaves the swap available. Keep printed Initiative values intact. Fixed scores use net Advantage or Disadvantage, including the Champion’s Remarkable Athlete at Fighter 3. They grant neither Alert proficiency nor a swap. Apply Advantage once across features, conditions and rulings, canceling opposing sources.
+
+Use the completed roll after any Inspiration decisions. Before starting combat, the DM records one willing ally in the rolled roster at the holder’s request. Confirm allegiance and consent at the table. Check both creatures for incapacity at the roll and on acceptance. Apply swaps in the chosen order using the current totals. Each holder may initiate once, including after receiving a swap. Resolve ties normally. This is an assisted setup decision alongside 087. Keep it in encounter setup with the selected roster, outside quick actions and the approval queue under [035](035-action-declarations.md).
+
+Keep only the latest eligible roll in memory. A new roll, fixed scores, a successful start or restart clears the previous opportunity. Roster and number edits return to manual entry. Undo exchanges before changing the roster or totals. Recheck the roster and exchanged totals on start. Preserve the accepted order and exchange history without publishing the ally’s identity. Older manual orders continue to work. No automatic exchange during active combat or for late arrivals. Leave extra turns, Initiative recovery, further modifier sources and simultaneous ordering open.

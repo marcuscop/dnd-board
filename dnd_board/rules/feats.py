@@ -1399,7 +1399,7 @@ GENERAL_FEATS: dict[GeneralFeatType, GeneralFeatDefinition] = {
         RuleSource.PLAYERS_HANDBOOK_2024,
         "Add your Proficiency Bonus to Initiative. Immediately after rolling Initiative, you can swap it with one willing, non-Incapacitated ally in the same combat.",
         category=FeatCategory.ORIGIN,
-        mechanics=FeatureMechanics(passiveModifiers=[Modifier(
+        mechanics=FeatureMechanics(initiativeSwap=True, passiveModifiers=[Modifier(
             CalculationType.INITIATIVE,
             ModifierOperation.ADD,
             amount=CalculatedAmount(AmountCalculation.SOURCE_PROFICIENCY_BONUS),
@@ -2428,6 +2428,11 @@ def general_feat_feature(feat_key: str):
 
 def hydrated_feat(feature: SheetFeature, sheet) -> SheetFeature:
     """Refresh only known catalog snapshots, preserving DM-authored overrides."""
+    if feature.id == enum_key(GeneralFeatType.ALERT):
+        current = general_feat_feature(feature.id)
+        previous = replace(current.mechanics, initiativeSwap=False)
+        if feature.mechanics in (None, FeatureMechanics(), previous) and feature == replace(current, mechanics=feature.mechanics):
+            return current
     feat = GeneralFeatType.BOON_OF_SPELL_RECALL
     if feature.id != enum_key(feat) or feature.mechanics not in (None, FeatureMechanics()):
         return feature

@@ -18,6 +18,9 @@ type EncounterControlsProps = {
   onEncounterChange: (encounter: EncounterState | null) => void;
 };
 
+type Result = Pick<InitiativeResult, "participantId" | "total" | "swap" | "advantageFeatures">;
+type Exchange = { holder: string; ally: string; willing: boolean };
+
 function Hourglass() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -37,8 +40,14 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
   const advancing = pending === "advance";
   const [error, setError] = useState<string | null>(null);
   const [groups, setGroups] = useState<Record<string, number>>({});
+  const [skipped, setSkipped] = useState<string[]>([]);
   const [surprised, setSurprised] = useState<string[]>([]);
   const [participants, setParticipants] = useState<EncounterParticipant[]>([]);
+  const [results, setResults] = useState<Result[]>([]);
+  const [swaps, setSwaps] = useState<Exchange[]>([]);
+  const [choices, setChoices] = useState<Record<string, string>>({});
+  const draft = results.find(r => r.swap)?.swap?.draft;
+  const exchanged = swaps.length > 0;
   const sheetsById = useMemo(() => new Map(sheets.map((sheet) => [sheet.id, sheet])), [sheets]);
   const npcs = sheets.filter((sheet) => sheet.kind === TokenKind.ASSET);
   const selectedNpcs = npcs.filter((npc) => participants.some((p) => p.participantId === npc.id));
@@ -61,7 +70,14 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
     ties.set(p.initiative, group);
   }
 
+  const resetRoll = () => {
+    setResults([]);
+    setSwaps([]);
+    setChoices({});
+  };
+
   const openSetup = () => {
+    resetRoll();
     setEditingTurn(encounter?.turnId);
     const initial = encounter?.participants.map(p => ({
       participantId: p.participantId, initiative: p.independentInitiative ?? p.initiative
@@ -70,6 +86,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
       .map((sheet) => ({ participantId: sheet.id, initiative: 0 }));
     window.dispatchEvent(new Event("quick-action"));
     setError(null);
+    setSkipped([]);
     setGroups({});
     setSurprised([]);
     setParticipants(initial);
@@ -77,11 +94,14 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
   };
 
   const toggleParticipant = (participantId: string) => {
+    if (exchanged) return;
+    resetRoll();
     setGroups((current) => {
       const next = { ...current };
       delete next[participantId];
       return next;
     });
+    setSkipped(current => current.filter(id => id !== participantId));
     setSurprised((current) => current.filter((id) => id !== participantId));
     setParticipants(current => {
       if (current.some(p => p.participantId === participantId)) return current.filter(p => p.participantId !== participantId);
@@ -107,6 +127,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
   }, [picking, busy]);
 
   const setInitiative = (participantId: string, initiative: number) => {
+    resetRoll();
     setParticipants((current) => current
       .map((entry) => entry.participantId === participantId ? { ...entry, initiative } : entry)
       .sort((left, right) => right.initiative - left.initiative));
@@ -122,12 +143,28 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
     });
   };
 
-  const applyInitiatives = useCallback((initiatives: Pick<InitiativeResult, "participantId" | "total">[]) => {
+  const sortTotals = useCallback((initiatives: Result[]) => {
     const totals = new Map(initiatives.map((entry) => [entry.participantId, entry.total]));
     setParticipants((current) => current
       .map((entry) => ({ ...entry, initiative: totals.get(entry.participantId) ?? entry.initiative }))
       .sort((left, right) => right.initiative - left.initiative));
   }, []);
+
+  const applyInitiatives = useCallback((initiatives: Result[]) => {
+    setResults(initiatives);
+    setChoices({});
+    setSwaps([]);
+    sortTotals(initiatives);
+  }, [sortTotals]);
+
+  const exchange = (holder: string, ally: string) => {
+    const first = participants.find(p => p.participantId === holder);
+    const second = participants.find(p => p.participantId === ally);
+    if (!first || !second || holder === ally) return;
+    sortTotals([{ participantId: holder, total: second.initiative }, { participantId: ally, total: first.initiative }]);
+    setSwaps(previous => [...previous, { holder, ally, willing: true }]);
+    setChoices({});
+  };
 
   useEffect(() => {
     if (!isDm || !setupOpen) return;
@@ -145,6 +182,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
       const ids = participants.map((p) => p.participantId);
       const assigned = Object.fromEntries(Object.entries(groups).filter(([, group]) => group > 0));
       const params = new URLSearchParams({ fixed: String(fixed), playerKey });
+      if (!fixed) skipped.forEach(id => params.append("skipProficiency", id));
       surprised.forEach((id) => params.append("surprised", id));
       const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter/initiative?${params}`, {
         method: "POST",
@@ -155,7 +193,8 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
         const error = await response.json().catch(() => null);
         throw new Error(typeof error?.detail === "string" ? error.detail : "Unable to calculate initiative");
       }
-      const result = await response.json() as { initiatives: Pick<InitiativeResult, "participantId" | "total">[] } | { inspiration: InspirationChoice };
+      const result = await response.json() as { initiatives: Result[] } | { inspiration: InspirationChoice };
+      if (!fixed) setSkipped([]);
       if ("initiatives" in result) applyInitiatives(result.initiatives);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to calculate initiative");
@@ -174,9 +213,12 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
       const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/encounter?${query}`, {
         method: editingTurn ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(participants)
+        body: JSON.stringify(exchanged ? { participants, draft, swaps } : participants)
       });
-      if (!response.ok) throw new Error(await response.text());
+      if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(typeof error?.detail === "string" ? error.detail : "Unable to save encounter");
+      }
       const result = await response.json() as { encounter: EncounterState };
       onEncounterChange(result.encounter);
       setSetupOpen(false);
@@ -294,7 +336,9 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
           <p>{!encounter && "Confirm starting positions, directions and distances before Initiative. "}Click cards to include or exclude combatants.</p>
           <div className="encounter-roster">
             <strong>Initiative queue · {participants.length}</strong>
-            <button disabled={busy || !participants.length} onClick={() => {
+            <button disabled={busy || exchanged || !participants.length} onClick={() => {
+              resetRoll();
+              setSkipped([]);
               setGroups({});
               setSurprised([]);
               setParticipants([]);
@@ -313,12 +357,34 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
                       : [...ids, participant.participantId])} />
                   Surprised
                 </label>
-                <input disabled={busy} aria-label={`${participant.participantId} initiative`} onChange={(event) => setInitiative(participant.participantId, Number(event.target.value))} type="number" value={participant.initiative} />
+                <input disabled={busy || exchanged} aria-label={`${participant.participantId} initiative`} onChange={(event) => setInitiative(participant.participantId, Number(event.target.value))} type="number" value={participant.initiative} />
                 <button aria-label="Move earlier" disabled={busy || index === 0} onClick={() => moveParticipant(index, -1)}>↑</button>
                 <button aria-label="Move later" disabled={busy || index === participants.length - 1} onClick={() => moveParticipant(index, 1)}>↓</button>
               </div>
             ))}
           </div>
+          {results.map(({ participantId, advantageFeatures }) => advantageFeatures?.length ?
+            <small key={participantId}>{participantName(participantId)} · Advantage from {advantageFeatures.join(", ")}</small> : null)}
+          {!encounter && draft && <fieldset className="initiative-groups" disabled={busy}>
+            <legend>Initiative swap</legend>
+            <small>Confirm a willing ally at the table. Each holder can initiate one swap before combat.</small>
+            {results.map(({ participantId: holder, swap }) => {
+              if (!swap || swaps.some(s => s.holder === holder)) return null;
+              const ally = choices[holder] ?? "";
+              return <div key={holder}>
+                <label>{participantName(holder)} · {swap.source}
+                  <select aria-label={`Willing ally for ${participantName(holder)}`} value={ally}
+                    onChange={e => setChoices({ ...choices, [holder]: e.target.value })}>
+                    <option value="">Choose ally</option>
+                    {swap.allies.map(id => <option key={id} value={id}>{participantName(id)}</option>)}
+                  </select>
+                </label>
+                <button disabled={!ally} onClick={() => exchange(holder, ally)}>Confirm swap</button>
+              </div>;
+            })}
+            {swaps.map(s => <p key={s.holder}>{participantName(s.holder)} ↔ {participantName(s.ally)}</p>)}
+            {exchanged && <button onClick={() => applyInitiatives(results)}>Undo swaps</button>}
+          </fieldset>}
           <small>Players settle ties between their characters. The DM settles other ties. Use the arrows to set the final order.</small>
           {[...ties].map(([score, ids]) => {
             if (ids.length < 2) return null;
@@ -328,12 +394,12 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
           })}
           {manualOrder && <div className="encounter-roster">
             <small>Manual order overrides Initiative.</small>
-            <button disabled={busy} onClick={() => applyInitiatives([])}>Sort highest first</button>
+            <button disabled={busy} onClick={() => sortTotals([])}>Sort highest first</button>
           </div>}
           <div className="encounter-participant-picker">
             {sheets.map((sheet) => (
               <label key={sheet.id}>
-                <input disabled={busy} checked={participants.some((entry) => entry.participantId === sheet.id)} onChange={() => toggleParticipant(sheet.id)} type="checkbox" />
+                <input disabled={busy || exchanged} checked={participants.some((entry) => entry.participantId === sheet.id)} onChange={() => toggleParticipant(sheet.id)} type="checkbox" />
                 {participantName(sheet.id)}
               </label>
             ))}
@@ -376,6 +442,14 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
               ))}
             </div>
           )}
+          {participants.map(({ participantId: id }) => {
+            const bonus = sheetsById.get(id)?.initiativeProficiency;
+            return bonus ? <label key={id}>
+              <input type="checkbox" checked={!skipped.includes(id)} disabled={busy || exchanged}
+                onChange={() => setSkipped(old => old.includes(id) ? old.filter(k => k !== id) : [...old, id])} />
+              {participantName(id)} · Add proficiency (+{bonus}) on next roll
+            </label> : null;
+          })}
           <small>Scores start at 10 + Dexterity modifier or the NPC’s stat block score. Advantage adds 5, Disadvantage subtracts 5, and both cancel. Mark surprise before using scores or rolling to apply Disadvantage. Queued rulings apply only to rolls.</small>
           <div className="encounter-setup-actions">
             <button disabled={busy || !participants.length} onClick={() => requestInitiative(true)}>Use Scores</button>

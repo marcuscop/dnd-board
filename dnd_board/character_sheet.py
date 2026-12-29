@@ -1946,6 +1946,7 @@ class CharacterSheet:
     tradeOpen: bool | None = None
     challengeRating: str | None = None
     printedInitiative: PrintedInitiative | None = None
+    initiativeProficiency: int = 0
     armorOptions: list[ArmorClassOption] = field(default_factory=list)
     armorPreference: str | None = None
     armorBonus: int = 0
@@ -2369,6 +2370,7 @@ def build_character_sheet(
         classes, equipment, speed, sheet_config.specialSpeeds if sheet_config else [],
     )
 
+    initiative_proficiency = 0 if printed_initiative else default_feat_initiative_bonus(configured_feats, proficiency_bonus)
     sheet = CharacterSheet(
         id=token_id,
         tokenId=token_id,
@@ -2389,10 +2391,8 @@ def build_character_sheet(
         armorBonus=armor_bonus,
         challengeRating=challenge_rating,
         printedInitiative=printed_initiative,
-        initiativeBonus=(
-            printed_initiative.modifier if printed_initiative is not None
-            else dexterity_modifier + default_feat_initiative_bonus(configured_feats, proficiency_bonus)
-        ),
+        initiativeProficiency=initiative_proficiency,
+        initiativeBonus=printed_initiative.modifier if printed_initiative else dexterity_modifier + initiative_proficiency,
         speed=speed,
         specialSpeeds=special_speeds,
         savingThrows=build_saving_throws(ability_modifiers, save_proficiencies, proficiency_bonus),

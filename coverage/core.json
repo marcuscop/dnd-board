@@ -698,8 +698,57 @@
           "rule": "Roll a Dexterity check for each combatant with the applicable initiative modifiers",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "SRD pp. 13–14, 184, 187–188. Base checks, surprise, grouped and printed monsters, temporary modifiers and inspiration covered. Audit feature grants, swaps and recovery separately. Decision 087.",
+          "notes": "SRD pp. 13–14, 184, 187–188. Base checks, surprise, grouped and printed monsters, temporary modifiers and inspiration covered. See 088 for Champion and Alert. Additional modifiers, extra turns and recovery remain open.",
           "test": "tests/test_initiative_circumstance.py::test_initiative_combines_dexterity_and_initiative_sources"
+        },
+        {
+          "rule": "Apply Remarkable Athlete Advantage to Champion Initiative from Fighter 3",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 49, 184. Combine with other sources, surprise and fixed scores. Athletics and movement after critical hits are separate. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_champion"
+        },
+        {
+          "rule": "Add Alert proficiency once to rolled Initiative and exclude it from fixed scores",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 87, 184. Preserve older catalog snapshots and printed scores. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_proficiency_and_scores"
+        },
+        {
+          "rule": "Allow declining Initiative proficiency independently of the swap",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 87. The DM records the holder’s decision for the next roll. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_declining_proficiency_keeps_swap"
+        },
+        {
+          "rule": "Offer an Initiative swap only after the final kept die",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 8, 87. Wait for Inspiration. Share batch details only with the DM. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_final_inspiration"
+        },
+        {
+          "rule": "Exchange Initiative with a willing ally, once per holder in setup",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 87. The DM confirms willingness and order. Apply exchanges sequentially and preserve on reload. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_exchange"
+        },
+        {
+          "rule": "Reject invalid, repeated or stale Initiative exchanges",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD p. 87. Require the latest matching roster and totals, including after a new roll or restart. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_denials"
+        },
+        {
+          "rule": "Exclude Incapacitated holders and allies from Initiative swaps",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 87, 184. Recheck both when the DM accepts the order. Decision 088.",
+          "test": "tests/test_initiative_features.py::test_incapacity"
         },
         {
           "rule": "Use one Initiative roll per group of identical monsters and retain each turn across rounds and reloads",

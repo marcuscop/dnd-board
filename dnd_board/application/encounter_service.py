@@ -6,6 +6,7 @@ from time import time_ns
 from typing import Any
 
 from dnd_board.application.history import record_event
+from dnd_board.application.initiative import advantage_features
 from dnd_board.application.inspiration import offer_turn_award, single_die
 from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
@@ -155,17 +156,18 @@ def _initiative_sources(sheet: CharacterSheet, surprised: bool):
     other_sources = armor_training_disadvantage_sources(sheet, AbilityType.DEXTERITY)
     if surprised:
         other_sources.append(D20DisadvantageSource.SURPRISE)
-    return advantages, disadvantages, other_sources
+    return advantages, disadvantages, other_sources, advantage_features(sheet)
 
 
 def _initiative_roll(sheet: CharacterSheet, surprised: bool) -> RollPayload:
-    advantages, disadvantages, other_sources = _initiative_sources(sheet, surprised)
+    advantages, disadvantages, other_sources, features = _initiative_sources(sheet, surprised)
     circumstance = matching_circumstance(sheet, D20TestType.INITIATIVE)
-    positive, negative = d20_sources(bool(advantages), bool(disadvantages or other_sources), circumstance)
+    positive, negative = d20_sources(bool(advantages or features), bool(disadvantages or other_sources), circumstance)
     breakdown = [RollModifierBreakdown("Initiative", sheet.initiativeBonus)]
     breakdown.extend(active_roll_modifier_breakdown(sheet, RollModifierEffectTarget.INITIATIVE, AbilityType.DEXTERITY))
     breakdown.extend(exhaustion_d20_modifier_breakdown(sheet))
-    dice, kept, die = condition_d20_roll(advantages, disadvantages, other_sources, circumstance=circumstance)
+    dice, kept, die = condition_d20_roll(advantages, disadvantages, other_sources,
+                                         extra_advantage=bool(features), circumstance=circumstance)
     return replace(
         single_die(sheet, "Initiative", 20, kept, sum(part.value for part in breakdown)),
         dice=dice, die=die, modifierBreakdown=breakdown, d20TestType=D20TestType.INITIATIVE,
@@ -224,8 +226,8 @@ def initiative_scores(
     """Preview fixed scores without rolling dice or consuming next-roll choices."""
     scores = []
     for sheet in _initiative_participants(participant_ids, sheets, surprised, groups or {}):
-        advantages, disadvantages, other_sources = _initiative_sources(sheet, sheet.id in surprised)
-        adjustment = 5 * (bool(advantages) - bool(disadvantages or other_sources))
+        advantages, disadvantages, other_sources, features = _initiative_sources(sheet, sheet.id in surprised)
+        adjustment = 5 * (bool(advantages or features) - bool(disadvantages or other_sources))
         printed = sheet.printedInitiative
         if printed is None:
             base = 10 + ability_modifier(sheet.abilityScores.dexterity)

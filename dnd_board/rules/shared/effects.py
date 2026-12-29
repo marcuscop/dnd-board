@@ -1603,6 +1603,7 @@ class FeatureMechanics:
     actionCategory: ActionCategory = ActionCategory.FEATURE
     exchanges: tuple[ResourceExchange, ...] = ()
     bonusMovementActions: tuple[MovementAction, ...] = ()
+    initiativeSwap: bool = False
 
 
 class GrantedActionId(Enum):

@@ -48,6 +48,7 @@ from dnd_board.rules.classes.fighter.base import fighter_subclass_label
 from dnd_board.rules.classes.fighter.battle_master import battle_master_features
 from dnd_board.rules.shared.effects import (
     ApplyEffect,
+    CalculationType, Modifier, ModifierOperation,
     ConditionChangeEffect,
     ConditionOperation,
     DamageEffect,
@@ -700,6 +701,9 @@ SUBCLASS_FEATURES: tuple[SubclassFeatureProgression, ...] = (
     SubclassFeatureProgression(
         subclass=FighterSubclassType.CHAMPION,
         featureType=ChampionFeatureType.REMARKABLE_ATHLETE,
+        mechanics=FeatureMechanics(passiveModifiers=[
+            Modifier(CalculationType.INITIATIVE, ModifierOperation.ADVANTAGE),
+        ]),
         minimum_level=3,
         activation=TimeEconomy.PASSIVE,
         description="Advantage on Initiative rolls and Strength (Athletics) checks; after scoring a Critical Hit, move up to half Speed without provoking Opportunity Attacks.",
