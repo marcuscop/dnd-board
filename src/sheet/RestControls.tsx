@@ -13,6 +13,10 @@ export type RestHitDieSelection = {
 export type RestReport = {
   revision: string;
   participants: string[];
+  elapsedMinutes: number;
+} | {
+  revision: string;
+  participants: string[];
   hitDice: RestHitDieSelection[];
   sequential: boolean;
   cause?: string;
@@ -41,6 +45,8 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
   const [submitting, setSubmitting] = useState(false);
 
   const [cause, setCause] = useState("");
+  const [hoursSince, setHoursSince] = useState("16");
+  const [minutesSince, setMinutesSince] = useState("0");
   const [minutes, setMinutes] = useState("");
   const [resume, setResume] = useState(false);
   const [excluded, setExcluded] = useState<string[]>([]);
@@ -48,16 +54,23 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
   const continuing = !!timing?.interruptions;
   const remaining = mode === "short" ? 60 : timing?.remaining ?? 480;
   const abandoning = cause === "abandon";
-  const interrupted = !!cause && !abandoning;
+  const correcting = cause === "interval";
+  const interrupted = !!cause && !abandoning && !correcting;
+  const since = Number(hoursSince) * 60 + Number(minutesSince);
+  const validSince = [hoursSince, minutesSince].every(s => s !== "" && Number.isInteger(Number(s)) && Number(s) >= 0)
+    && Number(minutesSince) < 60 && since <= 960;
   const elapsed = Number(minutes);
   const valid = minutes !== "" && Number.isInteger(elapsed) && elapsed >= 0 && elapsed < remaining;
   const shortBenefits = interrupted ? mode === "long" && valid && elapsed >= 60 : mode === "short";
-  const eligible = sheets.filter(sheet => sheet.hp.current > 0 && !sheet.conditions.includes("dead") &&
+  const eligible = correcting ? sheets : sheets.filter(sheet => sheet.hp.current > 0 && !sheet.conditions.includes("dead") &&
     (!continuing || timing.participants.includes(sheet.id)));
   const participants = eligible.filter(s => !excluded.includes(s.id)).map(s => s.id);
+  const waiting = mode === "long" && !continuing && !correcting && participants.some(id => timing?.waitSeconds[id]);
   function open(next: "short" | "long") {
     setMode(mode === next ? null : next);
     setCause("");
+    setHoursSince("16");
+    setMinutesSince("0");
     setMinutes("");
     setResume(false);
     setExcluded([]);
@@ -76,7 +89,9 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
     if (!mode || submitting || !timing) return;
     setSubmitting(true);
     try {
-      if (await onRest(mode, {
+      if (await onRest(mode, correcting ? {
+        revision: timing.revision, participants, elapsedMinutes: since
+      } : {
         revision: timing.revision, participants: abandoning ? [] : participants, abandon: abandoning,
         cause: interrupted ? cause : undefined, minutes: interrupted ? elapsed : undefined,
         resume: interrupted && resume,
@@ -142,8 +157,16 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
             After at least 1 hour of rest, resolve a Short Rest. If resuming immediately, add 1 hour per interruption.
           </details>}
           <label className="rest-report">Outcome
-            <select value={cause} onChange={e => { setCause(e.target.value); setSelections([]); setResume(false); }}>
+            <select value={cause} onChange={e => {
+              if (e.target.value === "interval") {
+                setExcluded(sheets.filter(s => !participants.includes(s.id)).map(s => s.id));
+              }
+              setCause(e.target.value);
+              setSelections([]);
+              setResume(false);
+            }}>
               <option value="">Completed</option>
+              {mode === "long" && !continuing && <option value="interval">Correct time since last Long Rest</option>}
               <option value="initiative">Interrupted · Rolled Initiative</option>
               <option value="damage">Interrupted · Took damage</option>
               <option value="spell">Interrupted · Cast a non-cantrip</option>
@@ -151,6 +174,17 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
               {continuing && <option value="abandon">End without further recovery</option>}
             </select>
           </label>
+          {correcting && <>
+            <p>Set time since the selected characters finished their last Long Rest. Use 16 h for 16 hours or more. This only changes eligibility.</p>
+            <label className="rest-report">Hours since last Long Rest
+              <input type="number" min={0} max={16} value={hoursSince} onChange={e => setHoursSince(e.target.value)} />
+            </label>
+            <label className="rest-report">Additional minutes
+              <input type="number" min={0} max={59} value={minutesSince} onChange={e => setMinutesSince(e.target.value)} />
+            </label>
+            {!validSince && <small role="alert">Enter whole hours and minutes up to 16 h.</small>}
+          </>}
+          {waiting && <p role="status">Some participants need more time. Deselect them or choose “Correct time since last Long Rest” under Outcome to account for time away.</p>}
           {interrupted && <>
             <label className="rest-report">Minutes rested {continuing ? "since resuming" : "before interruption"}
               <input type="number" min={0} max={remaining - 1} step={1} value={minutes} onChange={e => setMinutes(e.target.value)} />
@@ -161,7 +195,7 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
               (resume ? " Remaining time · " + duration(remaining + 60 - elapsed) : "")}</p>
           </>}
           {!abandoning && <>
-          <small>Select the participants. Each must have started with at least 1 HP. The DM tracks time.</small>
+          {!correcting && <small>Select the participants. Each must have started with at least 1 HP. The DM tracks time.</small>}
           {shortBenefits && <label><input type="checkbox" checked={sequential}
             onChange={e => setSequential(e.target.checked)} /> Choose one Hit Die at a time</label>}
           {shortBenefits && sequential && <small>Each player or the DM can roll or stop after seeing each result.</small>}
@@ -173,6 +207,8 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
                     onChange={e => setExcluded(e.target.checked ? excluded.filter(id => id !== sheet.id) : [...excluded, sheet.id])} /> {characterLabel(sheet, sheets)}</label>
                   <span>{sheet.hp.current}/{sheet.hp.max} HP</span>
                 </div>
+                {mode === "long" && !!timing?.waitSeconds[sheet.id] &&
+                  <small>Wait {duration(Math.ceil(timing.waitSeconds[sheet.id] / 60))} before starting a Long Rest</small>}
                 {shortBenefits && !sequential && participants.includes(sheet.id) && sheet.resources.filter((resource) => resource.kind === "hitDie" && resource.currentUses > 0).map((resource) => (
                   <label className="rest-hit-die-row" key={resource.id}>
                     <span>{resource.name} ({resource.currentUses})</span>
@@ -191,8 +227,8 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
           </>}
           <div className="rest-panel-actions">
             <button type="button" onClick={() => setMode(null)}>Cancel</button>
-            <button type="button" disabled={submitting || disabled || !timing || (!abandoning && !participants.length) || (interrupted && !valid)}
-              onClick={submit}>{submitting ? "Saving…" : abandoning ? "End Long Rest" : interrupted ? "Record interruption" : "Complete Rest"}</button>
+            <button type="button" disabled={submitting || disabled || !timing || waiting || (correcting && !validSince) || (!abandoning && !participants.length) || (interrupted && !valid)}
+              onClick={submit}>{submitting ? "Saving…" : correcting ? "Save timing" : abandoning ? "End Long Rest" : interrupted ? "Record interruption" : "Complete Rest"}</button>
           </div>
         </div>
       )}

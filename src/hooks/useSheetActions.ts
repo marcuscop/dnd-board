@@ -183,7 +183,10 @@ export function useSheetActions(options: SheetActionOptions) {
 
   const restSheets = useCallback(async (rest: "short" | "long", report: RestReport): Promise<boolean> => {
     try {
-      applySheetState(await postJson<SheetStateResponse>(`/api/rooms/${encodeURIComponent(roomId)}/sheet/rest`, { playerKey, rest }, report));
+      const path = `/api/rooms/${encodeURIComponent(roomId)}/sheet/rest`;
+      applySheetState("elapsedMinutes" in report
+        ? await postJson<SheetStateResponse>(path + "/interval", { playerKey }, report)
+        : await postJson<SheetStateResponse>(path, { playerKey, rest }, report));
       return true;
     } catch (error) {
       fail(error);

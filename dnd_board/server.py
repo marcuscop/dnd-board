@@ -382,7 +382,8 @@ def gameplay_checkpoint(endpoint):
                 action.key.kind == ActivationKind.ATTACK_ACTION
                 for state in room.encounter.participantStates for action in state.activeActions
             )
-        if execute in (update_sheet_resource, set_short_rest_target, rest_room_sheets, respond_to_rest_grant_prompt, respond_to_rest_dice, respond_to_award):
+        if execute in (update_sheet_resource, set_short_rest_target, correct_rest_interval, rest_room_sheets,
+                       respond_to_rest_grant_prompt, respond_to_rest_dice, respond_to_award):
             starts_action = True
         if (execute in (start_room_encounter, edit_room_encounter, advance_room_encounter,
                         end_room_encounter, adjust_room_encounter_resource)
@@ -1962,6 +1963,40 @@ async def set_short_rest_target(room_id: str, playerKey: str, target: int | None
     return {"target": target}
 
 
+class RestIntervalCorrection(BaseModel):
+    model_config = {"extra": "forbid"}
+    revision: str
+    participants: list[str]
+    elapsedMinutes: StrictInt
+
+
+@app.post("/api/rooms/{room_id}/sheet/rest/interval")
+@gameplay_checkpoint
+async def correct_rest_interval(room_id: str, playerKey: str, correction: RestIntervalCorrection):
+    room = get_or_create_room(sanitize_room_id(room_id))
+    player = Player("http-rest-interval", "DM", normalize_player_key(playerKey, room.id), None, room.id)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can correct Long Rest timing")
+    progress = room.rest_progress
+    if room.encounter or not checkpoint_ready(room) or progress.interruptions:
+        raise HTTPException(409, "Finish the encounter, decisions or resumed rest first")
+    if correction.revision != progress.revision:
+        raise HTTPException(409, "Rest progress changed. Refresh the rest panel")
+    party = [s for s in visible_sheets(room, player) if s.kind == TokenKind.CHARACTER]
+    selected = [s for s in party if s.id in correction.participants]
+    if not selected or len(selected) != len(correction.participants):
+        raise HTTPException(400, "Select party characters once each")
+    try:
+        room.rest_progress = progress.set_interval(tuple(correction.participants), correction.elapsedMinutes, uuid4().hex)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    names = ", ".join(rest_name(s, party) for s in selected)
+    record_event(room, player, "", "restTiming",
+                 f"Corrected time since Long Rest · {correction.elapsedMinutes} min · {names}")
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return sheet_state_message(room, player)
+
+
 class RestHitDieRequest(BaseModel):
     sheetId: str
     resourceId: str
@@ -2040,8 +2075,11 @@ async def rest_room_sheets(
             if not participants or len(set(participants)) != len(participants) or not eligible.issuperset(participants):
                 raise HTTPException(409, "Check the eligible rest participants")
             sheets = [s for s in sheets if s.id in participants]
+    resting = tuple(s.id for s in sheets if can_benefit_from_rest(s))
+    if not resting and not (report and report.abandon):
+        raise HTTPException(409, "No eligible rest participants")
     try:
-        timing = rest_timing.plan(progress, rest_type, uuid4().hex, participants or (),
+        timing = rest_timing.plan(progress, rest_type, uuid4().hex, resting,
                                   report.cause if report else None, report.minutes if report else None,
                                   report.resume if report else False, report.abandon if report else False)
     except ValueError as error:

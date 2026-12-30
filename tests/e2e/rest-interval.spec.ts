@@ -1,0 +1,34 @@
+import { expect, test } from "@playwright/test";
+
+test("the DM can correct elapsed time for one character without resting the party", async ({ page, request }) => {
+  await page.goto("/rest-interval/player=dm/sheet");
+  const open = page.getByRole("button", { name: "Long Rest", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Long Rest" });
+  const complete = dialog.getByRole("button", { name: "Complete Rest" });
+  await open.click();
+  await complete.click();
+  await expect(dialog).toHaveCount(0);
+  expect((await request.post("/api/rooms/rest-interval/sheet/player-1/hp?playerKey=dm", { data: { current: 5 } })).ok()).toBeTruthy();
+  await page.reload();
+  await open.click();
+  await expect(complete).toBeDisabled();
+  await expect(dialog.getByText("Wait 16 h before starting a Long Rest")).toHaveCount(2);
+  await dialog.getByLabel("Guard").uncheck();
+  await dialog.getByLabel("Outcome").selectOption("interval");
+  const save = dialog.getByRole("button", { name: "Save timing" });
+  await dialog.getByLabel("Additional minutes").fill("1");
+  await expect(save).toBeDisabled();
+  await dialog.getByLabel("Additional minutes").fill("0");
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await open.click();
+  await expect(dialog.getByText("Wait 16 h before starting a Long Rest")).toHaveCount(1);
+  await expect(dialog).toContainText("5/40 HP");
+  await expect(complete).toBeDisabled();
+  await dialog.getByLabel("Guard").uncheck();
+  await complete.click();
+  await expect(dialog).toHaveCount(0);
+  await open.click();
+  await expect(dialog).toContainText("40/40 HP");
+  await expect(dialog).toContainText("Wait 8 h before starting a Long Rest");
+});

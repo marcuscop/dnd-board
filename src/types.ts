@@ -309,6 +309,7 @@ export type RestDiceChoice = {
 };
 
 export type RestTiming = {
+  waitSeconds: Record<string, number>;
   choice?: RestDiceChoice | null;
   revision: string;
   minutes: number;

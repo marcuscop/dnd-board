@@ -549,7 +549,10 @@ async def resume_turn_transition(
             else transition_encounter(encounter, _new_id("turn"))
         )
         if room.encounter.round > encounter.round:
-            if operations.elapse_items(room, 6):
+            waiting = bool(room.rest_progress.waitSeconds)
+            if waiting:
+                room.rest_progress = room.rest_progress.advance(6, _new_id("rest"))
+            if operations.elapse_items(room, 6) or waiting:
                 await operations.broadcast_sheets(room)
         operations.save(room)
         await operations.broadcast_room(room)

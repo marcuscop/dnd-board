@@ -5853,8 +5853,41 @@
         {
           "rule": "Start a Long Rest at least 16 hours after the previous completion",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "DM tracks prior completion."
+          "status": "Complete",
+          "test": "tests/test_rest_interval.py::test_interval",
+          "notes": "SRD p. 185. Decision 100 tracks each party character separately. DM confirms unrecorded time."
+        },
+        {
+          "rule": "Deny ordinary rest reports without eligible participants before advancing time",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_rest_interval.py::test_no_participants"
+        },
+        {
+          "rule": "Allow immediate resumption and start the wait only at completion",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_rest_interval.py::test_interrupted"
+        },
+        {
+          "rule": "Count six seconds once per elapsed combat round toward Long Rest eligibility",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_rest_interval.py::test_round",
+          "notes": "SRD pp. 13, 185. Decision 100."
+        },
+        {
+          "rule": "Let the DM correct elapsed time for selected characters without granting recovery",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_rest_interval.py::test_corrections",
+          "notes": "Decision 100. Correct only the interval since completion."
+        },
+        {
+          "rule": "Preserve older saves without assuming a recent Long Rest",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_rest_interval.py::test_older_save"
         },
         {
           "rule": "Require eight hours including six asleep and no more than two lightly active",

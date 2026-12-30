@@ -102,3 +102,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [097 · Natural sleep and Prone on waking](097-natural-sleep.md) — Phase 2, provisional
 - [098 · Reporting rest interruptions](098-rest-timing.md) — Phase 2, provisional
 - [099 · Sequential Hit Dice](099-hit-dice.md) — Phase 2, provisional
+- [100 · Long Rest interval](100-rest-interval.md) — Phase 2, provisional
