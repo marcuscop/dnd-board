@@ -9,6 +9,7 @@ from typing import get_args, get_origin, get_type_hints
 
 from dnd_board.character_sheet import AbilityType, BreathState, DamageCoating, WaterExposure, ConditionDuration, ConditionType, DamageType, EquipmentSlot, Grapple
 from dnd_board.rules.encounter import ActiveActionActivation, EncounterState
+from dnd_board.rules.rest_timing import RestProgress
 from dnd_board.rules.dying import DeathSaves, Knockout
 from dnd_board.rules.shared.resources import ResourceId
 
@@ -59,6 +60,7 @@ class CampaignRuntime:
     natural_sleep: dict[str, bool] = field(default_factory=dict)
     knockouts: dict[str, Knockout] = field(default_factory=dict)
     action_policy: ActionPolicy = ActionPolicy.AUTOMATIC
+    rest_progress: RestProgress = field(default_factory=RestProgress)
     short_rests_taken: int = 0
     short_rest_target: int | None = None
     merchant_open: bool = False

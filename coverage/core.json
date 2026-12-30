@@ -5804,13 +5804,13 @@
           "rule": "Require one hour of at most light activity for a Short Rest, including watch",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "DM guidance and Cancel in tests/e2e/board-and-sheet.spec.ts. No elapsed-time record."
+          "notes": "DM confirms a completed hour. Decision 098 records interrupted minutes. Individual timing remains open."
         },
         {
           "rule": "Deny Short Rest benefits after Initiative, a non-cantrip spell or damage",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "DM tracks interruptions. Temporary HP can absorb all damage."
+          "notes": "Decision 098 resolves reported interruptions. Automatic detection including damage absorbed by Temporary HP remains open."
         },
         {
           "rule": "Limit Hit Die spending to eligible available dice",
@@ -5852,19 +5852,63 @@
           "rule": "Interrupt a Long Rest on Initiative, damage, a non-cantrip spell or one hour of exertion",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Panel lists triggers. DM tracks them."
+          "notes": "Decision 098 resolves reported interruptions. Automatic detection and separate timelines remain open."
         },
         {
-          "rule": "Give Short Rest benefits on interruption after at least one hour of rest",
+          "rule": "Deny benefits on a DM-reported Short Rest interruption by Initiative, damage or a non-cantrip",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "DM can cancel and resolve a Short Rest."
+          "status": "Complete",
+          "notes": "SRD pp. 185, 187. Decision 098. DM reports the trigger, participants and elapsed minutes.",
+          "test": "tests/test_rest_timing.py::test_short_interrupted"
         },
         {
-          "rule": "Add one hour per interruption when resuming immediately",
+          "rule": "Give Short Rest benefits on reported Long Rest interruption after at least one fresh hour",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "DM tracks extensions."
+          "status": "Complete",
+          "notes": "SRD pp. 185, 187. Decision 098. DM reports the trigger, participants and elapsed minutes.",
+          "test": "tests/test_rest_timing.py::test_threshold"
+        },
+        {
+          "rule": "Add one hour per immediate resumption and retain elapsed time across reload",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 185, 187. Decision 098. DM reports the trigger, participants and elapsed minutes.",
+          "test": "tests/test_rest_timing.py::test_resume"
+        },
+        {
+          "rule": "Interrupt an active knockout rest for selected characters when the reported stretch awards no benefits",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 17, 185, 187. Decisions 043 and 098.",
+          "test": "tests/test_rest_timing.py::test_knockout_interrupted"
+        },
+        {
+          "rule": "End a resumed Long Rest without undoing earned benefits or awarding more",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 185, 187. Decision 098. DM reports the trigger, participants and elapsed minutes.",
+          "test": "tests/test_rest_timing.py::test_stop"
+        },
+        {
+          "rule": "Reject stale, unauthorized or invalid rest reports, nonparticipants and disallowed Hit Dice",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 185, 187. Decision 098. DM reports the trigger, participants and elapsed minutes.",
+          "test": "tests/test_rest_timing.py::test_denials"
+        },
+        {
+          "rule": "Defer interrupted rest time and recovery until Hit Die Inspiration settles",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 185, 187. Decision 098. DM reports the trigger, participants and elapsed minutes.",
+          "test": "tests/test_rest_timing.py::test_dice_and_inspiration"
+        },
+        {
+          "rule": "Apply rest recovery to selected characters and retain eligible ally grants on interruption",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 185, 187. Decision 098. DM reports the trigger, participants and elapsed minutes.",
+          "test": "tests/test_rest_timing.py::test_grant"
         },
         {
           "rule": "Restore reduced HP maximum before current HP",

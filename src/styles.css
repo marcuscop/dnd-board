@@ -420,7 +420,14 @@ canvas.is-dragging,
 }
 .rest-actions > button[aria-expanded=true] { background: #523514; border-color: #f7dfa9; }
 
+.rest-report { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0; }
+.rest-report select { min-width: 0; }
+.rest-report input { width: 70px; }
+.rest-progress { align-self: center; }
+
 .rest-panel {
+  max-height: 75vh;
+  overflow-y: auto;
   position: absolute;
   top: calc(100% + 8px);
   right: 0;

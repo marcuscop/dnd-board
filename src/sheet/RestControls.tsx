@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { characterLabel } from "./sheetUtils";
 import { maxShortRestTarget } from "./Charges";
 import type { CharacterSheet, ResourceId, ShortRests } from "../types";
 
@@ -9,12 +10,27 @@ export type RestHitDieSelection = {
   count: number;
 };
 
+export type RestReport = {
+  revision: string;
+  participants: string[];
+  hitDice: RestHitDieSelection[];
+  cause?: string;
+  minutes?: number;
+  resume: boolean;
+  abandon: boolean;
+};
+
+function duration(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  return [hours && hours + " h", minutes % 60 && minutes % 60 + " min"].filter(Boolean).join(" ") || "0 min";
+}
+
 type RestControlsProps = {
   rests?: ShortRests;
   isDm: boolean;
   sheets: CharacterSheet[];
   disabled: boolean;
-  onRest: (rest: "short" | "long", hitDice?: RestHitDieSelection[]) => Promise<boolean>;
+  onRest: (rest: "short" | "long", report: RestReport) => Promise<boolean>;
 };
 
 export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestControlsProps) {
@@ -22,7 +38,29 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
   const [selections, setSelections] = useState<RestHitDieSelection[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
-  const eligible = sheets.filter(sheet => sheet.hp.current > 0 && !sheet.conditions.includes("dead"));
+  const [cause, setCause] = useState("");
+  const [minutes, setMinutes] = useState("");
+  const [resume, setResume] = useState(false);
+  const [excluded, setExcluded] = useState<string[]>([]);
+  const timing = rests?.timing;
+  const continuing = !!timing?.interruptions;
+  const remaining = mode === "short" ? 60 : timing?.remaining ?? 480;
+  const abandoning = cause === "abandon";
+  const interrupted = !!cause && !abandoning;
+  const elapsed = Number(minutes);
+  const valid = minutes !== "" && Number.isInteger(elapsed) && elapsed >= 0 && elapsed < remaining;
+  const shortBenefits = interrupted ? mode === "long" && valid && elapsed >= 60 : mode === "short";
+  const eligible = sheets.filter(sheet => sheet.hp.current > 0 && !sheet.conditions.includes("dead") &&
+    (!continuing || timing.participants.includes(sheet.id)));
+  const participants = eligible.filter(s => !excluded.includes(s.id)).map(s => s.id);
+  function open(next: "short" | "long") {
+    setMode(mode === next ? null : next);
+    setCause("");
+    setMinutes("");
+    setResume(false);
+    setExcluded([]);
+    setSelections([]);
+  }
 
   const setCount = (sheetId: string, resourceId: ResourceId, count: number) => {
     setSelections((current) => [
@@ -32,10 +70,15 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
   };
 
   const submit = async () => {
-    if (!mode || submitting) return;
+    if (!mode || submitting || !timing) return;
     setSubmitting(true);
     try {
-      if (await onRest(mode, mode === "short" ? selections.filter(s => eligible.some(sheet => sheet.id === s.sheetId)) : [])) {
+      if (await onRest(mode, {
+        revision: timing.revision, participants: abandoning ? [] : participants, abandon: abandoning,
+        cause: interrupted ? cause : undefined, minutes: interrupted ? elapsed : undefined,
+        resume: interrupted && resume,
+        hitDice: shortBenefits ? selections.filter(s => participants.includes(s.sheetId)) : []
+      })) {
         setMode(null);
         setSelections([]);
       }
@@ -62,45 +105,68 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
   return (
     <div className="rest-actions">
       {isDm ? (
-        <button type="button" className="short-rest" disabled={disabled} title={hint} aria-label="Short Rest"
-          aria-description={hint} aria-expanded={mode === "short"} onClick={() => setMode(mode === "short" ? null : "short")}>
+        <button type="button" className="short-rest" disabled={disabled || !timing || continuing} title={continuing ? "Finish or end the resumed Long Rest first" : hint} aria-label="Short Rest"
+          aria-description={hint} aria-expanded={mode === "short"} onClick={() => open("short")}>
           {mug}
         </button>
       ) : rests && (
         <span className="short-rest" role="img" title={hint} aria-label={hint}>{mug}</span>
       )}
       {isDm && (
-        <button type="button" disabled={disabled} title="Long Rest" aria-label="Long Rest"
-          aria-expanded={mode === "long"} onClick={() => setMode(mode === "long" ? null : "long")}>
+        <button type="button" disabled={disabled || !timing} title="Long Rest" aria-label="Long Rest"
+          aria-expanded={mode === "long"} onClick={() => open("long")}>
           <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
             <path d="M21 14A9.4 9.4 0 0 1 10 3a9.4 9.4 0 1 0 11 11Z"/>
           </svg>
         </button>
       )}
+      {continuing && <small className="rest-progress">Long Rest · {duration(remaining)} left</small>}
       {isDm && mode && (
         <div className="rest-panel" role="dialog" aria-label={`${mode === "short" ? "Short" : "Long"} Rest`}>
           <div className="rest-panel-heading">
             <strong>{mode === "short" ? "Short Rest" : "Long Rest"}</strong>
             <button type="button" aria-label="Close rest panel" title="Close" onClick={() => setMode(null)}>X</button>
           </div>
-          <p>{mode === "short"
+          {continuing ? <p>{duration(timing.minutes)} rested · {timing.interruptions} {timing.interruptions === 1 ? "interruption" : "interruptions"} · {duration(remaining)} left.
+            Confirm sleep and activity requirements before completing the rest.</p> : <p>{mode === "short"
             ? "Confirm 1 hour of light activity or rest. Rolling Initiative, taking damage or casting a spell above level 0 interrupts the rest."
-            : "Confirm at least 16 hours elapsed between the end of the previous Long Rest and the start of this one. Confirm 8 hours of rest, including at least 6 asleep and at most 2 of light activity. Apply any special sleep rules."}</p>
+            : "Confirm at least 16 hours elapsed between the end of the previous Long Rest and the start of this one. Confirm 8 hours of rest, including at least 6 asleep and at most 2 of light activity. Apply any special sleep rules."}</p>}
           {mode === "long" && <details>
             <summary>Interruptions</summary>
             Rolling Initiative, damage, a spell above level 0 or 1 hour of walking or other physical exertion interrupts the rest.
             After at least 1 hour of rest, resolve a Short Rest. If resuming immediately, add 1 hour per interruption.
           </details>}
-          <small>Only living characters who started with at least 1 HP qualify. The DM tracks time.</small>
+          <label className="rest-report">Outcome
+            <select value={cause} onChange={e => { setCause(e.target.value); setSelections([]); setResume(false); }}>
+              <option value="">Completed</option>
+              <option value="initiative">Interrupted · Rolled Initiative</option>
+              <option value="damage">Interrupted · Took damage</option>
+              <option value="spell">Interrupted · Cast a non-cantrip</option>
+              {mode === "long" && <option value="exertion">Interrupted · One hour of exertion</option>}
+              {continuing && <option value="abandon">End without further recovery</option>}
+            </select>
+          </label>
+          {interrupted && <>
+            <label className="rest-report">Minutes rested {continuing ? "since resuming" : "before interruption"}
+              <input type="number" min={0} max={remaining - 1} step={1} value={minutes} onChange={e => setMinutes(e.target.value)} />
+            </label>
+            {mode === "long" && <label><input type="checkbox" checked={resume} onChange={e => setResume(e.target.checked)} /> Resume immediately (+1 hour)</label>}
+            <p role="status">{!valid ? `Enter 0–${remaining - 1} whole minutes.` :
+              (shortBenefits ? "Short Rest benefits apply." : "No recovery.") +
+              (resume ? " Remaining time · " + duration(remaining + 60 - elapsed) : "")}</p>
+          </>}
+          {!abandoning && <>
+          <small>Select the participants. Each must have started with at least 1 HP. The DM tracks time.</small>
           <div className="rest-panel-characters">
             {eligible.map((sheet) => (
               <div className="rest-panel-character" key={sheet.id}>
                 <div className="rest-panel-character-heading">
-                  <span>{sheet.name}</span>
+                  <label><input type="checkbox" checked={participants.includes(sheet.id)}
+                    onChange={e => setExcluded(e.target.checked ? excluded.filter(id => id !== sheet.id) : [...excluded, sheet.id])} /> {characterLabel(sheet, sheets)}</label>
                   <span>{sheet.hp.current}/{sheet.hp.max} HP</span>
                 </div>
-                {mode === "short" && sheet.resources.filter((resource) => resource.kind === "hitDie" && resource.currentUses > 0).map((resource) => (
+                {shortBenefits && participants.includes(sheet.id) && sheet.resources.filter((resource) => resource.kind === "hitDie" && resource.currentUses > 0).map((resource) => (
                   <label className="rest-hit-die-row" key={resource.id}>
                     <span>{resource.name} ({resource.currentUses})</span>
                     <input
@@ -115,9 +181,11 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
               </div>
             ))}
           </div>
+          </>}
           <div className="rest-panel-actions">
             <button type="button" onClick={() => setMode(null)}>Cancel</button>
-            <button type="button" disabled={submitting || disabled || !eligible.length} onClick={submit}>{submitting ? "Resting..." : "Complete Rest"}</button>
+            <button type="button" disabled={submitting || disabled || !timing || (!abandoning && !participants.length) || (interrupted && !valid)}
+              onClick={submit}>{submitting ? "Saving…" : abandoning ? "End Long Rest" : interrupted ? "Record interruption" : "Complete Rest"}</button>
           </div>
         </div>
       )}

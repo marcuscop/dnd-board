@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 
 from fastapi import WebSocket
 
+from dnd_board.rules.rest_timing import RestPlan
 from .campaign_state import CampaignRuntime, ConditionRemovalSave
 
 from dnd_board.character_sheet import (
@@ -231,6 +232,8 @@ class PendingRest:
     hitDiceBySheet: dict[str, list[HitDieSpend]]
     prompts: dict[str, RestGrantPrompt]
     choices: dict[str, tuple[str, ...] | None]
+    timing: RestPlan | None = None
+    participants: tuple[str, ...] | None = None
     committing: bool = False
 
 

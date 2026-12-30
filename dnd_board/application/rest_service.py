@@ -20,15 +20,24 @@ def _trigger(rest_type: RestType) -> ResourceRecoveryTrigger:
     return ResourceRecoveryTrigger.LONG_REST
 
 
+def rest_name(sheet, party):
+    if any(other.id != sheet.id and other.name == sheet.name for other in party):
+        return f"{sheet.name} ({sheet.id})"
+    return sheet.name
+
+
 def prepare_rest(
     sheets: list[CharacterSheet],
     rest_type: RestType,
     initiator_player_key: str,
     hit_dice_by_sheet: dict[str, list[HitDieSpend]],
+    *, participants: tuple[str, ...] | None = None,
 ) -> PendingRest:
     trigger = _trigger(rest_type)
     prompts: dict[str, RestGrantPrompt] = {}
     for source in sheets:
+        if participants is not None and source.id not in participants:
+            continue
         if source.kind != TokenKind.CHARACTER or not can_benefit_from_rest(source):
             continue
         for feat in sorted(selected_general_feat_types(source.features), key=enum_key):
@@ -40,7 +49,7 @@ def prepare_rest(
                 if grant.maximumTargets != RestGrantCount.PROFICIENCY_BONUS:
                     raise ValueError("Unsupported rest grant target count")
                 targets = tuple(
-                    RestGrantTarget(sheet.id, sheet.name)
+                    RestGrantTarget(sheet.id, rest_name(sheet, sheets))
                     for sheet in sheets
                     if sheet.id != source.id
                     and sheet.kind == TokenKind.CHARACTER
@@ -53,7 +62,7 @@ def prepare_rest(
                 prompt = RestGrantPrompt(
                     id=uuid4().hex,
                     sourceSheetId=source.id,
-                    sourceName=source.name,
+                    sourceName=rest_name(source, sheets),
                     ownerPlayerKey=source.owner,
                     label=f"{enum_label(feat)}: {grant.resource.value}",
                     resource=grant.resource,
@@ -68,6 +77,7 @@ def prepare_rest(
         initiatorPlayerKey=initiator_player_key,
         hitDiceBySheet=hit_dice_by_sheet,
         prompts=prompts,
+        participants=participants,
         choices={prompt_id: None for prompt_id in prompts},
     )
 
@@ -133,7 +143,9 @@ def apply_rest_grants(
     room: Room, rest: PendingRest, sheets: list[CharacterSheet],
 ) -> list[tuple[RestGrantPrompt, str | None]]:
     by_id = {sheet.id: sheet for sheet in sheets}
-    awards = [(prompt, sheet) for sheet in sheets for prompt in _self_grants(sheet, rest.restType)]
+    awards = [(prompt, sheet) for sheet in sheets
+              if rest.participants is None or sheet.id in rest.participants
+              for prompt in _self_grants(sheet, rest.restType)]
     awards.extend(
         (rest.prompts[prompt_id], by_id[target_id])
         for prompt_id, chosen in rest.choices.items()
@@ -154,9 +166,9 @@ def apply_rest_grants(
             continue
         uses[resource.id] = current + 1
         summary = (
-            f"{target.name} gains {prompt.resource.value}"
+            f"{rest_name(target, sheets)} gains {prompt.resource.value}"
             if prompt.sourceSheetId == target.id
-            else f"{prompt.sourceName} grants {prompt.resource.value} to {target.name}"
+            else f"{prompt.sourceName} grants {prompt.resource.value} to {rest_name(target, sheets)}"
         )
         summaries.append((prompt, summary))
     return summaries

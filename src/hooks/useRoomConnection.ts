@@ -17,7 +17,7 @@ import type {
   PlayerSummary,
   ResolutionInterceptorPrompt,
   RestGrantPrompt,
-  ShortRests,
+  ShortRests, RestTiming,
   RollLogEntry,
   RollPayload,
   ResourceId,
@@ -177,7 +177,7 @@ export function useRoomConnection({
           sheetRevision.current++;
           setSheetStatus("idle");
           setLastReview(message.lastReview ?? null);
-          setShortRests(message.shortRests);
+          setShortRests({ ...message.shortRests, timing: message.restTiming });
           setActionPolicy(message.actionPolicy ?? "automatic");
           setProposals(message.proposals ?? []);
           setSheets(message.sheets);
@@ -221,7 +221,7 @@ export function useRoomConnection({
       // An earlier GET must not overwrite a newer full snapshot from the socket.
       if (request !== sheetLoadInFlightRef.current || revision !== sheetRevision.current) return;
       setLastReview(body.lastReview ?? null);
-      setShortRests(body.shortRests);
+      setShortRests({ ...body.shortRests, timing: body.restTiming });
       setActionPolicy(body.actionPolicy ?? "automatic");
       setProposals(body.proposals ?? []);
       setSheets(body.sheets);
@@ -321,6 +321,7 @@ export function useRoomConnection({
 
 export type SheetStateResponse = {
   shortRests: ShortRests;
+  restTiming: RestTiming;
   lastReview?: string | null;
   actionPolicy: ActionPolicy;
   proposals: Proposal[];

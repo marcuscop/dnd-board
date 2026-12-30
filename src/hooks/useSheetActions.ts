@@ -3,7 +3,7 @@ import type { Dispatch, SetStateAction } from "react";
 
 import { postJson } from "../api/client";
 import type { DamageDefenseType } from "../sheet/SheetView";
-import type { RestHitDieSelection } from "../sheet/RestControls";
+import type { RestReport } from "../sheet/RestControls";
 import type {
   AbilityCheckRequest,
   CharacterBuilderDraft,
@@ -67,7 +67,7 @@ export function useSheetActions(options: SheetActionOptions) {
     setSheets((current) => current.map((candidate) => candidate.id === sheet.id ? sheet : candidate));
   }, [setSheets]);
   const applySheetState = useCallback((body: SheetStateResponse) => {
-    setShortRests(body.shortRests);
+    setShortRests({ ...body.shortRests, timing: body.restTiming });
     setSheets(body.sheets);
     setRolls(body.pendingRolls);
     setResolutionPrompts(body.pendingResolutionPrompts ?? []);
@@ -181,9 +181,9 @@ export function useSheetActions(options: SheetActionOptions) {
     }
   }, [applySheetState, fail, playerKey, roomId, setResolutionPrompts, setRollHistory, setRolls, setSheets]);
 
-  const restSheets = useCallback(async (rest: "short" | "long", hitDice: RestHitDieSelection[] = []): Promise<boolean> => {
+  const restSheets = useCallback(async (rest: "short" | "long", report: RestReport): Promise<boolean> => {
     try {
-      applySheetState(await postJson<SheetStateResponse>(`/api/rooms/${encodeURIComponent(roomId)}/sheet/rest`, { playerKey, rest }, hitDice));
+      applySheetState(await postJson<SheetStateResponse>(`/api/rooms/${encodeURIComponent(roomId)}/sheet/rest`, { playerKey, rest }, report));
       return true;
     } catch (error) {
       fail(error);

@@ -100,3 +100,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [095 · Initiative and Perception from held items](095-held-gear.md) — Phase 2, provisional
 - [096 · Action costs for charged equipment](096-item-activation.md) — Phase 2, provisional
 - [097 · Natural sleep and Prone on waking](097-natural-sleep.md) — Phase 2, provisional
+- [098 · Reporting rest interruptions](098-rest-timing.md) — Phase 2, provisional

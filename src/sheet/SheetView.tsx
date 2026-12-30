@@ -68,7 +68,7 @@ import { RestGrantPromptPanel } from "./RestGrantPromptPanel";
 import { RestSettings, SheetCharges } from "./Charges";
 import type { ShortRests } from "../types";
 import { RestControls } from "./RestControls";
-import type { RestHitDieSelection } from "./RestControls";
+import type { RestReport } from "./RestControls";
 import { InlineRolls, isTargetableRoll, RollCard, RollLogRow } from "./Rolls";
 import {
   canRollSheet,
@@ -227,7 +227,7 @@ export type SheetViewProps = {
   onRollSpellTemporaryHitPoints: (sheet: CharacterSheet, spellId: string, effectIndex: number, spellSlotLevel?: number) => void;
   onRollSpellEffect: (sheet: CharacterSheet, spellId: string, effectIndex: number, spellSlotLevel?: number, choiceIndex?: number, equipmentInstanceId?: string) => void;
   onRollAdHocDice: (dice: DiceType, count: number) => Promise<RollPayload | null>;
-  onRestSheets: (rest: "short" | "long", hitDice?: RestHitDieSelection[]) => Promise<boolean>;
+  onRestSheets: (rest: "short" | "long", report: RestReport) => Promise<boolean>;
   onUpdateProgressionChoice: (sheet: CharacterSheet, choiceId: string, values: string[]) => void;
   onUpdateCondition: (sheet: CharacterSheet, condition: ConditionType, active: boolean) => void;
   onRemoveOngoingEffect: (sheet: CharacterSheet, resolutionSeed: number, effectNodePath: number[]) => void;
@@ -394,7 +394,7 @@ export function SheetView({ shortRests, lastReview, actionPolicy, proposals, con
         <h1>Character Sheets</h1>
         <p className="status">{connection} · You are {formatPlayerName(playerKey, tokens)}</p>
       </div>
-      <RestControls isDm={isDm} rests={shortRests} sheets={partySheets} disabled={pendingDecision || encounter !== null || restPrompts.length > 0} onRest={onRestSheets} />
+      <RestControls key={shortRests?.timing?.revision} isDm={isDm} rests={shortRests} sheets={partySheets} disabled={pendingDecision || encounter !== null || restPrompts.length > 0} onRest={onRestSheets} />
       <div className="sheet-tools">
         <AdHocDiceRoller onRoll={onRollAdHocDice} />
         <button className="sheet-settings" aria-label="Settings" title="Settings"
