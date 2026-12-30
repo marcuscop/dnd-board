@@ -27,6 +27,8 @@ def state():
 def test_rates(pace, distances):
     total = 0
     for unit, duration, distance in zip(Unit, (1, 60, 480), distances, strict=True):
+        if total:
+            assert change(newDay=True).is_success
         assert begin(pace=pace).is_success
         assert state()["stage"]["pace"] == pace
         assert seconds() == total

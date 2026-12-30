@@ -310,7 +310,10 @@ export type RestDiceChoice = {
 };
 
 export type RestTiming = {
-  stage: { participants: string[]; terrain: string; pace: "Slow" | "Normal" | "Fast"; mounted: boolean } | null;
+  travelMinutes: Record<string, number>;
+  marchSaves: string[];
+  marchDC: number | null;
+  stage: { participants: string[]; altitude: number; acclimated: string[]; terrain: string; pace: "Slow" | "Normal" | "Fast"; mounted: boolean } | null;
   terrainOptions: string[];
   mountMinutes: number;
   rates: { unit: string; minutes: number; limit: number; label: string; distance: number }[];

@@ -106,3 +106,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [101 · Long Rest activity](101-rest-activity.md) — Phase 2, provisional
 - [102 · Shared recorded time](102-elapsed-time.md) — Phase 2, provisional
 - [103 · Overland travel pace](103-travel-pace.md) — Phase 2, provisional
+- [104 · Extended travel](104-extended-travel.md) — Phase 2, provisional

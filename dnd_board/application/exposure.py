@@ -84,6 +84,10 @@ async def finish_save(room, roll, operations):
     sheet = next(s for s in operations.all_sheets(room) if s.id == roll.sheetId)
     room.exposures[sheet.id] = roll.exposureAfterSave
     roll = replace(roll, exposureAfterSave=None)
+    return await finish_exhaustion_save(room, sheet, roll, operations)
+
+
+async def finish_exhaustion_save(room, sheet, roll, operations):
     if not roll.testSucceeded:
         if condition_immunity_blocks(sheet, ConditionType.EXHAUSTION):
             roll.label += " · immune to Exhaustion"
@@ -96,3 +100,29 @@ async def finish_save(room, roll, operations):
     await operations.broadcast_sheets(room)
     await operations.broadcast_room(room)
     return await log_dice(room, roll, operations)
+
+
+async def march_save(room, player, sheet, operations):
+    """Resolve one durable obligation, retaining it until the final kept die."""
+    dc = room.rest_progress.march_dc
+    label = f"Extended travel · hour {dc - 2}"
+    ability = AbilityType.CONSTITUTION
+
+    async def commit(roll):
+        progress = room.rest_progress
+        room.rest_progress = replace(progress, revision=uuid4().hex, marchSaves=progress.marchSaves[1:])
+        return await finish_exhaustion_save(room, sheet, roll, operations)
+
+    async def decide(fail):
+        roll = (voluntary_save(sheet, ability, dc, label) if fail else
+                build_saving_throw_roll_payload(sheet, player.player_key, ability))
+        roll.roller = player.player_key
+        roll.label = f"{label} · DC {dc} · {roll.label}"
+        roll.testDifficultyClass = dc
+        if fail or roll.automaticSaveFailure:
+            return await commit(roll)
+        return await finish_test(room, sheet, roll, operations, continuation=commit)
+
+    if sheet.askBeforeSave and not condition_saving_throw_forced_failure_conditions(sheet, ability):
+        return offer_save(room, SaveRequest(sheet, ability, dc, label), decide)
+    return await decide(False)

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { postJson } from "../api/client";
 import type { CharacterSheet, RestTiming } from "../types";
+import { formatElapsed } from "./TimeSettings";
 import { characterLabel } from "./sheetUtils";
 
 export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isDm, disabled }: {
@@ -10,6 +11,8 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
   const { stage, rates, mountMinutes, revision } = timing;
   const [unit, setUnit] = useState("hour");
   const [count, setCount] = useState("1");
+  const [altitude, setAltitude] = useState("");
+  const [confirmDay, setConfirmDay] = useState(false);
   const [terrain, setTerrain] = useState("Grassland");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -23,6 +26,8 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
       const result = await postJson<{ summary: string }>(`/api/rooms/${encodeURIComponent(roomId)}/journey`,
         { playerKey }, { ...data, revision });
       setMessage(result.summary);
+      setConfirmDay(false);
+      setAltitude("");
       setUnit("hour");
       setCount("1");
     } catch (error) {
@@ -35,21 +40,30 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
     }
   }
 
-  if (!stage && !isDm) return null;
+  const traveled = sheets.filter(s => timing.travelMinutes?.[s.id]);
+  if (!stage && !isDm && !traveled.length) return null;
   return <details className="settings-section">
     <summary>Overland travel{stage && " · " + stage.pace}</summary>
     <form className="journey-settings" onSubmit={e => {
       e.preventDefault();
       const data = new FormData(e.currentTarget);
+      const participants = data.getAll("traveler");
       void change(stage ? { unit: rate.unit, count: Number(count) } : {
-        participants: data.getAll("traveler"), terrain, pace: data.get("pace"), mounted: data.has("mounted"),
+        participants, altitude: Number(altitude),
+        acclimated: data.getAll("acclimated").filter(id => participants.includes(id)),
+        natives: data.getAll("native").filter(id => participants.includes(id)), terrain, pace: data.get("pace"), mounted: data.has("mounted"),
         road: data.has("road"), equipped: data.has("equipped"), halfSpeed: data.has("half"), bypass: data.has("bypass")
       });
     }}>
       {message && <small role="status">{message}</small>}
+      {!!traveled.length && <small>Counted travel today · {traveled.map(s =>
+        characterLabel(s, sheets) + " " + formatElapsed(timing.travelMinutes[s.id] * 60)).join(" · ")}</small>}
       {stage && <>
         <strong>{stage.terrain} · {stage.pace}{stage.mounted && " · Mounted ×2"}</strong>
         <span>{sheets.filter(s => stage.participants.includes(s.id)).map(s => characterLabel(s, sheets)).join(", ")}</span>
+        {stage.altitude >= 10000 && <small>{stage.altitude} ft elevation · Double time toward saves for {
+          sheets.filter(s => stage.participants.includes(s.id) && !stage.acclimated.includes(s.id))
+            .map(s => characterLabel(s, sheets)).join(", ") || "no travelers"}</small>}
         {stage.pace !== "Normal" && <small>Wisdom (Perception or Survival) · {stage.pace === "Slow" ? "Advantage" : "Disadvantage"}</small>}
         {stage.pace !== "Slow" && <small>Dexterity (Stealth) · Disadvantage</small>}
         <small>{rates.map(r => r.distance + " " + r.label + "/" + r.unit).join(" · ")}</small>
@@ -57,6 +71,7 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
       {isDm && <>
         <fieldset disabled={busy || disabled}>
           {stage ? <>
+            <small>Up to {rate.limit} {rate.unit}{rate.limit === 1 ? "" : "s"} this stage. Stop for each required save.</small>
             <label>Duration <input type="number" min="1" max={rate.limit} required value={count}
               onChange={e => setCount(e.target.value)} /></label>
             <select aria-label="Travel unit" value={rate.unit} onChange={e => { setUnit(e.target.value); setCount("1"); }}>
@@ -69,6 +84,15 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
             <small>Confirm everyone can travel. Use ordinary overland speeds only. Start a new stage when conditions change.</small>
             {sheets.map(s => <label key={s.id}><input type="checkbox" name="traveler" value={s.id} defaultChecked />
               {characterLabel(s, sheets)} · {s.speed} ft</label>)}
+            <label>Elevation (ft) <input type="number" min="0" placeholder="0" value={altitude}
+              onChange={e => setAltitude(e.target.value)} /></label>
+            {Number(altitude) >= 10000 && <>
+              <small>Travel counts twice toward saves unless acclimated for at least 30 days at this elevation. Above 20,000 ft only natives can acclimate.</small>
+              {sheets.map(s => <div key={s.id}>
+                <label><input type="checkbox" name="acclimated" value={s.id} /> {characterLabel(s, sheets)} acclimated</label>
+                {Number(altitude) > 20000 && <label><input type="checkbox" name="native" value={s.id} /> Native</label>}
+              </div>)}
+            </>}
             <label>Terrain <select value={terrain} onChange={e => setTerrain(e.target.value)}>
               {timing.terrainOptions.map(t => <option key={t}>{t}</option>)}
             </select></label>
@@ -82,10 +106,15 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
             <label><input type="checkbox" name="mounted" disabled={!mountMinutes} /> Double mounted distance · {mountMinutes} min left</label>
             <small>Confirm mounts rested during a Short or Long Rest to restore the hour.</small>
             <button>Start travel</button>
+            {!!traveled.length && (confirmDay ? <>
+              <small>Clear today’s travel hours for everyone? This leaves the clock, mounts and Exhaustion unchanged.</small>
+              <button type="button" onClick={() => change({ newDay: true })}>Confirm new day</button>
+              <button type="button" onClick={() => setConfirmDay(false)}>Keep hours</button>
+            </> : <button type="button" onClick={() => setConfirmDay(true)}>New travel day</button>)}
           </>}
         </fieldset>
         {disabled && <small>Finish combat, pending choices, action reviews or the resumed rest first.</small>}
-        <small>Track hours and altitude manually. After 8 travel hours today, roll a Constitution save each additional hour. Start at DC 11 and increase by 1 each hour. Failure adds 1 Exhaustion.</small>
+        <small>Mark each new travel day manually, even after resting. Each full hour beyond 8 requires a Constitution save, starting at DC 11 and increasing by 1 each hour. Failure adds 1 Exhaustion.</small>
       </>}
     </form>
   </details>;

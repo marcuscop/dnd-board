@@ -13,13 +13,15 @@ Each phase includes tests, visible player feedback and DM controls where relevan
 | 6 | Spellcasting | Planned | 2, 3 | Components / Preparation / Slot costs / Concentration and interruptions | Prepare, upcast, interrupt and end concentration |
 | 7 | Classes | Planned | 5, 6 | Class progression / Subclasses / Multiclass rules / Feature interactions | Level through subclasses and test multiclass grants and costs |
 | 8 | Spell catalog | Planned | 6, 7 | Spell lists / Effect families / Scaling / Manual targeting | Review core spells in groups with common effects |
-| 9 | Creatures | Planned | 2, 7 | Creature templates / Independent instances / NPC actions / Encounter setup | Instantiate independent NPCs from an editable template |
+| 9 | Creatures | Planned | 2, 7 | Creature templates / Independent instances / NPC actions / Encounter setup / Combat from hostile declarations | Instantiate independent NPCs from an editable template |
 | 10 | Magic items | Planned | 3, 6 | Attunement / Charges / Persistent modifiers / Loot | Attune, spend charges and remove effects |
 | 11 | World building | Planned | 1, 9 | Locations and connections / Scenes / Quests / Relationships | Link locations, scenes, quests and NPC relationships |
-| 12 | Player interactions | Planned | 9, 11 | Dialogue / Exploration / Transactions / Persistent consequences | Resolve exploration, dialogue, trade and persistent outcomes |
+| 12 | Player interactions | Planned | 9, 11 | Dialogue / Exploration / Transactions / Persistent consequences / Escalation to combat | Resolve exploration, dialogue, trade and persistent outcomes |
 | 13 | Optional maps | Planned | 11, 12 | Optional backgrounds / Map transitions / Visibility / Travel | Change maps while retaining a playable mapless scene |
 | 14 | Campaign editor | Planned | 10, 12, 13 | Authoring tools / Revision controls / Reusable assets / Live overrides | Author, revise and override a running session |
 | 15 | Expansion | Planned | 14 | Source selection / Custom definitions / Optional AI review | Enable optional books and homebrew per campaign, evaluate AI separately |
+
+In Phase 9, offer the DM encounter setup from a hostile declaration before committing the action. Preselect the actor and targets. Let the DM change participants, resolve outside combat or decline. Apply Initiative and Surprise before the opening action. Recheck the intent on the actor’s turn. Use Phase 11 relationships for suggestions and Phase 12 interaction outcomes for additional triggers. Keep the final roster with the DM.
 
 Class order follows coverage/manifest.json. Work through 2024 core content before additional books. Expand the inventory for each family before measuring completion.
 

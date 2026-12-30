@@ -46,6 +46,32 @@ class Stage:
     bypass: bool = False
     mounted: bool = False
 
+    altitude: int = 0
+    acclimated: tuple[str, ...] = ()
+    natives: tuple[str, ...] = ()
+
+    def multiplier(self, key: str) -> int:
+        return 2 if self.altitude >= 10000 and key not in self.acclimated else 1
+
+    def next_stop(self, travel: dict[str, int]) -> int:
+        # Stop at the first whole minute completing an additional effective hour.
+        def remaining(key):
+            elapsed = travel.get(key, 0)
+            threshold = max(9, elapsed // 60 + 1) * 60
+            factor = self.multiplier(key)
+            return (threshold - elapsed + factor - 1) // factor
+        return min(map(remaining, self.participants))
+
+    def advance(self, travel: dict[str, int], minutes: int) -> tuple[dict[str, int], tuple[str, ...]]:
+        totals = travel.copy()
+        due = []
+        for key in self.participants:
+            before = totals.get(key, 0)
+            totals[key] = before + minutes * self.multiplier(key)
+            if totals[key] // 60 > max(8, before // 60):
+                due.append(key)
+        return totals, tuple(due)
+
     def maximum(self) -> Pace:
         if self.halfSpeed:
             return Pace.SLOW
@@ -58,24 +84,33 @@ class Stage:
         return Pace.FAST if self.road or self.terrain == Terrain.GRASSLAND else Pace.NORMAL
 
     def validate(self, mount_minutes: int) -> None:
+        if self.altitude < 0 or (self.altitude < 10000 and (self.acclimated or self.natives)):
+            raise ValueError("Confirm the high altitude in feet")
+        for group in (self.acclimated, self.natives):
+            if len(group) != len(set(group)) or not set(group).issubset(self.participants):
+                raise ValueError("Only mark selected travelers once")
+        if self.altitude > 20000 and not set(self.acclimated).issubset(self.natives):
+            raise ValueError("Above 20,000 ft only natives can acclimate")
         if list(Pace).index(self.pace) > list(Pace).index(self.maximum()):
             raise ValueError(f"Maximum pace for this group and route is {self.maximum()}")
         if self.mounted and not mount_minutes:
             raise ValueError("The mounts need a Short or Long Rest first")
 
-    def rates(self, mount_minutes: int):
+    def rates(self, mount_minutes: int, travel: dict[str, int]):
+        stop = self.next_stop(travel)
         for unit, distance in zip(Unit, RATES[self.pace], strict=True):
             minutes, limit, label = UNITS[unit]
+            limit = min(limit, stop // minutes)
             if self.mounted:
                 limit = min(limit, mount_minutes // minutes)
             if limit:
                 yield dict(unit=unit, minutes=minutes, limit=limit, label=label,
                            distance=distance * (2 if self.mounted else 1))
 
-    def measure(self, unit: Unit, count: int, mount_minutes: int) -> tuple[int, str]:
-        rate = next((r for r in self.rates(mount_minutes) if r["unit"] == unit), None)
+    def measure(self, unit: Unit, count: int, mount_minutes: int, travel: dict[str, int]) -> tuple[int, str]:
+        rate = next((r for r in self.rates(mount_minutes, travel) if r["unit"] == unit), None)
         if not rate or not 1 <= count <= rate["limit"]:
-            raise ValueError("Check the duration and remaining mounted travel allowance")
+            raise ValueError("Check duration, next travel save and remaining mounted allowance")
         return count * rate["minutes"], f'{count * rate["distance"]} {rate["label"]}'
 
     def check(self, traveler: str, ability: AbilityType, skill: SkillType | None) -> CircumstanceMode | None:

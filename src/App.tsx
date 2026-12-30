@@ -6,6 +6,7 @@ import { useBoardInteractions } from "./hooks/useBoardInteractions";
 import { useRoomConnection } from "./hooks/useRoomConnection";
 import { useSheetActions } from "./hooks/useSheetActions";
 import { getDefaultWebSocketUrl, getInitialRoute } from "./routing";
+import { MarchPanel } from "./sheet/MarchPanel";
 import { RestDicePanel } from "./sheet/RestDicePanel";
 import { InspirationAwardPanel, InspirationPanel } from "./sheet/InspirationPanel";
 import { SaveChoicePanel } from "./sheet/SaveChoicePanel";
@@ -65,10 +66,17 @@ export function App() {
     return sheet ? characterLabel(sheet, room.sheets) : id;
   }
   const diceChoice = room.shortRests?.timing?.choice;
-  const held = !!(diceChoice || room.pendingSaveChoices.length || room.inspirationAwards.length ||
+  const timing = room.shortRests?.timing;
+  const traveler = timing?.marchSaves?.[0];
+  const deciding = !!(diceChoice || room.pendingSaveChoices.length || room.inspirationAwards.length ||
     room.pendingInspiration.length || room.resolutionPrompts.length);
+  const held = deciding || !!traveler;
   const decisions = held && (
     <RollDecisionDialog>
+      {!deciding && traveler && timing && <MarchPanel key={timing.revision} timing={timing}
+        name={rollerName(traveler)} roomId={INITIAL_ROUTE.roomId} playerKey={room.playerKey}
+        canRoll={isDm || room.sheets.some(s => s.id === traveler && s.owner === room.playerKey)}
+        reload={room.loadSheets} />}
       {diceChoice && <RestDicePanel key={diceChoice.id} choice={diceChoice} roomId={INITIAL_ROUTE.roomId}
         playerKey={room.playerKey} reload={room.loadSheets} />}
       {room.pendingSaveChoices.map((choice) => (

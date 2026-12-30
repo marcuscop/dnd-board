@@ -248,6 +248,13 @@ async def guard_pending_roll(connection: HTTPConnection):
     room_id = sanitize_room_id(room_id)
     async with write_locks.setdefault(room_id, asyncio.Lock()):
         room = rooms.get(room_id)
+        # A travel save survives restart, even before the first sheet GET.
+        if room is None and existing_save_path(room_id).is_file():
+            room = get_or_create_room(room_id)
+        if room and room.rest_progress.marchSaves and connection.scope["endpoint"] not in (
+            resolve_march, respond_to_save, respond_to_inspiration, respond_to_resolution_prompt,
+        ):
+            raise HTTPException(409, "Resolve extended travel saves first")
         if room and room.protection_choice and connection.scope["endpoint"] != choose_protection:
             raise HTTPException(409, "Finish the temporary HP choice first")
         if room and room.pending_inspiration and connection.scope["endpoint"] != respond_to_inspiration:
@@ -384,7 +391,7 @@ def gameplay_checkpoint(endpoint):
                 action.key.kind == ActivationKind.ATTACK_ACTION
                 for state in room.encounter.participantStates for action in state.activeActions
             )
-        if execute in (update_sheet_resource, set_short_rest_target, change_journey, advance_time, correct_rest_interval, rest_room_sheets,
+        if execute in (update_sheet_resource, set_short_rest_target, change_journey, resolve_march, advance_time, correct_rest_interval, rest_room_sheets,
                        respond_to_rest_grant_prompt, respond_to_rest_dice, respond_to_award):
             starts_action = True
         if (execute in (start_room_encounter, edit_room_encounter, advance_room_encounter,
@@ -2064,6 +2071,15 @@ class JourneyStart(BaseModel):
     halfSpeed: StrictBool = False
     bypass: StrictBool = False
     mounted: StrictBool = False
+    altitude: StrictInt = 0
+    acclimated: list[str] = []
+    natives: list[str] = []
+
+
+class TravelDay(BaseModel):
+    model_config = {"extra": "forbid"}
+    revision: str
+    newDay: StrictBool
 
 
 class JourneyEnd(BaseModel):
@@ -2081,7 +2097,7 @@ class JourneyCancel(BaseModel):
 
 @app.post("/api/rooms/{room_id}/journey")
 @gameplay_checkpoint
-async def change_journey(room_id: str, playerKey: str, request: JourneyStart | JourneyEnd | JourneyCancel):
+async def change_journey(room_id: str, playerKey: str, request: JourneyStart | JourneyEnd | JourneyCancel | TravelDay):
     room = get_or_create_room(sanitize_room_id(room_id))
     player = Player("http-journey", "DM", normalize_player_key(playerKey, room.id), None, room.id)
     if not is_dm(player):
@@ -2093,6 +2109,13 @@ async def change_journey(room_id: str, playerKey: str, request: JourneyStart | J
         raise HTTPException(409, "Travel changed. Refresh before trying again")
     stage = progress.stage
     try:
+        if isinstance(request, TravelDay):
+            if stage or not request.newDay or not progress.travelMinutes:
+                raise HTTPException(409, "Finish travel and confirm the next day")
+            room.rest_progress = replace(progress, revision=uuid4().hex, travelMinutes={})
+            record_event(room, player, "", "journey", "New travel day · cleared travel hours")
+            await after_checkpoint(broadcast_sheet_state)(room)
+            return {"summary": "New travel day"}
         if isinstance(request, JourneyStart):
             if stage:
                 raise HTTPException(409, "Already traveling")
@@ -2100,8 +2123,11 @@ async def change_journey(room_id: str, playerKey: str, request: JourneyStart | J
             group = [s for s in party if s.id in request.participants]
             if not group or len(group) != len(request.participants):
                 raise ValueError("Select party travelers once each")
+            if any(ConditionType.DEAD in s.conditions for s in group):
+                raise ValueError("Select living travelers")
             stage = journey.Stage(tuple(request.participants), request.terrain, request.pace, request.road,
-                                  request.equipped, request.halfSpeed, request.bypass, request.mounted)
+                                  request.equipped, request.halfSpeed, request.bypass, request.mounted,
+                                  request.altitude, tuple(request.acclimated), tuple(request.natives))
             stage.validate(progress.mountMinutes)
             room.rest_progress = replace(progress, revision=uuid4().hex, stage=stage)
             detail = "Started · " + ", ".join(rest_name(s, party) for s in group)
@@ -2113,18 +2139,36 @@ async def change_journey(room_id: str, playerKey: str, request: JourneyStart | J
             room.rest_progress = replace(progress, revision=uuid4().hex, stage=None)
             detail = "Canceled without recording time"
         else:
-            minutes, distance = stage.measure(request.unit, request.count, progress.mountMinutes)
+            living = {s.id for s in visible_sheets(room, player)
+                      if s.kind == TokenKind.CHARACTER and ConditionType.DEAD not in s.conditions}
+            if not living.issuperset(stage.participants):
+                raise ValueError("Travelers changed. Cancel and select living travelers")
+            minutes, distance = stage.measure(request.unit, request.count, progress.mountMinutes, progress.travelMinutes)
+            totals, due = stage.advance(progress.travelMinutes, minutes)
             left = progress.mountMinutes - minutes if stage.mounted else progress.mountMinutes
-            room.rest_progress = replace(progress, stage=None, mountMinutes=left)
+            room.rest_progress = replace(progress, stage=None, mountMinutes=left, travelMinutes=totals, marchSaves=due)
             elapse_time(room, minutes * rest_timing.MINUTE_SECONDS)
             detail = f"{distance} · {minutes} min"
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
     mode = " · Mounted ×2" if stage.mounted else ""
+    if stage.altitude >= 10000:
+        mode += f" · {stage.altitude} ft elevation"
     summary = f"Travel · {stage.terrain} · {stage.pace}{mode} · {detail}"
     record_event(room, player, "", "journey", summary)
     await after_checkpoint(broadcast_sheet_state)(room)
     return {"summary": summary}
+
+
+@app.post("/api/rooms/{room_id}/journey/{sheet_id}/save")
+@gameplay_checkpoint
+async def resolve_march(room_id: str, sheet_id: str, playerKey: str, revision: str):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    progress = room.rest_progress
+    if (not checkpoint_ready(room) or revision != progress.revision
+            or not progress.marchSaves or progress.marchSaves[0] != sheet.id):
+        raise HTTPException(409, "Check the next travel save")
+    return await action_service_response(exposure.march_save(room, player, sheet, action_operations()))
 
 
 class TimeAdvance(BaseModel):
@@ -3426,7 +3470,8 @@ async def handle_message(player: Player, message: dict[str, Any]) -> None:
         return
 
     if message_type in {"delete_token", "clear_scene"} and (
-        not checkpoint_ready(room) or room.protection_choice or room.retry_decision or room.casting_notifications is not None
+        not checkpoint_ready(room) or room.rest_progress.marchSaves or room.protection_choice
+        or room.retry_decision or room.casting_notifications is not None
     ):
         if message_type == "delete_token" and is_dm(player):
             await send(player, {"type": "token_delete_failed", "reason": "Finish the pending decision before deleting a token."})
@@ -4018,7 +4063,9 @@ def sheet_state_message(room: Room, player: Player) -> dict[str, Any]:
         "shortRests": {"taken": room.short_rests_taken, "target": room.short_rest_target},
         "restTiming": {**asdict(room.rest_progress), "remaining": room.rest_progress.remaining,
                        "terrainOptions": list(journey.Terrain),
-                       "rates": list(room.rest_progress.stage.rates(room.rest_progress.mountMinutes)) if room.rest_progress.stage else [],
+                       "marchDC": room.rest_progress.march_dc if room.rest_progress.marchSaves else None,
+                       "rates": list(room.rest_progress.stage.rates(room.rest_progress.mountMinutes,
+                                                                    room.rest_progress.travelMinutes)) if room.rest_progress.stage else [],
                        "meditationOptions": {s.id: duration for s in sheets if (duration := meditation_minutes(s))},
                        "choice": inspiration_rest.dice_choice(room.pending_rest, sheets, player.player_key)},
         "lastReview": room.last_review.get(player.player_key),

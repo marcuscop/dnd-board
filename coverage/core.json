@@ -6196,8 +6196,10 @@
         },
         {
           "rule": "Adjust travel hours for altitude and acclimation",
-          "mode": "unsupported",
-          "status": "Unverified"
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_march.py::test_altitude",
+          "notes": "SRD p. 196. Decision 104. DM confirms 30 days at elevation and native status above 20,000 feet."
         },
         {
           "rule": "Apply terrain encounter distance, foraging, navigation and search DCs",
@@ -6206,8 +6208,51 @@
         },
         {
           "rule": "After eight travel hours save Constitution for each additional hour against 10 plus extra hours or gain Exhaustion",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_march.py::test_hours",
+          "notes": "SRD pp. 182, 192, 196. Decision 104. Ordinary party travel."
+        },
+        {
+          "rule": "DM marks a new travel day without changing elapsed time, mount allowance or Exhaustion",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_march.py::test_day",
+          "notes": "SRD pp. 182, 192, 196. Decision 104. Ordinary party travel."
+        },
+        {
+          "rule": "Save all travelers due at the next hour and resolve each once before continuing",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_march.py::test_queue",
+          "notes": "SRD pp. 182, 192, 196. Decision 104. Ordinary party travel."
+        },
+        {
+          "rule": "Resolve voluntary failure, Inspiration and D20 responses before applying travel Exhaustion",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_march.py::test_interrupt",
+          "notes": "SRD pp. 182, 192, 196. Decision 104. Ordinary party travel."
+        },
+        {
+          "rule": "Respect Exhaustion immunity and death at six during extended travel",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_march.py::test_lethal",
+          "notes": "SRD pp. 182, 192, 196. Decision 104. Ordinary party travel."
+        },
+        {
+          "rule": "Preserve minute remainders across elevation changes and load older stages at ordinary elevation",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_march.py::test_old_stage_and_fraction",
+          "notes": "Decision 104. Stop at the first whole minute completing an effective hour."
+        },
+        {
+          "rule": "Apply Horseshoes of a Zephyr extended travel protection to the equipped creature",
           "mode": "unsupported",
-          "status": "Unverified"
+          "status": "Unverified",
+          "notes": "SRD p. 227. Separate mount and magic item support."
         },
         {
           "rule": "Apply dehydration at day end below half water and restrict recovery until fully supplied",
