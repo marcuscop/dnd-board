@@ -1062,6 +1062,9 @@ export type CharacterSheet = {
   fastHands: boolean;
   groundOil: {id:string; revision:string; location:string; lit:boolean; inside:boolean; hit:boolean; canAdvance:boolean; anchor?:string; remaining:number}[];
   coating?: {revision: string; anchor: string; turns: number; label: string; damageType: string; bonus: number};
+  intake?: { revision: string; days: number; foodless: number; malnutrition: number; dehydration: number;
+    fed: boolean; hydrated: boolean; size: string };
+  dailyNeeds?: Record<string, number>;
   exposure?: { revision: string; deep: number; frigid: number };
   breathing?: { remaining: number; levels: number; revision: string };
   footwear?: {name:string; revision:string} | null;

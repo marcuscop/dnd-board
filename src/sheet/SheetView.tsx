@@ -6,6 +6,7 @@ import { PourOil, GroundOil } from "./GroundOil";
 import { Flask, thrownGear, type Gear } from "./Flask";
 import { Coating, coatingLabel } from "./Coating";
 import { Burning } from "./Burning";
+import { DailySupplies } from "./DailySupplies";
 import { WaterExposure } from "./WaterExposure";
 import { Breathing, breathLabel } from "./Breathing";
 import { RidingControl, DirectMount } from "./RidingControl";
@@ -199,7 +200,7 @@ const DAMAGE_TYPE_OPTIONS: DamageType[] = [
   "thunder"
 ];
 
-type SheetContext = MarkContext & { encounter: EncounterState | null; loadingTurn: boolean; readyReview: boolean; targetedReview: boolean; pendingProposal: boolean };
+type SheetContext = MarkContext & { reportingBlocked: boolean; encounter: EncounterState | null; loadingTurn: boolean; readyReview: boolean; targetedReview: boolean; pendingProposal: boolean };
 
 export type SheetViewProps = {
   shortRests?: ShortRests;
@@ -509,7 +510,9 @@ export function SheetView({ shortRests, lastReview, actionPolicy, proposals, con
             <CircumstanceControl key={"CircumstanceControl-" + expandedSheet.id} sheet={expandedSheet} playerKey={playerKey}
               roomId={roomId} disabled={pendingDecision} reload={onReloadSheets} />
           ) : <QueuedRuling ruling={expandedSheet.circumstance} />}
-          markContext={{ roomId, playerKey, sheets, encounter, loadingTurn: connection === "connecting", readyReview: !isDm && actionPolicy === "approval",
+          markContext={{ roomId, playerKey, sheets, encounter,
+            reportingBlocked: !!encounter || !!proposals.length || !!shortRests?.timing?.stage || !!shortRests?.timing?.interruptions,
+            loadingTurn: connection === "connecting", readyReview: !isDm && actionPolicy === "approval",
             targetedReview: !isDm && actionPolicy !== "automatic",
             pendingProposal: proposals.some(p => p.actor === expandedSheet.id), turnId: encounter?.turnId, reload: onReloadSheets,
             disabled: pendingDecision || !canRollSheet(expandedSheet, playerKey, isDm) }}
@@ -1027,6 +1030,7 @@ function ConditionPanel({
 }) {
   const activeConditions = new Set(sheet.conditions);
   if (sheet.handHolds?.length) activeConditions.add("grappled");
+  const protectedLevels = (sheet.intake?.dehydration ?? 0) + (sheet.intake?.malnutrition ?? 0);
   const exhaustionLevel = sheet.exhaustionLevel ?? (activeConditions.has("exhaustion") ? 1 : 0);
 
   return (
@@ -1035,11 +1039,12 @@ function ConditionPanel({
       <div className="resource-row">
         <span>Exhaustion</span>
         <div className="resource-controls">
-          <button disabled={!canRoll || exhaustionLevel <= 0} onClick={() => onUpdateExhaustion(sheet, exhaustionLevel - 1)} type="button">-</button>
+          <button disabled={!canRoll || exhaustionLevel <= protectedLevels} onClick={() => onUpdateExhaustion(sheet, exhaustionLevel - 1)} type="button">-</button>
           <strong>{exhaustionLevel}</strong>
           <button disabled={!canRoll || exhaustionLevel >= 6} onClick={() => onUpdateExhaustion(sheet, exhaustionLevel + 1)} type="button">+</button>
         </div>
       </div>
+      {protectedLevels > 0 && <small>Recovery blocked for {protectedLevels} {protectedLevels === 1 ? "level" : "levels"} · See Food and water</small>}
       <div className="condition-toggle-grid">
         {CONDITION_OPTIONS.map((condition) => {
           const active = activeConditions.has(condition);
@@ -1704,6 +1709,8 @@ function FullSheet({
           disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
       {sheet.coating && <Coating key={sheet.coating.revision} {...markContext} sheet={sheet} dm={isDm}
         disabled={markContext.disabled || markContext.loadingTurn} />}
+      {sheet.kind === TokenKind.CHARACTER && <DailySupplies key={"intake-" + sheet.id} sheet={sheet} dm={isDm} {...markContext}
+        disabled={markContext.disabled || markContext.loadingTurn || markContext.reportingBlocked} />}
       {sheet.kind === TokenKind.CHARACTER && <WaterExposure key={"WaterExposure-" + sheet.id} sheet={sheet} dm={isDm} {...markContext}
         disabled={markContext.disabled || markContext.loadingTurn} />}
       {isDm ? <Breathing key={"Breathing-" + sheet.id} sheet={sheet} {...markContext} inInitiative={!!encounterParticipant}

@@ -109,7 +109,9 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
 
     from dnd_board.application.initiative_recovery import choices as recovery_choices
 
+    from dnd_board.application.supplies import NEEDS
     projected = serialize_dataclass(sheet)
+    projected["dailyNeeds"] = NEEDS
     if refills := [choice.public() for choice in recovery_choices(sheet)]:
         projected["initiativeRefills"] = refills
     if projected.pop("knockout", None) is not None:

@@ -8,7 +8,7 @@ from functools import partial, wraps
 from io import BytesIO
 from pathlib import Path
 from time import time_ns
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 from starlette.requests import HTTPConnection
@@ -23,7 +23,7 @@ from pydantic import BaseModel, StrictBool, StrictInt
 from dnd_board.application import held_gear, initiative, sleep
 from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
-from dnd_board.application import breathing, burning, declarations, exposure, flask, ground_oil, lighting, check_equipment, scrap, tinderbox, underwater, utilize, volley
+from dnd_board.application import breathing, burning, declarations, exposure, supplies, flask, ground_oil, lighting, check_equipment, scrap, tinderbox, underwater, utilize, volley
 from dnd_board.application.declarations import Kind
 from dnd_board.application.campaign_state import MAX_SHORT_REST_TARGET, ActionPolicy, CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -380,7 +380,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if execute is roll_sheet_ability_check and (room.footwear or helping or kwargs.get("mapItem") or kwargs.get("crowbar") or kwargs.get("task") is not None):
             starts_action = True
@@ -1089,6 +1089,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     ground_oil.forget(room, member.id)
     room.coatings.pop(member.id, None)
     room.burning.pop(member.id, None)
+    room.intake.pop(member.id, None)
     room.exposures.pop(member.id, None)
     room.breathing.pop(member.id, None)
     room.footwear.pop(member.id, None)
@@ -3004,6 +3005,27 @@ async def extinguish_self(room_id: str, sheet_id: str, playerKey: str, revision:
     ))
 
 
+class IntakeReport(BaseModel):
+    model_config = {"extra": "forbid", "allow_inf_nan": False, "strict": True}
+    revision: str
+    size: str
+    food: float | None = None
+    water: float | None = None
+    provided: Literal["food", "water"] | None = None
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/supplies")
+@gameplay_checkpoint
+async def report_intake(room_id: str, sheet_id: str, playerKey: str, request: IntakeReport):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can confirm daily intake")
+    if (not checkpoint_ready(room) or room.encounter or room.proposals
+            or room.rest_progress.stage or room.rest_progress.interruptions):
+        raise HTTPException(409, "Finish the encounter, travel stage, rest or pending decision first")
+    return await action_service_response(supplies.record(room, player, sheet, request, action_operations()))
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/exposure")
 @gameplay_checkpoint
 async def update_exposure(room_id: str, sheet_id: str, playerKey: str, hazard: exposure.Hazard,
@@ -3132,6 +3154,8 @@ async def _update_exhaustion(room_id: str, sheet_id: str, playerKey: str, level:
     if not can_control_sheet_roll(player, sheet):
         raise HTTPException(status_code=403, detail="Cannot update this sheet")
 
+    if (intake := room.intake.get(sheet.id)) and level < intake.protected:
+        raise HTTPException(409, "Confirm full food or water intake before removing those levels")
     if level >= 6 and not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision before applying lethal exhaustion")
     updated_sheet_id = update_exhaustion_state(
@@ -4197,6 +4221,7 @@ def token_to_sheet(
         ground_oil.project(room, sheet)
         sheet.coating = room.coatings.get(token.id)
         sheet.burning = room.burning.get(token.id)
+        sheet.intake = room.intake.get(token.id)
         sheet.exposure = room.exposures.get(token.id)
         sheet.breathing = room.breathing.get(token.id)
         sheet.footwear = room.footwear.get(token.id)

@@ -790,8 +790,9 @@ def update_exhaustion_state(
     level: int,
     persistence: CharacterStatePersistence,
 ) -> str:
-    next_level = min(6, max(0, level))
     sheet_id = sheet.tokenId
+    state = room.intake.get(sheet_id)
+    next_level = min(6, max(state.protected if state else 0, level))
     _reduce_suffocation(room, sheet_id, sheet.exhaustionLevel - next_level)
     if next_level:
         room.exhaustion_levels[sheet_id] = next_level
@@ -832,7 +833,8 @@ def _reset_exhaustion(
     persistence: CharacterStatePersistence,
 ) -> None:
     current_level = room.exhaustion_levels.get(sheet.tokenId, sheet.exhaustionLevel)
-    next_level = max(0, current_level - 1)
+    state = room.intake.get(sheet.tokenId)
+    next_level = max(state.protected if state else 0, current_level - 1)
     _reduce_suffocation(room, sheet.tokenId, current_level - next_level)
     if next_level > 0:
         room.exhaustion_levels[sheet.tokenId] = next_level

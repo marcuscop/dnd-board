@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "clock_checkpoint (independent extended travel review)",
+    "reviewer": "clock_checkpoint (independent daily supplies review)",
     "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "2e00249432043b0280209207061187f47379c010d91a8885ff165da5c7620a4d"
+    "digest": "0e5c0e4c67b15e8a09bf50092e362ab95925b44f16e444e8551947cc339251f8"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "clock_checkpoint (independent extended travel review)",
+    "reviewer": "clock_checkpoint (independent daily supplies review)",
     "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "58861fa799135a507822974a81ce95eb70b39280f12dc9ba899227942b24604e"
+    "digest": "b27a173c6fa3f7e13117dac102873cd26a26c1fce9abdd17c5afa2cd62d51240"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "clock_checkpoint (independent extended travel review)",
+    "reviewer": "clock_checkpoint (independent daily supplies review)",
     "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "0da3909f3fd354820fbb1de9214a7ce300f4f5159905154c87c9c8b49b5e0947"
+    "digest": "b01bfd59f182e801d95b55efb819aef4147fe2a506b7e995f6c724390a606d59"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "clock_checkpoint (independent extended travel review)",
+    "reviewer": "clock_checkpoint (independent daily supplies review)",
     "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "0a8c470703416c10542ca66b6fd7daecf50c2e24cd19c181f0a46ce2a4a86429"
+    "digest": "4af98f526ab8693c9f37e2d04b38304d88187d6193f6f1e905387c90d4393869"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "clock_checkpoint (independent extended travel review)",
+    "reviewer": "clock_checkpoint (independent daily supplies review)",
     "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "d4c6de8204f857ca47e3779682c5a603d73bd2adecba2406d6cf185faf59f6ba"
+    "digest": "61641fdba703dabafb18bdf330bbbc37c1a2ba70ceef7337eb0dfa1292676b95"
   }
 }

@@ -1863,6 +1863,22 @@ class DamageCoating:
 
 
 @dataclass(frozen=True)
+class DailyIntake:
+    revision: str = "initial"
+    days: int = 0
+    foodless: int = 0
+    malnutrition: int = 0
+    dehydration: int = 0
+    fed: bool = False
+    hydrated: bool = False
+    size: str = ""
+
+    @property
+    def protected(self) -> int:
+        return self.malnutrition + self.dehydration
+
+
+@dataclass(frozen=True)
 class WaterExposure:
     revision: str
     deep: int = 0
@@ -1940,6 +1956,7 @@ class CharacterSheet:
     spellDamageTraits: list[SpellDamageTrait] = field(default_factory=list)
     deathSaves: DeathSaves | None = None
     knockout: Knockout | None = None
+    intake: DailyIntake | None = None
     exposure: WaterExposure | None = None
     burning: str | None = None
     groundOil: tuple[GroundView, ...] = ()

@@ -6255,12 +6255,73 @@
           "notes": "SRD p. 227. Separate mount and magic item support."
         },
         {
-          "rule": "Apply dehydration at day end below half water and restrict recovery until fully supplied",
+          "rule": "Apply all six size thresholds to daily intake, with automatic dehydration below half and a DC 10 Constitution save for some food below half",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_supplies.py::test_needs",
+          "notes": "SRD pp. 52, 181–182, 185–186. Decision 105. DM-reported daily intake for party characters."
+        },
+        {
+          "rule": "Apply malnutrition each foodless day from the fifth, resetting the streak with any food",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_supplies.py::test_streak",
+          "notes": "SRD pp. 52, 181–182, 185–186. Decision 105. DM-reported daily intake for party characters."
+        },
+        {
+          "rule": "Protect each shortage’s Exhaustion until full intake, then permit normal removal without granting recovery",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_supplies.py::test_recovery",
+          "notes": "SRD pp. 52, 181–182, 185–186. Decision 105. DM-reported daily intake for party characters."
+        },
+        {
+          "rule": "Keep dehydration separate from Exhaustion removed on breathing again",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_supplies.py::test_breath",
+          "notes": "SRD pp. 52, 181–182, 185–186. Decision 105. DM-reported daily intake for party characters."
+        },
+        {
+          "rule": "Respect Exhaustion immunity, Monk 10 Self-Restoration for food and water, and death at six levels",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_supplies.py::test_exemptions",
+          "notes": "SRD pp. 52, 181–182, 185–186. Decision 105. DM-reported daily intake for party characters."
+        },
+        {
+          "rule": "Validate DM day reports, configured size, stale submissions and active stages",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_supplies.py::test_validation",
+          "notes": "SRD pp. 52, 181–182, 185–186. Decision 105. DM-reported daily intake for party characters."
+        },
+        {
+          "rule": "Resolve both shortages once after save choice, Inspiration or Lucky",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_supplies.py::test_interrupt",
+          "notes": "SRD pp. 52, 181–182, 185–186. Decision 105. DM-reported daily intake for party characters."
+        },
+        {
+          "rule": "Leave existing Exhaustion eligible for recovery when a save predates intake tracking",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_supplies.py::test_legacy",
+          "notes": "SRD pp. 52, 181–182, 185–186. Decision 105. DM-reported daily intake for party characters."
+        },
+        {
+          "rule": "Handle daily intake on creature assets once distinguished from objects",
           "mode": "unsupported",
           "status": "Unverified"
         },
         {
-          "rule": "Apply DC 10 Constitution for some food below half and automatic Exhaustion daily from day five without food, restricting removal until fully fed",
+          "rule": "Recognize food and water substitutions, Sustenance and inventory use",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Apply extreme cold and heat saves with hourly DCs, water access, armor and defenses",
           "mode": "unsupported",
           "status": "Unverified"
         },

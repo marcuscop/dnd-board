@@ -1,4 +1,4 @@
-"""DM-confirmed independent water exposure intervals, SRD 5.2.1 p. 195."""
+"""Environmental hazards and shared Constitution saves, SRD 5.2.1 pp. 181–196."""
 from dataclasses import replace
 from enum import StrEnum
 from uuid import uuid4
@@ -106,12 +106,17 @@ async def march_save(room, player, sheet, operations):
     """Resolve one durable obligation, retaining it until the final kept die."""
     dc = room.rest_progress.march_dc
     label = f"Extended travel · hour {dc - 2}"
-    ability = AbilityType.CONSTITUTION
 
     async def commit(roll):
         progress = room.rest_progress
         room.rest_progress = replace(progress, revision=uuid4().hex, marchSaves=progress.marchSaves[1:])
         return await finish_exhaustion_save(room, sheet, roll, operations)
+
+    return await constitution_save(room, player, sheet, operations, dc, label, commit)
+
+
+async def constitution_save(room, player, sheet, operations, dc, label, commit):
+    ability = AbilityType.CONSTITUTION
 
     async def decide(fail):
         roll = (voluntary_save(sheet, ability, dc, label) if fail else

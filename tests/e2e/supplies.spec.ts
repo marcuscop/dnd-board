@@ -1,0 +1,32 @@
+import { expect, test } from "@playwright/test";
+
+test("DM confirms daily intake and owner can fail the save and see recovery limits", async ({ page, context, request }) => {
+  const player = await context.newPage();
+  const path = "/api/rooms/supplies/sheet/player-1";
+  expect((await request.post(path + "/save-preference?playerKey=player-1&enabled=true")).ok()).toBeTruthy();
+  await player.goto("/supplies/player=player-1/sheet");
+  await page.goto("/supplies/player=dm/sheet");
+  await page.getByRole("button", { name: "Open Rose" }).click();
+  await page.locator("summary").filter({ hasText: "Food and water" }).click();
+  await page.getByLabel("Daily needs by size").selectOption("medium");
+  await expect(page.getByText("medium · 1 lb food and 1 gal water per day")).toBeVisible();
+  await page.getByLabel("Food eaten").fill("0.25");
+  await page.getByLabel("Water drunk").fill("0");
+  await page.getByRole("button", { name: "Record day 1" }).click();
+  await expect(player.getByRole("dialog").filter({ hasText: "Malnutrition" })).toContainText("DC 10");
+  await player.getByRole("button", { name: "Fail without rolling" }).click();
+  await expect(page.locator(".daily-supplies")).toContainText("1 from dehydration · 1 from malnutrition");
+  await player.reload();
+  await player.getByRole("button", { name: "Open Rose" }).click();
+  await player.locator("summary").filter({ hasText: "Food and water" }).click();
+  await expect(player.getByText(/Recovery blocked for 2/)).toBeVisible();
+  await expect(player.getByLabel("Food eaten")).toHaveCount(0);
+  await page.getByRole("button", { name: "Confirm full water now" }).click();
+  await expect(player.locator(".daily-supplies")).toContainText("Full water consumed today");
+  await expect(player.locator(".daily-supplies")).not.toContainText("dehydration");
+  await expect(page.getByLabel("Water drunk")).toBeDisabled();
+  await page.getByLabel("Food eaten").fill("1");
+  await page.getByRole("button", { name: "Record day 2" }).click();
+  await expect(player.locator(".daily-supplies")).toContainText("Days recorded · 2");
+  await expect(player.getByText(/Recovery blocked for/)).toHaveCount(0);
+});
