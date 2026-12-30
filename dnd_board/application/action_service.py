@@ -917,6 +917,7 @@ async def create_ability_score_action(
     check_bonus: CheckBonus | None = None,
     turn_id: str | None = None,
     difficulty_class: int | None = None,
+    travel_label: str | None = None,
 ) -> dict[str, Any]:
     ability, skill, tool = validate_ability_roll(ability_key, skill_key, tool_key, difficulty_class, saving_throw)
     if saving_throw:
@@ -933,6 +934,8 @@ async def create_ability_score_action(
             return offer_save(room, SaveRequest(sheet, ability, difficulty_class, "Saving throw"), decide)
         return await decide(False)
     payload = assisted_check(room, sheet, player.player_key, ability, skill, tool, check_bonus=check_bonus, lightly_obscured=lightly_obscured)
+    if travel_label:
+        payload.label = f"{travel_label} · {payload.label}"
     payload.testDifficultyClass = difficulty_class
     return await finish_test(room, sheet, payload, operations)
 

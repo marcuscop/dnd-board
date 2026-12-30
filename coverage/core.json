@@ -6202,7 +6202,63 @@
           "notes": "SRD p. 196. Decision 104. DM confirms 30 days at elevation and native status above 20,000 feet."
         },
         {
-          "rule": "Apply terrain encounter distance, foraging, navigation and search DCs",
+          "rule": "Use predominant terrain for all ten overland encounter dice and task DC rows",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_travel_checks.py::test_table",
+          "notes": "SRD pp. 13, 192, 196. Decision 111. Overland stages only."
+        },
+        {
+          "rule": "Roll private encounter distance in feet without starting combat or moving tokens",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_travel_checks.py::test_distance",
+          "notes": "SRD pp. 13, 192, 196. Decision 111. Overland stages only."
+        },
+        {
+          "rule": "Require current travelers and reject stale stages or changed travel DCs",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_travel_checks.py::test_stage",
+          "notes": "SRD pp. 13, 192, 196. Decision 111. Overland stages only."
+        },
+        {
+          "rule": "Apply terrain Foraging, Navigation and Search DCs with pace and resolve at the threshold",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_travel_checks.py::test_threshold",
+          "notes": "SRD pp. 13, 192, 196. Decision 111. Overland stages only."
+        },
+        {
+          "rule": "Combine travel Search with weather and preserve Survival pace modifiers",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_travel_checks.py::test_weather",
+          "notes": "SRD pp. 13, 192, 196. Decision 111. Overland stages only."
+        },
+        {
+          "rule": "Review Navigation with an accurate Map and commit the result once across retry",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_travel_checks.py::test_review",
+          "notes": "SRD pp. 13, 192, 196. Decision 111. Overland stages only."
+        },
+        {
+          "rule": "Retry a failed automatic travel check without duplicate history",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_travel_checks.py::test_automatic",
+          "notes": "SRD pp. 13, 192. Decision 111. Overland stages only."
+        },
+        {
+          "rule": "Resolve travel Inspiration once after a failed save and retain the stage",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_travel_checks.py::test_inspiration",
+          "notes": "SRD pp. 13, 192. Decision 111. Overland stages only."
+        },
+        {
+          "rule": "Apply Waterborne encounter distance, foraging, navigation and search DCs during vehicle travel",
           "mode": "unsupported",
           "status": "Unverified"
         },

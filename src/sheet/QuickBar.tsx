@@ -202,6 +202,16 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
       detail: resource.currentUses + "/" + resource.maxUses + " left · " + resource.activationLabel,
       reason: "Use sheet", terms: "resource" });
   }
+  if (sheet.travelChecks) {
+    const {terrain, revision, checks} = sheet.travelChecks;
+    for (const [task, dc] of Object.entries(checks)) {
+      const skill = task === "Search" ? "perception" : "survival";
+      const terms = task === "Navigate" ? "navigation map wayfinding" : task === "Forage" ? "foraging food" : "hidden";
+      list.push({ id: "journey/" + task, name: task + " · " + terrain,
+        detail: "Wisdom (" + cleanName(skill) + ") · DC " + dc, terms: "travel " + terms + " " + skill,
+        path: "rolls/ability-check", params: {ability:"wisdom", skill, travelTask:task, revision} });
+    }
+  }
   for (const skill of sheet.skills) {
     list.push({ id: "skill/" + skill.name, name: cleanName(skill.name), check: true,
       detail: shortAbilityName(skill.ability) + " · Skill check " + formatSigned(skill.modifier),
@@ -554,7 +564,8 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const { sheet, sheets, entry, playerKey, turnId, encounter, disabled, mentions } = props;
   const { spell, attack } = entry;
   const [obscured, setObscured] = useState(false);
-  const equipment = useCheckEquipment(sheet, entry.id === "skill/survival" ? "map" :
+  const sight = entry.id === "skill/perception" || entry.id === "journey/Search";
+  const equipment = useCheckEquipment(sheet, entry.id === "skill/survival" || entry.id === "journey/Navigate" ? "map" :
     entry.path === "rolls/ability-check" && entry.params?.ability === "strength" ? "crowbar" : undefined, "Skill check");
   const preset = props.request;
   const participant = encounter?.participantStates.find(p => p.participantId === sheet.id);
@@ -642,7 +653,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     setError("");
     try {
       await postJson(`/api/rooms/${encode(props.roomId)}/sheet/${encode(sheet.id)}/${path}`, {
-        playerKey, turnId, ...params, ...equipment.params, lightlyObscured: (entry.id === "skill/perception" && obscured) || undefined, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
+        playerKey, turnId, ...params, ...equipment.params, lightlyObscured: (sight && obscured) || undefined, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
         targets: targets.length ? JSON.stringify(targets) : undefined, intent: intent.trim() || undefined
       });
     } catch (reason) {
@@ -678,7 +689,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     </> : <>
       <fieldset disabled={busy || disabled || (remote && props.loadingTurn)}>
         {equipment.control}
-        {entry.id === "skill/perception" && <SightCheck sheet={sheet} checked={obscured} change={setObscured} />}
+        {sight && <SightCheck sheet={sheet} checked={obscured} change={setObscured} />}
         {entry.check && <label>Difficulty class (optional)
           <input type="number" inputMode="numeric" placeholder="No DC" value={dc} min={0}
             data-initial onChange={e => setDc(e.target.value)} />

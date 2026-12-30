@@ -24,6 +24,37 @@ class Terrain(StrEnum):
     URBAN = "Urban"
 
 
+@dataclass(frozen=True)
+class TravelTerrain:
+    count: int
+    sides: int
+    forage: int
+    navigate: int
+    search: int
+
+    def checks(self):
+        return {"Forage": self.forage, "Navigate": self.navigate, "Search": self.search}
+
+    @property
+    def distance(self):
+        return f"{self.count}d{self.sides} × 10 ft"
+
+
+# Overland rows only. Waterborne requires vehicle travel.
+TERRAIN = {
+    Terrain.ARCTIC: TravelTerrain(6, 6, 20, 10, 10),
+    Terrain.COASTAL: TravelTerrain(2, 10, 10, 5, 15),
+    Terrain.DESERT: TravelTerrain(6, 6, 20, 10, 10),
+    Terrain.FOREST: TravelTerrain(2, 8, 10, 15, 15),
+    Terrain.GRASSLAND: TravelTerrain(6, 6, 15, 5, 15),
+    Terrain.HILL: TravelTerrain(2, 10, 15, 10, 15),
+    Terrain.MOUNTAIN: TravelTerrain(4, 10, 20, 15, 20),
+    Terrain.SWAMP: TravelTerrain(2, 8, 10, 15, 20),
+    Terrain.UNDERDARK: TravelTerrain(2, 6, 20, 10, 20),
+    Terrain.URBAN: TravelTerrain(2, 6, 20, 15, 15),
+}
+
+
 class Unit(StrEnum):
     MINUTE = "minute"
     HOUR = "hour"

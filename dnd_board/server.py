@@ -383,7 +383,10 @@ def gameplay_checkpoint(endpoint):
         )
         starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_weather, update_thin_ice, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
-        if execute is roll_sheet_ability_check and (kwargs.get("lightlyObscured") or room.weather or room.footwear or helping or kwargs.get("mapItem") or kwargs.get("crowbar") or kwargs.get("task") is not None):
+        if execute is roll_sheet_ability_check and (
+            room.rest_progress.stage or kwargs.get("lightlyObscured") or room.weather or room.footwear
+            or helping or kwargs.get("mapItem") or kwargs.get("crowbar") or kwargs.get("task") is not None
+        ):
             starts_action = True
         protected = bool(any(scrap.active(room)) or room.footwear or tinderbox.active(room.encounter) or any(lighting.lamps(room)) or room.ground_hits or room.ground_oil or room.coatings or room.ice or room.burning or room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         # An own-turn readied Attack can leave ordinary strikes after its declaration is gone.
@@ -1404,7 +1407,7 @@ async def roll_sheet_ability_check(
     detail: str | None = None, qualified: bool = False, mapItem: str | None = None, wayfinding: bool = False,
     crowbar: str | None = None, leverage: bool = False, lightlyObscured: bool = False,
     wearer: str | None = None, item: str | None = None, subject: str | None = None, patch: str | None = None, revision: str | None = None,
-    confirmed: bool = False, bonus: bool = False,
+    confirmed: bool = False, bonus: bool = False, travelTask: Literal["Forage", "Navigate", "Search"] | None = None,
 ) -> dict[str, Any]:
     room, player, actor = roll_context(room_id, sheet_id, playerKey)
     check_bonus = equipment_bonus(actor, ability, skill, mapItem, wayfinding, crowbar, leverage)
@@ -1423,6 +1426,7 @@ async def roll_sheet_ability_check(
         room, player, actor, ability, action_operations(), skill_key=skill[0] if skill else None,
         tool_key=tool[0] if tool else None, turn_id=turnId, difficulty_class=difficultyClass, check_bonus=check_bonus,
         lightly_obscured=lightlyObscured,
+        travel_label=f"{room.rest_progress.stage.terrain} · {travelTask}" if travelTask else None,
     ))
 
 
@@ -2102,6 +2106,21 @@ class JourneyCancel(BaseModel):
     model_config = {"extra": "forbid"}
     revision: str
     cancel: StrictBool
+
+
+@app.post("/api/rooms/{room_id}/journey/distance")
+async def encounter_distance(room_id: str, playerKey: str, revision: str):
+    # Private DM roll. It neither places tokens nor starts an encounter.
+    import random
+    room = get_or_create_room(sanitize_room_id(room_id))
+    if normalize_player_key(playerKey, room.id) != "dm":
+        raise HTTPException(403, "Only the DM can roll encounter distance")
+    progress = room.rest_progress
+    if not progress.stage or revision != progress.revision:
+        raise HTTPException(409, "Check the current travel stage")
+    row = journey.TERRAIN[progress.stage.terrain]
+    dice = [random.randint(1, row.sides) for _ in range(row.count)]
+    return {"dice": dice, "feet": sum(dice) * 10}
 
 
 @app.post("/api/rooms/{room_id}/journey")
@@ -3928,6 +3947,18 @@ def equipment_bonus(actor, ability, skills, map_item, wayfinding, crowbar, lever
 
 
 async def prepare_action(room, handler, kind, args, approved):
+    if handler is roll_sheet_ability_check and (task_name := args.get("travelTask")):
+        stage = room.rest_progress.stage
+        if (not stage or room.rest_progress.revision != args.get("revision")
+                or sanitize_identifier(args["sheet_id"]) not in stage.participants):
+            raise HTTPException(409, "Check the current stage and travelers")
+        dc = journey.TERRAIN[stage.terrain].checks()[task_name]
+        skill = "perception" if task_name == "Search" else "survival"
+        if (args.get("ability") != "wisdom" or args.get("skill") != [skill] or args.get("task") is not None
+                or args.get("difficultyClass") not in (None, dc)
+                or (task_name != "Navigate" and (args.get("wayfinding") or args.get("mapItem") is not None))):
+            raise HTTPException(400, "Check the travel task, skill and terrain DC")
+        args["difficultyClass"] = dc
     if handler is roll_sheet_ability_check and args.get("lightlyObscured"):
         if args.get("skill") != ["perception"] or args.get("ability") != "wisdom":
             raise HTTPException(400, "Select Wisdom (Perception) for a Lightly Obscured sight check")
@@ -3941,7 +3972,8 @@ async def prepare_action(room, handler, kind, args, approved):
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
         if (args.get("bonus") or args.get("confirmed") or args.get("qualified")
-                or any(args.get(key) is not None for key in ("detail", "wearer", "item", "subject", "patch", "revision"))):
+                or (args.get("revision") is not None and not args.get("travelTask"))
+                or any(args.get(key) is not None for key in ("detail", "wearer", "item", "subject", "patch"))):
             raise HTTPException(400, "Select a listed task")
     raw = args.get("targets") if "intent" in args else None
     weapon_attack = handler in (roll_sheet_attack, roll_sheet_bound_weapon_attack, roll_sheet_ability_action)
@@ -4045,6 +4077,8 @@ async def prepare_action(room, handler, kind, args, approved):
         label, mode, attack = declarations.describe(kind, actor, args)
         intent = args.get("intent", "").strip()
     if handler is roll_sheet_ability_check:
+        if args.get("travelTask"):
+            label = f"{room.rest_progress.stage.terrain} · {args['travelTask']} · {label}"
         if args.get("lightlyObscured"):
             label += " · Sight into a Lightly Obscured space"
         if actor.weather and actor.weather.precipitation != Precipitation.CLEAR:
@@ -4220,6 +4254,8 @@ def sheet_state_message(room: Room, player: Player) -> dict[str, Any]:
         "shortRests": {"taken": room.short_rests_taken, "target": room.short_rest_target},
         "restTiming": {**asdict(room.rest_progress), "remaining": room.rest_progress.remaining,
                        "terrainOptions": list(journey.Terrain),
+                       "encounterDistance": journey.TERRAIN[room.rest_progress.stage.terrain].distance
+                       if room.rest_progress.stage and is_dm(player) else None,
                        "marchDC": room.rest_progress.march_dc if room.rest_progress.marchSaves else None,
                        "rates": list(room.rest_progress.stage.rates(room.rest_progress.mountMinutes,
                                                                     room.rest_progress.travelMinutes)) if room.rest_progress.stage else [],
@@ -4414,6 +4450,9 @@ def token_to_sheet(
         ),
     )
     stage = room.rest_progress.stage if room else None
+    if stage and sheet.id in stage.participants:
+        sheet.travelChecks = dict(terrain=stage.terrain.value, revision=room.rest_progress.revision,
+                                  checks=journey.TERRAIN[stage.terrain].checks())
     refresh_passive_perception(sheet, stage.check(sheet.id, AbilityType.WISDOM, SkillType.PERCEPTION) if stage else None)
     sheet.armorPreference = token.armorPreference
     if room and room.encounter:

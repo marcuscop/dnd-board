@@ -16,6 +16,20 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
   const [terrain, setTerrain] = useState("Grassland");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [distance, setDistance] = useState<{revision: string; text: string}>();
+  async function rollDistance() {
+    if (busy || disabled || !isDm) return;
+    setBusy(true);
+    try {
+      const {dice, feet} = await postJson<{dice: number[]; feet: number}>(
+        `/api/rooms/${encodeURIComponent(roomId)}/journey/distance`, {playerKey, revision});
+      setDistance({revision, text: "(" + dice.join(" + ") + ") × 10 = " + feet + " ft"});
+    } catch {
+      setDistance({revision, text: "Check the current stage and try again."});
+    } finally {
+      setBusy(false);
+    }
+  }
   const rate = rates.find(r => r.unit === unit) ?? rates[0];
 
   async function change(data: object) {
@@ -61,6 +75,13 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
       {stage && <>
         <strong>{stage.terrain} · {stage.pace}{stage.mounted && " · Mounted ×2"}</strong>
         <span>{sheets.filter(s => stage.participants.includes(s.id)).map(s => characterLabel(s, sheets)).join(", ")}</span>
+        <small>Use Quick Search on a traveler to Forage, Navigate or Search.</small>
+        {isDm && timing.encounterDistance && <>
+          <button type="button" disabled={busy || disabled} onClick={rollDistance}>
+            Roll encounter distance · {timing.encounterDistance}
+          </button>
+          {distance?.revision === revision && <small aria-live="polite">DM only · {distance.text}</small>}
+        </>}
         {stage.altitude >= 10000 && <small>{stage.altitude} ft elevation · Double time toward saves for {
           sheets.filter(s => stage.participants.includes(s.id) && !stage.acclimated.includes(s.id))
             .map(s => characterLabel(s, sheets)).join(", ") || "no travelers"}</small>}

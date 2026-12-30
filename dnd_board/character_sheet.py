@@ -2008,6 +2008,7 @@ class CharacterSheet:
     knockout: Knockout | None = None
     intake: DailyIntake | None = None
     weather: WeatherState | None = None
+    travelChecks: dict | None = None
     obscuredPassive: int | None = None
     ice: IceState | None = None
     temperature: TemperatureExposure | None = None

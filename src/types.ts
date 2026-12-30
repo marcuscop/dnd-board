@@ -320,6 +320,7 @@ export type RestTiming = {
   marchSaves: string[];
   marchDC: number | null;
   stage: { participants: string[]; altitude: number; acclimated: string[]; terrain: string; pace: "Slow" | "Normal" | "Fast"; mounted: boolean } | null;
+  encounterDistance?: string | null;
   terrainOptions: string[];
   mountMinutes: number;
   rates: { unit: string; minutes: number; limit: number; label: string; distance: number }[];
@@ -1076,6 +1077,7 @@ export type CharacterSheet = {
   intake?: { revision: string; days: number; foodless: number; malnutrition: number; dehydration: number;
     fed: boolean; hydrated: boolean; size: string };
   dailyNeeds?: Record<string, number>;
+  travelChecks?: { terrain: string; revision: string; checks: Record<string, number> };
   weather?: { revision: string; strongWind: boolean; sandstorm: boolean; fog: boolean; aloft: boolean; precipitation: "clear" | "rain" | "snow"; precipitationLabel: string };
   obscuredPassive?: number;
   ice?: { revision: string; present: boolean; entered?: string | null };

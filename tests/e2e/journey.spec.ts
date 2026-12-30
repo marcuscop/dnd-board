@@ -16,6 +16,16 @@ test("DM starts a mounted stage and players see travel until the clock advances"
   await form.getByRole("button", { name: "Start travel" }).click();
   await expect(player.locator(".rest-progress")).toHaveText("Travel · Normal · Mountain");
   await expect(form.getByText("6 mi · 60 min")).toBeVisible();
+  await form.getByRole("button", {name: "Roll encounter distance · 4d10 × 10 ft"}).click();
+  await expect(form.getByText(/DM only .* × 10 = .* ft/)).toBeVisible();
+  await player.getByLabel("Search actions for Rose").fill("navigate");
+  const quick = player.getByRole("dialog", {name: "Quick action for Rose"});
+  const option = quick.getByRole("option", {name: /Navigate · Mountain/});
+  await expect(option).toContainText("DC 15");
+  await option.click();
+  await quick.getByRole("button", {name: "Declare action"}).click();
+  await expect(player.getByText(/Mountain · Navigate/).first()).toBeVisible();
+  await expect(player.getByText(/DM only .* × 10 = .* ft/)).toHaveCount(0);
   await form.getByRole("button", { name: "Finish travel" }).click();
   await expect(player.locator(".rest-progress")).toHaveCount(0);
   await expect(form.getByLabel("Double mounted distance")).toBeDisabled();
