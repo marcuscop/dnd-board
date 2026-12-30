@@ -19,6 +19,8 @@ export type RestReport = {
   participants: string[];
   hitDice: RestHitDieSelection[];
   sequential: boolean;
+  meditate?: boolean;
+  lightMinutes?: Record<string, number>;
   cause?: string;
   minutes?: number;
   resume: boolean;
@@ -44,6 +46,8 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
   const [selections, setSelections] = useState<RestHitDieSelection[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
+  const [light, setLight] = useState<Record<string, string>>({});
+  const [useMeditation, setUseMeditation] = useState(false);
   const [cause, setCause] = useState("");
   const [hoursSince, setHoursSince] = useState("16");
   const [minutesSince, setMinutesSince] = useState("0");
@@ -52,23 +56,41 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
   const [excluded, setExcluded] = useState<string[]>([]);
   const timing = rests?.timing;
   const continuing = !!timing?.interruptions;
-  const remaining = mode === "short" ? 60 : timing?.remaining ?? 480;
   const abandoning = cause === "abandon";
   const correcting = cause === "interval";
   const interrupted = !!cause && !abandoning && !correcting;
   const since = Number(hoursSince) * 60 + Number(minutesSince);
   const validSince = [hoursSince, minutesSince].every(s => s !== "" && Number.isInteger(Number(s)) && Number(s) >= 0)
     && Number(minutesSince) < 60 && since <= 960;
-  const elapsed = Number(minutes);
-  const valid = minutes !== "" && Number.isInteger(elapsed) && elapsed >= 0 && elapsed < remaining;
-  const shortBenefits = interrupted ? mode === "long" && valid && elapsed >= 60 : mode === "short";
   const eligible = correcting ? sheets : sheets.filter(sheet => sheet.hp.current > 0 && !sheet.conditions.includes("dead") &&
     (!continuing || timing.participants.includes(sheet.id)));
   const participants = eligible.filter(s => !excluded.includes(s.id)).map(s => s.id);
   const waiting = mode === "long" && !continuing && !correcting && participants.some(id => timing?.waitSeconds[id]);
+  const track = mode === "long" && !abandoning && !correcting;
+  const option = timing?.meditationOptions[participants[0]];
+  const canMeditate = !!option && participants.every(id => timing?.meditationOptions[id] === option);
+  const meditate = track && (continuing ? !!timing.meditationMinutes : useMeditation && canMeditate);
+  const remaining = mode === "short" ? 60 : meditate && !continuing ? option! : timing?.remaining ?? 480;
+  const elapsed = Number(minutes);
+  const valid = minutes !== "" && Number.isInteger(elapsed) && elapsed >= 0 && elapsed < remaining;
+  const shortBenefits = interrupted ? mode === "long" && valid && elapsed >= 60 : mode === "short";
+  const stretch = interrupted ? elapsed : remaining;
+  const total = (timing?.minutes ?? 0) + stretch;
+  const ordinary = track && !meditate;
+  function activity(id: string) {
+    const previous = timing?.lightMinutes[id];
+    const min = previous ?? 0;
+    const max = Math.min(previous === undefined ? total : min + stretch, interrupted && !resume ? total : 120);
+    const input = light[id] ?? String(min);
+    const value = Number(input);
+    return { min, max, input, value, ok: input !== "" && Number.isInteger(value) && value >= min && value <= max };
+  }
+  const invalidActivity = ordinary && participants.some(id => !activity(id).ok);
   function open(next: "short" | "long") {
     setMode(mode === next ? null : next);
     setCause("");
+    setLight({});
+    setUseMeditation(false);
     setHoursSince("16");
     setMinutesSince("0");
     setMinutes("");
@@ -95,6 +117,8 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
         revision: timing.revision, participants: abandoning ? [] : participants, abandon: abandoning,
         cause: interrupted ? cause : undefined, minutes: interrupted ? elapsed : undefined,
         resume: interrupted && resume,
+        meditate,
+        lightMinutes: ordinary ? Object.fromEntries(participants.map(id => [id, activity(id).value])) : undefined,
         sequential: shortBenefits && sequential,
         hitDice: shortBenefits && !sequential ? selections.filter(s => participants.includes(s.sheetId)) : []
       })) {
@@ -148,9 +172,9 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
             <button type="button" aria-label="Close rest panel" title="Close" onClick={() => setMode(null)}>X</button>
           </div>
           {continuing ? <p>{duration(timing.minutes)} rested · {timing.interruptions} {timing.interruptions === 1 ? "interruption" : "interruptions"} · {duration(remaining)} left.
-            Confirm sleep and activity requirements before completing the rest.</p> : <p>{mode === "short"
+            {timing.meditationMinutes ? "Continue conscious meditation." : "Confirm sleep and activity before completing the rest."}</p> : <p>{mode === "short"
             ? "Confirm 1 hour of light activity or rest. Rolling Initiative, taking damage or casting a spell above level 0 interrupts the rest."
-            : "Confirm at least 16 hours elapsed between the end of the previous Long Rest and the start of this one. Confirm 8 hours of rest, including at least 6 asleep and at most 2 of light activity. Apply any special sleep rules."}</p>}
+            : "Confirm at least 16 hours elapsed between the end of the previous Long Rest and the start of this one. Ordinary rest takes 8 hours, including at least 6 asleep and at most 2 of light activity."}</p>}
           {mode === "long" && <details>
             <summary>Interruptions</summary>
             Rolling Initiative, damage, a spell above level 0 or 1 hour of walking or other physical exertion interrupts the rest.
@@ -184,6 +208,9 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
             </label>
             {!validSince && <small role="alert">Enter whole hours and minutes up to 16 h.</small>}
           </>}
+          {track && !continuing && canMeditate && <label><input type="checkbox" checked={meditate}
+            onChange={e => setUseMeditation(e.target.checked)} /> Trance · {duration(option)} of conscious meditation</label>}
+          {ordinary && <p>Enter total minutes of watch and other light activity across the whole rest. The remaining time counts as sleep. Record sleeping and waking separately.</p>}
           {waiting && <p role="status">Some participants need more time. Deselect them or choose “Correct time since last Long Rest” under Outcome to account for time away.</p>}
           {interrupted && <>
             <label className="rest-report">Minutes rested {continuing ? "since resuming" : "before interruption"}
@@ -204,11 +231,17 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
               <div className="rest-panel-character" key={sheet.id}>
                 <div className="rest-panel-character-heading">
                   <label><input type="checkbox" checked={participants.includes(sheet.id)}
-                    onChange={e => setExcluded(e.target.checked ? excluded.filter(id => id !== sheet.id) : [...excluded, sheet.id])} /> {characterLabel(sheet, sheets)}</label>
+                    onChange={e => {
+                      setUseMeditation(false);
+                      setExcluded(e.target.checked ? excluded.filter(id => id !== sheet.id) : [...excluded, sheet.id]);
+                    }} /> {characterLabel(sheet, sheets)}</label>
                   <span>{sheet.hp.current}/{sheet.hp.max} HP</span>
                 </div>
                 {mode === "long" && !!timing?.waitSeconds[sheet.id] &&
                   <small>Wait {duration(Math.ceil(timing.waitSeconds[sheet.id] / 60))} before starting a Long Rest</small>}
+                {ordinary && participants.includes(sheet.id) && (!interrupted || valid) &&
+                  <ActivityInput {...activity(sheet.id)} total={total}
+                    onChange={input => setLight(current => ({ ...current, [sheet.id]: input }))} />}
                 {shortBenefits && !sequential && participants.includes(sheet.id) && sheet.resources.filter((resource) => resource.kind === "hitDie" && resource.currentUses > 0).map((resource) => (
                   <label className="rest-hit-die-row" key={resource.id}>
                     <span>{resource.name} ({resource.currentUses})</span>
@@ -227,11 +260,26 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
           </>}
           <div className="rest-panel-actions">
             <button type="button" onClick={() => setMode(null)}>Cancel</button>
-            <button type="button" disabled={submitting || disabled || !timing || waiting || (correcting && !validSince) || (!abandoning && !participants.length) || (interrupted && !valid)}
+            <button type="button" disabled={submitting || disabled || !timing || invalidActivity || waiting || (correcting && !validSince) || (!abandoning && !participants.length) || (interrupted && !valid)}
               onClick={submit}>{submitting ? "Saving…" : correcting ? "Save timing" : abandoning ? "End Long Rest" : interrupted ? "Record interruption" : "Complete Rest"}</button>
           </div>
         </div>
       )}
     </div>
   );
+}
+
+
+function ActivityInput({ min, max, input, value, ok, total, onChange }: {
+  min: number; max: number; input: string; value: number; ok: boolean; total: number;
+  onChange: (input: string) => void;
+}) {
+  return <>
+    <label className="rest-report">Watch / light activity (min)
+      <input type="number" min={min} max={max} value={input} aria-invalid={!ok}
+        onChange={e => onChange(e.target.value)} />
+    </label>
+    {ok ? <small>{duration(total - value)} asleep · {duration(value)} light activity</small>
+      : <small role="alert">Enter {min}–{max} whole minutes including prior activity.</small>}
+  </>;
 }

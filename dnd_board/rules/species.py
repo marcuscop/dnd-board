@@ -85,6 +85,7 @@ class SpeciesTraitDefinition:
     description: str
     activation: TimeEconomy = TimeEconomy.PASSIVE
     restGrants: tuple[RestResourceGrant, ...] = ()
+    meditationMinutes: int | None = None
 
 
 @dataclass(frozen=True)
@@ -166,7 +167,7 @@ COMMON_SPECIES_DEFINITIONS: dict[SpeciesType, SpeciesDefinition] = {
             SpeciesTraitDefinition(SpeciesTraitType.DARKVISION, "You have Darkvision with a range of 60 feet."),
             SpeciesTraitDefinition(SpeciesTraitType.ELVEN_LINEAGE, "Choose Drow, High Elf, or Wood Elf for lineage spells and traits."),
             SpeciesTraitDefinition(SpeciesTraitType.FEY_ANCESTRY, "You have advantage on saving throws you make to avoid or end the Charmed condition."),
-            SpeciesTraitDefinition(SpeciesTraitType.TRANCE, "You do not need to sleep and can finish a Long Rest in 4 hours if you spend them in a trance."),
+            SpeciesTraitDefinition(SpeciesTraitType.TRANCE, "You do not need to sleep and can finish a Long Rest in 4 hours if you spend them in a trance.", meditationMinutes=240),
         ),
     ),
     SpeciesType.GNOME: SpeciesDefinition(

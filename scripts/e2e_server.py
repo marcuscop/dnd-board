@@ -115,6 +115,8 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
+    if campaign == "rest-watch":
+        party.members[0].sheet.race = "Elf"
     if campaign in ("contest", "pending-pair"):
         from dnd_board.character_sheet import BattleMasterManeuverType, ClassOptionKind, ClassOptionSelection
         from dnd_board.rules.classes.fighter.base import FighterSubclassType
@@ -342,6 +344,7 @@ def main() -> None:
         seed_hit_party(work, "rest-timing")
         seed_hit_party(work, "rest-dice")
         seed_hit_party(work, "rest-interval")
+        seed_hit_party(work, "rest-watch")
         seed_hit_party(work, "optional-recovery")
         seed_hit_party(work, "martial-foundations")
         seed_hit_party(work, "initiative-pools")

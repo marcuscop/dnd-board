@@ -140,7 +140,7 @@ from dnd_board.application.encounter_service import (
     update_encounter_order,
 )
 from dnd_board.rules import rest_timing
-from dnd_board.application.rest_service import rest_name, apply_rest_grants, choose_rest_grant, prepare_rest, rest_ready_to_commit, visible_rest_prompts
+from dnd_board.application.rest_service import meditation_minutes, rest_name, apply_rest_grants, choose_rest_grant, prepare_rest, rest_ready_to_commit, visible_rest_prompts
 
 from dnd_board.character_sheet import (
     AbilityType,
@@ -2012,6 +2012,8 @@ class RestReport(BaseModel):
     resume: StrictBool = False
     abandon: StrictBool = False
     sequential: StrictBool = False
+    meditate: StrictBool = False
+    lightMinutes: dict[str, StrictInt] | None = None
     hitDice: list[RestHitDieRequest] = []
 
 
@@ -2078,13 +2080,27 @@ async def rest_room_sheets(
     resting = tuple(s.id for s in sheets if can_benefit_from_rest(s))
     if not resting and not (report and report.abandon):
         raise HTTPException(409, "No eligible rest participants")
+    meditation = None
+    if report and report.meditate:
+        durations = {meditation_minutes(s) for s in sheets}
+        if report.abandon or len(durations) != 1 or None in durations:
+            raise HTTPException(400, "Select characters with the same meditation duration")
+        meditation = durations.pop()
     try:
         timing = rest_timing.plan(progress, rest_type, uuid4().hex, resting,
                                   report.cause if report else None, report.minutes if report else None,
-                                  report.resume if report else False, report.abandon if report else False)
+                                  report.resume if report else False, report.abandon if report else False,
+                                  meditation=meditation, light=report.lightMinutes if report else None)
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
-    if participants and (timing.note or len(sheets) < len(party)):
+    if report and report.lightMinutes is not None:
+        total = progress.minutes + timing.elapsed
+        details = []
+        for sheet in sheets:
+            light = report.lightMinutes[sheet.id]
+            details.append(f"{rest_name(sheet, party)} ({total - light} min asleep, {light} min light activity)")
+        timing = replace(timing, note=f"{timing.note or 'Long Rest'} · " + ", ".join(details))
+    elif participants and (timing.note or len(sheets) < len(party)):
         names = ", ".join(rest_name(s, party) for s in sheets)
         detail = timing.note or f"{enum_label(rest_type)} participants"
         timing = replace(timing, note=f"{detail} · {names}")
@@ -3877,6 +3893,7 @@ def sheet_state_message(room: Room, player: Player) -> dict[str, Any]:
         "actionPolicy": room.action_policy.value,
         "shortRests": {"taken": room.short_rests_taken, "target": room.short_rest_target},
         "restTiming": {**asdict(room.rest_progress), "remaining": room.rest_progress.remaining,
+                       "meditationOptions": {s.id: duration for s in sheets if (duration := meditation_minutes(s))},
                        "choice": inspiration_rest.dice_choice(room.pending_rest, sheets, player.player_key)},
         "lastReview": room.last_review.get(player.player_key),
         "proposals": [p.public() for p in room.proposals.values() if is_dm(player) or p.owner == player.player_key],

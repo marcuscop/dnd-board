@@ -122,6 +122,13 @@ def rest_ready_to_commit(rest: PendingRest) -> bool:
     return all(choice is not None for choice in rest.choices.values())
 
 
+def meditation_minutes(sheet: CharacterSheet) -> int | None:
+    species = enum_value(SpeciesType, sheet.race)
+    if species and sheet.kind == TokenKind.CHARACTER:
+        return next((t.meditationMinutes for t in species_definition(species).traits if t.meditationMinutes), None)
+    return None
+
+
 def _self_grants(source: CharacterSheet, rest_type: RestType):
     species = enum_value(SpeciesType, source.race)
     if species is None or source.kind != TokenKind.CHARACTER or not can_benefit_from_rest(source):

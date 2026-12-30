@@ -5892,8 +5892,21 @@
         {
           "rule": "Require eight hours including six asleep and no more than two lightly active",
           "mode": "assisted",
-          "status": "Partial",
-          "notes": "DM confirms sleep and watch time."
+          "status": "Complete",
+          "notes": "Decision 101. Ordinary party rest. The DM confirms total light activity including watch. The remainder is sleep.",
+          "test": "tests/test_rest_watch.py::test_activity"
+        },
+        {
+          "rule": "Preserve individual watch totals across interruptions and prevent reducing prior activity",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_rest_watch.py::test_watch_across_interruptions"
+        },
+        {
+          "rule": "Allow watch during interrupted rest fallback and classify earlier unrecorded minutes",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_rest_watch.py::test_fallback_and_migration"
         },
         {
           "rule": "Interrupt a Long Rest on Initiative, damage, a non-cantrip spell or one hour of exertion",
@@ -6017,7 +6030,25 @@
           "test": "tests/test_sleep.py::test_sleep_and_stand"
         },
         {
-          "rule": "Apply Elf Trance, magical sleep immunity and the unchanged rest interval",
+          "rule": "Apply four hours of conscious Elf Trance with the unchanged rest interval",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 85. Decision 101. Selected group shares the meditation duration. Independent finish times remain open.",
+          "test": "tests/test_rest_watch.py::test_meditation"
+        },
+        {
+          "rule": "Preserve the meditation duration and apply interruption time when resuming",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_rest_watch.py::test_resumed_meditation"
+        },
+        {
+          "rule": "Resolve distinct simultaneous rest completion times for mixed groups",
+          "mode": "unsupported",
+          "status": "Missing"
+        },
+        {
+          "rule": "Apply Elf immunity to magical sleep",
           "mode": "unsupported",
           "status": "Unverified"
         },
