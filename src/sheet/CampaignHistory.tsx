@@ -20,9 +20,9 @@ export function CampaignHistory({ roomId, playerKey, refreshSlot, follow, panel 
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
   const [revision, refresh] = useState(0);
-  const latest = entries[0]?.id;
+  const latest = entries[entries.length - 1]?.id;
   useLayoutEffect(() => {
-    if (follow && panel.current) panel.current.scrollTop = 0;
+    if (follow && panel.current) panel.current.scrollTop = panel.current.scrollHeight;
   }, [follow, latest, panel]);
   useEffect(() => {
     let timer: number | undefined;
@@ -36,7 +36,7 @@ export function CampaignHistory({ roomId, playerKey, refreshSlot, follow, panel 
         const data: Entry[] = await response.json();
         if (!controller.signal.aborted) {
           setError("");
-          setEntries(data.reverse());
+          setEntries(data);
         }
       } catch {
         if (!controller.signal.aborted) setError("Could not load campaign history.");
@@ -65,10 +65,11 @@ export function CampaignHistory({ roomId, playerKey, refreshSlot, follow, panel 
       </button>, refreshSlot)}
       {error && <p role="alert">{error}</p>}
       {!entries.length && !busy && !error && <p>No events yet.</p>}
-      <ol>{entries.map(entry => <li className="roll-log-row" key={entry.id}>
+      <ol>{entries.map(entry => <li className="roll-log-row" key={entry.id} aria-current={entry.id === latest || undefined}>
         <time title={new Date(entry.createdAt / 1e6).toLocaleString()}>{new Date(entry.createdAt / 1e6).toLocaleTimeString()}</time>
         <span><strong>{entry.actor}{entry.dmOnly && " · DM only"}</strong> · {entry.summary}</span>
       </li>)}</ol>
+      {!!entries.length && <small className="latest-entry">Latest</small>}
   </div>;
 }
 

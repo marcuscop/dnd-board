@@ -154,7 +154,7 @@ export function RollCard({
   );
 }
 
-export function RollLogRow({ entry, roller }: { entry: RollLogEntry; roller: CharacterSheet | undefined }) {
+export function RollLogRow({ entry, roller, latest }: { latest: boolean; entry: RollLogEntry; roller: CharacterSheet | undefined }) {
   const roll = entry.roll;
   const displayRoll = entry.resolution?.roll ?? roll;
   const actor = roller?.name ?? formatPlayerName(roll.roller);
@@ -165,7 +165,7 @@ export function RollLogRow({ entry, roller }: { entry: RollLogEntry; roller: Cha
     : "";
 
   return (
-    <li className="roll-log-row">
+    <li className="roll-log-row" aria-current={latest || undefined}>
       <time dateTime={logEntryDate(entry).toISOString()}>{formatLogTime(entry)}</time>
       <span>
         {!isBlocked && !isLogOnly && <RollIcon kind={rollKind(displayRoll)} />}

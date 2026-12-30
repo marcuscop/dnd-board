@@ -2158,6 +2158,13 @@ canvas.is-dragging,
 .activity-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .activity-toolbar .activity-tabs { margin: 0; }
 .roll-log-row { line-height: 1.45; overflow-wrap: anywhere; }
+.roll-log .latest-entry {
+  display: block;
+  padding: 3px 11px 1px;
+  line-height: 1.15;
+  font-size: 0.7rem;
+  color: #c7ae83;
+}
 .roll-log-row time { white-space: nowrap; }
 .encounter-turn-placeholder,
 .encounter-end-turn {

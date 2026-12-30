@@ -284,8 +284,8 @@ export function SheetView({ shortRests, lastReview, actionPolicy, proposals, con
   }
   const lastRoll = rollHistory[rollHistory.length - 1]?.id;
   useLayoutEffect(() => {
-    if (follow && !collapsed && !history && panel.current) panel.current.scrollTop = panel.current.scrollHeight;
-  }, [follow, history, activitySize, collapsed, lastRoll]);
+    if (follow && !collapsed && panel.current) panel.current.scrollTop = panel.current.scrollHeight;
+  }, [follow, history, activitySize, collapsed, history ? undefined : lastRoll]);
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const quickBar = (sheet: CharacterSheet) => !rollHeld && canRollSheet(sheet, playerKey, isDm) && (
     <QuickBar dock={dock} inline={!expandedSheetId} key={roomId + sheet.id} roomId={roomId} playerKey={playerKey} sheet={sheet} sheets={sheets}
@@ -688,11 +688,14 @@ export function SheetView({ shortRests, lastReview, actionPolicy, proposals, con
         <div key={String(history)} ref={panel} hidden={collapsed} id="activity-panel" role="tabpanel" aria-labelledby={"activity-" + Number(history)}>
         {history ? !expandedSheet && !collapsed && <CampaignHistory follow={follow} panel={panel} refreshSlot={refreshSlot} key={roomId + "/" + playerKey} roomId={roomId} playerKey={playerKey} /> :
           rollHistory.length > 0 && (
+          <>
           <ol>
             {rollHistory.map((entry) => (
-              <RollLogRow key={entry.id} entry={entry} roller={sheets.find((sheet) => sheet.tokenId === entry.roll.tokenId)} />
+              <RollLogRow key={entry.id} latest={entry.id === lastRoll} entry={entry} roller={sheets.find((sheet) => sheet.tokenId === entry.roll.tokenId)} />
             ))}
           </ol>
+          <small className="latest-entry">Latest</small>
+          </>
         )}
         </div>
       </aside>
