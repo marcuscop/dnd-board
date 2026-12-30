@@ -26,6 +26,7 @@ export enum D20TestType {
 }
 
 export enum D20DisadvantageSource {
+  TRAVEL_PACE = "travelPace",
   SURPRISE = "surprise",
   HEAVY_WEAPON = "heavyWeapon",
   UNDERWATER = "underwater",
@@ -309,6 +310,10 @@ export type RestDiceChoice = {
 };
 
 export type RestTiming = {
+  stage: { participants: string[]; terrain: string; pace: "Slow" | "Normal" | "Fast"; mounted: boolean } | null;
+  terrainOptions: string[];
+  mountMinutes: number;
+  rates: { unit: string; minutes: number; limit: number; label: string; distance: number }[];
   trackedSeconds: number;
   waitSeconds: Record<string, number>;
   lightMinutes: Record<string, number>;

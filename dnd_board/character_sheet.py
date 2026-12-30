@@ -130,6 +130,7 @@ class D20Circumstance:
 
 
 class D20DisadvantageSource(Enum):
+    TRAVEL_PACE = "Travel pace"
     SURPRISE = "Surprise"
     UNTRAINED_ARMOR = "Untrained armor"
     HEAVY_WEAPON = "Heavy weapon"
@@ -2997,7 +2998,7 @@ def spell_casting_ability(sheet: CharacterSheet, spell: SpellEntry) -> AbilityTy
 def build_ability_check_roll_payload(
     sheet: CharacterSheet, roller: str, ability: AbilityType, skill: SkillType | None = None,
     tool: ToolType | None = None, *, assisted: bool = False, vault: bool = False, footwear: bool = False,
-    check_bonus: CheckBonus | None = None,
+    check_bonus: CheckBonus | None = None, pace_mode: CircumstanceMode | None = None,
 ) -> RollPayload:
     ability_score = getattr(sheet.abilityScores, enum_key(ability))
     modifier_breakdown = [RollModifierBreakdown(source=enum_label(ability), value=ability_modifier(ability_score))]
@@ -3039,8 +3040,11 @@ def build_ability_check_roll_payload(
         disadvantage_conditions=disadvantage_conditions,
         ability=ability,
         d20_test_type=D20TestType.ABILITY_CHECK,
+        pace_mode=pace_mode,
         extra_advantage=combined or assisted or vault or footwear or bool(gear) or bool(check_bonus and check_bonus.advantage),
     )
+    if pace_mode:
+        roll.label += " · Travel pace " + enum_label(pace_mode)
     if gear:
         roll.label += " · Advantage from " + ", ".join(gear)
     roll.usedCheckBonus = check_bonus is not None
@@ -3627,14 +3631,17 @@ def build_d20_roll_payload(
     d20_test_type: D20TestType,
     ability: AbilityType | None = None,
     extra_advantage: bool = False,
+    pace_mode: CircumstanceMode | None = None,
     defer_pair: bool = False,
     allow_circumstance: bool = True,
 ) -> RollPayload:
     modifier = sum(part.value for part in modifier_breakdown)
     disadvantage_sources = armor_training_disadvantage_sources(sheet, ability)
+    if pace_mode == CircumstanceMode.DISADVANTAGE:
+        disadvantage_sources.append(D20DisadvantageSource.TRAVEL_PACE)
     circumstance = matching_circumstance(sheet, d20_test_type) if allow_circumstance else None
     positive, negative = d20_sources(
-        bool(advantage_conditions) or extra_advantage,
+        bool(advantage_conditions) or extra_advantage or pace_mode == CircumstanceMode.ADVANTAGE,
         bool(disadvantage_conditions or disadvantage_sources),
         circumstance,
     )
@@ -4581,7 +4588,7 @@ def build_skills(ability_modifiers: dict[str, int], skill_proficiencies: dict[st
     return skills
 
 
-def refresh_passive_perception(sheet: CharacterSheet) -> None:
+def refresh_passive_perception(sheet: CharacterSheet, pace_mode: CircumstanceMode | None = None) -> None:
     """Recompute from training after room conditions and suppressions are known."""
     key = enum_key(SkillType.PERCEPTION)
     perception = next(skill for skill in sheet.skills if skill.name == key)
@@ -4590,6 +4597,8 @@ def refresh_passive_perception(sheet: CharacterSheet) -> None:
     advantage = bool(condition_ability_check_advantage_conditions(sheet, AbilityType.WISDOM)
                      or check_advantages(sheet, AbilityType.WISDOM, SkillType.PERCEPTION))
     disadvantage = bool(condition_ability_check_disadvantage_conditions(sheet, AbilityType.WISDOM))
+    advantage |= pace_mode == CircumstanceMode.ADVANTAGE
+    disadvantage |= pace_mode == CircumstanceMode.DISADVANTAGE
     perception.passive = 10 + perception.modifier + 5 * (int(advantage) - int(disadvantage))
     sheet.passiveChecks[key] = perception.passive
 

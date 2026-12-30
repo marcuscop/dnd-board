@@ -1015,7 +1015,9 @@ def consume_footwear(room, sheet, ability, skill):
 def assisted_check(room, sheet, roller, ability, skill=None, tool=None, *, vault=False, check_bonus=None):
     assisted = consume_check_help(room, sheet, skill, tool)
     footwear = consume_footwear(room, sheet, ability, skill)
+    stage = room.rest_progress.stage
     return build_ability_check_roll_payload(sheet, roller, ability, skill, tool, assisted=assisted, vault=vault,
+                                            pace_mode=stage.check(sheet.id, ability, skill) if stage else None,
                                             footwear=footwear, check_bonus=check_bonus)
 
 

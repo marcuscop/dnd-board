@@ -38,6 +38,16 @@ test("a Thief chooses a patient by card and spends Fast Hands before using the o
   const dm = await context.newPage();
   await dm.goto("/fast-items/player=dm/sheet");
   const review = dm.getByRole("article", { name: "Pending action" });
+  // The HTTP sheet can arrive before the socket supplies the turn ID.
+  let releaseRoom!: () => void;
+  const ready = new Promise<void>(resolve => { releaseRoom = resolve; });
+  await page.routeWebSocket("**/ws", socket => {
+    const server = socket.connectToServer();
+    server.onMessage(async message => {
+      await ready;
+      socket.send(message);
+    });
+  });
   await page.goto("/fast-items/player=player-1/sheet");
   const search = page.getByLabel("Search actions for Rose");
   const dialog = page.getByRole("dialog", { name: "Quick action for Rose" });
@@ -45,7 +55,12 @@ test("a Thief chooses a patient by card and spends Fast Hands before using the o
   await dialog.getByRole("option").first().click();
   const confirm = dialog.getByRole("button", { name: "Send to DM", exact: true });
   await expect(confirm).toBeDisabled();
-  await page.getByRole("button", { name: "Target Guard" }).click();
+  const guard = page.getByRole("button", { name: "Target Guard" });
+  await expect(dialog.getByLabel("Find a target")).toBeDisabled();
+  await expect(guard).toHaveCount(0);
+  releaseRoom();
+  await guard.click();
+  await expect(guard).toHaveAttribute("aria-pressed", "true");
   await dialog.getByLabel(/Fast Hands/).check();
   await confirm.click();
   await expect(dialog).toBeHidden();

@@ -63,12 +63,16 @@ export function Targets({ multi, creatures, ids, pick, mentions }: {
   }
 
   const input = useRef<HTMLInputElement>(null);
-  const register = useCardTargets(creatures, ids, id => {
+  // A disabled parent fieldset also locks this picker while the turn loads.
+  // Advertise card targets only when the matching input accepts a selection.
+  const [locked, setLocked] = useState(true);
+  useLayoutEffect(() => { setLocked(!!input.current?.matches(":disabled")); });
+  const register = useCardTargets(locked ? [] : creatures, ids, id => {
     if (!input.current?.matches(":disabled")) toggle(id);
   });
 
   return <div className="quick-targets">
-    {register && <small>Click a character card or choose below. Click again to remove a target.</small>}
+    {register && !locked && <small>Click a character card or choose below. Click again to remove a target.</small>}
     <strong>{multi ? "Affected creatures" : "Target"}</strong>
     <input ref={input} data-initial autoComplete="off" value={query} aria-label="Find a target" placeholder="@ Name or click below"
       onChange={e => { search(e.target.value); setCursor(undefined); }}

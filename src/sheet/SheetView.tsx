@@ -65,6 +65,7 @@ import { MarkControl, type MarkContext } from "./MarkControl";
 import { UnarmedActions } from "./UnarmedActions";
 import { ArmorPreference, SavePreference } from "./SaveChoicePanel";
 import { RestGrantPromptPanel } from "./RestGrantPromptPanel";
+import { JourneySettings } from "./JourneySettings";
 import { TimeSettings } from "./TimeSettings";
 import { RestSettings, SheetCharges } from "./Charges";
 import type { ShortRests } from "../types";
@@ -407,7 +408,7 @@ export function SheetView({ shortRests, lastReview, actionPolicy, proposals, con
         </button>
       </div>
       <RegisterTargets.Provider value={setEncounterChoice}>
-      <EncounterControls dock={dock} encounter={encounter} inspirationPending={inspirationPending}
+      <EncounterControls traveling={!!shortRests?.timing?.stage} dock={dock} encounter={encounter} inspirationPending={inspirationPending}
         isDm={isDm} onEncounterChange={onEncounterChange} playerKey={playerKey}
         roomId={roomId} sheets={sheets} tokens={tokens} />
       </RegisterTargets.Provider>
@@ -434,6 +435,9 @@ export function SheetView({ shortRests, lastReview, actionPolicy, proposals, con
             </label>
             {shortRests?.timing && <TimeSettings timing={shortRests.timing} roomId={roomId} isDm={isDm}
               playerKey={playerKey} reload={onReloadSheets} disabled={pendingDecision || !!encounter || !!restPrompts.length} />}
+            {shortRests?.timing && <JourneySettings timing={shortRests.timing} sheets={partySheets}
+              roomId={roomId} playerKey={playerKey} isDm={isDm} reload={onReloadSheets}
+              disabled={pendingDecision || !!encounter || !!restPrompts.length || !!proposals.length || !!shortRests.timing.interruptions} />}
             {isDm && shortRests && <RestSettings rests={shortRests} roomId={roomId}
               playerKey={playerKey} reload={onReloadSheets} />}
             {isDm && <details className="settings-section">

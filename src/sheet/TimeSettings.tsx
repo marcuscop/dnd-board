@@ -17,7 +17,7 @@ export function TimeSettings({ timing, roomId, playerKey, reload, isDm, disabled
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const minutes = Number(input);
-  const blocked = disabled || !!timing.interruptions;
+  const blocked = disabled || !!timing.stage || !!timing.interruptions;
   return <details className="settings-section">
     <summary>Elapsed time</summary>
     <form className="rest-target" onSubmit={async e => {
@@ -36,7 +36,7 @@ export function TimeSettings({ timing, roomId, playerKey, reload, isDm, disabled
       }
     }}>
       <strong>Recorded time · {formatElapsed(timing.trackedSeconds)}</strong>
-      <small>Includes completed rounds, recorded rest periods and time added by the DM.</small>
+      <small>Includes completed rounds, travel, recorded rest periods and time added by the DM.</small>
       {isDm && <>
         <small>Only add time outside those periods. This spends fuel and advances tracked durations and Long Rest waits. It grants no recovery.</small>
         <label>Minutes to advance <input type="number" min="1" max="1440" required value={input}
@@ -44,7 +44,7 @@ export function TimeSettings({ timing, roomId, playerKey, reload, isDm, disabled
         <button disabled={blocked || busy || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440}>
           {busy ? "Saving…" : "Advance time"}
         </button>
-        {blocked && <small>Finish combat, pending choices or the resumed rest first.</small>}
+        {blocked && <small>Finish travel, combat, pending choices or the resumed rest first.</small>}
         {failed && <small role="alert">Check the current time before trying again.</small>}
       </>}
     </form>

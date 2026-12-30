@@ -1,0 +1,31 @@
+import { expect, test } from "@playwright/test";
+
+test("DM starts a mounted stage and players see travel until the clock advances", async ({ page, context }) => {
+  const player = await context.newPage();
+  await player.goto("/journey/player=player-1/sheet");
+  await page.goto("/journey/player=dm/sheet");
+  const settings = page.getByRole("button", { name: "Settings" });
+  await settings.click();
+  await page.locator("summary").filter({ hasText: "Overland travel" }).click();
+  const form = page.locator(".journey-settings");
+  await form.getByRole("combobox", { name: "Terrain" }).selectOption("Mountain");
+  await form.getByRole("button", { name: "Start travel" }).click();
+  await expect(form.getByRole("status")).toContainText("Maximum pace");
+  await form.getByLabel("Good road").check();
+  await form.getByLabel("Double mounted distance").check();
+  await form.getByRole("button", { name: "Start travel" }).click();
+  await expect(player.locator(".rest-progress")).toHaveText("Travel · Normal · Mountain");
+  await expect(form.getByText("6 mi · 60 min")).toBeVisible();
+  await form.getByRole("button", { name: "Finish travel" }).click();
+  await expect(player.locator(".rest-progress")).toHaveCount(0);
+  await expect(form.getByLabel("Double mounted distance")).toBeDisabled();
+  await page.locator("summary").filter({ hasText: "Elapsed time" }).click();
+  await expect(page.getByText("Recorded time · 1 h", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Close settings" }).click();
+  await page.getByRole("button", { name: "Short Rest", exact: true }).click();
+  await page.getByLabel("Mounts also completed this rest").check();
+  await page.getByRole("button", { name: "Complete Rest" }).click();
+  await settings.click();
+  await page.locator("summary").filter({ hasText: "Overland travel" }).click();
+  await expect(form.getByLabel("Double mounted distance")).toBeEnabled();
+});

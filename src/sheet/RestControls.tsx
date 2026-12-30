@@ -19,6 +19,7 @@ export type RestReport = {
   participants: string[];
   hitDice: RestHitDieSelection[];
   sequential: boolean;
+  mountsRested?: boolean;
   meditate?: boolean;
   lightMinutes?: Record<string, number>;
   cause?: string;
@@ -48,6 +49,7 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
 
   const [light, setLight] = useState<Record<string, string>>({});
   const [useMeditation, setUseMeditation] = useState(false);
+  const [mountsRested, setMountsRested] = useState(false);
   const [cause, setCause] = useState("");
   const [hoursSince, setHoursSince] = useState("16");
   const [minutesSince, setMinutesSince] = useState("0");
@@ -55,6 +57,7 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
   const [resume, setResume] = useState(false);
   const [excluded, setExcluded] = useState<string[]>([]);
   const timing = rests?.timing;
+  disabled ||= !!timing?.stage;
   const continuing = !!timing?.interruptions;
   const abandoning = cause === "abandon";
   const correcting = cause === "interval";
@@ -89,6 +92,7 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
   function open(next: "short" | "long") {
     setMode(mode === next ? null : next);
     setCause("");
+    setMountsRested(false);
     setLight({});
     setUseMeditation(false);
     setHoursSince("16");
@@ -117,6 +121,7 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
         revision: timing.revision, participants: abandoning ? [] : participants, abandon: abandoning,
         cause: interrupted ? cause : undefined, minutes: interrupted ? elapsed : undefined,
         resume: interrupted && resume,
+        mountsRested: !cause && mountsRested,
         meditate,
         lightMinutes: ordinary ? Object.fromEntries(participants.map(id => [id, activity(id).value])) : undefined,
         sequential: shortBenefits && sequential,
@@ -164,6 +169,7 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
           </svg>
         </button>
       )}
+      {timing?.stage && <small className="rest-progress">Travel · {timing.stage.pace} · {timing.stage.terrain}</small>}
       {continuing && <small className="rest-progress">Long Rest · {duration(remaining)} left</small>}
       {isDm && mode && (
         <div className="rest-panel" role="dialog" aria-label={`${mode === "short" ? "Short" : "Long"} Rest`}>
@@ -260,6 +266,8 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
           </>}
           <div className="rest-panel-actions">
             <button type="button" onClick={() => setMode(null)}>Cancel</button>
+            {!cause && timing && timing.mountMinutes < 60 && <label><input type="checkbox" checked={mountsRested}
+              onChange={e => setMountsRested(e.target.checked)} /> Mounts also completed this rest</label>}
             <button type="button" disabled={submitting || disabled || !timing || invalidActivity || waiting || (correcting && !validSince) || (!abandoning && !participants.length) || (interrupted && !valid)}
               onClick={submit}>{submitting ? "Saving…" : correcting ? "Save timing" : abandoning ? "End Long Rest" : interrupted ? "Record interruption" : "Complete Rest"}</button>
           </div>

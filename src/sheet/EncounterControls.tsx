@@ -10,6 +10,7 @@ type EncounterControlsProps = {
   dock: HTMLElement | null;
   encounter: EncounterState | null;
   isDm: boolean;
+  traveling?: boolean;
   inspirationPending: boolean;
   playerKey: string;
   roomId: string;
@@ -33,7 +34,7 @@ function Hourglass() {
 
 type Slot = EncounterParticipant & { second: boolean };
 
-export function EncounterControls({ dock, encounter, isDm, inspirationPending, playerKey, roomId, sheets, tokens, onEncounterChange }: EncounterControlsProps) {
+export function EncounterControls({ dock, encounter, isDm, traveling, inspirationPending, playerKey, roomId, sheets, tokens, onEncounterChange }: EncounterControlsProps) {
   const [setupOpen, setSetupOpen] = useState(false);
   const [editingTurn, setEditingTurn] = useState<string>();
   const staleSetup = setupOpen && editingTurn !== encounter?.turnId;
@@ -363,7 +364,7 @@ export function EncounterControls({ dock, encounter, isDm, inspirationPending, p
       {isDm && encounter && currentSheet && encounter.status === "active" &&
         <SharedEnd key={encounter.turnId} sheet={currentSheet} busy={busy || inspirationPending} advance={advance} error={error} />}
       {isDm && <button className="encounter-launch" aria-label={setupLabel} title={setupLabel}
-        aria-haspopup="dialog" disabled={busy || inspirationPending} onClick={openSetup}>
+        aria-haspopup="dialog" disabled={busy || inspirationPending || traveling} onClick={openSetup}>
         {encounter ? (
           <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

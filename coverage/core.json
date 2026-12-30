@@ -6124,7 +6124,83 @@
           "notes": "SRD p. 154. Casting time and recipient limits remain separate."
         },
         {
-          "rule": "Apply minute, hour and day travel rates and mounted pace limits",
+          "rule": "Apply ordinary overland minute, hour and day distances and advance recorded time",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_journey.py::test_rates",
+          "notes": "SRD pp. 13, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
+        },
+        {
+          "rule": "Limit overland pace by predominant terrain, roads, Arctic gear, half Speed and special movement",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_journey.py::test_route",
+          "notes": "SRD pp. 13, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
+        },
+        {
+          "rule": "Restrict overland stages to DM-selected party travelers outside combat and prevent overlapping time reports",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_journey.py::test_stage",
+          "notes": "SRD pp. 13, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
+        },
+        {
+          "rule": "Double distance for up to one mounted hour across stages until confirmed mount rest",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_journey.py::test_mounts",
+          "notes": "SRD pp. 13, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
+        },
+        {
+          "rule": "Apply pace to travelers’ Wisdom (Perception or Survival) and Dexterity (Stealth) checks",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_journey.py::test_checks",
+          "notes": "SRD pp. 13, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
+        },
+        {
+          "rule": "Apply pace to Passive Perception once alongside held gear and opposing sources",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_journey.py::test_passive",
+          "notes": "SRD pp. 13, 186. Decisions 095 and 103."
+        },
+        {
+          "rule": "Preserve pace during review and cancel opposing Advantage and Disadvantage",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_journey.py::test_review",
+          "notes": "SRD pp. 13, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
+        },
+        {
+          "rule": "Open older campaigns without a stage and restore travel across reloads",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_journey.py::test_migration",
+          "notes": "SRD pp. 13, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
+        },
+        {
+          "rule": "Handle separate teams, mount-only rests and mixed mounted parties",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Calculate sustained high Speed travel and special mount distances",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Apply vehicle and waterborne speeds with crew and conditions",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Adjust travel hours for altitude and acclimation",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Apply terrain encounter distance, foraging, navigation and search DCs",
           "mode": "unsupported",
           "status": "Unverified"
         },

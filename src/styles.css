@@ -2367,3 +2367,14 @@ canvas.is-dragging,
 }
 .charge[data-empty=true] { background: #251c16; color: #c2b4a5; }
 .charge[data-empty=true] b { color: #ffa899; }
+
+.journey-settings, .journey-settings fieldset {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.journey-settings { padding: 0 14px 14px; }
+.journey-settings input[type=number] { width: 6em; }

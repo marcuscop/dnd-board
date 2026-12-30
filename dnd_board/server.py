@@ -140,11 +140,12 @@ from dnd_board.application.encounter_service import (
     start_encounter as begin_encounter,
     update_encounter_order,
 )
-from dnd_board.rules import rest_timing
+from dnd_board.rules import journey, rest_timing
 from dnd_board.application.rest_service import meditation_minutes, rest_name, apply_rest_grants, choose_rest_grant, prepare_rest, rest_ready_to_commit, visible_rest_prompts
 
 from dnd_board.character_sheet import (
     AbilityType,
+    SkillType,
     CharacterSheet,
     PrintedInitiative,
     CircumstanceMode, D20Circumstance, D20TestType,
@@ -383,7 +384,7 @@ def gameplay_checkpoint(endpoint):
                 action.key.kind == ActivationKind.ATTACK_ACTION
                 for state in room.encounter.participantStates for action in state.activeActions
             )
-        if execute in (update_sheet_resource, set_short_rest_target, advance_time, correct_rest_interval, rest_room_sheets,
+        if execute in (update_sheet_resource, set_short_rest_target, change_journey, advance_time, correct_rest_interval, rest_room_sheets,
                        respond_to_rest_grant_prompt, respond_to_rest_dice, respond_to_award):
             starts_action = True
         if (execute in (start_room_encounter, edit_room_encounter, advance_room_encounter,
@@ -852,6 +853,8 @@ async def start_room_encounter(
 ) -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
     player = Player("http-encounter-start", "DM", normalize_player_key(playerKey, room.id), None, room.id)
+    if room.rest_progress.stage:
+        raise HTTPException(409, "Finish or cancel travel before starting an encounter")
     if room.pending_rest is not None:
         raise HTTPException(status_code=409, detail="Finish the pending rest choices before starting an encounter")
     sheets = visible_sheets(room, player)
@@ -2014,6 +2017,7 @@ class RestReport(BaseModel):
     abandon: StrictBool = False
     sequential: StrictBool = False
     meditate: StrictBool = False
+    mountsRested: StrictBool = False
     lightMinutes: dict[str, StrictInt] | None = None
     hitDice: list[RestHitDieRequest] = []
 
@@ -2049,6 +2053,80 @@ def commit_rest_time(room, player, timing):
     elapse_time(room, timing.elapsed * rest_timing.MINUTE_SECONDS, planned=timing.progress)
 
 
+class JourneyStart(BaseModel):
+    model_config = {"extra": "forbid"}
+    revision: str
+    participants: list[str]
+    terrain: journey.Terrain
+    pace: journey.Pace
+    road: StrictBool = False
+    equipped: StrictBool = False
+    halfSpeed: StrictBool = False
+    bypass: StrictBool = False
+    mounted: StrictBool = False
+
+
+class JourneyEnd(BaseModel):
+    model_config = {"extra": "forbid"}
+    revision: str
+    unit: journey.Unit
+    count: StrictInt
+
+
+class JourneyCancel(BaseModel):
+    model_config = {"extra": "forbid"}
+    revision: str
+    cancel: StrictBool
+
+
+@app.post("/api/rooms/{room_id}/journey")
+@gameplay_checkpoint
+async def change_journey(room_id: str, playerKey: str, request: JourneyStart | JourneyEnd | JourneyCancel):
+    room = get_or_create_room(sanitize_room_id(room_id))
+    player = Player("http-journey", "DM", normalize_player_key(playerKey, room.id), None, room.id)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can record travel")
+    progress = room.rest_progress
+    if room.encounter or not checkpoint_ready(room) or progress.interruptions or room.proposals:
+        raise HTTPException(409, "Finish combat, pending decisions, reviews or the resumed rest first")
+    if request.revision != progress.revision:
+        raise HTTPException(409, "Travel changed. Refresh before trying again")
+    stage = progress.stage
+    try:
+        if isinstance(request, JourneyStart):
+            if stage:
+                raise HTTPException(409, "Already traveling")
+            party = [s for s in visible_sheets(room, player) if s.kind == TokenKind.CHARACTER]
+            group = [s for s in party if s.id in request.participants]
+            if not group or len(group) != len(request.participants):
+                raise ValueError("Select party travelers once each")
+            stage = journey.Stage(tuple(request.participants), request.terrain, request.pace, request.road,
+                                  request.equipped, request.halfSpeed, request.bypass, request.mounted)
+            stage.validate(progress.mountMinutes)
+            room.rest_progress = replace(progress, revision=uuid4().hex, stage=stage)
+            detail = "Started · " + ", ".join(rest_name(s, party) for s in group)
+        elif not stage:
+            raise HTTPException(409, "No travel in progress")
+        elif isinstance(request, JourneyCancel):
+            if not request.cancel:
+                raise ValueError("Confirm cancellation")
+            room.rest_progress = replace(progress, revision=uuid4().hex, stage=None)
+            detail = "Canceled without recording time"
+        else:
+            minutes, distance = stage.measure(request.unit, request.count, progress.mountMinutes)
+            left = progress.mountMinutes - minutes if stage.mounted else progress.mountMinutes
+            room.rest_progress = replace(progress, stage=None, mountMinutes=left)
+            elapse_time(room, minutes * rest_timing.MINUTE_SECONDS)
+            detail = f"{distance} · {minutes} min"
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    mode = " · Mounted ×2" if stage.mounted else ""
+    summary = f"Travel · {stage.terrain} · {stage.pace}{mode} · {detail}"
+    record_event(room, player, "", "journey", summary)
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"summary": summary}
+
+
 class TimeAdvance(BaseModel):
     model_config = {"extra": "forbid"}
     revision: str
@@ -2064,6 +2142,8 @@ async def advance_time(room_id: str, playerKey: str, request: TimeAdvance):
         raise HTTPException(403, "Only the DM can advance time")
     if room.encounter or not checkpoint_ready(room) or room.rest_progress.interruptions:
         raise HTTPException(409, "Finish the encounter, decisions or resumed rest first")
+    if room.rest_progress.stage:
+        raise HTTPException(409, "Finish or cancel travel first")
     if request.revision != room.rest_progress.revision:
         raise HTTPException(409, "Time changed. Refresh before advancing again")
     if not 1 <= request.minutes <= 1440:
@@ -2132,6 +2212,11 @@ async def rest_room_sheets(
                                   meditation=meditation, light=report.lightMinutes if report else None)
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
+    if report and report.mountsRested:
+        if report.cause or not timing.benefit:
+            raise HTTPException(400, "Confirm a completed rest for the mounts")
+        timing = replace(timing, progress=replace(timing.progress, mountMinutes=60),
+                         note=f"{timing.note or enum_label(rest_type)} · Mounts rested")
     if report and report.lightMinutes is not None:
         total = progress.minutes + timing.elapsed
         details = []
@@ -3932,6 +4017,8 @@ def sheet_state_message(room: Room, player: Player) -> dict[str, Any]:
         "actionPolicy": room.action_policy.value,
         "shortRests": {"taken": room.short_rests_taken, "target": room.short_rest_target},
         "restTiming": {**asdict(room.rest_progress), "remaining": room.rest_progress.remaining,
+                       "terrainOptions": list(journey.Terrain),
+                       "rates": list(room.rest_progress.stage.rates(room.rest_progress.mountMinutes)) if room.rest_progress.stage else [],
                        "meditationOptions": {s.id: duration for s in sheets if (duration := meditation_minutes(s))},
                        "choice": inspiration_rest.dice_choice(room.pending_rest, sheets, player.player_key)},
         "lastReview": room.last_review.get(player.player_key),
@@ -4118,7 +4205,8 @@ def token_to_sheet(
             and party_member.sheet.armorClass is not None
         ),
     )
-    refresh_passive_perception(sheet)
+    stage = room.rest_progress.stage if room else None
+    refresh_passive_perception(sheet, stage.check(sheet.id, AbilityType.WISDOM, SkillType.PERCEPTION) if stage else None)
     sheet.armorPreference = token.armorPreference
     if room and room.encounter:
         hit_restrictions.project(room.encounter, sheet)

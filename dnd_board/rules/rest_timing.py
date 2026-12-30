@@ -3,6 +3,7 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 from dnd_board.character_sheet import RestType
+from dnd_board.rules.journey import Stage
 
 
 ROUND_SECONDS = 6
@@ -36,6 +37,8 @@ class RestProgress:
     lightMinutes: dict[str, int] = field(default_factory=dict)
     meditationMinutes: int | None = None
     trackedSeconds: int = 0
+    stage: Stage | None = None
+    mountMinutes: int = 60
 
     def advance(self, seconds: int, revision: str) -> "RestProgress":
         waits = {key: left - seconds for key, left in self.waitSeconds.items() if left > seconds}
@@ -68,6 +71,8 @@ class RestPlan:
 def plan(current: RestProgress, kind: RestType, revision: str, participants: tuple[str, ...],
          cause: Interruption | None, minutes: int | None, resume: bool, abandon: bool,
          *, meditation: int | None = None, light: dict[str, int] | None = None) -> RestPlan:
+    if current.stage:
+        raise ValueError("Finish or cancel travel before resting")
     long = kind == RestType.LONG_REST
     if (not long or abandon) and (light is not None or meditation):
         raise ValueError("Sleep and light activity require a Long Rest stretch")
@@ -75,7 +80,8 @@ def plan(current: RestProgress, kind: RestType, revision: str, participants: tup
         raise ValueError("Complete or end the resumed Long Rest first")
     if long and not current.interruptions and any(current.waitSeconds.get(key) for key in participants):
         raise ValueError("Wait 16 hours after the last Long Rest or correct the elapsed time first")
-    reset = RestProgress(revision, waitSeconds=current.waitSeconds, trackedSeconds=current.trackedSeconds)
+    reset = RestProgress(revision, waitSeconds=current.waitSeconds, trackedSeconds=current.trackedSeconds,
+                         mountMinutes=current.mountMinutes)
     if abandon:
         if not current.interruptions or cause or minutes is not None or resume:
             raise ValueError("Choose a resumed Long Rest to end")
