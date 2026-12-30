@@ -90,6 +90,7 @@ def encounter_to_dict(encounter: EncounterState | None) -> dict[str, Any] | None
                 "participantId": participant.participantId,
                 **({"kindling": dict(id=participant.kindling.id, location=participant.kindling.location,
                                     turns=participant.kindling.turns)} if participant.kindling else {}),
+                **({"directedThisTurn": True} if participant.directedTurn == encounter.turnId else {}),
                 **({"controlling": True} if participant.controlling else {}),
                 **({"mountId": participant.mountId} if participant.mountId else {}),
                 "attackHelp": [dict(id=h.id, target=h.target, allies=list(h.allies)) for h in participant.attackHelp],
@@ -346,6 +347,7 @@ async def update_encounter_order(
         return await advance_turn(
             room, player, room.encounter.turnId, sheets_by_id.values(), operations, pending_order=ordered,
         )
+    _require_landings(room, (actor for actor in _directed_this_turn(room.encounter) if actor not in ids))
     room.encounter = _apply_order(room.encounter, ordered, sheets_by_id)
     operations.save(room)
     await operations.broadcast_room(room)
@@ -439,6 +441,13 @@ def _directed_this_turn(encounter: EncounterState) -> list[str]:
     return [s.participantId for s in encounter.participantStates if s.directedTurn == encounter.turnId]
 
 
+def _require_landings(room: Room, ending: Iterable[str]) -> None:
+    for actor in ending:
+        wind = room.weather.get(actor)
+        if wind and wind.strongWind and wind.aloft:
+            raise EncounterServiceError(409, "Strong Wind · confirm landing on the sheet or resolve the fall first")
+
+
 async def advance_turn(
     room: Room,
     player: Player,
@@ -464,8 +473,10 @@ async def advance_turn(
     if room.pending_save or room.pending_inspiration or room.pending_resolution_prompts or room.pending_effect_executions or unresolved_rolls:
         raise EncounterServiceError(409, "Finish the pending resolution before ending the turn")
 
+    ending = [encounter.currentParticipantId, *_directed_this_turn(encounter)]
+    _require_landings(room, ending)
     missed_ritual = False
-    for actor in [encounter.currentParticipantId, *_directed_this_turn(encounter)]:
+    for actor in ending:
         active = room.active_concentrations.get(actor)
         if active and active.ritualActionsLeft and active.ritualTurn != turn_id:
             # A pending ritual has no applied effects to unwind.

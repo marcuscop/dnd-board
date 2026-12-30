@@ -47,10 +47,11 @@ export function FallControl({ roomId, sheet, turnId, playerKey, encounter, disab
     <legend>Resolve fall · {sheet.name}</legend>
     <label>Cause <select value={cause} onChange={e => setCause(e.target.value)}>
       <option value="">Choose a cause</option>
-      <option value="other">Other fall confirmed by the table</option>
+      <option value="other">{sheet.weather?.aloft ? "Strong Wind or other confirmed fall" : "Other fall confirmed by the table"}</option>
       <option value="flight">Flying without hover</option>
       <option value="hover">Flying with hover</option>
     </select></label>
+    {sheet.weather?.aloft && <p>Strong Wind requires landing or falling at turn end even with Hover. Select the confirmed fall above.</p>}
     {hover && <p>Hover lets you stay aloft through Prone, Incapacitated or zero Fly Speed.</p>}
     {flight && <p>{sheet.flightLoss ? sheet.flightLoss + " · resolve one fall."
       : "No flight loss from Prone, Incapacitated or zero Fly Speed."}</p>}

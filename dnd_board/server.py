@@ -3041,7 +3041,9 @@ async def report_intake(room_id: str, sheet_id: str, playerKey: str, request: In
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/weather")
 @gameplay_checkpoint
 async def update_weather(room_id: str, sheet_id: str, playerKey: str, revision: str,
-                         precipitation: Literal["rain", "snow", "clear"]):
+                         precipitation: Literal["rain", "snow", "clear"] | None = None,
+                         wind: Literal["strong", "sandstorm", "calm"] | None = None,
+                         fog: bool | None = None, aloft: bool | None = None):
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
     if not is_dm(player):
         raise HTTPException(403, "Only the DM can confirm weather")
@@ -3050,11 +3052,14 @@ async def update_weather(room_id: str, sheet_id: str, playerKey: str, revision: 
     if not checkpoint_ready(room) or room.proposals:
         raise HTTPException(409, "Finish pending decisions and reviews first")
     current = sheet.weather or WeatherState()
-    mode = Precipitation[precipitation.upper()]
-    if revision != current.revision or mode == current.precipitation:
+    if revision != current.revision:
         raise HTTPException(409, "Check the current weather")
-    label = f"{sheet.name} · {mode.value}"
-    if mode == Precipitation.RAIN:
+    try:
+        state, change = weather.update(current, precipitation, wind, fog, aloft)
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from error
+    label = f"{sheet.name} · {change}"
+    if state.extinguishes:
         member = saved_member(room, sheet.id)
         equipment = member.sheet.equipment if member and member.sheet else None
         out = [item.name for item in equipment or [] if lighting.douse(item)]
@@ -3062,7 +3067,7 @@ async def update_weather(room_id: str, sheet_id: str, playerKey: str, revision: 
             out.append("Burning")
         if out:
             label += " · extinguished " + ", ".join(out)
-    room.weather[sheet.id] = WeatherState(uuid4().hex, mode)
+    room.weather[sheet.id] = state
     record_event(room, player, sheet.id, "environment", label)
     await after_checkpoint(broadcast_sheet_state)(room)
     return {"outcome": label}
@@ -4044,6 +4049,8 @@ async def prepare_action(room, handler, kind, args, approved):
             label += " · Sight into a Lightly Obscured space"
         if actor.weather and actor.weather.precipitation != Precipitation.CLEAR:
             label += " · " + actor.weather.precipitation.value
+        if actor.weather and actor.weather.sandstorm:
+            label += " · Desert sandstorm"
         check_bonus = equipment_bonus(actor, args["ability"], args.get("skill"), args.get("mapItem"),
                                       args.get("wayfinding"), args.get("crowbar"), args.get("leverage"))
         if check_bonus:

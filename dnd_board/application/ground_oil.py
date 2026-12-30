@@ -35,6 +35,8 @@ class Pour(BaseModel):
 class Action(StrEnum):
     ENTER = "enter"
     LEAVE = "leave"
+    WIND = "wind"
+    CALM = "calm"
     RAIN = "rain"
     CLEAR = "clear"
     LIGHT = "light"
@@ -103,7 +105,7 @@ def project(room, sheet):
         sheet.groundOil = tuple(
             GroundView(key, patch.revision, patch.location, patch.lit, sheet.id in patch.occupants,
                        room.ground_hits.get(sheet.id) == stamp(room), patch.anchor, patch.remaining,
-                       not room.encounter and bool(room.ground_hits), patch.heavyRain)
+                       not room.encounter and bool(room.ground_hits), patch.heavyRain, patch.strongWind)
             for key, patch in room.ground_oil.items()
         )
 
@@ -129,8 +131,8 @@ def finish_turn(room, encounter, mounts):
 
 
 def ignite(room, patch):
-    if patch.heavyRain:
-        raise ActionServiceError(409, "Heavy rain extinguishes open flames")
+    if patch.exposed:
+        raise ActionServiceError(409, "Weather extinguishes open flames")
     patch.lit = True
     patch.anchor = room.encounter.currentParticipantId if room.encounter else None
     patch.litTurn = room.encounter.turnId if room.encounter else None
@@ -150,12 +152,20 @@ async def change(room, player, sheet, request, turn, operations):
     elif action == Action.LEAVE and inside:
         patch.occupants.remove(sheet.id)
         label = f"{sheet.name} left"
-    elif action in (Action.RAIN, Action.CLEAR) and patch.heavyRain != (action == Action.RAIN):
+    elif action in (Action.RAIN, Action.CLEAR, Action.WIND, Action.CALM):
         if room.proposals:
             raise ActionServiceError(409, "Finish pending reviews first")
-        patch.heavyRain = action == Action.RAIN
-        label = "Heavy rain" if patch.heavyRain else "Rain cleared"
-        if patch.heavyRain and patch.lit:
+        wind = action in (Action.WIND, Action.CALM)
+        active = action in (Action.RAIN, Action.WIND)
+        if active == (patch.strongWind if wind else patch.heavyRain):
+            raise ActionServiceError(409, "Check current weather")
+        if wind:
+            patch.strongWind = active
+            label = "Strong Wind" if active else "Wind cleared"
+        else:
+            patch.heavyRain = active
+            label = "Heavy rain" if active else "Rain cleared"
+        if patch.exposed and patch.lit:
             patch.lit = False
             patch.anchor = patch.litTurn = None
             label += " · fire extinguished"

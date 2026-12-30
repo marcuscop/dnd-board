@@ -40,7 +40,7 @@ function Device({item, sheet, roomId, playerKey, turnId, disabled, review, encou
   const [confirmed, confirm] = useState(false);
   const [elapsed, setElapsed] = useState("");
   const oil = flasks(sheet, "oil")[0];
-  const wet = sheet.weather?.precipitation === "rain" && (solid(item) || item.definitionId === "lamp");
+  const wet = (sheet.weather?.strongWind || sheet.weather?.precipitation === "rain") && (solid(item) || item.definitionId === "lamp");
   const tinder = sheet.equipment.some(i => i.definitionId === "tinderbox" && i.quantity && i.slot === "carried");
   const {lit, seconds, lowered, revision} = item.lamp ?? {lit:false, seconds:solid(item) ? 3600 : 0, lowered:false, revision:""};
   async function submit(action: string, bonus = false) {
@@ -75,7 +75,7 @@ function Device({item, sheet, roomId, playerKey, turnId, disabled, review, encou
       Confirm access and any separate costs. Handling requires a free hand except to snuff a held Torch. The DM confirms time and external effects.</label>
     {!seconds && solid(item) && <small>Burned out.</small>}
     {!seconds && !solid(item) && (oil ? button("fill", "Fill · 1 Oil flask") : <small>Requires one Oil flask.</small>)}
-    {wet && <small>Heavy rain extinguishes this flame.</small>}
+    {wet && <small>Weather extinguishes this flame.</small>}
     {!!seconds && !lit && !wet && (tinder ? button("light", "Light with Tinderbox · Bonus Action") : <small>Requires a Tinderbox or external ignition.</small>)}
     {lit && solid(item) && button("snuff", "Snuff · Confirm cost at table")}
     {lit && !solid(item) && button("extinguish", "Extinguish · Utilize")}

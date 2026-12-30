@@ -9,6 +9,7 @@ from dnd_board.application.action_service import (
 from dnd_board.application.character_state_service import apply_roll_result_flow, update_condition_state
 from dnd_board.application.encounter_service import commit_action_authorization
 from dnd_board.application.resolution_service import run_resolution
+from dnd_board.rules.weather import record_flight
 from dnd_board.rules.encounter import ActionCategory, authorize_activation
 from dnd_board.rules.shared.condition_effects import activation_blocking_condition
 from dnd_board.character_sheet import (
@@ -38,6 +39,8 @@ def plan(sheet, feet, entry, flying, hover, encounter):
     label = f"Fall {feet} ft · {min(feet // 10, 20)}d6 Bludgeoning"
     if flying:
         label += f" · flying without hover · {sheet.flightLoss}"
+    if sheet.weather and sheet.weather.aloft:
+        label += " · landing in Strong Wind"
     if entry != Entry.DRY:
         label += " · liquid"
         if entry != Entry.LIQUID:
@@ -85,6 +88,7 @@ async def impact(room, sheet, feet, label, operations, check=None):
                                   operations.state_persistence)
 
     async def publish(result):
+        record_flight(room, sheet, False)
         if result.damageTaken > 0:
             current = next(s for s in operations.all_sheets(room) if s.id == sheet.id)
             if condition_immunity_blocks(current, ConditionType.PRONE):

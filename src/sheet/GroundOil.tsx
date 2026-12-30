@@ -81,6 +81,7 @@ export function GroundOil({roomId, playerKey, sheet, sheets, encounter, turnId, 
         <legend>{area.location} · {area.lit ? "Lit" : "Unlit"}</legend>
         <small>{sheet.name} · {area.inside ? "Inside" : "Outside"}
           {area.hit && " · Ground Oil already resolved this turn"}</small>
+        {area.strongWind && <small>Strong Wind · no open flame</small>}
         {area.heavyRain && <small>Heavy rain · no open flame</small>}
         {area.lit && <small>{anchor ? `Expires at the end of ${anchor.name}’s turn in ${area.remaining} round(s).`
           : "The DM removes this patch after 12 seconds."}</small>}
@@ -91,7 +92,10 @@ export function GroundOil({roomId, playerKey, sheet, sheets, encounter, turnId, 
           <button type="button" disabled={reviewPending} onClick={() => change(area, area.heavyRain ? "clear" : "rain")}>
             {area.heavyRain ? "Clear rain over Oil" : "Heavy rain over Oil"}
           </button>
-          {!area.heavyRain && !area.lit && <button type="button" onClick={() => change(area, "light")}>Confirm Oil ignition</button>}
+          <button type="button" disabled={reviewPending} onClick={() => change(area, area.strongWind ? "calm" : "wind")}>
+            {area.strongWind ? "Clear wind over Oil" : "Strong Wind over Oil"}
+          </button>
+          {!area.strongWind && !area.heavyRain && !area.lit && <button type="button" onClick={() => change(area, "light")}>Confirm Oil ignition</button>}
           {!encounter && area.lit && area.inside && !area.hit &&
             <button type="button" onClick={() => change(area, "endTurn")}>Ends turn here</button>}
           <button type="button" onClick={() => change(area, "remove")}>Remove patch</button>

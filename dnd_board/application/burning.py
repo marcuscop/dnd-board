@@ -11,7 +11,7 @@ from dnd_board.application.resolution_service import run_resolution
 from dnd_board.rules.encounter import ActionCategory, authorize_activation
 from dnd_board.rules.shared.condition_effects import activation_blocking_condition
 from dnd_board.character_sheet import (
-    Precipitation, ConditionType, DamageType, DiceType, RollPayload, RollResolutionMode, RollSource,
+    ConditionType, DamageType, DiceType, RollPayload, RollResolutionMode, RollSource,
     SheetSectionType, TimeEconomy, TokenKind, condition_immunity_blocks,
 )
 
@@ -20,8 +20,8 @@ def confirm(room, player, sheet, active, revision):
     if sheet.kind != TokenKind.CHARACTER or sheet.burning != revision or active == bool(sheet.burning):
         raise ActionServiceError(409, "Check the character and current fire")
     if active:
-        if sheet.weather and sheet.weather.precipitation == Precipitation.RAIN:
-            raise ActionServiceError(409, "Heavy rain extinguishes open flames")
+        if sheet.weather and sheet.weather.extinguishes:
+            raise ActionServiceError(409, "Weather extinguishes open flames")
         if sheet.underwater:
             raise ActionServiceError(409, "A submerged fire goes out")
         room.burning[sheet.id] = uuid4().hex

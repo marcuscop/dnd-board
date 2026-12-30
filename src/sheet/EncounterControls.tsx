@@ -72,6 +72,11 @@ export function EncounterControls({ dock, encounter, isDm, traveling, inspiratio
   const setupLabel = encounter ? "Edit Encounter" : "Encounter";
   const canEndTurn = encounter && (isDm || currentSheet?.owner === playerKey);
 
+  const landings = encounter?.participantStates.filter(p =>
+    (p.participantId === encounter.currentParticipantId || p.directedThisTurn)
+    && sheetsById.get(p.participantId)?.weather?.aloft
+  ).map(p => participantName(p.participantId)) ?? [];
+
   const manualOrder = participants.some((p, i) => i > 0 && p.initiative > participants[i - 1].initiative);
   const options = encounter ? [] : participants.flatMap(p => {
     const feature = sheetsById.get(p.participantId)?.features.find(f => f.mechanics?.firstRoundTurnPenalty);
@@ -375,6 +380,9 @@ export function EncounterControls({ dock, encounter, isDm, traveling, inspiratio
       </button>}
       {isDm && encounter && <button className="encounter-launch encounter-end" aria-label="End Encounter"
         title="End combat on defeat, surrender, flight or mutual agreement" disabled={busy} onClick={end}><Hourglass /></button>}
+      {canEndTurn && landings.length > 0 && <div className="encounter-error" role="status">
+        {landings.join(", ")} · Strong Wind · confirm landing on the sheet or resolve a fall before ending the turn.
+      </div>}
       {error && !setupOpen && <div className="encounter-error" role="alert">{error}</div>}
       {picking && dock && createPortal(
         <div className="encounter-setup" role="dialog" aria-label="Encounter setup">

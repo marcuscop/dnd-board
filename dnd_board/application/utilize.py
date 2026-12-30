@@ -132,7 +132,7 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
             label += " · Shared set"
         if patch is not None:
             area = room.ground_oil.get(patch)
-            if (not fire or subject is not None or not area or area.lit or area.heavyRain or area.revision != revision):
+            if (not fire or subject is not None or not area or area.lit or area.exposed or area.revision != revision):
                 raise ActionServiceError(409, "Check the Oil square")
             label += f" · Ground Oil · {area.location}"
         else:

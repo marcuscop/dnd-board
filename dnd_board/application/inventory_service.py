@@ -123,9 +123,8 @@ def apply(room, cmd, source, target, members, participants):
             room.equipment_slots.get(source.id, {}).pop(item.id, None)
         summary = f"{source.name} gave {target.name} {count} × {item.name}"
         from dnd_board.application.lighting import douse
-        from dnd_board.character_sheet import Precipitation
-        if target.weather and target.weather.precipitation == Precipitation.RAIN and douse(moved):
-            summary += " · heavy rain extinguished the flame"
+        if target.weather and target.weather.extinguishes and douse(moved):
+            summary += " · weather extinguished the flame"
         return summary
     if item.scrap:
         raise ValueError("Resolve the Tiny item at the table")

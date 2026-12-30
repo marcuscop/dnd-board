@@ -1,12 +1,45 @@
-"""Ambient temperature exposure. SRD 5.2.1 pp. 92, 96–97, 195."""
-from dataclasses import dataclass
+"""Weather and temperature exposure. SRD 5.2.1 pp. 92, 96–97, 195–196."""
+from dataclasses import dataclass, replace
 from uuid import uuid4
 
 from dnd_board.character_sheet import (
     ArmorCategory, ConditionType, CreatureSize, D20DisadvantageSource, DamageType,
-    TemperatureExposure, TokenKind, effective_damage_resistances, enum_key, worn_armor,
+    Precipitation, WeatherState, TemperatureExposure, TokenKind, effective_damage_resistances, enum_key, worn_armor,
 )
 from dnd_board.rules.equipment import EquipmentId
+
+def update(current: WeatherState, precipitation, wind, fog, aloft) -> tuple[WeatherState, str]:
+    if sum(v is not None for v in (precipitation, wind, fog, aloft)) != 1:
+        raise ValueError("Choose one weather change")
+    if precipitation:
+        mode = Precipitation[precipitation.upper()]
+        state, label = replace(current, precipitation=mode), mode.value
+    elif wind:
+        state = replace(current, strongWind=wind != "calm", sandstorm=wind == "sandstorm",
+                        aloft=current.aloft and wind != "calm", fog=current.fog and wind == "calm")
+        label = {"strong": "Strong Wind", "sandstorm": "Strong Wind · desert sandstorm",
+                 "calm": "Wind cleared"}[wind]
+        if current.fog and not state.fog:
+            label += " · fog dispersed"
+    elif fog is not None:
+        if fog and current.strongWind:
+            raise ValueError("Strong Wind disperses fog")
+        state, label = replace(current, fog=fog), "Unseen in dense fog" if fog else "Fog cleared"
+    else:
+        if not current.strongWind:
+            raise ValueError("Confirm Strong Wind first")
+        state = replace(current, aloft=aloft)
+        label = "Flying in Strong Wind" if aloft else "Landing confirmed"
+    if state == current:
+        raise ValueError("Weather is unchanged")
+    return replace(state, revision=uuid4().hex), label
+
+
+def record_flight(room, sheet, aloft):
+    current = room.weather.get(sheet.id)
+    if current and current.strongWind and current.aloft != aloft:
+        room.weather[sheet.id] = replace(current, aloft=aloft, revision=uuid4().hex)
+
 
 COLD = 0
 HEAT = 100

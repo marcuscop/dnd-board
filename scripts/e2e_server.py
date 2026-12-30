@@ -347,6 +347,7 @@ def main() -> None:
         seed_hit_party(work, "journey")
         seed_hit_party(work, "march")
         seed_hit_party(work, "supplies")
+        seed_hit_party(work, "wind")
         seed_hit_party(work, "rain")
         seed_hit_party(work, "thin-ice")
         seed_hit_party(work, "ice")

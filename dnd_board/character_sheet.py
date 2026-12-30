@@ -130,6 +130,8 @@ class D20Circumstance:
 
 
 class D20DisadvantageSource(Enum):
+    STRONG_WIND = "Strong Wind"
+    SANDSTORM = "Desert sandstorm"
     PRECIPITATION = "Heavy precipitation"
     LIGHTLY_OBSCURED = "Lightly Obscured"
     HEAT_ARMOR = "Armor in extreme heat"
@@ -1851,6 +1853,7 @@ class GroundView:
     remaining: int
     canAdvance: bool
     heavyRain: bool = False
+    strongWind: bool = False
 
 
 @dataclass(frozen=True)
@@ -1892,6 +1895,22 @@ class Precipitation(Enum):
 class WeatherState:
     revision: str = "initial"
     precipitation: Precipitation = Precipitation.CLEAR
+    strongWind: bool = False
+    sandstorm: bool = False
+    fog: bool = False
+    aloft: bool = False
+
+    @property
+    def extinguishes(self):
+        return self.strongWind or self.precipitation == Precipitation.RAIN
+
+    @property
+    def perception_penalty(self):
+        if self.sandstorm:
+            return D20DisadvantageSource.SANDSTORM
+        if self.precipitation != Precipitation.CLEAR:
+            return D20DisadvantageSource.PRECIPITATION
+        return None
 
 
 @dataclass(frozen=True)
@@ -2534,6 +2553,10 @@ def build_attack_roll_payload(
     advantage_conditions = condition_outgoing_attack_advantage_conditions(sheet)
     disadvantage_conditions = condition_outgoing_attack_disadvantage_conditions(sheet)
     disadvantage_sources = armor_training_disadvantage_sources(sheet, action.ability)
+    if (sheet.weather and sheet.weather.strongWind
+            and (action.attackRange == AttackRangeType.RANGED or action.attackType == AttackActionType.THROWN_WEAPON)
+            and attack_equipment_item(sheet, action)):
+        disadvantage_sources.append(D20DisadvantageSource.STRONG_WIND)
     if impeded_underwater(sheet, action):
         disadvantage_sources.append(D20DisadvantageSource.UNDERWATER)
     if WeaponProperty.HEAVY in (action.properties or []):
@@ -3081,8 +3104,8 @@ def build_ability_check_roll_payload(
 
     perception = ability == AbilityType.WISDOM and skill == SkillType.PERCEPTION
     penalty = None
-    if perception and sheet.weather and sheet.weather.precipitation != Precipitation.CLEAR:
-        penalty = D20DisadvantageSource.PRECIPITATION
+    if perception and sheet.weather and sheet.weather.perception_penalty:
+        penalty = sheet.weather.perception_penalty
     elif perception and lightly_obscured:
         penalty = D20DisadvantageSource.LIGHTLY_OBSCURED
     gear = check_advantages(sheet, ability, skill)
@@ -3347,9 +3370,16 @@ def condition_saving_throw_forced_failure_conditions(sheet: CharacterSheet, abil
     return modifier_conditions(sheet.conditions, CalculationType.SAVING_THROW, ModifierOperation.FORCE_FAILURE, ability=ability, explicit_suppressions=sheet.suppressedConditions)
 
 
+def visibility_conditions(sheet: CharacterSheet) -> list[ConditionType]:
+    # Keep DM-confirmed concealment by fog separate from other obscuration.
+    if sheet.weather and sheet.weather.fog:
+        return unique_conditions([*sheet.conditions, ConditionType.HEAVILY_OBSCURED])
+    return sheet.conditions
+
+
 def condition_outgoing_attack_advantage_conditions(sheet: CharacterSheet) -> list[ConditionType]:
     from dnd_board.rules.shared.effects import CalculationType, ModifierOperation
-    return modifier_conditions(sheet.conditions, CalculationType.ATTACK_ROLL, ModifierOperation.ADVANTAGE, explicit_suppressions=sheet.suppressedConditions)
+    return modifier_conditions(visibility_conditions(sheet), CalculationType.ATTACK_ROLL, ModifierOperation.ADVANTAGE, explicit_suppressions=sheet.suppressedConditions)
 
 
 def fear_roll_conditions(sheet: CharacterSheet) -> list[ConditionType]:
@@ -3371,7 +3401,7 @@ def condition_incoming_attack_advantage_conditions(sheet: CharacterSheet) -> lis
 
 def condition_incoming_attack_disadvantage_conditions(sheet: CharacterSheet) -> list[ConditionType]:
     from dnd_board.rules.shared.effects import CalculationType, ModifierOperation
-    return modifier_conditions(sheet.conditions, CalculationType.ATTACK_ROLL, ModifierOperation.DISADVANTAGE, against_owner=True, explicit_suppressions=sheet.suppressedConditions)
+    return modifier_conditions(visibility_conditions(sheet), CalculationType.ATTACK_ROLL, ModifierOperation.DISADVANTAGE, against_owner=True, explicit_suppressions=sheet.suppressedConditions)
 
 
 def condition_ability_check_disadvantage_conditions(sheet: CharacterSheet, ability: AbilityType) -> list[ConditionType]:
@@ -4668,7 +4698,7 @@ def refresh_passive_perception(sheet: CharacterSheet, pace_mode: CircumstanceMod
     disadvantage = bool(condition_ability_check_disadvantage_conditions(sheet, AbilityType.WISDOM))
     advantage |= pace_mode == CircumstanceMode.ADVANTAGE
     disadvantage |= pace_mode == CircumstanceMode.DISADVANTAGE
-    disadvantage |= bool(sheet.weather and sheet.weather.precipitation != Precipitation.CLEAR)
+    disadvantage |= bool(sheet.weather and sheet.weather.perception_penalty)
     sheet.obscuredPassive = 10 + perception.modifier - (0 if advantage else 5)
     perception.passive = 10 + perception.modifier + 5 * (int(advantage) - int(disadvantage))
     sheet.passiveChecks[key] = perception.passive

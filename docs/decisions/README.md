@@ -112,3 +112,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [107 · Slippery Ice](107-slippery-ice.md) — Phase 2, provisional
 - [108 · Thin Ice](108-thin-ice.md) — Phase 2, provisional
 - [109 · Heavy Precipitation](109-precipitation.md) — Phase 2, provisional
+- [110 · Strong Wind](110-strong-wind.md) — Phase 2, provisional

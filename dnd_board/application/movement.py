@@ -3,6 +3,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from dnd_board.application import ice
+from dnd_board.rules.weather import record_flight
 from dnd_board.application.action_service import ActionOperations, ActionServiceError, assert_activation_allowed, assisted_check, finish_test
 from dnd_board.application.character_state_service import update_condition_state
 from dnd_board.application.encounter_service import commit_action_authorization
@@ -301,6 +302,8 @@ async def travel(room: Room, player: Player, sheet: CharacterSheet, turn: str, s
             result["movementSpent"] = total
         return result
     move()
+    if step == Step.MOVE and mode == SpeedMode.FLY:
+        record_flight(room, sheet, True)
     if step in (Step.DROP, Step.STAND):
         update_condition_state(room, sheet, ConditionType.PRONE, step == Step.DROP, operations.state_persistence)
     record_event(room, player, sheet.id, "movement", f"{sheet.name} · {label}")

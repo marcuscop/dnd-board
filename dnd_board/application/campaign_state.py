@@ -48,6 +48,11 @@ class GroundPatch:
     litTurn: str | None = None
     remaining: int = 2
     heavyRain: bool = False
+    strongWind: bool = False
+
+    @property
+    def exposed(self):
+        return self.heavyRain or self.strongWind
 
 
 @dataclass(frozen=True)

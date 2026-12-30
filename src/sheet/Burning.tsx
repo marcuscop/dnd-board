@@ -24,7 +24,7 @@ export function Burning({ roomId, playerKey, turnId, sheet, disabled, reload, ca
       await reload();
     }
   }
-  if (!sheet.burning && (!dm || sheet.underwater || sheet.weather?.precipitation === "rain")) return null;
+  if (!sheet.burning && (!dm || sheet.underwater || sheet.weather?.strongWind || sheet.weather?.precipitation === "rain")) return null;
   return <fieldset className="roll-action-buttons" disabled={busy || disabled}>
     <legend>Burning{sheet.burning && " · 1d4 Fire at turn start"}</legend>
     {dm && <button type="button" onClick={() => submit(false)}>

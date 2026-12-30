@@ -26,6 +26,8 @@ export enum D20TestType {
 }
 
 export enum D20DisadvantageSource {
+  STRONG_WIND = "strongWind",
+  SANDSTORM = "sandstorm",
   PRECIPITATION = "precipitation",
   LIGHTLY_OBSCURED = "lightlyObscured",
   HEAT_ARMOR = "heatArmor",
@@ -138,6 +140,7 @@ export type EncounterState = {
     kindling?: {id: string; location: string; turns: number};
     mountId?: string;
     controlling?: boolean;
+    directedThisTurn?: boolean;
     attackHelp: { id: string; target: string; allies: string[] }[];
     checkHelp: { id: string; target: string; label: string }[];
     participantId: string;
@@ -1068,12 +1071,12 @@ export type CharacterSheet = {
   conditions: ConditionType[];
   burning?: string;
   fastHands: boolean;
-  groundOil: {heavyRain:boolean; id:string; revision:string; location:string; lit:boolean; inside:boolean; hit:boolean; canAdvance:boolean; anchor?:string; remaining:number}[];
+  groundOil: {strongWind:boolean; heavyRain:boolean; id:string; revision:string; location:string; lit:boolean; inside:boolean; hit:boolean; canAdvance:boolean; anchor?:string; remaining:number}[];
   coating?: {revision: string; anchor: string; turns: number; label: string; damageType: string; bonus: number};
   intake?: { revision: string; days: number; foodless: number; malnutrition: number; dehydration: number;
     fed: boolean; hydrated: boolean; size: string };
   dailyNeeds?: Record<string, number>;
-  weather?: { revision: string; precipitation: "clear" | "rain" | "snow"; precipitationLabel: string };
+  weather?: { revision: string; strongWind: boolean; sandstorm: boolean; fog: boolean; aloft: boolean; precipitation: "clear" | "rain" | "snow"; precipitationLabel: string };
   obscuredPassive?: number;
   ice?: { revision: string; present: boolean; entered?: string | null };
   temperature?: { revision: string; minutes: number; fahrenheit?: number | null };

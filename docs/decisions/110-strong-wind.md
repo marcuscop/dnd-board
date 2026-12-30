@@ -1,0 +1,11 @@
+# 110 · Strong Wind
+
+Provisional · Phase 2 · 2026-12-30 · [SRD inventory](../../coverage/reviews/wind-source.md)
+
+The DM confirms Strong Wind on each affected party sheet. Use the attacker’s exposure for a ranged attack with an equipped weapon, including a thrown melee weapon or a spell using that weapon. Keep ranged spell attacks alone separate. Combine Disadvantage through the shared attack roll and use the table for unusual trajectories. Mark a desert sandstorm explicitly for Disadvantage on all Wisdom (Perception) checks including Passive Perception. Neither wind nor a sandstorm alone implies obscuration. Precipitation can overlap.
+
+Use [109](109-precipitation.md) for open flames, portable lights, relighting and ground Oil. Mark exposed patches separately. Wind disperses ordinary fog at the affected sheet. The DM marks a creature unseen in dense fog only when that visibility relationship applies under [001](001-geography.md). Use the existing Heavily Obscured attack modifiers without storing a permanent condition. Preserve other obscuration, private board fog and unrelated effects. Keep automatic spell dispersal, special smoke, protected flames and other spell exceptions separate.
+
+During Strong Wind, the DM marks anyone already flying. Tracked Fly movement in the wind also marks the mover. At turn end require the DM to confirm landing, resolve a fall through [054](054-falling.md), or confirm wind no longer applies. Include mounts directed on that turn, even when removing them from the queue. Hover alone does not waive this requirement. The table checks available movement, descent, prevention, unusual timing and distance before resolving the landing. A fall clears the flight marker only on completed impact. The marker tracks this wind obligation only. It does not infer altitude, grant free descent or cause an automatic loss of flight mid-turn. Outside initiative the DM judges turn timing.
+
+Weather, concealment and landing confirmations are DM environmental reports on fixed subjects without an action cost, approval or Quick Search under [035](035-action-declarations.md). Keep Quick Search, card targeting where applicable and existing review on movement, weapon attacks and Resolve fall. Older saves start without wind, fog or an outstanding landing.

@@ -6615,7 +6615,108 @@
           "status": "Unverified"
         },
         {
-          "rule": "Apply Strong Wind to ranged weapon attacks, flames, fog, flight and desert sandstorms",
+          "rule": "Apply Strong Wind Disadvantage to ranged attacks with equipped weapons including thrown melee weapons and cancel opposing sources once",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_wind.py::test_weapon",
+          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+        },
+        {
+          "rule": "Recheck wind when a readied weapon attack is released",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_wind.py::test_ready",
+          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+        },
+        {
+          "rule": "Apply wind to a spell making a ranged attack with a weapon such as True Strike",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_wind.py::test_bound_weapon",
+          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+        },
+        {
+          "rule": "Exclude ordinary ranged spell attacks from weapon wind penalties",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_wind.py::test_spell",
+          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+        },
+        {
+          "rule": "Require DM confirmation of a desert sandstorm before penalizing active and passive Perception independently of precipitation",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_wind.py::test_sandstorm",
+          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+        },
+        {
+          "rule": "Douse exposed devices and Burning under Strong Wind including transferred flames, preserving lanterns and fuel",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_wind.py::test_flames",
+          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+        },
+        {
+          "rule": "Extinguish exposed ground Oil and prevent relighting while either heavy rain or wind persists",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_wind.py::test_oil",
+          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+        },
+        {
+          "rule": "Disperse ordinary fog concealment while preserving separate Heavily Obscured sources",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_wind.py::test_fog",
+          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+        },
+        {
+          "rule": "Require landing or a resolved fall at the flying participant’s turn end in Strong Wind",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_wind.py::test_flight",
+          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+        },
+        {
+          "rule": "Include a controlled mount flying in Strong Wind in the shared turn boundary",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_wind.py::test_mount",
+          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+        },
+        {
+          "rule": "Resolve reviewed wind falls using the existing liquid entry Reaction and damage rules",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_wind.py::test_liquid",
+          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+        },
+        {
+          "rule": "Preserve wind landing obligations through interrupted checks, restart and failed-write retry",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_wind.py::test_resume",
+          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+        },
+        {
+          "rule": "Load previous precipitation records and reject stale or unauthorized wind changes",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_wind.py::test_legacy",
+          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+        },
+        {
+          "rule": "Resolve wind dispersal for Fog Cloud, Cloudkill, Incendiary Cloud, Stinking Cloud and timed smoke effects",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Account for other projectile paths, unclassified weapons, creature assets and special wind overrides including Wind Wall and Storm of Vengeance",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Resolve exceptional flight, altitude, fall prevention and simultaneous wind events",
           "mode": "unsupported",
           "status": "Unverified"
         },

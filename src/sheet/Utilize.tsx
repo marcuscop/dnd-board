@@ -55,7 +55,7 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sight, sheetEquipment,
   const [bonus, fast] = useState(false);
   const [busy, wait] = useState(false);
   const [status, show] = useState("");
-  const squares = sheet.groundOil?.filter(p => !p.lit && !p.heavyRain) ?? [];
+  const squares = sheet.groundOil?.filter(p => !p.lit && !p.heavyRain && !p.strongWind) ?? [];
   const tinker = tool.id === "tinkersTools";
   const cobbler = tool.id === "cobblersTools";
   const makeup = tool.id === "disguiseKit";
