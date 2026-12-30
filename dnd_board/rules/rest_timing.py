@@ -5,7 +5,10 @@ from enum import StrEnum
 from dnd_board.character_sheet import RestType
 
 
-LONG_REST_INTERVAL = 16 * 60 * 60
+ROUND_SECONDS = 6
+MINUTE_SECONDS = 60
+HOUR_SECONDS = 60 * MINUTE_SECONDS
+LONG_REST_INTERVAL = 16 * HOUR_SECONDS
 
 
 class Interruption(StrEnum):
@@ -32,10 +35,11 @@ class RestProgress:
     waitSeconds: dict[str, int] = field(default_factory=dict)
     lightMinutes: dict[str, int] = field(default_factory=dict)
     meditationMinutes: int | None = None
+    trackedSeconds: int = 0
 
     def advance(self, seconds: int, revision: str) -> "RestProgress":
         waits = {key: left - seconds for key, left in self.waitSeconds.items() if left > seconds}
-        return replace(self, revision=revision, waitSeconds=waits)
+        return replace(self, revision=revision, waitSeconds=waits, trackedSeconds=self.trackedSeconds + seconds)
 
     def set_interval(self, participants: tuple[str, ...], elapsed: int, revision: str) -> "RestProgress":
         if not 0 <= elapsed <= LONG_REST_INTERVAL // 60:
@@ -71,7 +75,7 @@ def plan(current: RestProgress, kind: RestType, revision: str, participants: tup
         raise ValueError("Complete or end the resumed Long Rest first")
     if long and not current.interruptions and any(current.waitSeconds.get(key) for key in participants):
         raise ValueError("Wait 16 hours after the last Long Rest or correct the elapsed time first")
-    reset = RestProgress(revision, waitSeconds=current.waitSeconds)
+    reset = RestProgress(revision, waitSeconds=current.waitSeconds, trackedSeconds=current.trackedSeconds)
     if abandon:
         if not current.interruptions or cause or minutes is not None or resume:
             raise ValueError("Choose a resumed Long Rest to end")
@@ -84,7 +88,7 @@ def plan(current: RestProgress, kind: RestType, revision: str, participants: tup
     if not cause:
         if minutes is not None or resume:
             raise ValueError("Select the interruption")
-        reset = reset.advance(remaining * 60, revision)
+        reset = reset.advance(remaining * MINUTE_SECONDS, revision)
         if long:
             reset = reset.set_interval(participants, 0, revision)
         result = RestPlan(kind, remaining, reset)
@@ -100,7 +104,7 @@ def plan(current: RestProgress, kind: RestType, revision: str, participants: tup
         reset = replace(reset, minutes=current.minutes + minutes, interruptions=current.interruptions + 1,
                         participants=participants, meditationMinutes=meditation)
         note += f" · Resumed immediately · {reset.remaining} min remaining"
-    result = RestPlan(benefit, minutes, reset.advance(minutes * 60, revision), note)
+    result = RestPlan(benefit, minutes, reset.advance(minutes * MINUTE_SECONDS, revision), note)
     return account_activity(current, result, participants, light, meditation) if long else result
 
 

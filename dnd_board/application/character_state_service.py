@@ -310,7 +310,7 @@ def active_concentration_status(
         return None
     return ActiveConcentrationStatus(active.spellId, active.spellName, active.markedTargetId,
                                      active.markHours, active.canMoveMark if active.markedTargetId else None,
-                                     active.ritualActionsLeft, active.ritualTurn, active.protection, active.area, active.conjuredWeapon, active.repeatedAttack)
+                                     active.ritualActionsLeft, active.ritualTurn, active.protection, active.area, active.conjuredWeapon, active.repeatedAttack, active.mark_seconds)
 
 
 def protected_mark(sheet: CharacterSheet, active: ActiveConcentration) -> bool:
@@ -606,10 +606,9 @@ def reset_character_for_rest(
 ) -> list[ResourceUpdate]:
     recovered = reset_sheet_resources(room, sheet, rest_type)
     active = room.active_concentrations.get(sheet.id)
-    if rest_type == RestType.LONG_REST or (active and (active.markHours == 1 or active.ritualActionsLeft or active.timed)):
+    # Benefits alone do not advance time (for example, Prayer of Healing).
+    if rest_type == RestType.LONG_REST or (active and active.ritualActionsLeft):
         clear_active_concentration(room, sheet.id, persistence)
-    elif active and active.markHours:
-        active.markHours -= 1
     remaining_ongoing = ongoing_effects_after_ending(
         room.ongoing_effects.get(sheet.tokenId, []),
         EndingConditionType.REST_COMPLETED,

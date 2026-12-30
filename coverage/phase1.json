@@ -58,15 +58,15 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "watch_checkpoint (independent Long Rest activity review)",
-    "date": "2026-12-29",
+    "reviewer": "clock_checkpoint (independent elapsed time review)",
+    "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "caeb2691a25787840850ecc047f26817639612d175c6e31fdd79c2ee2f38d04c"
+    "digest": "5ba09068ee11f629f71cbe9418d219cfa20f5009e5428dde43eb7db2fac47bf4"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,15 +163,15 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "watch_checkpoint (independent Long Rest activity review)",
-    "date": "2026-12-29",
+    "reviewer": "clock_checkpoint (independent elapsed time review)",
+    "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "5ba5095017880fe6841842c33dcfe7f65a1a34d224310d7d3b85efa4dc5c03b9"
+    "digest": "0b1e8ee499a6fab0db52b23173e0cbd75f428a6ecb2a83410981dc60938786de"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,15 +214,15 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "watch_checkpoint (independent Long Rest activity review)",
-    "date": "2026-12-29",
+    "reviewer": "clock_checkpoint (independent elapsed time review)",
+    "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "4d0cb5dc86e99badcca5e12f9133d69377ef736764c7cb6519ad774a42134532"
+    "digest": "543cb7512c0b396e91dd4e9899352bbbd3644ba20887bf07ef6d45627a4f4ed1"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,8 +307,8 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "watch_checkpoint (independent Long Rest activity review)",
-    "date": "2026-12-29",
+    "reviewer": "clock_checkpoint (independent elapsed time review)",
+    "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "12e08324253ffbb5aee525021f5c22f61af07a249af631d1a40fa7ae51f83251"
+    "digest": "d56c794d7c12514f39a7e13d68ecf5042032d95a3f1a5b3db8b782d31ca23c3a"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,14 +360,14 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "watch_checkpoint (independent Long Rest activity review)",
-    "date": "2026-12-29",
+    "reviewer": "clock_checkpoint (independent elapsed time review)",
+    "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
       "dnd_board/server.py",
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "1c154471a19e8d20b2b69f77061c1ff120198d2d0e637a97d6819225dc856a66"
+    "digest": "57c5e8b82714fbd9aada27dd432a73d8a785493734c4e1f5b7e880f1cf13129a"
   }
 }

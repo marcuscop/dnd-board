@@ -1796,6 +1796,7 @@ class ActiveConcentrationStatus:
     area: SustainedArea | None = None
     conjuredWeapon: ConjuredWeapon | None = None
     repeatedAttack: RepeatedAttack | None = None
+    markSeconds: int | None = None
 
 
 @dataclass

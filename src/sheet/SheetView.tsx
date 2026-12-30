@@ -65,6 +65,7 @@ import { MarkControl, type MarkContext } from "./MarkControl";
 import { UnarmedActions } from "./UnarmedActions";
 import { ArmorPreference, SavePreference } from "./SaveChoicePanel";
 import { RestGrantPromptPanel } from "./RestGrantPromptPanel";
+import { TimeSettings } from "./TimeSettings";
 import { RestSettings, SheetCharges } from "./Charges";
 import type { ShortRests } from "../types";
 import { RestControls } from "./RestControls";
@@ -431,6 +432,8 @@ export function SheetView({ shortRests, lastReview, actionPolicy, proposals, con
               <input type="checkbox" checked={follow} onChange={e => changeFollow(e.target.checked)} />
               Auto-scroll Logs and History
             </label>
+            {shortRests?.timing && <TimeSettings timing={shortRests.timing} roomId={roomId} isDm={isDm}
+              playerKey={playerKey} reload={onReloadSheets} disabled={pendingDecision || !!encounter || !!restPrompts.length} />}
             {isDm && shortRests && <RestSettings rests={shortRests} roomId={roomId}
               playerKey={playerKey} reload={onReloadSheets} />}
             {isDm && <details className="settings-section">

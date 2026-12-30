@@ -252,6 +252,8 @@ def _active_concentrations(raw: Any) -> dict[str, ActiveConcentration]:
             active.markedTargetId = sanitize_identifier(str(value["markedTargetId"]))
             hours = value.get("markHours")
             active.markHours = hours if type(hours) is int and 1 <= hours <= 24 else 1
+            partial = value.get("markSpentSeconds")
+            active.markSpentSeconds = partial if type(partial) is int and 0 <= partial < 3600 else 0
             active.canMoveMark = value.get("canMoveMark") is True
         if value.get("held") is not None:
             active.held = decode(value["held"], HeldSpell)
@@ -428,7 +430,7 @@ def active_concentrations_to_dict(
             **({"ritualActionsLeft": concentration.ritualActionsLeft, "ritualTurn": concentration.ritualTurn}
                if concentration.ritualActionsLeft else {}),
             **({"markedTargetId": concentration.markedTargetId, "markHours": concentration.markHours,
-                "canMoveMark": concentration.canMoveMark} if concentration.markedTargetId else {}),
+                "markSpentSeconds": concentration.markSpentSeconds, "canMoveMark": concentration.canMoveMark} if concentration.markedTargetId else {}),
             "conditionSources": [
                 {
                     "targetSheetId": source.targetSheetId,

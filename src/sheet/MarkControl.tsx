@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatElapsed } from "./TimeSettings";
 import { postJson } from "../api/client";
 import { TokenKind, type CharacterSheet } from "../types";
 
@@ -45,7 +46,7 @@ export function MarkControl({ roomId, playerKey, sheets, turnId, reload, disable
   return (
     <fieldset className="attack-list" disabled={disabled || busy}>
       <legend>{active ? `Marked · ${marked?.name ?? "Unknown creature"}` : "Hunter’s Mark"}</legend>
-      {active && <small>Up to {active.markHours} h left after rests. Track other elapsed time at the table.</small>}
+      {active && <small>Up to {formatElapsed(active.markSeconds ?? (active.markHours ?? 1) * 3600)} left. End the mark if unrecorded time expires it.</small>}
       <small>Confirm sight and range (90 ft). Casting requires speech and ends any current concentration.</small>
       <select aria-label="Mark target" value={target?.id ?? ""} onChange={e => select(e.target.value)}>
         <option value="">Choose a creature</option>

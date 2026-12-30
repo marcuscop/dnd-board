@@ -104,3 +104,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [099 · Sequential Hit Dice](099-hit-dice.md) — Phase 2, provisional
 - [100 · Long Rest interval](100-rest-interval.md) — Phase 2, provisional
 - [101 · Long Rest activity](101-rest-activity.md) — Phase 2, provisional
+- [102 · Shared recorded time](102-elapsed-time.md) — Phase 2, provisional

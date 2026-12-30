@@ -44,6 +44,7 @@ from dnd_board.application.room_state import (
 from dnd_board.application.character_state_service import (
     CharacterStatePersistence,
     clear_death_saves,
+    clear_active_concentration,
     active_concentration_status,
     conditions_for_exhaustion_level,
     reset_character_for_rest,
@@ -382,7 +383,7 @@ def gameplay_checkpoint(endpoint):
                 action.key.kind == ActivationKind.ATTACK_ACTION
                 for state in room.encounter.participantStates for action in state.activeActions
             )
-        if execute in (update_sheet_resource, set_short_rest_target, correct_rest_interval, rest_room_sheets,
+        if execute in (update_sheet_resource, set_short_rest_target, advance_time, correct_rest_interval, rest_room_sheets,
                        respond_to_rest_grant_prompt, respond_to_rest_dice, respond_to_award):
             starts_action = True
         if (execute in (start_room_encounter, edit_room_encounter, advance_room_encounter,
@@ -594,7 +595,7 @@ def encounter_operations() -> EncounterOperations:
     from dnd_board.application.resource_service import recover_sheet_resources
 
     return EncounterOperations(
-        elapse_items=elapse_items,
+        elapse_round=lambda room: elapse_time(room, rest_timing.ROUND_SECONDS),
         refresh=lambda room, sheet: token_to_sheet(room.tokens[sheet.tokenId], room.id, room.hit_points.get(sheet.tokenId)),
         broadcast_sheets=after_checkpoint(broadcast_sheet_state),
         save=save_room_to_disk,
@@ -2017,22 +2018,60 @@ class RestReport(BaseModel):
     hitDice: list[RestHitDieRequest] = []
 
 
+def elapse_time(room: Room, seconds: int, *, planned: rest_timing.RestProgress | None = None):
+    # The rest plan has already applied elapsed time and new completion waits.
+    room.rest_progress = planned or room.rest_progress.advance(seconds, uuid4().hex)
+    if not seconds:
+        return
+    elapse_items(room, seconds)
+    if not room.encounter:
+        # Outside initiative only whole minutes are recorded.
+        room.ground_hits.clear()
+        room.ground_oil = {key: patch for key, patch in room.ground_oil.items() if not patch.lit}
+        room.coatings.clear()
+        room.active_casts.clear()
+    for caster, active in list(room.active_concentrations.items()):
+        if active.markHours:
+            hours, active.markSpentSeconds = divmod(active.markSpentSeconds + seconds, rest_timing.HOUR_SECONDS)
+            active.markHours -= hours
+            if active.markHours <= 0:
+                clear_active_concentration(room, caster, character_state_persistence())
+        # In combat these effects have their own caster-turn boundary.
+        elif not room.encounter and (effect := active.timed):
+            effect.remaining -= seconds // rest_timing.ROUND_SECONDS
+            if effect.remaining <= 0:
+                clear_active_concentration(room, caster, character_state_persistence())
+
+
 def commit_rest_time(room, player, timing):
-    room.rest_progress = timing.progress
     if timing.note:
         record_event(room, player, "", "restTiming", timing.note)
-    if not timing.elapsed:
-        return
-    elapse_items(room, timing.elapsed * 60)
-    room.ground_hits.clear()
-    room.ground_oil = {key: patch for key, patch in room.ground_oil.items() if not patch.lit}
-    room.coatings.clear()
-    room.active_casts.clear()
-    for caster, active in list(room.active_concentrations.items()):
-        if effect := active.timed:
-            effect.remaining -= timing.elapsed * 10
-            if effect.remaining <= 0:
-                del room.active_concentrations[caster]
+    elapse_time(room, timing.elapsed * rest_timing.MINUTE_SECONDS, planned=timing.progress)
+
+
+class TimeAdvance(BaseModel):
+    model_config = {"extra": "forbid"}
+    revision: str
+    minutes: StrictInt
+
+
+@app.post("/api/rooms/{room_id}/time")
+@gameplay_checkpoint
+async def advance_time(room_id: str, playerKey: str, request: TimeAdvance):
+    room = get_or_create_room(sanitize_room_id(room_id))
+    player = Player("http-time", "DM", normalize_player_key(playerKey, room.id), None, room.id)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can advance time")
+    if room.encounter or not checkpoint_ready(room) or room.rest_progress.interruptions:
+        raise HTTPException(409, "Finish the encounter, decisions or resumed rest first")
+    if request.revision != room.rest_progress.revision:
+        raise HTTPException(409, "Time changed. Refresh before advancing again")
+    if not 1 <= request.minutes <= 1440:
+        raise HTTPException(400, "Enter 1 to 1440 whole minutes")
+    elapse_time(room, request.minutes * rest_timing.MINUTE_SECONDS)
+    record_event(room, player, "", "time", f"Time advanced · {request.minutes} min")
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"roomId": room.id}
 
 
 @app.post("/api/rooms/{room_id}/sheet/rest")

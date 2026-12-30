@@ -1,0 +1,9 @@
+# 102 · Shared recorded time
+
+Provisional 2026-12-30. See [source inventory](../../coverage/reviews/clock-source.md), SRD 5.2.1 pp. 13, 94–100, 105–106, 141–142, 154, 185 and 187, and decisions 002, 014, 020, 028, 035, 066–069, 074, 087 and 098–101.
+
+Record seconds elapsed since tracking began. Older games start at zero with existing timer balances intact. Follow the existing six-second convention at a round change, including edits crossing the old order. Extra turns, starting or ending combat and partial rounds add nothing independently. Use sixty seconds per minute. Count a confirmed rest stretch once at commit, even for nonparticipants. Receiving Short Rest benefits alone adds no time.
+
+Expose the total in Settings. Outside initiative the DM may add 1–1440 whole minutes per entry, capped at a day to limit input mistakes. Wait for decisions and resumed rests. This changes the whole party’s timers and records a history entry. The table separately resolves travel, hazards, longer casting, rituals and daily events. Individual timer corrections and inventory actions do not move the shared clock. Time administration needs no Quick search entry, targets or player action review.
+
+Advance lit fuel, scrap, Long Rest waits and marked quarry duration. Preserve 020’s Long Rest concentration ending for participants and upper-bound hours for old clients. Carry the partial hour across reloads and transfers. The DM ends a mark for unrecorded elapsed time. In initiative preserve caster-turn counters and Oil boundaries. Whole minutes outside combat advance existing timed Concentration counters, clear active casting windows, dry coatings and exhaust burning patches. Preserve unlit ground Oil. Revisit partial rounds, missing caster anchors, concurrent encounters, travel and calendar automation before applying this to other durations.

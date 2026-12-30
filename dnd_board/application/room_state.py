@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 from fastapi import WebSocket
 
-from dnd_board.rules.rest_timing import RestPlan
+from dnd_board.rules.rest_timing import HOUR_SECONDS, RestPlan
 from .campaign_state import CampaignRuntime, ConditionRemovalSave
 
 from dnd_board.character_sheet import (
@@ -141,6 +141,13 @@ class ActiveConcentration:
     held: HeldSpell | None = None
     conjuredWeapon: ConjuredWeapon | None = None
     repeatedAttack: RepeatedAttack | None = None
+
+    # Preserve whole-hour save compatibility and carry the partial hour across moves.
+    markSpentSeconds: int = 0
+
+    @property
+    def mark_seconds(self) -> int | None:
+        return self.markHours * HOUR_SECONDS - self.markSpentSeconds if self.markHours else None
 
     @property
     def timed(self) -> TurnProtection | SustainedArea | HeldSpell | ConjuredWeapon | RepeatedAttack | None:

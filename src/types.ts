@@ -309,6 +309,7 @@ export type RestDiceChoice = {
 };
 
 export type RestTiming = {
+  trackedSeconds: number;
   waitSeconds: Record<string, number>;
   lightMinutes: Record<string, number>;
   meditationMinutes: number | null;
@@ -1129,6 +1130,7 @@ export type ActiveConcentrationStatus = {
   ritualTurn?: string;
   markedTargetId?: string;
   markHours?: number;
+  markSeconds?: number;
   canMoveMark?: boolean;
   spellId: string;
   spellIdLabel: string;

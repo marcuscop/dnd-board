@@ -43,7 +43,7 @@ from dnd_board.rules.shared.resources import ResourceId, ResourceRecoveryTrigger
 
 @dataclass(frozen=True)
 class EncounterOperations:
-    elapse_items: Callable[[Room, int], bool]
+    elapse_round: Callable[[Room], None]
     save: Callable[[Room], None]
     broadcast_sheets: Callable[[Room], Awaitable[None]]
     broadcast_room: Callable[[Room], Awaitable[None]]
@@ -549,11 +549,8 @@ async def resume_turn_transition(
             else transition_encounter(encounter, _new_id("turn"))
         )
         if room.encounter.round > encounter.round:
-            waiting = bool(room.rest_progress.waitSeconds)
-            if waiting:
-                room.rest_progress = room.rest_progress.advance(6, _new_id("rest"))
-            if operations.elapse_items(room, 6) or waiting:
-                await operations.broadcast_sheets(room)
+            operations.elapse_round(room)
+            await operations.broadcast_sheets(room)
         operations.save(room)
         await operations.broadcast_room(room)
         encounter = room.encounter

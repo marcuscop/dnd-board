@@ -80,11 +80,13 @@ def test_boundaries(monkeypatch):
     assert take().is_success
     server.rooms.clear()
     assert state() == (A, True, 1)
+    assert room().rest_progress.trackedSeconds == 0
     assert not take().is_success
     assert step() == (D, False, 1)
     checkpoint(monkeypatch, room(), advance)
     assert state() == (A, False, 2)
     assert not room().encounter.openingTurns and not sheet(1).dodging
+    assert room().rest_progress.trackedSeconds == 6
     assert [step()[0] for _ in range(3)] == [B, D, A]
 
 

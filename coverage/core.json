@@ -2925,7 +2925,7 @@
           "test": "tests/test_marks.py::test_hp_correction_rollback_and_incapacitation"
         },
         {
-          "rule": "Verify sight, range, verbal availability and elapsed time outside rests for Hunter’s Mark",
+          "rule": "Verify sight, range, verbal availability and unrecorded elapsed time for Hunter’s Mark",
           "mode": "assisted",
           "status": "Unverified",
           "notes": "Decision 020 · SRD pp. 58–61, 141, 179"
@@ -6072,8 +6072,56 @@
         },
         {
           "rule": "Advance six seconds per round across all turns, converting rounds, minutes and hours",
-          "mode": "unsupported",
-          "status": "Unverified"
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_elapsed.py::test_wrap",
+          "notes": "Decision 102. SRD p. 13. Count a completed wrap including a roster edit under 014."
+        },
+        {
+          "rule": "Count an extra opening turn inside its existing round",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_opening_turns.py::test_boundaries"
+        },
+        {
+          "rule": "Advance shared timers for DM-confirmed time outside initiative without recovery",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_elapsed.py::test_shared_time",
+          "notes": "Decision 102. Lit fuel, temporary scrap and Long Rest eligibility. No automatic calendar or travel."
+        },
+        {
+          "rule": "Count a confirmed rest once after pending decisions settle",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_elapsed.py::test_deferred_rest"
+        },
+        {
+          "rule": "Retain caster-turn timing in combat and deduct reported minutes outside initiative",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_elapsed.py::test_caster_anchor",
+          "notes": "Decision 102. Existing timed Concentration counters, demonstrated with Heroism. Other spell durations are separate."
+        },
+        {
+          "rule": "Preserve remaining Hunter’s Mark time across transfer and count rounds and partial rests for all casters",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_elapsed.py::test_mark",
+          "notes": "SRD pp. 141–142. Decisions 020 and 102."
+        },
+        {
+          "rule": "Preserve saved whole-hour mark balances and start older campaign clocks at zero",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_elapsed.py::test_old_mark"
+        },
+        {
+          "rule": "Apply Prayer of Healing benefits without advancing the clock by an additional hour",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_server.py::test_prayer_of_healing_grants_short_rest_to_resolved_target",
+          "notes": "SRD p. 154. Casting time and recipient limits remain separate."
         },
         {
           "rule": "Apply minute, hour and day travel rates and mounted pace limits",

@@ -5411,6 +5411,9 @@ def test_prayer_of_healing_grants_short_rest_to_resolved_target(tmp_path, monkey
     monkeypatch.setattr("dnd_board.character_sheet.random.randint", lambda minimum, maximum: 4)
     client = TestClient(server.app)
     room = server.get_or_create_room("prayer-rest-test")
+    room.active_concentrations["player-2"] = ActiveConcentration(
+        "player-2", SpellId.HUNTER_S_MARK, "Hunter’s Mark", [], markedTargetId="player-1", markHours=1,
+    )
     room.hit_points["player-2"] = 5
     room.condition_durations["player-2"] = {ConditionType.PRONE: ConditionDuration.UNTIL_SHORT_REST}
 
@@ -5424,6 +5427,8 @@ def test_prayer_of_healing_grants_short_rest_to_resolved_target(tmp_path, monkey
     assert resolution.status_code == 200
     assert resolution.json()["resolution"]["targetHp"] == {"current": 16, "max": 30, "temporary": 0}
     assert "gains the benefits of a Short Rest" in resolution.json()["resolution"]["outcome"]
+    assert target["activeConcentration"]["markSeconds"] == 3600
+    assert room.rest_progress.trackedSeconds == 0
     assert target["resources"][0]["currentUses"] == 2
     assert target["conditions"] == []
 
