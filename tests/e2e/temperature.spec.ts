@@ -1,0 +1,47 @@
+import { expect, test } from "@playwright/test";
+
+test("exposure minutes persist, water ends heat, cold protection applies at the hour", async ({ page, context, request }) => {
+  const player = await context.newPage();
+  const path = "/api/rooms/weather/sheet/player-1";
+  expect((await request.post(path + "/save-preference?playerKey=player-1&enabled=true")).ok()).toBeTruthy();
+  await player.goto("/weather/player=player-1/sheet");
+  await page.goto("/weather/player=dm/sheet");
+  const open = async () => {
+    await page.getByRole("button", { name: "Open Rose" }).click();
+    await page.locator("summary").filter({ hasText: "Temperature exposure" }).click();
+  };
+  await open();
+  const degrees = page.getByLabel("Temperature (°F)");
+  const time = page.getByLabel("Minutes exposed");
+  const water = page.getByLabel("Drinkable water available");
+  const submit = page.getByRole("button", { name: "Record exposure" });
+  await degrees.fill("100");
+  await time.fill("59");
+  await expect(submit).toBeDisabled();
+  await water.selectOption("no");
+  await submit.click();
+  await expect(page.locator("summary").filter({ hasText: "Temperature exposure" })).toContainText("59 min");
+  await page.reload();
+  await open();
+  await expect(time).toHaveAttribute("max", "1");
+  await water.selectOption("no");
+  await time.fill("1");
+  await submit.click();
+  await expect(player.getByRole("dialog").filter({ hasText: "Extreme heat" })).toContainText("DC 5");
+  await player.getByRole("button", { name: "Fail without rolling" }).click();
+  await expect(page.getByText(/next Constitution save DC 6/)).toBeVisible();
+  await water.selectOption("yes");
+  await time.fill("60");
+  await submit.click();
+  await expect(page.getByText(/no save · heat count reset/)).toBeVisible();
+  await degrees.fill("0");
+  await page.getByLabel("Cold protection in use").selectOption("bedroll");
+  await time.fill("60");
+  await submit.click();
+  await expect(page.getByText(/Inside a Bedroll .*automatic success/)).toBeVisible();
+  await player.getByRole("button", { name: "Open Rose" }).click();
+  await expect(player.getByText("Temperature exposure · 0°F · 60 min")).toBeVisible();
+  await expect(player.getByLabel("Minutes exposed")).toHaveCount(0);
+  await page.getByRole("button", { name: "End temperature exposure" }).click();
+  await expect(player.getByText(/Temperature exposure/)).toHaveCount(0);
+});

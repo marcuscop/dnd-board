@@ -91,6 +91,9 @@ async def finish_exhaustion_save(room, sheet, roll, operations):
     if not roll.testSucceeded:
         if condition_immunity_blocks(sheet, ConditionType.EXHAUSTION):
             roll.label += " · immune to Exhaustion"
+        elif sheet.exhaustionLevel >= 6:
+            # A DM can clear Dead without reducing Exhaustion. Preserve that correction.
+            roll.label += " · Exhaustion unchanged · 6 total"
         else:
             total = sheet.exhaustionLevel + 1
             update_exhaustion_state(room, sheet, total, operations.state_persistence)
@@ -115,12 +118,14 @@ async def march_save(room, player, sheet, operations):
     return await constitution_save(room, player, sheet, operations, dc, label, commit)
 
 
-async def constitution_save(room, player, sheet, operations, dc, label, commit):
+async def constitution_save(room, player, sheet, operations, dc, label, commit, *,
+                            advantage=False, disadvantage_source=None):
     ability = AbilityType.CONSTITUTION
 
     async def decide(fail):
         roll = (voluntary_save(sheet, ability, dc, label) if fail else
-                build_saving_throw_roll_payload(sheet, player.player_key, ability))
+                build_saving_throw_roll_payload(sheet, player.player_key, ability, extra_advantage=advantage,
+                                                disadvantage_source=disadvantage_source))
         roll.roller = player.player_key
         roll.label = f"{label} · DC {dc} · {roll.label}"
         roll.testDifficultyClass = dc
@@ -131,3 +136,18 @@ async def constitution_save(room, player, sheet, operations, dc, label, commit):
     if sheet.askBeforeSave and not condition_saving_throw_forced_failure_conditions(sheet, ability):
         return offer_save(room, SaveRequest(sheet, ability, dc, label), decide)
     return await decide(False)
+
+
+async def temperature(room, player, sheet, interval, operations):
+    if interval.outcome:
+        room.temperatures[sheet.id] = interval.state
+        record_event(room, player, sheet.id, "temperature", f"{sheet.name} · {interval.label} · {interval.outcome}")
+        await operations.broadcast_sheets(room)
+        return {"outcome": interval.outcome}
+
+    async def commit(roll):
+        room.temperatures[sheet.id] = interval.state
+        return await finish_exhaustion_save(room, sheet, roll, operations)
+
+    return await constitution_save(room, player, sheet, operations, interval.dc, interval.label, commit,
+                                   advantage=interval.advantage, disadvantage_source=interval.disadvantage)

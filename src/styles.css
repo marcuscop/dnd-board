@@ -2386,7 +2386,7 @@ canvas.is-dragging,
 .journey-settings { padding: 0 14px 14px; }
 .journey-settings input[type=number] { width: 6em; }
 
-.daily-supplies, .daily-supplies fieldset {
+.daily-supplies, .daily-supplies fieldset, .temperature-exposure {
   display: grid;
   gap: 0.6rem;
   min-width: 0;
@@ -2394,4 +2394,4 @@ canvas.is-dragging,
   padding: 0.6rem 0;
   border: 0;
 }
-.daily-supplies input { width: 6em; }
+.daily-supplies input, .temperature-exposure input { width: 6em; }

@@ -140,7 +140,7 @@ from dnd_board.application.encounter_service import (
     start_encounter as begin_encounter,
     update_encounter_order,
 )
-from dnd_board.rules import journey, rest_timing
+from dnd_board.rules import journey, rest_timing, weather
 from dnd_board.application.rest_service import meditation_minutes, rest_name, apply_rest_grants, choose_rest_grant, prepare_rest, rest_ready_to_commit, visible_rest_prompts
 
 from dnd_board.character_sheet import (
@@ -380,7 +380,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_temperature, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if execute is roll_sheet_ability_check and (room.footwear or helping or kwargs.get("mapItem") or kwargs.get("crowbar") or kwargs.get("task") is not None):
             starts_action = True
@@ -1090,6 +1090,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.coatings.pop(member.id, None)
     room.burning.pop(member.id, None)
     room.intake.pop(member.id, None)
+    room.temperatures.pop(member.id, None)
     room.exposures.pop(member.id, None)
     room.breathing.pop(member.id, None)
     room.footwear.pop(member.id, None)
@@ -3026,6 +3027,31 @@ async def report_intake(room_id: str, sheet_id: str, playerKey: str, request: In
     return await action_service_response(supplies.record(room, player, sheet, request, action_operations()))
 
 
+class TemperatureReport(BaseModel):
+    model_config = {"extra": "forbid", "strict": True, "allow_inf_nan": False}
+    revision: str
+    minutes: int
+    fahrenheit: float | None = None
+    water: bool | None = None
+    protection: str | None = None
+    armor: bool | None = None
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/temperature")
+@gameplay_checkpoint
+async def update_temperature(room_id: str, sheet_id: str, playerKey: str, request: TemperatureReport):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can record temperature exposure")
+    if not checkpoint_ready(room) or room.proposals:
+        raise HTTPException(409, "Finish pending decisions and reviews first")
+    try:
+        interval = weather.plan(sheet, request)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    return await action_service_response(exposure.temperature(room, player, sheet, interval, action_operations()))
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/exposure")
 @gameplay_checkpoint
 async def update_exposure(room_id: str, sheet_id: str, playerKey: str, hazard: exposure.Hazard,
@@ -4222,6 +4248,7 @@ def token_to_sheet(
         sheet.coating = room.coatings.get(token.id)
         sheet.burning = room.burning.get(token.id)
         sheet.intake = room.intake.get(token.id)
+        sheet.temperature = room.temperatures.get(token.id)
         sheet.exposure = room.exposures.get(token.id)
         sheet.breathing = room.breathing.get(token.id)
         sheet.footwear = room.footwear.get(token.id)

@@ -130,6 +130,7 @@ class D20Circumstance:
 
 
 class D20DisadvantageSource(Enum):
+    HEAT_ARMOR = "Armor in extreme heat"
     TRAVEL_PACE = "Travel pace"
     SURPRISE = "Surprise"
     UNTRAINED_ARMOR = "Untrained armor"
@@ -1879,6 +1880,13 @@ class DailyIntake:
 
 
 @dataclass(frozen=True)
+class TemperatureExposure:
+    revision: str = "initial"
+    minutes: int = 0
+    fahrenheit: float | None = None
+
+
+@dataclass(frozen=True)
 class WaterExposure:
     revision: str
     deep: int = 0
@@ -1957,6 +1965,7 @@ class CharacterSheet:
     deathSaves: DeathSaves | None = None
     knockout: Knockout | None = None
     intake: DailyIntake | None = None
+    temperature: TemperatureExposure | None = None
     exposure: WaterExposure | None = None
     burning: str | None = None
     groundOil: tuple[GroundView, ...] = ()
@@ -3076,7 +3085,10 @@ def build_ability_check_roll_payload(
     return roll
 
 
-def build_saving_throw_roll_payload(sheet: CharacterSheet, roller: str, ability: AbilityType) -> RollPayload:
+def build_saving_throw_roll_payload(
+    sheet: CharacterSheet, roller: str, ability: AbilityType, *,
+    extra_advantage: bool = False, disadvantage_source: D20DisadvantageSource | None = None,
+) -> RollPayload:
     save = next((saving_throw for saving_throw in sheet.savingThrows if saving_throw.ability == ability), None)
     ability_score = getattr(sheet.abilityScores, enum_key(ability))
     ability_modifier_value = ability_modifier(ability_score)
@@ -3107,7 +3119,8 @@ def build_saving_throw_roll_payload(sheet: CharacterSheet, roller: str, ability:
         advantage_conditions=advantage_conditions,
         disadvantage_conditions=disadvantage_conditions,
         ability=ability,
-        extra_advantage=bool(dodge),
+        extra_advantage=bool(dodge) or extra_advantage,
+        disadvantage_source=disadvantage_source,
         allow_circumstance=not forced_failure_conditions,
         d20_test_type=D20TestType.SAVING_THROW,
     )
@@ -3649,11 +3662,14 @@ def build_d20_roll_payload(
     ability: AbilityType | None = None,
     extra_advantage: bool = False,
     pace_mode: CircumstanceMode | None = None,
+    disadvantage_source: D20DisadvantageSource | None = None,
     defer_pair: bool = False,
     allow_circumstance: bool = True,
 ) -> RollPayload:
     modifier = sum(part.value for part in modifier_breakdown)
     disadvantage_sources = armor_training_disadvantage_sources(sheet, ability)
+    if disadvantage_source:
+        disadvantage_sources.append(disadvantage_source)
     if pace_mode == CircumstanceMode.DISADVANTAGE:
         disadvantage_sources.append(D20DisadvantageSource.TRAVEL_PACE)
     circumstance = matching_circumstance(sheet, d20_test_type) if allow_circumstance else None

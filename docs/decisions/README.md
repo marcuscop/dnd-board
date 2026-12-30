@@ -108,3 +108,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [103 · Overland travel pace](103-travel-pace.md) — Phase 2, provisional
 - [104 · Extended travel](104-extended-travel.md) — Phase 2, provisional
 - [105 · Daily food and water](105-daily-supplies.md) — Phase 2, provisional
+- [106 · Extreme heat and cold](106-temperature.md) — Phase 2, provisional

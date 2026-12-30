@@ -6321,7 +6321,104 @@
           "status": "Unverified"
         },
         {
-          "rule": "Apply extreme cold and heat saves with hourly DCs, water access, armor and defenses",
+          "rule": "Report extreme temperatures at 0°F or below and 100°F or above, retaining partial hours and resolving hourly DC 10 cold saves separately from Frigid Water",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_temperature.py::test_bounds",
+          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+        },
+        {
+          "rule": "Resolve hourly heat saves from DC 5 increasing by one, ending the streak with drinkable water independently of consumption",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_temperature.py::test_heat",
+          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+        },
+        {
+          "rule": "Impose heat Disadvantage from worn Medium or Heavy armor",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_temperature.py::test_armor",
+          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+        },
+        {
+          "rule": "Confirm unclassified armor and Blanket use and cancel opposing save modifiers",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_temperature.py::test_cancel",
+          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+        },
+        {
+          "rule": "Allow automatic cold success in a Bedroll for a Small or Medium creature with DM confirmation for unknown sizes",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_temperature.py::test_bedroll",
+          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+        },
+        {
+          "rule": "Automatically succeed with matching damage resistance or immunity including Petrified resistance",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_temperature.py::test_defense",
+          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+        },
+        {
+          "rule": "Count protected heat hours toward escalation including Fire resistance while submerged",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_temperature.py::test_submersion",
+          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+        },
+        {
+          "rule": "Apply ordinary Exhaustion after failed temperature saves including immunity and death at six",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_temperature.py::test_lethal",
+          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+        },
+        {
+          "rule": "Preserve a DM correction clearing Dead at six Exhaustion and report the unchanged total on failed exposure saves",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_temperature.py::test_manual_revival",
+          "notes": "Decisions 105 and 106. Shared with travel and water saves."
+        },
+        {
+          "rule": "Resolve voluntary failure, Lucky and Heroic Inspiration before committing exposure once across retries",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_temperature.py::test_interrupt",
+          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+        },
+        {
+          "rule": "Start legacy saves without exposure and protect hidden assets and pending action reviews",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_temperature.py::test_legacy_and_privacy",
+          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+        },
+        {
+          "rule": "Apply Ring of Warmth and Boots of the Winterlands protection from extreme cold",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Determine exposure for creature assets and recognize shelter including Tiny Hut",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Resolve Slippery Ice terrain, entry and turn-start saves",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Resolve Thin Ice loads, breakage and immersion",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Apply Strong Wind and Heavy Precipitation effects",
           "mode": "unsupported",
           "status": "Unverified"
         },

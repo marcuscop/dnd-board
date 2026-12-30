@@ -7,6 +7,7 @@ import { Flask, thrownGear, type Gear } from "./Flask";
 import { Coating, coatingLabel } from "./Coating";
 import { Burning } from "./Burning";
 import { DailySupplies } from "./DailySupplies";
+import { Temperature } from "./Temperature";
 import { WaterExposure } from "./WaterExposure";
 import { Breathing, breathLabel } from "./Breathing";
 import { RidingControl, DirectMount } from "./RidingControl";
@@ -200,7 +201,7 @@ const DAMAGE_TYPE_OPTIONS: DamageType[] = [
   "thunder"
 ];
 
-type SheetContext = MarkContext & { reportingBlocked: boolean; encounter: EncounterState | null; loadingTurn: boolean; readyReview: boolean; targetedReview: boolean; pendingProposal: boolean };
+type SheetContext = MarkContext & { reviewPending: boolean; reportingBlocked: boolean; encounter: EncounterState | null; loadingTurn: boolean; readyReview: boolean; targetedReview: boolean; pendingProposal: boolean };
 
 export type SheetViewProps = {
   shortRests?: ShortRests;
@@ -511,6 +512,7 @@ export function SheetView({ shortRests, lastReview, actionPolicy, proposals, con
               roomId={roomId} disabled={pendingDecision} reload={onReloadSheets} />
           ) : <QueuedRuling ruling={expandedSheet.circumstance} />}
           markContext={{ roomId, playerKey, sheets, encounter,
+            reviewPending: proposals.length > 0,
             reportingBlocked: !!encounter || !!proposals.length || !!shortRests?.timing?.stage || !!shortRests?.timing?.interruptions,
             loadingTurn: connection === "connecting", readyReview: !isDm && actionPolicy === "approval",
             targetedReview: !isDm && actionPolicy !== "automatic",
@@ -1711,6 +1713,8 @@ function FullSheet({
         disabled={markContext.disabled || markContext.loadingTurn} />}
       {sheet.kind === TokenKind.CHARACTER && <DailySupplies key={"intake-" + sheet.id} sheet={sheet} dm={isDm} {...markContext}
         disabled={markContext.disabled || markContext.loadingTurn || markContext.reportingBlocked} />}
+      {sheet.kind === TokenKind.CHARACTER && <Temperature key={"temperature-" + sheet.id} sheet={sheet} dm={isDm} {...markContext}
+        disabled={markContext.disabled || markContext.loadingTurn || markContext.reviewPending} />}
       {sheet.kind === TokenKind.CHARACTER && <WaterExposure key={"WaterExposure-" + sheet.id} sheet={sheet} dm={isDm} {...markContext}
         disabled={markContext.disabled || markContext.loadingTurn} />}
       {isDm ? <Breathing key={"Breathing-" + sheet.id} sheet={sheet} {...markContext} inInitiative={!!encounterParticipant}

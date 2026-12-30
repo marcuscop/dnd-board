@@ -26,6 +26,7 @@ export enum D20TestType {
 }
 
 export enum D20DisadvantageSource {
+  HEAT_ARMOR = "heatArmor",
   TRAVEL_PACE = "travelPace",
   SURPRISE = "surprise",
   HEAVY_WEAPON = "heavyWeapon",
@@ -1065,6 +1066,8 @@ export type CharacterSheet = {
   intake?: { revision: string; days: number; foodless: number; malnutrition: number; dehydration: number;
     fed: boolean; hydrated: boolean; size: string };
   dailyNeeds?: Record<string, number>;
+  temperature?: { revision: string; minutes: number; fahrenheit?: number | null };
+  temperatureOptions?: { coldGear: Record<string, string>; heatPenalty: boolean; unknownArmor: boolean };
   exposure?: { revision: string; deep: number; frigid: number };
   breathing?: { remaining: number; levels: number; revision: string };
   footwear?: {name:string; revision:string} | null;
