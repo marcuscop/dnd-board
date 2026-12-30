@@ -1,3 +1,4 @@
+import { SightCheck } from "./Weather";
 import { useCheckEquipment } from "./CheckEquipment";
 import { Utilize } from "./Utilize";
 import { Tinderbox, hasTinderbox } from "./Tinderbox";
@@ -552,6 +553,7 @@ function composerRequest(entry: Action, payment: Payment | undefined, effect: nu
 function Composer(props: Props & { request: OpenRequest; entry: Action; mentions: string[]; done: () => void; close: () => void }) {
   const { sheet, sheets, entry, playerKey, turnId, encounter, disabled, mentions } = props;
   const { spell, attack } = entry;
+  const [obscured, setObscured] = useState(false);
   const equipment = useCheckEquipment(sheet, entry.id === "skill/survival" ? "map" :
     entry.path === "rolls/ability-check" && entry.params?.ability === "strength" ? "crowbar" : undefined, "Skill check");
   const preset = props.request;
@@ -640,7 +642,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     setError("");
     try {
       await postJson(`/api/rooms/${encode(props.roomId)}/sheet/${encode(sheet.id)}/${path}`, {
-        playerKey, turnId, ...params, ...equipment.params, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
+        playerKey, turnId, ...params, ...equipment.params, lightlyObscured: (entry.id === "skill/perception" && obscured) || undefined, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
         targets: targets.length ? JSON.stringify(targets) : undefined, intent: intent.trim() || undefined
       });
     } catch (reason) {
@@ -676,6 +678,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     </> : <>
       <fieldset disabled={busy || disabled || (remote && props.loadingTurn)}>
         {equipment.control}
+        {entry.id === "skill/perception" && <SightCheck sheet={sheet} checked={obscured} change={setObscured} />}
         {entry.check && <label>Difficulty class (optional)
           <input type="number" inputMode="numeric" placeholder="No DC" value={dc} min={0}
             data-initial onChange={e => setDc(e.target.value)} />

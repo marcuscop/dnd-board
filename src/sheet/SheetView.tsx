@@ -8,6 +8,7 @@ import { Coating, coatingLabel } from "./Coating";
 import { Burning } from "./Burning";
 import { DailySupplies } from "./DailySupplies";
 import { ThinIceSettings } from "./ThinIceSettings";
+import { Weather, SightCheck } from "./Weather";
 import { IcePosition } from "./IcePosition";
 import { Temperature } from "./Temperature";
 import { WaterExposure } from "./WaterExposure";
@@ -1654,6 +1655,7 @@ function FullSheet({
   const [selectedWeaponOptions, setSelectedWeaponOptions] = useState<Record<string, string>>({});
   const inspiration = sheet.resources.find((resource) => resource.resource === "heroicInspiration");
   const proactiveResources = sheet.resources.filter((resource) => resource !== inspiration && resource.proactiveReroll);
+  const [obscured, setObscured] = useState(false);
   const [checkSkill, setCheckSkill] = useState("");
   const map = useCheckEquipment(sheet, checkSkill === "survival" ? "map" : undefined, "Wayfinding");
   const bar = useCheckEquipment(sheet, "crowbar", "Leverage");
@@ -1718,6 +1720,8 @@ function FullSheet({
         disabled={markContext.disabled || markContext.loadingTurn} />}
       {sheet.kind === TokenKind.CHARACTER && <DailySupplies key={"intake-" + sheet.id} sheet={sheet} dm={isDm} {...markContext}
         disabled={markContext.disabled || markContext.loadingTurn || markContext.reportingBlocked} />}
+      {sheet.kind === TokenKind.CHARACTER && <Weather key={"weather-" + sheet.id} sheet={sheet} {...markContext}
+        disabled={markContext.disabled || markContext.loadingTurn || markContext.reviewPending} />}
       {sheet.kind === TokenKind.CHARACTER && <IcePosition key={"ice-" + sheet.id} sheet={sheet} {...markContext}
         disabled={markContext.disabled || markContext.loadingTurn || markContext.reviewPending} />}
       {sheet.kind === TokenKind.CHARACTER && <Temperature key={"temperature-" + sheet.id} sheet={sheet} dm={isDm} {...markContext}
@@ -1791,7 +1795,7 @@ function FullSheet({
         {sheet.footwear && <Footwear key={sheet.footwear.revision} {...markContext} sheet={sheet} pair={sheet.footwear} />}
         <label className="proactive-dc-input">
           Skill for checks
-          <select value={checkSkill} onChange={(event) => { map.reset(); bar.reset(); setCheckSkill(event.target.value); }}>
+          <select value={checkSkill} onChange={(event) => { map.reset(); bar.reset(); setObscured(false); setCheckSkill(event.target.value); }}>
             <option value="">No skill</option>
             {sheet.skills.map((skill) => (
               <option key={skill.name} value={skill.name}>
@@ -1800,6 +1804,7 @@ function FullSheet({
             ))}
           </select>
         </label>
+        {checkSkill === "perception" && <SightCheck sheet={sheet} checked={obscured} change={setObscured} />}
         <label className="proactive-dc-input">
           Tool for checks
           <select value={checkTool} onChange={(event) => { map.reset(); bar.reset(); setCheckTool(event.target.value); }}>
@@ -1815,7 +1820,7 @@ function FullSheet({
         {bar.control}
         {selectedTool && selectedTool.tasks.length > 0 &&
           <Utilize {...markContext} sheet={sheet} tool={selectedTool} skill={checkSkill}
-            sheetEquipment={equipmentFor(selectedTool.ability)}
+            sight={{checked: obscured, change: setObscured}} sheetEquipment={equipmentFor(selectedTool.ability)}
             review={selectedTool.requiresSample ? markContext.targetedReview : markContext.readyReview}
             disabled={!canRoll || markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
         <label className="proactive-dc-input">
@@ -1841,10 +1846,11 @@ function FullSheet({
             <div className="ability-roll-actions">
               <button disabled={!canRoll || invalidDc || equipmentFor(ability)?.invalid} onClick={() => {
                 onRollAbilityCheck(sheet, {
+                  lightlyObscured: (ability === "wisdom" && checkSkill === "perception" && obscured) || undefined,
                   ability, difficultyClass: testDc || undefined, skill: checkSkill || undefined,
                   tool: selectedTool?.id, ...equipmentFor(ability)?.params,
                 });
-                map.reset(); bar.reset();
+                map.reset(); bar.reset(); setObscured(false);
               }}>
                 Roll Check
               </button>

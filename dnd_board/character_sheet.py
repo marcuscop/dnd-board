@@ -130,6 +130,8 @@ class D20Circumstance:
 
 
 class D20DisadvantageSource(Enum):
+    PRECIPITATION = "Heavy precipitation"
+    LIGHTLY_OBSCURED = "Lightly Obscured"
     HEAT_ARMOR = "Armor in extreme heat"
     TRAVEL_PACE = "Travel pace"
     SURPRISE = "Surprise"
@@ -1848,6 +1850,7 @@ class GroundView:
     anchor: str | None
     remaining: int
     canAdvance: bool
+    heavyRain: bool = False
 
 
 @dataclass(frozen=True)
@@ -1877,6 +1880,18 @@ class DailyIntake:
     @property
     def protected(self) -> int:
         return self.malnutrition + self.dehydration
+
+
+class Precipitation(Enum):
+    CLEAR = "Clear"
+    RAIN = "Heavy rain"
+    SNOW = "Heavy snow"
+
+
+@dataclass(frozen=True)
+class WeatherState:
+    revision: str = "initial"
+    precipitation: Precipitation = Precipitation.CLEAR
 
 
 @dataclass(frozen=True)
@@ -1973,6 +1988,8 @@ class CharacterSheet:
     deathSaves: DeathSaves | None = None
     knockout: Knockout | None = None
     intake: DailyIntake | None = None
+    weather: WeatherState | None = None
+    obscuredPassive: int | None = None
     ice: IceState | None = None
     temperature: TemperatureExposure | None = None
     exposure: WaterExposure | None = None
@@ -3034,6 +3051,7 @@ def build_ability_check_roll_payload(
     sheet: CharacterSheet, roller: str, ability: AbilityType, skill: SkillType | None = None,
     tool: ToolType | None = None, *, assisted: bool = False, vault: bool = False, footwear: bool = False,
     check_bonus: CheckBonus | None = None, pace_mode: CircumstanceMode | None = None,
+    lightly_obscured: bool = False,
 ) -> RollPayload:
     ability_score = getattr(sheet.abilityScores, enum_key(ability))
     modifier_breakdown = [RollModifierBreakdown(source=enum_label(ability), value=ability_modifier(ability_score))]
@@ -3061,6 +3079,12 @@ def build_ability_check_roll_payload(
     modifier_breakdown.extend(exhaustion_d20_modifier_breakdown(sheet))
     from dnd_board.rules.equipment import check_advantages
 
+    perception = ability == AbilityType.WISDOM and skill == SkillType.PERCEPTION
+    penalty = None
+    if perception and sheet.weather and sheet.weather.precipitation != Precipitation.CLEAR:
+        penalty = D20DisadvantageSource.PRECIPITATION
+    elif perception and lightly_obscured:
+        penalty = D20DisadvantageSource.LIGHTLY_OBSCURED
     gear = check_advantages(sheet, ability, skill)
     advantage_conditions = condition_ability_check_advantage_conditions(sheet, ability)
     disadvantage_conditions = condition_ability_check_disadvantage_conditions(sheet, ability)
@@ -3076,8 +3100,11 @@ def build_ability_check_roll_payload(
         ability=ability,
         d20_test_type=D20TestType.ABILITY_CHECK,
         pace_mode=pace_mode,
+        disadvantage_source=penalty,
         extra_advantage=combined or assisted or vault or footwear or bool(gear) or bool(check_bonus and check_bonus.advantage),
     )
+    if penalty:
+        roll.label += " · " + enum_label(penalty)
     if pace_mode:
         roll.label += " · Travel pace " + enum_label(pace_mode)
     if gear:
@@ -4641,6 +4668,8 @@ def refresh_passive_perception(sheet: CharacterSheet, pace_mode: CircumstanceMod
     disadvantage = bool(condition_ability_check_disadvantage_conditions(sheet, AbilityType.WISDOM))
     advantage |= pace_mode == CircumstanceMode.ADVANTAGE
     disadvantage |= pace_mode == CircumstanceMode.DISADVANTAGE
+    disadvantage |= bool(sheet.weather and sheet.weather.precipitation != Precipitation.CLEAR)
+    sheet.obscuredPassive = 10 + perception.modifier - (0 if advantage else 5)
     perception.passive = 10 + perception.modifier + 5 * (int(advantage) - int(disadvantage))
     sheet.passiveChecks[key] = perception.passive
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { postJson } from "../api/client";
+import { SightCheck } from "./Weather";
 import { useCheckEquipment } from "./CheckEquipment";
 import { useCardTargets } from "./Targets";
 import { TokenKind, type CharacterSheet, type EncounterState } from "../types";
@@ -11,6 +12,7 @@ type Props = MarkContext & {
   encounter?: EncounterState | null;
   tool: CharacterSheet["checkTools"][number];
   skill?: string;
+  sight?: {checked: boolean; change: (checked: boolean) => void};
   sheetEquipment?: ReturnType<typeof useCheckEquipment>;
   review: boolean;
   done?: () => void;
@@ -30,9 +32,10 @@ export function Utilize(props: Props) {
   return <TaskForm key={key} {...props} alchemy={alchemy} kit={kit?.id} />;
 }
 
-function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review, done, turnId, playerKey, roomId, reload, disabled, alchemy, kit}:
+function TaskForm({sheet, sheets, encounter, tool, skill, sight, sheetEquipment, review, done, turnId, playerKey, roomId, reload, disabled, alchemy, kit}:
   Props & {alchemy:boolean; kit?:string}) {
   const [selectedSkill, chooseSkill] = useState("");
+  const [obscured, setObscured] = useState(false);
   const [index, choose] = useState(0);
   const [target, select] = useState("");
   const [subject, name] = useState("");
@@ -52,7 +55,7 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
   const [bonus, fast] = useState(false);
   const [busy, wait] = useState(false);
   const [status, show] = useState("");
-  const squares = sheet.groundOil?.filter(p => !p.lit) ?? [];
+  const squares = sheet.groundOil?.filter(p => !p.lit && !p.heavyRain) ?? [];
   const tinker = tool.id === "tinkersTools";
   const cobbler = tool.id === "cobblersTools";
   const makeup = tool.id === "disguiseKit";
@@ -92,6 +95,7 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
   const missingDetail = !!work?.detail && !detail.trim();
   const missingRequirement = !!work?.requirement && !qualified;
 
+  const perception = taskSkill === "perception" && tool.ability === "wisdom";
   async function submit(task: number) {
     wait(true);
     show("");
@@ -99,10 +103,12 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
       const result = await postJson<{proposal?:object}>(
         `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/rolls/ability-check`,
         {playerKey, turnId, ability:tool.ability, tool:tool.id, task, difficultyClass:tool.tasks[task].dc,
+          lightlyObscured: (perception && (sight?.checked ?? obscured)) || undefined,
           skill:taskSkill || undefined, bonus, confirmed, item:tool.requiresSample ? item : undefined,
           ...equipment.params, detail:work?.detail ? detail.trim() : participant, qualified:work?.requirement ? qualified : undefined,
           wearer, subject:tool.requiresSample && !patch ? subject.trim() : undefined, patch:patch?.id, revision:patch?.revision});
       show(result.proposal ? "Sent to the DM." : "");
+      if (perception) (sight?.change ?? setObscured)(false);
       equipment.reset();
       resetConfirmation();
       done?.();
@@ -120,10 +126,11 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sheetEquipment, review
     <small>Confirm with the DM that the tool is available, applies to the task and meets any special requirements.</small>
     {fixedSkill && <small>This task uses Sleight of Hand regardless of the ordinary check selection.</small>}
     {!fixedSkill && skill === undefined && <label>Applicable skill <select value={selectedSkill}
-      onChange={e => { chooseSkill(e.target.value); quickEquipment.reset(); resetConfirmation(); }}>
+      onChange={e => { chooseSkill(e.target.value); setObscured(false); quickEquipment.reset(); resetConfirmation(); }}>
       <option value="">No skill</option>
       {sheet.skills.map(s => <option key={s.name} value={s.name}>{cleanName(s.name)} · {cleanName(s.proficiency)}</option>)}
     </select></label>}
+    {perception && !sight && <SightCheck sheet={sheet} checked={obscured} change={setObscured} />}
     {sheet.fastHands && <label><input type="checkbox" checked={bonus} onChange={e => { fast(e.target.checked); if (thieves) resetConfirmation(); }} />
       Fast Hands · Bonus Action</label>}
     {thieves && bonus && <small>{taskSkill === "sleightOfHand" ? "Fast Hands · Sleight of Hand" :

@@ -6540,7 +6540,82 @@
           "status": "Unverified"
         },
         {
-          "rule": "Apply Strong Wind and Heavy Precipitation effects",
+          "rule": "Mark heavy rain or snow and apply Disadvantage to all Wisdom (Perception) checks inside, including Passive Perception",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_precipitation.py::test_area",
+          "notes": "SRD pp. 8, 12, 139, 185–186, 196. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
+        },
+        {
+          "rule": "Apply Lightly Obscured to sight checks into the area from outside with separate passive score and review",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_precipitation.py::test_sight",
+          "notes": "SRD pp. 8, 12, 139, 185–186, 196. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
+        },
+        {
+          "rule": "Combine weather and travel pace once for active and passive Perception",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_precipitation.py::test_pace",
+          "notes": "SRD pp. 8, 12, 139, 185–186, 196. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
+        },
+        {
+          "rule": "Extinguish exposed portable flames and Burning in heavy rain, preserving fuel and protected lanterns, with no extinction from snow",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_precipitation.py::test_flames",
+          "notes": "SRD pp. 8, 12, 139, 185–186, 196. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
+        },
+        {
+          "rule": "Extinguish transferred lights on arrival in rain and disable attacks with extinguished Torches",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_precipitation.py::test_transfer",
+          "notes": "SRD pp. 8, 12, 139, 185–186, 196. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
+        },
+        {
+          "rule": "Extinguish ground Oil in DM-marked heavy rain and block ignition until clear",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_precipitation.py::test_oil",
+          "notes": "SRD pp. 8, 12, 139, 185–186, 196. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
+        },
+        {
+          "rule": "Start older saves clear, enforce DM-only changes and protect private assets and stale updates",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_precipitation.py::test_permissions",
+          "notes": "SRD pp. 8, 12, 139, 185–186, 196. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
+        },
+        {
+          "rule": "Cancel with held gear and resolve interrupted Perception checks once across retries",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_precipitation.py::test_retry",
+          "notes": "SRD pp. 8, 12, 139, 185–186, 196. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
+        },
+        {
+          "rule": "Apply heavy rain and extinguish Burning on older party characters without an equipment sheet",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_precipitation.py::test_no_equipment_sheet",
+          "notes": "Decision 109. No equipment record required."
+        },
+        {
+          "rule": "Retain sight-based Wisdom (Perception) declarations for tool tasks through full review",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_precipitation.py::test_tool_sight",
+          "notes": "Decision 109. Navigator’s Tools."
+        },
+        {
+          "rule": "Apply precipitation to untyped creature assets, other named fire locations, magical flames and special protection",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Apply Strong Wind to ranged weapon attacks, flames, fog, flight and desert sandstorms",
           "mode": "unsupported",
           "status": "Unverified"
         },

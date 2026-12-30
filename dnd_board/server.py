@@ -144,6 +144,7 @@ from dnd_board.rules import journey, rest_timing, weather
 from dnd_board.application.rest_service import meditation_minutes, rest_name, apply_rest_grants, choose_rest_grant, prepare_rest, rest_ready_to_commit, visible_rest_prompts
 
 from dnd_board.character_sheet import (
+    Precipitation, WeatherState,
     AbilityType,
     SkillType,
     CharacterSheet,
@@ -380,9 +381,9 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_thin_ice, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_weather, update_thin_ice, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
-        if execute is roll_sheet_ability_check and (room.footwear or helping or kwargs.get("mapItem") or kwargs.get("crowbar") or kwargs.get("task") is not None):
+        if execute is roll_sheet_ability_check and (kwargs.get("lightlyObscured") or room.weather or room.footwear or helping or kwargs.get("mapItem") or kwargs.get("crowbar") or kwargs.get("task") is not None):
             starts_action = True
         protected = bool(any(scrap.active(room)) or room.footwear or tinderbox.active(room.encounter) or any(lighting.lamps(room)) or room.ground_hits or room.ground_oil or room.coatings or room.ice or room.burning or room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         # An own-turn readied Attack can leave ordinary strikes after its declaration is gone.
@@ -1092,6 +1093,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.coatings.pop(member.id, None)
     room.burning.pop(member.id, None)
     room.intake.pop(member.id, None)
+    room.weather.pop(member.id, None)
     room.ice.pop(member.id, None)
     room.temperatures.pop(member.id, None)
     room.exposures.pop(member.id, None)
@@ -1400,7 +1402,7 @@ async def roll_sheet_ability_check(
     difficultyClass: int | None = None, skill: list[str] | None = Query(None),
     tool: list[str] | None = Query(None), task: list[int] | None = Query(None), turnId: str | None = None, intent: str = "",
     detail: str | None = None, qualified: bool = False, mapItem: str | None = None, wayfinding: bool = False,
-    crowbar: str | None = None, leverage: bool = False,
+    crowbar: str | None = None, leverage: bool = False, lightlyObscured: bool = False,
     wearer: str | None = None, item: str | None = None, subject: str | None = None, patch: str | None = None, revision: str | None = None,
     confirmed: bool = False, bonus: bool = False,
 ) -> dict[str, Any]:
@@ -1415,10 +1417,12 @@ async def roll_sheet_ability_check(
                                patch=patch, revision=revision, confirmed=confirmed, bonus=bonus, turnId=turnId)
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
-        return await action_service_response(utilize.perform(room, player, actor, use, turnId, action_operations(), check_bonus))
+        return await action_service_response(utilize.perform(
+            room, player, actor, use, turnId, action_operations(), check_bonus, lightly_obscured=lightlyObscured))
     return await action_service_response(create_ability_score_action(
         room, player, actor, ability, action_operations(), skill_key=skill[0] if skill else None,
         tool_key=tool[0] if tool else None, turn_id=turnId, difficulty_class=difficultyClass, check_bonus=check_bonus,
+        lightly_obscured=lightlyObscured,
     ))
 
 
@@ -2870,9 +2874,13 @@ def flask_inventory(room, actor):
     return member_inventory(room, actor.id)
 
 
-def member_inventory(room, sheet_id):
-    member = next((m for i, m in enumerate(room.party.members if room.party else [], 1)
+def saved_member(room, sheet_id):
+    return next((m for i, m in enumerate(room.party.members if room.party else [], 1)
                    if normalize_party_member_id(m.id, f"player-{i}") == sheet_id), None)
+
+
+def member_inventory(room, sheet_id):
+    member = saved_member(room, sheet_id)
     if not member or not member.sheet:
         raise HTTPException(404, "Choose a saved party member")
     return member.sheet
@@ -3028,6 +3036,36 @@ async def report_intake(room_id: str, sheet_id: str, playerKey: str, request: In
             or room.rest_progress.stage or room.rest_progress.interruptions):
         raise HTTPException(409, "Finish the encounter, travel stage, rest or pending decision first")
     return await action_service_response(supplies.record(room, player, sheet, request, action_operations()))
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/weather")
+@gameplay_checkpoint
+async def update_weather(room_id: str, sheet_id: str, playerKey: str, revision: str,
+                         precipitation: Literal["rain", "snow", "clear"]):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can confirm weather")
+    if sheet.kind != TokenKind.CHARACTER:
+        raise HTTPException(400, "Choose a party character")
+    if not checkpoint_ready(room) or room.proposals:
+        raise HTTPException(409, "Finish pending decisions and reviews first")
+    current = sheet.weather or WeatherState()
+    mode = Precipitation[precipitation.upper()]
+    if revision != current.revision or mode == current.precipitation:
+        raise HTTPException(409, "Check the current weather")
+    label = f"{sheet.name} · {mode.value}"
+    if mode == Precipitation.RAIN:
+        member = saved_member(room, sheet.id)
+        equipment = member.sheet.equipment if member and member.sheet else None
+        out = [item.name for item in equipment or [] if lighting.douse(item)]
+        if room.burning.pop(sheet.id, None):
+            out.append("Burning")
+        if out:
+            label += " · extinguished " + ", ".join(out)
+    room.weather[sheet.id] = WeatherState(uuid4().hex, mode)
+    record_event(room, player, sheet.id, "environment", label)
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"outcome": label}
 
 
 class ThinIceCommand(BaseModel):
@@ -3885,6 +3923,9 @@ def equipment_bonus(actor, ability, skills, map_item, wayfinding, crowbar, lever
 
 
 async def prepare_action(room, handler, kind, args, approved):
+    if handler is roll_sheet_ability_check and args.get("lightlyObscured"):
+        if args.get("skill") != ["perception"] or args.get("ability") != "wisdom":
+            raise HTTPException(400, "Select Wisdom (Perception) for a Lightly Obscured sight check")
     if handler is roll_sheet_ability_check and args.get("task") is None:
         skills, tools = args.get("skill") or [], args.get("tool") or []
         if len(skills) > 1 or len(tools) > 1:
@@ -3999,6 +4040,10 @@ async def prepare_action(room, handler, kind, args, approved):
         label, mode, attack = declarations.describe(kind, actor, args)
         intent = args.get("intent", "").strip()
     if handler is roll_sheet_ability_check:
+        if args.get("lightlyObscured"):
+            label += " · Sight into a Lightly Obscured space"
+        if actor.weather and actor.weather.precipitation != Precipitation.CLEAR:
+            label += " · " + actor.weather.precipitation.value
         check_bonus = equipment_bonus(actor, args["ability"], args.get("skill"), args.get("mapItem"),
                                       args.get("wayfinding"), args.get("crowbar"), args.get("leverage"))
         if check_bonus:
@@ -4303,6 +4348,7 @@ def token_to_sheet(
         sheet.coating = room.coatings.get(token.id)
         sheet.burning = room.burning.get(token.id)
         sheet.intake = room.intake.get(token.id)
+        sheet.weather = room.weather.get(token.id)
         sheet.ice = room.ice.get(token.id)
         sheet.temperature = room.temperatures.get(token.id)
         sheet.exposure = room.exposures.get(token.id)

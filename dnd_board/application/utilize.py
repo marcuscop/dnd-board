@@ -132,7 +132,7 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
             label += " · Shared set"
         if patch is not None:
             area = room.ground_oil.get(patch)
-            if (not fire or subject is not None or not area or area.lit or area.revision != revision):
+            if (not fire or subject is not None or not area or area.lit or area.heavyRain or area.revision != revision):
                 raise ActionServiceError(409, "Check the Oil square")
             label += f" · Ground Oil · {area.location}"
         else:
@@ -197,10 +197,11 @@ def proposal(plan):
     return f"{plan.tool.value} · {plan.label} · {enum_label(plan.ability)}{skill} DC {plan.dc}"
 
 
-async def perform(room, player, actor, use, turn, operations, check_bonus=None):
+async def perform(room, player, actor, use, turn, operations, check_bonus=None, *, lightly_obscured=False):
     await assert_activation_allowed(room, actor, player, use.cost, use.tool.value, use.label, operations,
                                     category=ActionCategory.ITEM, turn_id=turn)
-    roll = assisted_check(room, actor, player.player_key, use.ability, use.skill, use.tool, check_bonus=check_bonus)
+    roll = assisted_check(room, actor, player.player_key, use.ability, use.skill, use.tool,
+                          check_bonus=check_bonus, lightly_obscured=lightly_obscured)
     roll.label = f"{use.label} · {roll.label}"
     roll.testDifficultyClass = use.dc
     roll.utilizeTask = True

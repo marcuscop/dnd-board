@@ -80,7 +80,7 @@ def plan(room, actor, cmd, turn):
         require(auth.allowed, auth.reason or "Bonus Action unavailable")
     if patch:
         area = room.ground_oil.get(cmd.patch)
-        require(area and not area.lit and area.revision == cmd.revision, "Check the exposed Oil square")
+        require(area and not area.lit and not area.heavyRain and area.revision == cmd.revision, "Check the exposed Oil square")
         return f"Tinderbox · Light ground Oil · {area.location} · Bonus Action"
     location = pending.location if pending else cmd.location
     require(all(p.location.casefold() != location.casefold() for p in room.ground_oil.values()),

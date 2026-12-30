@@ -913,6 +913,7 @@ async def create_ability_score_action(
     saving_throw: bool = False,
     skill_key: str | None = None,
     tool_key: str | None = None,
+    lightly_obscured: bool = False,
     check_bonus: CheckBonus | None = None,
     turn_id: str | None = None,
     difficulty_class: int | None = None,
@@ -931,7 +932,7 @@ async def create_ability_score_action(
         if sheet.askBeforeSave and not condition_saving_throw_forced_failure_conditions(sheet, ability):
             return offer_save(room, SaveRequest(sheet, ability, difficulty_class, "Saving throw"), decide)
         return await decide(False)
-    payload = assisted_check(room, sheet, player.player_key, ability, skill, tool, check_bonus=check_bonus)
+    payload = assisted_check(room, sheet, player.player_key, ability, skill, tool, check_bonus=check_bonus, lightly_obscured=lightly_obscured)
     payload.testDifficultyClass = difficulty_class
     return await finish_test(room, sheet, payload, operations)
 
@@ -1012,13 +1013,13 @@ def consume_footwear(room, sheet, ability, skill):
     return False
 
 
-def assisted_check(room, sheet, roller, ability, skill=None, tool=None, *, vault=False, check_bonus=None):
+def assisted_check(room, sheet, roller, ability, skill=None, tool=None, *, vault=False, check_bonus=None, lightly_obscured=False):
     assisted = consume_check_help(room, sheet, skill, tool)
     footwear = consume_footwear(room, sheet, ability, skill)
     stage = room.rest_progress.stage
     return build_ability_check_roll_payload(sheet, roller, ability, skill, tool, assisted=assisted, vault=vault,
                                             pace_mode=stage.check(sheet.id, ability, skill) if stage else None,
-                                            footwear=footwear, check_bonus=check_bonus)
+                                            footwear=footwear, check_bonus=check_bonus, lightly_obscured=lightly_obscured)
 
 
 async def finish_test(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations,

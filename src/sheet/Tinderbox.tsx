@@ -34,7 +34,7 @@ export function Tinderbox(props: Props) {
 function FireForm({sheet, roomId, playerKey, encounter, review, disabled, reload, done, turnId}: Props) {
   const pending = attempt(sheet, encounter);
   const box = tool(sheet);
-  const squares = sheet.groundOil?.filter(p => !p.lit) ?? [];
+  const squares = sheet.groundOil?.filter(p => !p.lit && !p.heavyRain) ?? [];
   const [target, choose] = useState(squares[0]?.id ?? "exposed");
   const [location, name] = useState("");
   const [elapsed, setElapsed] = useState("");

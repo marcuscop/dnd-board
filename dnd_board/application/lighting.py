@@ -9,13 +9,14 @@ from dnd_board.application.action_service import ActionServiceError, assert_acti
 from dnd_board.application.encounter_service import commit_action_authorization
 from dnd_board.application.history import record_event
 from dnd_board.application.unarmed import free_hands
-from dnd_board.character_sheet import EquipmentSlot, LampState, TimeEconomy, TokenKind, thief_level_three
+from dnd_board.character_sheet import EquipmentSlot, LampState, Precipitation, TimeEconomy, TokenKind, thief_level_three
 from dnd_board.rules.encounter import ActionCategory, EncounterStatus, authorize_activation
 from dnd_board.rules.equipment import EquipmentId as Gear
 from dnd_board.rules.inventory import take
 from dnd_board.rules.shared.condition_effects import activation_blocking_condition
 
 SOLID = (Gear.CANDLES, Gear.TORCHES)
+OPEN_FLAMES = (*SOLID, Gear.LAMP)
 DEVICES = SOLID + (Gear.LAMP, Gear.HOODED_LANTERN, Gear.BULLSEYE_LANTERN)
 CAPACITY = 6 * 3600
 
@@ -57,6 +58,13 @@ def lamps(room):
         for item in member.sheet.equipment or []:
             if item.definitionId in DEVICES and item.lamp and item.lamp.lit:
                 yield item
+
+
+def douse(item):
+    if item.definitionId not in OPEN_FLAMES or not item.lamp or not item.lamp.lit:
+        return False
+    item.lamp = replace(item.lamp, lit=False, revision=uuid4().hex)
+    return True
 
 
 def burn(state, seconds):
@@ -113,6 +121,8 @@ def plan(room, actor, config, cmd, turn, dm):
         label = "Fill with one Oil flask"
     elif action in (Action.LIGHT, Action.IGNITE):
         require(not state.lit and state.seconds)
+        require(not (actor.weather and actor.weather.precipitation == Precipitation.RAIN
+                     and item.definitionId in OPEN_FLAMES), "Heavy rain extinguishes open flames")
         if action == Action.LIGHT:
             require(any(i.definitionId == Gear.TINDERBOX and i.slot == EquipmentSlot.CARRIED
                         and i.quantity > 0 for i in actor.equipment), "A carried Tinderbox is required")

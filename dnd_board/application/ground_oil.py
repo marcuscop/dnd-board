@@ -35,6 +35,8 @@ class Pour(BaseModel):
 class Action(StrEnum):
     ENTER = "enter"
     LEAVE = "leave"
+    RAIN = "rain"
+    CLEAR = "clear"
     LIGHT = "light"
     REMOVE = "remove"
     END = "endTurn"
@@ -101,7 +103,7 @@ def project(room, sheet):
         sheet.groundOil = tuple(
             GroundView(key, patch.revision, patch.location, patch.lit, sheet.id in patch.occupants,
                        room.ground_hits.get(sheet.id) == stamp(room), patch.anchor, patch.remaining,
-                       not room.encounter and bool(room.ground_hits))
+                       not room.encounter and bool(room.ground_hits), patch.heavyRain)
             for key, patch in room.ground_oil.items()
         )
 
@@ -127,6 +129,8 @@ def finish_turn(room, encounter, mounts):
 
 
 def ignite(room, patch):
+    if patch.heavyRain:
+        raise ActionServiceError(409, "Heavy rain extinguishes open flames")
     patch.lit = True
     patch.anchor = room.encounter.currentParticipantId if room.encounter else None
     patch.litTurn = room.encounter.turnId if room.encounter else None
@@ -146,6 +150,15 @@ async def change(room, player, sheet, request, turn, operations):
     elif action == Action.LEAVE and inside:
         patch.occupants.remove(sheet.id)
         label = f"{sheet.name} left"
+    elif action in (Action.RAIN, Action.CLEAR) and patch.heavyRain != (action == Action.RAIN):
+        if room.proposals:
+            raise ActionServiceError(409, "Finish pending reviews first")
+        patch.heavyRain = action == Action.RAIN
+        label = "Heavy rain" if patch.heavyRain else "Rain cleared"
+        if patch.heavyRain and patch.lit:
+            patch.lit = False
+            patch.anchor = patch.litTurn = None
+            label += " · fire extinguished"
     elif action == Action.LIGHT and not patch.lit:
         ignite(room, patch)
         label = "Ignition confirmed"

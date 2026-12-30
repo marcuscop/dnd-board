@@ -121,7 +121,12 @@ def apply(room, cmd, source, target, members, participants):
         recipient.equipment = [*(recipient.equipment or []), moved]
         if count == item.quantity:
             room.equipment_slots.get(source.id, {}).pop(item.id, None)
-        return f"{source.name} gave {target.name} {count} × {item.name}"
+        summary = f"{source.name} gave {target.name} {count} × {item.name}"
+        from dnd_board.application.lighting import douse
+        from dnd_board.character_sheet import Precipitation
+        if target.weather and target.weather.precipitation == Precipitation.RAIN and douse(moved):
+            summary += " · heavy rain extinguished the flame"
+        return summary
     if item.scrap:
         raise ValueError("Resolve the Tiny item at the table")
     stock = STOCK[item.definitionId]

@@ -26,6 +26,8 @@ export enum D20TestType {
 }
 
 export enum D20DisadvantageSource {
+  PRECIPITATION = "precipitation",
+  LIGHTLY_OBSCURED = "lightlyObscured",
   HEAT_ARMOR = "heatArmor",
   TRAVEL_PACE = "travelPace",
   SURPRISE = "surprise",
@@ -168,7 +170,7 @@ export type EncounterState = {
   }[];
 };
 
-export type AbilityCheckRequest = { skill?: string; mapItem?: string; wayfinding?: boolean; crowbar?: string; leverage?: boolean } & (
+export type AbilityCheckRequest = { lightlyObscured?: boolean; skill?: string; mapItem?: string; wayfinding?: boolean; crowbar?: string; leverage?: boolean } & (
   | { ability: string; difficultyClass?: number; tool?: string; task?: never }
   | { ability: AbilityType; difficultyClass: number; tool: string; task: number }
 );
@@ -1066,11 +1068,13 @@ export type CharacterSheet = {
   conditions: ConditionType[];
   burning?: string;
   fastHands: boolean;
-  groundOil: {id:string; revision:string; location:string; lit:boolean; inside:boolean; hit:boolean; canAdvance:boolean; anchor?:string; remaining:number}[];
+  groundOil: {heavyRain:boolean; id:string; revision:string; location:string; lit:boolean; inside:boolean; hit:boolean; canAdvance:boolean; anchor?:string; remaining:number}[];
   coating?: {revision: string; anchor: string; turns: number; label: string; damageType: string; bonus: number};
   intake?: { revision: string; days: number; foodless: number; malnutrition: number; dehydration: number;
     fed: boolean; hydrated: boolean; size: string };
   dailyNeeds?: Record<string, number>;
+  weather?: { revision: string; precipitation: "clear" | "rain" | "snow"; precipitationLabel: string };
+  obscuredPassive?: number;
   ice?: { revision: string; present: boolean; entered?: string | null };
   temperature?: { revision: string; minutes: number; fahrenheit?: number | null };
   temperatureOptions?: { coldGear: Record<string, string>; heatPenalty: boolean; unknownArmor: boolean };
