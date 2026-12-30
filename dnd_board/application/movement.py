@@ -2,6 +2,7 @@
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
+from dnd_board.application import ice
 from dnd_board.application.action_service import ActionOperations, ActionServiceError, assert_activation_allowed, assisted_check, finish_test
 from dnd_board.application.character_state_service import update_condition_state
 from dnd_board.application.encounter_service import commit_action_authorization
@@ -9,7 +10,7 @@ from dnd_board.application.history import record_event
 from dnd_board.application.occupied import Passage, Space
 from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
-    RollPayload, ability_modifier, thief_level_three, AbilityType, CharacterSheet, ConditionType, MovementAction, MovementRate, SkillType, SpeedMode, SpellId, TimeEconomy,
+    TokenKind, RollPayload, ability_modifier, thief_level_three, AbilityType, CharacterSheet, ConditionType, MovementAction, MovementRate, SkillType, SpeedMode, SpellId, TimeEconomy,
     condition_adjusted_speed_for_exhaustion, condition_immunity_blocks,
 )
 from dnd_board.rules.shared.condition_effects import incapacitating_conditions
@@ -180,7 +181,8 @@ def land(room: Room, payload: RollPayload, operations: ActionOperations):
 
 
 def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Step, spent: int,
-         feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, jump: Jump, space: Space = Space()) -> tuple[str, int]:
+         feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, jump: Jump, space: Space = Space(),
+         slippery: bool | None = None) -> tuple[str, int]:
     encounter = room.encounter
     if (not encounter or encounter.status != EncounterStatus.ACTIVE or encounter.turnId != turn
             or sheet.id not in (encounter.currentParticipantId, encounter.controlled_mount(encounter.currentParticipantId))
@@ -198,6 +200,13 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
             or (not jumping and jump != Jump())
             or (step != Step.MOVE and mode != SpeedMode.SPEED and mode.value != step.value)):
         raise ActionServiceError(400, "Check distance, mode and travel costs")
+    on_ice = sheet.ice and sheet.ice.present
+    ground = step in (Step.MOVE, Step.CRAWL) and mode == SpeedMode.SPEED
+    if slippery is not None and (not ground or sheet.kind != TokenKind.CHARACTER):
+        raise ActionServiceError(400, "Choose a ground segment for Slippery Ice")
+    if ground and on_ice and slippery is None:
+        raise ActionServiceError(409, "Confirm whether this segment leaves the ice")
+    difficult = difficult or bool(slippery)
     crossing = ""
     if space != Space():
         if not moving:
@@ -247,6 +256,12 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
         else:
             for charge in charges:
                 label += f" · +{feet} ft {charge}"
+    if slippery:
+        label += " · Slippery Ice"
+        if ice.first_entry(sheet, turn):
+            label += " · DC 10 Dexterity save or Prone"
+    elif ground and on_ice:
+        label += " · leave Slippery Ice"
     if crossing:
         label += f" · {crossing}"
     allowance = rate.feet + sum(grant.feet for grant in sheet.dashes)
@@ -260,8 +275,9 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
 
 
 async def travel(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Step, spent: int,
-                 feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, jump: Jump, operations: ActionOperations, space: Space = Space()):
-    label, total = plan(room, player, sheet, turn, step, spent, feet, mode, difficult, drag, check_only, jump, space)
+                 feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, jump: Jump, operations: ActionOperations, space: Space = Space(),
+                 slippery: bool | None = None):
+    label, total = plan(room, player, sheet, turn, step, spent, feet, mode, difficult, drag, check_only, jump, space, slippery)
     if jump.landing:
         roll = assisted_check(room, sheet, player.player_key, AbilityType.DEXTERITY, SkillType.ACROBATICS)
         roll.label = f"{label} · {roll.label}"
@@ -275,8 +291,16 @@ async def travel(room: Room, player: Player, sheet: CharacterSheet, turn: str, s
         return await finish_test(room, sheet, roll, operations)
     if step == Step.CORRECT and total == spent:
         return {"movementSpent": spent, "unchanged": True}
-    state = participant_state(room.encounter, sheet.id)
-    room.encounter = replace_participant_state(room.encounter, replace(state, movementSpent=total))
+    def move():
+        state = participant_state(room.encounter, sheet.id)
+        room.encounter = replace_participant_state(room.encounter, replace(state, movementSpent=total))
+
+    if slippery or (slippery is False and sheet.ice and sheet.ice.present):
+        result = await ice.cross(room, player, sheet, slippery, label, operations, move)
+        if "outcome" in result or "roll" in result:
+            result["movementSpent"] = total
+        return result
+    move()
     if step in (Step.DROP, Step.STAND):
         update_condition_state(room, sheet, ConditionType.PRONE, step == Step.DROP, operations.state_persistence)
     record_event(room, player, sheet.id, "movement", f"{sheet.name} · {label}")

@@ -1,7 +1,7 @@
 import { usePassage } from "./OccupiedSpace";
 import { useState } from "react";
 import { postJson } from "../api/client";
-import type { CharacterSheet, MovementRate } from "../types";
+import { TokenKind, type CharacterSheet, type MovementRate } from "../types";
 import type { MarkContext } from "./MarkControl";
 
 const names = { long: "Long Jump", high: "High Jump", drop: "Drop Prone", stand: "Stand Up", move: "Move", climb: "Climb", swim: "Swim", crawl: "Crawl", correct: "Correct movement spent" };
@@ -43,6 +43,10 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
   const rates: MovementRate[] = [{ mode: "speed", feet: sheet.speed }, ...sheet.specialSpeeds.filter(r =>
     step === "move" ? r.mode !== "climb" && r.mode !== "swim" : r.mode === step)];
   const { mode, feet: rate } = rates.find(r => r.mode === selectedMode) ?? rates[0];
+  const [iceChoice, chooseIce] = useState<{revision?: string; value: boolean}>();
+  const ground = sheet.kind === TokenKind.CHARACTER && (step === "move" || step === "crawl") && mode === "speed";
+  const slippery = ground ? (iceChoice && iceChoice.revision === sheet.ice?.revision
+    ? iceChoice.value : !!sheet.ice?.present) : undefined;
   const speed = Math.max(0, rate);
   const spent = sheet.movementSpent;
   const dash = sheet.dashes.reduce((sum, d) => sum + d.feet, 0);
@@ -51,7 +55,7 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
   const startCost = jumping && approach === "fresh" ? 10 * (1 + Number(drag)) : 0;
   const charges = ["distance"];
   if (step === "crawl" || (traversal && mode === "speed")) charges.push(names[step].toLowerCase());
-  if (difficult || space.terrain) charges.push("terrain");
+  if (slippery || difficult || space.terrain) charges.push("terrain");
   if (drag) charges.push("dragging");
   const cost = moving ? startCost + feet * charges.length
     : step === "stand" ? Math.floor(speed / 2) : 0;
@@ -72,7 +76,7 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
     setError("");
     try {
       await postJson(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(riderId ?? sheet.id)}/travel`,
-        { playerKey, turnId, directMount: riderId ? sheet.id : undefined, step, spent, feet, mode, difficult, drag, checkOnly, ...space.params,
+        { playerKey, turnId, directMount: riderId ? sheet.id : undefined, step, spent, feet, mode, difficult, slippery, drag, checkOnly, ...space.params,
           approach: jumping ? approach : "standing", dexterity, heightInches, vault,
           landing: step === "long" && landing && !checkOnly });
       done?.();
@@ -89,7 +93,7 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
       const value = e.target.value as Step;
       setApproach("standing"); setLanding(false); setDex(false); setHeight("");
       select(value); setDistance(value === "correct" ? String(spent) : value === "high" ? "1" : "5");
-      space.reset(); setMode("speed"); setDifficult(false); setDrag(false); setError("");
+      space.reset(); chooseIce(undefined); setMode("speed"); setDifficult(false); setDrag(false); setError("");
     }}>{choices.map(c => <option key={c.step} value={c.step}>{c.name}</option>)}</select></label>}
     {(step === "move" || traversal) && rates.length > 1 && <label>Travel speed <select value={mode}
       onChange={e => setMode(e.target.value as MovementRate["mode"])}>
@@ -109,7 +113,12 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
     </label>}
     {moving && <>
       {space.control}
-      <label><input type="checkbox" disabled={space.terrain} checked={difficult || space.terrain} onChange={e => setDifficult(e.target.checked)} />Difficult Terrain applies{jumping && " throughout jump"}</label>
+      {ground && <label><input type="checkbox" checked={slippery}
+        onChange={e => chooseIce({revision: sheet.ice?.revision, value: e.target.checked})} />Slippery Ice</label>}
+      {slippery && <small>{!sheet.ice?.present && sheet.ice?.entered !== turnId
+        ? "Stop at entry. DC 10 Dexterity save or fall Prone." : "No entry save for this segment."}
+        {" "}Uncheck when leaving.</small>}
+      <label><input type="checkbox" disabled={slippery || space.terrain} checked={!!slippery || difficult || space.terrain} onChange={e => setDifficult(e.target.checked)} />Difficult Terrain applies{jumping && " throughout jump"}</label>
       <label><input type="checkbox" checked={drag} onChange={e => setDrag(e.target.checked)} />Dragging surcharge applies</label>
       <p>Confirm a legal route and resolve departures before recording each segment.
         Count terrain once. Skip dragging costs for Tiny creatures or those at least two sizes smaller.

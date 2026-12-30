@@ -131,7 +131,7 @@ export type EncounterState = {
   turnId: string;
   status: "active" | "transitioning";
   transitionBoundary?: "start" | "end" | null;
-  transitionPhase?: "endEffects" | "advance" | "startEffects" | "startTriggers" | "startHazards" | "complete" | null;
+  transitionPhase?: "endEffects" | "advance" | "startEffects" | "startTriggers" | "startHazards" | "startIce" | "complete" | null;
   participantStates: {
     kindling?: {id: string; location: string; turns: number};
     mountId?: string;
@@ -1066,6 +1066,7 @@ export type CharacterSheet = {
   intake?: { revision: string; days: number; foodless: number; malnutrition: number; dehydration: number;
     fed: boolean; hydrated: boolean; size: string };
   dailyNeeds?: Record<string, number>;
+  ice?: { revision: string; present: boolean; entered?: string | null };
   temperature?: { revision: string; minutes: number; fahrenheit?: number | null };
   temperatureOptions?: { coldGear: Record<string, string>; heatPenalty: boolean; unknownArmor: boolean };
   exposure?: { revision: string; deep: number; frigid: number };

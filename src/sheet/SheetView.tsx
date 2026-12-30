@@ -7,6 +7,7 @@ import { Flask, thrownGear, type Gear } from "./Flask";
 import { Coating, coatingLabel } from "./Coating";
 import { Burning } from "./Burning";
 import { DailySupplies } from "./DailySupplies";
+import { IcePosition } from "./IcePosition";
 import { Temperature } from "./Temperature";
 import { WaterExposure } from "./WaterExposure";
 import { Breathing, breathLabel } from "./Breathing";
@@ -1713,6 +1714,8 @@ function FullSheet({
         disabled={markContext.disabled || markContext.loadingTurn} />}
       {sheet.kind === TokenKind.CHARACTER && <DailySupplies key={"intake-" + sheet.id} sheet={sheet} dm={isDm} {...markContext}
         disabled={markContext.disabled || markContext.loadingTurn || markContext.reportingBlocked} />}
+      {sheet.kind === TokenKind.CHARACTER && <IcePosition key={"ice-" + sheet.id} sheet={sheet} {...markContext}
+        disabled={markContext.disabled || markContext.loadingTurn || markContext.reviewPending} />}
       {sheet.kind === TokenKind.CHARACTER && <Temperature key={"temperature-" + sheet.id} sheet={sheet} dm={isDm} {...markContext}
         disabled={markContext.disabled || markContext.loadingTurn || markContext.reviewPending} />}
       {sheet.kind === TokenKind.CHARACTER && <WaterExposure key={"WaterExposure-" + sheet.id} sheet={sheet} dm={isDm} {...markContext}

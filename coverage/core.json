@@ -6408,7 +6408,87 @@
           "status": "Unverified"
         },
         {
-          "rule": "Resolve Slippery Ice terrain, entry and turn-start saves",
+          "rule": "Charge Slippery Ice as Difficult Terrain once for ground movement including crawling and check budget before entry",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_ice.py::test_cost",
+          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+        },
+        {
+          "rule": "Save on the first transition onto ice on any turn independently of the turn-start save",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_ice.py::test_entry",
+          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+        },
+        {
+          "rule": "Persist DM placement and resolve DC 10 Dexterity or Prone on opening turns after Burning",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_ice.py::test_placement",
+          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+        },
+        {
+          "rule": "Apply automatic Dexterity save failure on ice for Stunned, Paralyzed, Petrified and Unconscious",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_ice.py::test_forced",
+          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+        },
+        {
+          "rule": "Respect Prone immunity on failed ice saves",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_ice.py::test_immunity",
+          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+        },
+        {
+          "rule": "Apply Dodge and Restrained to ice saves and preserve Prone on success",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_ice.py::test_modifiers",
+          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+        },
+        {
+          "rule": "Allow the owner or DM to choose failure on entry and at turn start with safe retry",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_ice.py::test_choice",
+          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+        },
+        {
+          "rule": "Review an ice segment before spending movement or rolling",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_ice.py::test_review",
+          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+        },
+        {
+          "rule": "Keep ice saves with the controlled mount on entry and at shared turn start",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_ice.py::test_mount",
+          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+        },
+        {
+          "rule": "Resume turn start once after a Heroic Inspiration reroll and accept a tie at DC 10",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_ice.py::test_inspiration",
+          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+        },
+        {
+          "rule": "Exempt Boots of the Winterlands and Ring of Free Action from applicable terrain costs without skipping ice saves",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Apply outstanding situational ice save modifiers including Danger Sense",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Link ice entries to landing, riding, forced movement and readied movement and cover creature assets",
           "mode": "unsupported",
           "status": "Unverified"
         },

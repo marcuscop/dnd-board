@@ -115,12 +115,11 @@ async def march_save(room, player, sheet, operations):
         room.rest_progress = replace(progress, revision=uuid4().hex, marchSaves=progress.marchSaves[1:])
         return await finish_exhaustion_save(room, sheet, roll, operations)
 
-    return await constitution_save(room, player, sheet, operations, dc, label, commit)
+    return await environmental_save(room, player, sheet, operations, dc, label, commit)
 
 
-async def constitution_save(room, player, sheet, operations, dc, label, commit, *,
-                            advantage=False, disadvantage_source=None):
-    ability = AbilityType.CONSTITUTION
+async def environmental_save(room, player, sheet, operations, dc, label, commit, *,
+                             ability=AbilityType.CONSTITUTION, advantage=False, disadvantage_source=None):
 
     async def decide(fail):
         roll = (voluntary_save(sheet, ability, dc, label) if fail else
@@ -149,5 +148,5 @@ async def temperature(room, player, sheet, interval, operations):
         room.temperatures[sheet.id] = interval.state
         return await finish_exhaustion_save(room, sheet, roll, operations)
 
-    return await constitution_save(room, player, sheet, operations, interval.dc, interval.label, commit,
+    return await environmental_save(room, player, sheet, operations, interval.dc, interval.label, commit,
                                    advantage=interval.advantage, disadvantage_source=interval.disadvantage)

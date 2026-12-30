@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from dnd_board.application.action_service import ActionServiceError, log_dice
 from dnd_board.application.character_state_service import update_exhaustion_state
-from dnd_board.application.exposure import constitution_save
+from dnd_board.application.exposure import environmental_save
 from dnd_board.application.history import record_event
 from dnd_board.character_sheet import (
     ClassType, ConditionType, DailyIntake, TokenKind, condition_immunity_blocks, enum_key,
@@ -90,5 +90,5 @@ async def record(room, player, sheet, request, operations):
         return {"summary": summary}
 
     if not exempt and 0 < food < need / 2:
-        return await constitution_save(room, player, sheet, operations, FOOD_DC, "Malnutrition", commit)
+        return await environmental_save(room, player, sheet, operations, FOOD_DC, "Malnutrition", commit)
     return await commit()

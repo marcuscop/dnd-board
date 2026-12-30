@@ -1880,6 +1880,13 @@ class DailyIntake:
 
 
 @dataclass(frozen=True)
+class IceState:
+    revision: str = "initial"
+    present: bool = False
+    entered: str | None = None
+
+
+@dataclass(frozen=True)
 class TemperatureExposure:
     revision: str = "initial"
     minutes: int = 0
@@ -1965,6 +1972,7 @@ class CharacterSheet:
     deathSaves: DeathSaves | None = None
     knockout: Knockout | None = None
     intake: DailyIntake | None = None
+    ice: IceState | None = None
     temperature: TemperatureExposure | None = None
     exposure: WaterExposure | None = None
     burning: str | None = None

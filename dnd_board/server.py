@@ -23,7 +23,7 @@ from pydantic import BaseModel, StrictBool, StrictInt
 from dnd_board.application import held_gear, initiative, sleep
 from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
-from dnd_board.application import breathing, burning, declarations, exposure, supplies, flask, ground_oil, lighting, check_equipment, scrap, tinderbox, underwater, utilize, volley
+from dnd_board.application import breathing, burning, ice, declarations, exposure, supplies, flask, ground_oil, lighting, check_equipment, scrap, tinderbox, underwater, utilize, volley
 from dnd_board.application.declarations import Kind
 from dnd_board.application.campaign_state import MAX_SHORT_REST_TARGET, ActionPolicy, CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -380,11 +380,11 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_temperature, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if execute is roll_sheet_ability_check and (room.footwear or helping or kwargs.get("mapItem") or kwargs.get("crowbar") or kwargs.get("task") is not None):
             starts_action = True
-        protected = bool(any(scrap.active(room)) or room.footwear or tinderbox.active(room.encounter) or any(lighting.lamps(room)) or room.ground_hits or room.ground_oil or room.coatings or room.burning or room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
+        protected = bool(any(scrap.active(room)) or room.footwear or tinderbox.active(room.encounter) or any(lighting.lamps(room)) or room.ground_hits or room.ground_oil or room.coatings or room.ice or room.burning or room.breathing or hit_restrictions.active(room.encounter) or room.knockouts or helping or dodge.actors(room.encounter) or defenses.actors(room.encounter)) or any(a.timed for a in room.active_concentrations.values())
         # An own-turn readied Attack can leave ordinary strikes after its declaration is gone.
         if room.encounter:
             protected = protected or any(
@@ -616,6 +616,7 @@ def encounter_operations() -> EncounterOperations:
         ),
         recover_resources=recover_sheet_resources,
         ground=lambda room, sheet: ground_oil.hit(room, sheet, action_operations()),
+        ice_save=lambda room, sheet: ice.start(room, sheet, action_operations()),
         burn=lambda room, sheet: burning.damage(room, sheet, action_operations()),
         finish_breath=lambda room, sheet: breathing.finish_turn(room, sheet, character_state_persistence()),
     )
@@ -1090,6 +1091,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.coatings.pop(member.id, None)
     room.burning.pop(member.id, None)
     room.intake.pop(member.id, None)
+    room.ice.pop(member.id, None)
     room.temperatures.pop(member.id, None)
     room.exposures.pop(member.id, None)
     room.breathing.pop(member.id, None)
@@ -1556,7 +1558,7 @@ async def travel(room_id: str, sheet_id: str, playerKey: str, turnId: str, step:
                  approach: movement.Approach = movement.Approach.STANDING, dexterity: bool = False,
                  landing: bool = False, vault: bool = False, heightInches: int = 0, directMount: str | None = None,
                  moverSize: str = "", occupantSize: str = "", passage: movement.Passage = movement.Passage.ORDINARY,
-                 stopOccupied: bool = False):
+                 stopOccupied: bool = False, slippery: bool | None = None):
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
     sheet = directed_sheet(room, player, sheet, directMount, turnId)
     if not checkpoint_ready(room):
@@ -1564,7 +1566,7 @@ async def travel(room_id: str, sheet_id: str, playerKey: str, turnId: str, step:
     result = await action_service_response(movement.travel(
         room, player, sheet, turnId, step, spent, feet, mode, difficult, drag, checkOnly,
         movement.Jump(approach, dexterity, landing, vault, heightInches), action_operations(),
-        movement.Space(moverSize, occupantSize, passage, stopOccupied),
+        movement.Space(moverSize, occupantSize, passage, stopOccupied), slippery,
     ))
     # Directing movement never transfers the mount owner's private die choices.
     if directMount and not can_control_sheet_roll(player, sheet) and not checkpoint_ready(room):
@@ -3027,6 +3029,18 @@ async def report_intake(room_id: str, sheet_id: str, playerKey: str, request: In
     return await action_service_response(supplies.record(room, player, sheet, request, action_operations()))
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/ice")
+@gameplay_checkpoint
+async def update_ice(room_id: str, sheet_id: str, playerKey: str, present: bool, revision: str,
+                     turnId: str | None = None):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can report displacement")
+    if not checkpoint_ready(room) or room.proposals or turnId != declarations.turn(room):
+        raise HTTPException(409, "Check the turn and pending decisions")
+    return await action_service_response(ice.report(room, player, sheet, present, revision, action_operations()))
+
+
 class TemperatureReport(BaseModel):
     model_config = {"extra": "forbid", "strict": True, "allow_inf_nan": False}
     revision: str
@@ -3908,7 +3922,7 @@ async def prepare_action(room, handler, kind, args, approved):
                                      movement.Jump(args["approach"], args["dexterity"], args["landing"],
                                                    args["vault"], args["heightInches"]),
                                      movement.Space(args["moverSize"], args["occupantSize"], args["passage"],
-                                                    args["stopOccupied"]))
+                                                    args["stopOccupied"]), args["slippery"])
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
         mode, attack, intent = declarations.TargetMode.NONE, False, ""
@@ -4248,6 +4262,7 @@ def token_to_sheet(
         sheet.coating = room.coatings.get(token.id)
         sheet.burning = room.burning.get(token.id)
         sheet.intake = room.intake.get(token.id)
+        sheet.ice = room.ice.get(token.id)
         sheet.temperature = room.temperatures.get(token.id)
         sheet.exposure = room.exposures.get(token.id)
         sheet.breathing = room.breathing.get(token.id)
