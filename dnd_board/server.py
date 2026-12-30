@@ -18,12 +18,12 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
-from pydantic import BaseModel, StrictBool, StrictInt
+from pydantic import BaseModel, Field, StrictBool, StrictInt
 
 from dnd_board.application import held_gear, initiative, sleep
 from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
-from dnd_board.application import breathing, burning, ice, declarations, exposure, supplies, flask, ground_oil, lighting, check_equipment, scrap, tinderbox, underwater, utilize, volley
+from dnd_board.application import breathing, burning, ice, thin_ice, declarations, exposure, supplies, flask, ground_oil, lighting, check_equipment, scrap, tinderbox, underwater, utilize, volley
 from dnd_board.application.declarations import Kind
 from dnd_board.application.campaign_state import MAX_SHORT_REST_TARGET, ActionPolicy, CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -380,7 +380,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_thin_ice, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if execute is roll_sheet_ability_check and (room.footwear or helping or kwargs.get("mapItem") or kwargs.get("crowbar") or kwargs.get("task") is not None):
             starts_action = True
@@ -1088,6 +1088,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.condition_removals.pop(member.id, None)
     room.condition_durations.pop(member.id, None)
     ground_oil.forget(room, member.id)
+    thin_ice.forget(room, member.id)
     room.coatings.pop(member.id, None)
     room.burning.pop(member.id, None)
     room.intake.pop(member.id, None)
@@ -3029,6 +3030,45 @@ async def report_intake(room_id: str, sheet_id: str, playerKey: str, request: In
     return await action_service_response(supplies.record(room, player, sheet, request, action_operations()))
 
 
+class ThinIceCommand(BaseModel):
+    model_config = {"extra": "forbid", "strict": True, "allow_inf_nan": False}
+    revision: str
+    name: str = Field(max_length=64)
+    action: Literal["create", "retire"]
+
+
+class IceOccupant(BaseModel):
+    model_config = {"extra": "forbid", "strict": True, "allow_inf_nan": False}
+    id: str
+    pounds: float = Field(ge=0, le=1e9)
+
+
+class ThinIceLoad(BaseModel):
+    model_config = {"extra": "forbid", "strict": True, "allow_inf_nan": False}
+    revision: str
+    name: str = Field(max_length=64)
+    action: Literal["load"]
+    occupants: list[IceOccupant]
+    other: float = Field(ge=0, le=1e9)
+
+
+@app.post("/api/rooms/{room_id}/thin-ice")
+@gameplay_checkpoint
+async def update_thin_ice(room_id: str, playerKey: str, request: ThinIceCommand | ThinIceLoad):
+    room = get_or_create_room(sanitize_room_id(room_id))
+    player = Player("thin-ice", "DM", normalize_player_key(playerKey, room.id), None, room.id)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can manage Thin Ice")
+    if not checkpoint_ready(room) or room.proposals:
+        raise HTTPException(409, "Finish pending decisions and reviews first")
+    try:
+        summary = thin_ice.update(room, player, all_room_sheets(room), request)
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from error
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"summary": summary}
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/ice")
 @gameplay_checkpoint
 async def update_ice(room_id: str, sheet_id: str, playerKey: str, present: bool, revision: str,
@@ -4124,6 +4164,7 @@ def sheet_state_message(room: Room, player: Player) -> dict[str, Any]:
     return {
         "type": "sheet_state",
         "actionPolicy": room.action_policy.value,
+        **({"thinIce": thin_ice.view(room.thin_ice)} if is_dm(player) else {}),
         "shortRests": {"taken": room.short_rests_taken, "target": room.short_rest_target},
         "restTiming": {**asdict(room.rest_progress), "remaining": room.rest_progress.remaining,
                        "terrainOptions": list(journey.Terrain),

@@ -49,6 +49,24 @@ class GroundPatch:
     remaining: int = 2
 
 
+@dataclass(frozen=True)
+class ThinSquare:
+    dice: tuple[int, ...]
+    occupants: dict[str, float] = field(default_factory=dict)
+    other: float = 0.0
+    broken: bool = False
+
+    @property
+    def tolerance(self):
+        return sum(self.dice) * 10
+
+
+@dataclass
+class ThinIce:
+    revision: str = "initial"
+    squares: dict[str, ThinSquare] = field(default_factory=dict)
+
+
 # Display target only. Completing further party rests remains possible.
 MAX_SHORT_REST_TARGET = 8
 
@@ -71,6 +89,7 @@ class CampaignRuntime:
     condition_durations: dict[str, dict[ConditionType, ConditionDuration]] = field(default_factory=dict)
     condition_removals: dict[str, dict[ConditionType, ConditionRemovalSave]] = field(default_factory=dict)
     intake: dict[str, DailyIntake] = field(default_factory=dict)
+    thin_ice: ThinIce = field(default_factory=ThinIce)
     ice: dict[str, IceState] = field(default_factory=dict)
     temperatures: dict[str, TemperatureExposure] = field(default_factory=dict)
     exposures: dict[str, WaterExposure] = field(default_factory=dict)

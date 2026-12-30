@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "clock_checkpoint (independent slippery ice review)",
+    "reviewer": "clock_checkpoint (independent thin ice review)",
     "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "b5d5bc400ad78255e697272363af54bbe49e04df0c1490c79f87ef479bcbd8d2"
+    "digest": "f5cb1fc1a5cd121d8d029e286d65efadcc3d4cba4bcaea8996217b942442ca5c"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "clock_checkpoint (independent slippery ice review)",
+    "reviewer": "clock_checkpoint (independent thin ice review)",
     "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "33b8e0a55c55e7bd4da648d503c311af0c6874014db960455a0d3ac2b1cca296"
+    "digest": "11bda25ca19e31b455cd7e810d0d704c41088d333dba079479e88cc68fe5e1d8"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "clock_checkpoint (independent slippery ice review)",
+    "reviewer": "clock_checkpoint (independent thin ice review)",
     "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "9076543eccc240ca9acb3632a62a3b79ca1d3fc2d14589f18470589aaa3b9517"
+    "digest": "adaa14f72e7c3833b1223b010c9b54cc0266419e786404e8836dc01e8e147c2b"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "clock_checkpoint (independent slippery ice review)",
+    "reviewer": "clock_checkpoint (independent thin ice review)",
     "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "77251bb5de81c1879a20fcf2cd5364088b46f0bde04fae055157e57a1d38a0e2"
+    "digest": "b4a406177334266d2ccbc731a3d7eb5f30f60acf1c7d6f20aa5f103940f49947"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "clock_checkpoint (independent slippery ice review)",
+    "reviewer": "clock_checkpoint (independent thin ice review)",
     "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "44e83e5b2765417f30686385cae42131f913f54d2419f555a0f9948277eab9c7"
+    "digest": "48a8b220e2dc318ed25d2f2806cf75944353c96589ec1241bee5fa310e38aefc"
   }
 }

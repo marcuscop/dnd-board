@@ -6,14 +6,15 @@ import type { MarkContext } from "./MarkControl";
 export function WaterExposure({ sheet, dm, roomId, playerKey, disabled, reload }: MarkContext & {
   sheet: CharacterSheet; dm: boolean;
 }) {
-  const [hazard, select] = useState<"deep" | "frigid">("deep");
+  const [hazard, select] = useState<"deep" | "frigid">(sheet.exposure?.immersed ? "frigid" : "deep");
   const [minutes, edit] = useState("");
   const [depth, setDepth] = useState("");
   const [adapted, adapt] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, show] = useState("");
   const { deep, frigid, revision } = sheet.exposure ?? { deep: 0, frigid: 0, revision: "initial" };
-  const summary = [deep && `Deep water · ${deep} min`, frigid && `Frigid water · ${frigid} min`].filter(Boolean).join(" · ");
+  const immersed = sheet.exposure?.immersed || frigid > 0;
+  const summary = [deep && `Deep water · ${deep} min`, immersed && `Frigid water · ${frigid} min`].filter(Boolean).join(" · ");
   const swimming = hazard === "deep";
   const dead = sheet.conditions.includes("dead");
   const limit = swimming ? 60 - deep % 60 : Math.max(1, sheet.abilityScores.constitution - frigid + 1);
@@ -62,7 +63,7 @@ export function WaterExposure({ sheet, dm, roomId, playerKey, disabled, reload }
           : `After ${sheet.abilityScores.constitution} minutes, save each minute. Cold resistance, immunity or adaptation guarantees success.`}
           {" "}DC 10 Constitution. Failure adds one Exhaustion. Enter up to {limit} min.</small>
       </>}
-      {!!(swimming ? deep : frigid) && <button type="button" onClick={() => record(true)}>End exposure</button>}
+      {!!(swimming ? deep : immersed) && <button type="button" onClick={() => record(true)}>End exposure</button>}
     </fieldset>
     {message && <small role="status">{message}</small>}
   </details>;

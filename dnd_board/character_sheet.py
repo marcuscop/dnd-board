@@ -1898,6 +1898,7 @@ class WaterExposure:
     revision: str
     deep: int = 0
     frigid: int = 0
+    immersed: bool = False
 
 
 @dataclass(frozen=True)

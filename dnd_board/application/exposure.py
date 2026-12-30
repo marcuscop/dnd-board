@@ -27,7 +27,7 @@ async def record(room, player, sheet, hazard, minutes, revision, depth, adapted,
     elapsed = current.deep if deep else current.frigid
     label = "Deep water" if deep else "Frigid water"
     if minutes == 0:
-        if not elapsed or depth is not None or adapted:
+        if not (elapsed or (not deep and current.immersed)) or depth is not None or adapted:
             raise ActionServiceError(409, "No matching exposure to end")
         total = 0
         outcome = "exposure ended"
@@ -56,6 +56,8 @@ async def record(room, player, sheet, hazard, minutes, revision, depth, adapted,
         label += f" · {total} min"
 
     updated = replace(current, revision=uuid4().hex, **{hazard.value: total})
+    if not deep:
+        updated = replace(updated, immersed=bool(total))
     if outcome:
         room.exposures[sheet.id] = updated
         record_event(room, player, sheet.id, "exposure", f"{sheet.name} · {label} · {outcome}")

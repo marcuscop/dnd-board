@@ -330,6 +330,11 @@ export type RestTiming = {
   participants: string[];
   remaining: number;
 };
+export type ThinIce = { revision: string; squares: {
+  name: string; dice: number[]; tolerance: number; total: number; broken: boolean;
+  occupants: Record<string, number>; other: number;
+}[] };
+
 export type ShortRests = { taken: number; target: number | null; timing?: RestTiming };
 export type RestType = "none" | "shortRest" | "longRest";
 export type ProficiencyLevel = "none" | "proficient" | "expertise";
@@ -1069,7 +1074,7 @@ export type CharacterSheet = {
   ice?: { revision: string; present: boolean; entered?: string | null };
   temperature?: { revision: string; minutes: number; fahrenheit?: number | null };
   temperatureOptions?: { coldGear: Record<string, string>; heatPenalty: boolean; unknownArmor: boolean };
-  exposure?: { revision: string; deep: number; frigid: number };
+  exposure?: { revision: string; deep: number; frigid: number; immersed?: boolean };
   breathing?: { remaining: number; levels: number; revision: string };
   footwear?: {name:string; revision:string} | null;
   stowedFootwear?: {name:string; revision:string}[];
@@ -1354,7 +1359,7 @@ export type ServerMessage =
   | { type: "resolution_prompt_resolved"; promptId: string }
   | { type: "rest_prompts_updated"; prompts: RestGrantPrompt[] }
   | { type: "proactive_resource_prepared"; sheetId: string; resource: ResourceId | null }
-  | { type: "sheet_state"; restTiming: RestTiming; shortRests: ShortRests; lastReview?: string | null; actionPolicy: ActionPolicy; proposals: Proposal[]; sheets: CharacterSheet[]; pendingRolls: RollPayload[]; pendingResolutionPrompts: ResolutionInterceptorPrompt[]; pendingRestPrompts: RestGrantPrompt[]; pendingSaveChoices: SaveChoice[]; pendingInspiration: InspirationChoice[]; inspirationAwards: InspirationAward[]; preparedProactiveResources: Record<string, ResourceId>; rollHistory: RollLogEntry[] }
+  | { type: "sheet_state"; thinIce?: ThinIce; restTiming: RestTiming; shortRests: ShortRests; lastReview?: string | null; actionPolicy: ActionPolicy; proposals: Proposal[]; sheets: CharacterSheet[]; pendingRolls: RollPayload[]; pendingResolutionPrompts: ResolutionInterceptorPrompt[]; pendingRestPrompts: RestGrantPrompt[]; pendingSaveChoices: SaveChoice[]; pendingInspiration: InspirationChoice[]; inspirationAwards: InspirationAward[]; preparedProactiveResources: Record<string, ResourceId>; rollHistory: RollLogEntry[] }
   | { type: "roll_blocked"; logEntry: RollLogEntry }
   | { type: "roll_logged"; logEntry: RollLogEntry }
   | { type: "token_lock_denied"; tokenId: string; lockedBy?: string }

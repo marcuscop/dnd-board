@@ -2395,3 +2395,8 @@ canvas.is-dragging,
   border: 0;
 }
 .daily-supplies input, .temperature-exposure input { width: 6em; }
+
+.thin-ice { display: grid; gap: 10px; min-width: 0; border: 0; margin: 0; padding: 0 14px 14px; }
+.thin-ice label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.thin-ice input:not([type=checkbox]), .thin-ice select { min-width: 0; flex: 1; max-width: 100%; }
+.thin-ice small { overflow-wrap: anywhere; line-height: 1.4; }

@@ -110,3 +110,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [105 · Daily food and water](105-daily-supplies.md) — Phase 2, provisional
 - [106 · Extreme heat and cold](106-temperature.md) — Phase 2, provisional
 - [107 · Slippery Ice](107-slippery-ice.md) — Phase 2, provisional
+- [108 · Thin Ice](108-thin-ice.md) — Phase 2, provisional

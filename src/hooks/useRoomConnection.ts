@@ -17,7 +17,7 @@ import type {
   PlayerSummary,
   ResolutionInterceptorPrompt,
   RestGrantPrompt,
-  ShortRests, RestTiming,
+  ThinIce, ShortRests, RestTiming,
   RollLogEntry,
   RollPayload,
   ResourceId,
@@ -58,6 +58,7 @@ export function useRoomConnection({
   const [boards, setBoards] = useState<Board[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [lastReview, setLastReview] = useState<string | null>(null);
+  const [thinIce, setThinIce] = useState<ThinIce>();
   const [shortRests, setShortRests] = useState<ShortRests>();
   const [actionPolicy, setActionPolicy] = useState<ActionPolicy>("automatic");
   const [proposals, setProposals] = useState<Proposal[]>([]);
@@ -177,6 +178,7 @@ export function useRoomConnection({
           sheetRevision.current++;
           setSheetStatus("idle");
           setLastReview(message.lastReview ?? null);
+          setThinIce(message.thinIce);
           setShortRests({ ...message.shortRests, timing: message.restTiming });
           setActionPolicy(message.actionPolicy ?? "automatic");
           setProposals(message.proposals ?? []);
@@ -221,6 +223,7 @@ export function useRoomConnection({
       // An earlier GET must not overwrite a newer full snapshot from the socket.
       if (request !== sheetLoadInFlightRef.current || revision !== sheetRevision.current) return;
       setLastReview(body.lastReview ?? null);
+      setThinIce(body.thinIce);
       setShortRests({ ...body.shortRests, timing: body.restTiming });
       setActionPolicy(body.actionPolicy ?? "automatic");
       setProposals(body.proposals ?? []);
@@ -314,12 +317,13 @@ export function useRoomConnection({
     deletionError,
     dismissDeletionError: () => setDeletionError(""),
     sheetStatus,
-    lastReview, shortRests, actionPolicy, proposals, sheets,
+    lastReview, thinIce, shortRests, actionPolicy, proposals, sheets,
     tokens
   };
 }
 
 export type SheetStateResponse = {
+  thinIce?: ThinIce;
   shortRests: ShortRests;
   restTiming: RestTiming;
   lastReview?: string | null;

@@ -7,6 +7,7 @@ import { Flask, thrownGear, type Gear } from "./Flask";
 import { Coating, coatingLabel } from "./Coating";
 import { Burning } from "./Burning";
 import { DailySupplies } from "./DailySupplies";
+import { ThinIceSettings } from "./ThinIceSettings";
 import { IcePosition } from "./IcePosition";
 import { Temperature } from "./Temperature";
 import { WaterExposure } from "./WaterExposure";
@@ -205,6 +206,7 @@ const DAMAGE_TYPE_OPTIONS: DamageType[] = [
 type SheetContext = MarkContext & { reviewPending: boolean; reportingBlocked: boolean; encounter: EncounterState | null; loadingTurn: boolean; readyReview: boolean; targetedReview: boolean; pendingProposal: boolean };
 
 export type SheetViewProps = {
+  thinIce?: import("../types").ThinIce;
   shortRests?: ShortRests;
   onUpdateSheetLevel: (sheet: CharacterSheet, delta: 1 | -1) => void;
   lastReview: string | null;
@@ -263,7 +265,7 @@ function readClearedRolls(key: string): Set<string> {
   }
 }
 
-export function SheetView({ shortRests, lastReview, actionPolicy, proposals, connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToRestGrantPrompt, playerKey, roomId, rollHeld, restPrompts, inspirationPending, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
+export function SheetView({ thinIce, shortRests, lastReview, actionPolicy, proposals, connection, encounter, expandedSheetId, isDm, onReloadSheets, onCreateCharacter, onClearSheetRolls, onExpand, onEncounterChange, onRollAbilityCheck, onRollAttack, onRollDamage, onRollResourceAction, onRollSavingThrow, onRollDeathSavingThrow, onRollSpellAttack, onRollSpellDamage, onRollBoundWeaponSpell, onRollSpellHealing, onRollSpellTemporaryHitPoints, onRollSpellEffect, onRollAdHocDice, onRestSheets, onUpdateProgressionChoice, onUpdateCondition, onRemoveOngoingEffect, onUpdateExhaustion, onUpdateDamageDefense, onUpdateEquipmentSlot, onUpdateSheetLevel, onUpdateResource, onPrepareProactiveResource, onRespondToRestGrantPrompt, playerKey, roomId, rollHeld, restPrompts, inspirationPending, preparedProactiveResources, rollHistory, rolls, sheets, sheetStatus, tokens }: SheetViewProps) {
   const offers = sheets.filter(s => s.temporaryOffer != null);
   const pendingDecision = rollHeld || offers.length > 0;
   const [refreshSlot, setRefreshSlot] = useState<HTMLDivElement | null>(null);
@@ -441,6 +443,8 @@ export function SheetView({ shortRests, lastReview, actionPolicy, proposals, con
             {shortRests?.timing && <JourneySettings timing={shortRests.timing} sheets={partySheets}
               roomId={roomId} playerKey={playerKey} isDm={isDm} reload={onReloadSheets}
               disabled={pendingDecision || !!encounter || !!restPrompts.length || !!proposals.length || !!shortRests.timing.interruptions} />}
+            {isDm && thinIce && <ThinIceSettings state={thinIce} sheets={partySheets} roomId={roomId}
+              playerKey={playerKey} reload={onReloadSheets} disabled={pendingDecision || !!proposals.length || !!restPrompts.length} />}
             {isDm && shortRests && <RestSettings rests={shortRests} roomId={roomId}
               playerKey={playerKey} reload={onReloadSheets} />}
             {isDm && <details className="settings-section">

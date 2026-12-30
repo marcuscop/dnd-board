@@ -6493,7 +6493,49 @@
           "status": "Unverified"
         },
         {
-          "rule": "Resolve Thin Ice loads, breakage and immersion",
+          "rule": "Roll and persist 3d10 × 10 lb for each DM-named 10-foot square and break only above its combined load limit",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_thin_ice.py::test_tolerance",
+          "notes": "SRD pp. 195–196. Decisions 060 and 108. DM-reported loads on individual squares."
+        },
+        {
+          "rule": "Drop all listed party occupants into Frigid Water together without advancing time or rolling a save, clearing Slippery Ice and ordinary fire",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_thin_ice.py::test_break",
+          "notes": "SRD pp. 195–196. Decisions 060 and 108. DM-reported loads on individual squares."
+        },
+        {
+          "rule": "Preserve ongoing Frigid Water minutes and use the Constitution score allowance before DC 10 saves and Exhaustion",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_thin_ice.py::test_continuity",
+          "notes": "SRD pp. 195–196. Decisions 060 and 108. DM-reported loads on individual squares."
+        },
+        {
+          "rule": "Keep square names, rolls and weights private to the DM while reporting falls to players",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_thin_ice.py::test_privacy",
+          "notes": "SRD pp. 195–196. Decisions 060 and 108. DM-reported loads on individual squares."
+        },
+        {
+          "rule": "Reject invalid and duplicate loads, stale areas and changes during action review",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_thin_ice.py::test_denials",
+          "notes": "SRD pp. 195–196. Decisions 060 and 108. DM-reported loads on individual squares."
+        },
+        {
+          "rule": "Wait for held save decisions and commit fractional overload and immersion once across retries",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_thin_ice.py::test_pending",
+          "notes": "SRD pp. 195–196. Decisions 060 and 108. DM-reported loads on individual squares."
+        },
+        {
+          "rule": "Account for creature assets on Thin Ice and link distributed loads to movement, gear and mounts",
           "mode": "unsupported",
           "status": "Unverified"
         },
