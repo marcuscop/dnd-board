@@ -39,6 +39,7 @@ class RestProgress:
     trackedSeconds: int = 0
     stage: Stage | None = None
     mountMinutes: int = 60
+    waterMinutes: int = 0
     travelMinutes: dict[str, int] = field(default_factory=dict)
     marchSaves: tuple[str, ...] = ()
     sustainedTravel: SustainedTravel | None = None
@@ -89,7 +90,7 @@ def plan(current: RestProgress, kind: RestType, revision: str, participants: tup
         raise ValueError("Wait 16 hours after the last Long Rest or correct the elapsed time first")
     reset = RestProgress(revision, waitSeconds=current.waitSeconds, trackedSeconds=current.trackedSeconds,
                          mountMinutes=current.mountMinutes, travelMinutes=current.travelMinutes,
-                         sustainedTravel=current.sustainedTravel)
+                         sustainedTravel=current.sustainedTravel, waterMinutes=current.waterMinutes)
     if abandon:
         if not current.interruptions or cause or minutes is not None or resume:
             raise ValueError("Choose a resumed Long Rest to end")

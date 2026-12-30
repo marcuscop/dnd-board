@@ -1,0 +1,35 @@
+import { expect, test } from "@playwright/test";
+
+test("DM records downstream travel and the player navigates without a pace", async ({ page, context }) => {
+  const player = await context.newPage();
+  await player.goto("/vessel/player=player-1/sheet");
+  await page.goto("/vessel/player=dm/sheet");
+  await page.getByRole("button", {name:"Settings", exact:true}).click();
+  await page.locator("summary").filter({hasText:"Overland travel"}).click();
+  const form = page.locator(".journey-settings");
+  const select = (name:string) => form.getByRole("combobox", {name, exact:true});
+  await select("Terrain").selectOption("Waterborne");
+  await expect(select("Pace")).toHaveCount(0);
+  await select("Vessel").selectOption("Rowboat");
+  await form.getByLabel("Passengers (max 3)").fill("2");
+  await select("River current").selectOption("Against significant current");
+  await expect(select("Propulsion")).toHaveValue("Tow");
+  await select("River current").selectOption("Downstream");
+  await expect(select("Propulsion")).toHaveValue("Row");
+  await expect(form.getByLabel("Current (mph)")).toHaveValue("3");
+  await form.getByLabel("Daily hours supported").fill("8");
+  await form.getByRole("button", {name:"Start travel"}).click();
+  await expect(player.locator(".rest-progress")).toHaveText("Travel · Rowboat · Waterborne");
+  await expect(form.getByText("4.5 mi · 60 min", {exact:true})).toBeVisible();
+  await player.getByLabel("Search actions for Rose").fill("navigate");
+  const quick = player.getByRole("dialog", {name:"Quick action for Rose"});
+  const option = quick.getByRole("option", {name:/Navigate · Waterborne/});
+  await expect(option).toContainText("DC 10");
+  await option.click();
+  await quick.getByRole("button", {name:"Declare action"}).click();
+  await expect(player.getByText(/Waterborne · Navigate/).first()).toBeVisible();
+  await form.getByRole("button", {name:"Finish travel"}).click();
+  await expect(form.getByRole("status")).toContainText("Rowboat · Row · 4.5 mph · 4.5 mi");
+  await expect(form.getByText("Time on water today · 1 h")).toBeVisible();
+  await expect(player.locator(".rest-progress")).toHaveCount(0);
+});

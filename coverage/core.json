@@ -6244,7 +6244,73 @@
           "status": "Unverified"
         },
         {
-          "rule": "Apply vehicle and waterborne speeds with crew and conditions",
+          "rule": "Use printed speeds and crew, passenger and cargo capacities of all six ordinary waterborne vessels",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_vessels.py::test_catalog",
+          "notes": "SRD pp. 12, 100\u2013101, 192. Decision 113. DM confirms the vessel, crew, conditions and daily limit."
+        },
+        {
+          "rule": "Require sufficient crew, count travelers and check hammock, private and cargo limits",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_vessels.py::test_capacity",
+          "notes": "SRD pp. 12, 100\u2013101, 192. Decision 113. DM confirms the vessel, crew, conditions and daily limit."
+        },
+        {
+          "rule": "Require DM vessel selection and exclude overland pace and movement options",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_vessels.py::test_mode",
+          "notes": "SRD pp. 12, 100\u2013101, 192. Decision 113. DM confirms the vessel, crew, conditions and daily limit."
+        },
+        {
+          "rule": "Halve sailing speed against strong wind and require alternate propulsion in dead calm",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_vessels.py::test_wind",
+          "notes": "SRD pp. 12, 100\u2013101, 192. Decision 113. DM confirms the vessel, crew, conditions and daily limit."
+        },
+        {
+          "rule": "Add current downstream and block rowing against significant current while allowing shore towing",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_vessels.py::test_current",
+          "notes": "SRD pp. 12, 100\u2013101, 192. Decision 113. DM confirms the vessel, crew, conditions and daily limit."
+        },
+        {
+          "rule": "Track shared water hours separately from traveler save timing across stage changes, rest and reload",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_vessels.py::test_hours",
+          "notes": "SRD pp. 12, 100\u2013101, 192. Decision 113. DM confirms the vessel, crew, conditions and daily limit."
+        },
+        {
+          "rule": "Enforce the 24 hour vessel maximum through the final extended travel save and new day",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_vessels.py::test_full_day",
+          "notes": "SRD pp. 12, 100\u2013101, 192. Decision 113. DM confirms the vessel, crew, conditions and daily limit."
+        },
+        {
+          "rule": "Load ordinary stages with no vessel or water minutes",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_vessels.py::test_legacy",
+          "notes": "SRD pp. 12, 100\u2013101, 192. Decision 113. DM confirms the vessel, crew, conditions and daily limit."
+        },
+        {
+          "rule": "Apply land vehicle and Airship rates with crew and conditions",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Track independent vessels, paid accommodations, skilled hirelings, vessel damage and repairs",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Apply Feather Token and Folding Boat travel exceptions",
           "mode": "unsupported",
           "status": "Unverified"
         },
@@ -6313,8 +6379,10 @@
         },
         {
           "rule": "Apply Waterborne encounter distance, foraging, navigation and search DCs during vehicle travel",
-          "mode": "unsupported",
-          "status": "Unverified"
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_vessels.py::test_terrain",
+          "notes": "SRD pp. 12, 192, 195. Decision 113. No pace modifiers. Retain separate weather and DM approval."
         },
         {
           "rule": "After eight travel hours save Constitution for each additional hour against 10 plus extra hours or gain Exhaustion",

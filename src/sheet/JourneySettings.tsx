@@ -2,6 +2,7 @@ import { useState } from "react";
 import { postJson } from "../api/client";
 import type { CharacterSheet, RestTiming } from "../types";
 import { formatElapsed } from "./TimeSettings";
+import { VoyageSettings, voyageRequest } from "./VoyageSettings";
 import { characterLabel } from "./sheetUtils";
 
 export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isDm, disabled }: {
@@ -15,6 +16,7 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
   const [special, setSpecial] = useState(false);
   const [confirmDay, setConfirmDay] = useState(false);
   const [terrain, setTerrain] = useState("Grassland");
+  const water = terrain === "Waterborne";
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [distance, setDistance] = useState<{revision: string; text: string}>();
@@ -59,24 +61,28 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
   const traveled = sheets.filter(s => timing.travelMinutes?.[s.id]);
   if (!stage && !isDm && !traveled.length) return null;
   return <details className="settings-section">
-    <summary>Overland travel{stage && " · " + stage.pace}</summary>
+    <summary>Overland travel &amp; vessels{stage && " · " + (stage.voyage?.vessel ?? stage.pace)}</summary>
     <form className="journey-settings" onSubmit={e => {
       e.preventDefault();
       const data = new FormData(e.currentTarget);
       const participants = data.getAll("traveler");
       void change(stage ? { unit: rate.unit, count: Number(count) } : {
         participants, altitude: Number(altitude),
-        ...(special && {sustainedSpeed: Number(data.get("speed")), sustainedMinutes: Number(data.get("available"))}),
         acclimated: data.getAll("acclimated").filter(id => participants.includes(id)),
-        natives: data.getAll("native").filter(id => participants.includes(id)), terrain, pace: data.get("pace"), mounted: data.has("mounted"),
-        road: data.has("road"), equipped: data.has("equipped"), halfSpeed: data.has("half"), bypass: data.has("bypass")
+        natives: data.getAll("native").filter(id => participants.includes(id)), terrain,
+        ...(water ? {voyage: voyageRequest(data)} : {
+          ...(special && {sustainedSpeed: Number(data.get("speed")), sustainedMinutes: Number(data.get("available"))}),
+          pace: data.get("pace"), mounted: data.has("mounted"), road: data.has("road"),
+          equipped: data.has("equipped"), halfSpeed: data.has("half"), bypass: data.has("bypass")
+        })
       });
     }}>
       {message && <small role="status">{message}</small>}
       {!!traveled.length && <small>Counted travel today · {traveled.map(s =>
         characterLabel(s, sheets) + " " + formatElapsed(timing.travelMinutes[s.id] * 60)).join(" · ")}</small>}
+      {timing.waterMinutes > 0 && <small>Time on water today · {formatElapsed(timing.waterMinutes * 60)}</small>}
       {stage && <>
-        <strong>{stage.terrain} · {stage.pace}{stage.mounted && " · Mounted ×2"}</strong>
+        <strong>{stage.terrain} · {stage.voyage?.vessel ?? stage.pace}{stage.mounted && " · Mounted ×2"}</strong>
         <span>{sheets.filter(s => stage.participants.includes(s.id)).map(s => characterLabel(s, sheets)).join(", ")}</span>
         <small>Use Quick Search on a traveler to Forage, Navigate or Search.</small>
         {isDm && timing.encounterDistance && <>
@@ -88,8 +94,9 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
         {stage.altitude >= 10000 && <small>{stage.altitude} ft elevation · Double time toward saves for {
           sheets.filter(s => stage.participants.includes(s.id) && !stage.acclimated.includes(s.id))
             .map(s => characterLabel(s, sheets)).join(", ") || "no travelers"}</small>}
-        {stage.pace !== "Normal" && <small>Wisdom (Perception or Survival) · {stage.pace === "Slow" ? "Advantage" : "Disadvantage"}</small>}
-        {stage.pace !== "Slow" && <small>Dexterity (Stealth) · Disadvantage</small>}
+        {stage.voyage && <small>{stage.voyage.propulsion} · {stage.voyage.wind} · {stage.voyage.current} · {stage.voyage.dailyHours} h daily limit</small>}
+        {stage.pace && stage.pace !== "Normal" && <small>Wisdom (Perception or Survival) · {stage.pace === "Slow" ? "Advantage" : "Disadvantage"}</small>}
+        {stage.pace && stage.pace !== "Slow" && <small>Dexterity (Stealth) · Disadvantage</small>}
         {stage.sustainedSpeed ? <>
           <strong>Sustained Speed {stage.sustainedSpeed} ft · {timing.sustainedMph} mph at Normal pace</strong>
           <small>Confirmed for up to {stage.sustainedMinutes} min. Whole miles are counted across consecutive stages today with the same travelers, Speed and pace.</small>
@@ -124,6 +131,7 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
             <label>Terrain <select value={terrain} onChange={e => setTerrain(e.target.value)}>
               {timing.terrainOptions.map(t => <option key={t}>{t}</option>)}
             </select></label>
+            {water ? <VoyageSettings vessels={timing.vessels} /> : <>
             <label>Pace <select name="pace" defaultValue="Normal">
               <option>Slow</option><option>Normal</option><option>Fast</option>
             </select></label>
@@ -141,9 +149,10 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
               <label><input type="checkbox" name="mounted" disabled={!mountMinutes} /> Double mounted distance · {mountMinutes} min left</label>
               <small>Confirm mounts rested during a Short or Long Rest to restore the hour.</small>
             </>}
+            </>}
             <button>Start travel</button>
             {!!traveled.length && (confirmDay ? <>
-              <small>Clear today’s travel hours for everyone? This resets sustained distance rounding and leaves the clock, mounts and Exhaustion unchanged.</small>
+              <small>Clear today’s travel hours for everyone? This resets water travel time and sustained distance rounding and leaves the clock, mounts and Exhaustion unchanged.</small>
               <button type="button" onClick={() => change({ newDay: true })}>Confirm new day</button>
               <button type="button" onClick={() => setConfirmDay(false)}>Keep hours</button>
             </> : <button type="button" onClick={() => setConfirmDay(true)}>New travel day</button>)}

@@ -319,7 +319,13 @@ export type RestTiming = {
   travelMinutes: Record<string, number>;
   marchSaves: string[];
   marchDC: number | null;
-  stage: { participants: string[]; altitude: number; acclimated: string[]; terrain: string; pace: "Slow" | "Normal" | "Fast"; mounted: boolean; sustainedSpeed?: number | null; sustainedMinutes?: number | null } | null;
+  waterMinutes: number;
+  vessels: { name: string; crew: number; passengers: number; private: number; tons: number; mph: number; river: boolean; sails: boolean }[];
+  stage: {
+    participants: string[]; altitude: number; acclimated: string[]; terrain: string;
+    pace: "Slow" | "Normal" | "Fast" | null; mounted: boolean; sustainedSpeed?: number | null; sustainedMinutes?: number | null;
+    voyage: { vessel: string; propulsion: string; wind: string; current: string; dailyHours: number } | null;
+  } | null;
   sustainedMph?: number | null;
   encounterDistance?: string | null;
   terrainOptions: string[];

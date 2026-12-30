@@ -1,8 +1,9 @@
-"""Overland travel outside initiative. SRD 5.2.1 pp. 12, 192."""
+"""Travel outside initiative. SRD 5.2.1 pp. 12, 100–101, 192."""
 from dataclasses import dataclass
 from enum import StrEnum
 
 from dnd_board.character_sheet import AbilityType, CircumstanceMode, SkillType
+from dnd_board.rules.vessels import Voyage
 
 
 class Pace(StrEnum):
@@ -22,6 +23,7 @@ class Terrain(StrEnum):
     SWAMP = "Swamp"
     UNDERDARK = "Underdark"
     URBAN = "Urban"
+    WATERBORNE = "Waterborne"
 
 
 @dataclass(frozen=True)
@@ -40,7 +42,6 @@ class TravelTerrain:
         return f"{self.count}d{self.sides} × 10 ft"
 
 
-# Overland rows only. Waterborne requires vehicle travel.
 TERRAIN = {
     Terrain.ARCTIC: TravelTerrain(6, 6, 20, 10, 10),
     Terrain.COASTAL: TravelTerrain(2, 10, 10, 5, 15),
@@ -52,6 +53,7 @@ TERRAIN = {
     Terrain.SWAMP: TravelTerrain(2, 8, 10, 15, 20),
     Terrain.UNDERDARK: TravelTerrain(2, 6, 20, 10, 20),
     Terrain.URBAN: TravelTerrain(2, 6, 20, 15, 15),
+    Terrain.WATERBORNE: TravelTerrain(6, 6, 15, 10, 15),
 }
 
 
@@ -88,7 +90,7 @@ class SustainedTravel:
 class Stage:
     participants: tuple[str, ...]
     terrain: Terrain
-    pace: Pace
+    pace: Pace | None
     road: bool = False
     equipped: bool = False
     halfSpeed: bool = False
@@ -101,6 +103,7 @@ class Stage:
 
     sustainedSpeed: int | None = None
     sustainedMinutes: int | None = None
+    voyage: Voyage | None = None
 
     def sustained(self, previous: SustainedTravel | None) -> SustainedTravel | None:
         if self.sustainedSpeed is None:
@@ -134,7 +137,9 @@ class Stage:
                 due.append(key)
         return totals, tuple(due)
 
-    def maximum(self) -> Pace:
+    def maximum(self) -> Pace | None:
+        if self.terrain == Terrain.WATERBORNE:
+            return None
         if self.halfSpeed:
             return Pace.SLOW
         if self.bypass:
@@ -145,7 +150,14 @@ class Stage:
             return Pace.NORMAL if self.road else Pace.SLOW
         return Pace.FAST if self.road or self.terrain == Terrain.GRASSLAND else Pace.NORMAL
 
-    def validate(self, mount_minutes: int) -> None:
+    def validate(self, mount_minutes: int, water_minutes: int = 0) -> None:
+        if self.terrain == Terrain.WATERBORNE:
+            if (not self.voyage or self.pace or self.road or self.equipped or self.halfSpeed or self.bypass
+                    or self.mounted or self.sustainedSpeed is not None or self.sustainedMinutes is not None):
+                raise ValueError("Choose a vessel without overland pace or movement options")
+            self.voyage.validate(len(self.participants), water_minutes)
+        elif self.voyage or not self.pace:
+            raise ValueError("Select an overland pace without a vessel")
         if self.sustainedSpeed is not None or self.sustainedMinutes is not None:
             if self.mounted:
                 raise ValueError("Use mounted doubling only with ordinary travel")
@@ -158,13 +170,21 @@ class Stage:
                 raise ValueError("Only mark selected travelers once")
         if self.altitude > 20000 and not set(self.acclimated).issubset(self.natives):
             raise ValueError("Above 20,000 ft only natives can acclimate")
-        if list(Pace).index(self.pace) > list(Pace).index(self.maximum()):
+        if self.pace and list(Pace).index(self.pace) > list(Pace).index(self.maximum()):
             raise ValueError(f"Maximum pace for this group and route is {self.maximum()}")
         if self.mounted and not mount_minutes:
             raise ValueError("The mounts need a Short or Long Rest first")
 
-    def rates(self, mount_minutes: int, travel: dict[str, int], previous: SustainedTravel | None = None):
+    def rates(self, mount_minutes: int, travel: dict[str, int], previous: SustainedTravel | None = None,
+              water_minutes: int = 0):
         stop = self.next_stop(travel)
+        if self.voyage:
+            stop = min(stop, self.voyage.remaining(water_minutes))
+            feet = self.voyage.feet_per_minute
+            yield dict(unit=Unit.MINUTE, minutes=1, limit=stop, label="ft", distance=feet)
+            if stop >= 60:
+                yield dict(unit=Unit.HOUR, minutes=60, limit=stop // 60, label="mi", distance=feet / 88)
+            return
         run = self.sustained(previous)
         for unit, distance in zip(Unit, RATES[self.pace], strict=True):
             minutes, limit, label = UNITS[unit]
@@ -183,15 +203,17 @@ class Stage:
                            distance=distance * (2 if self.mounted else 1))
 
     def measure(self, unit: Unit, count: int, mount_minutes: int, travel: dict[str, int],
-                previous: SustainedTravel | None = None) -> tuple[int, str]:
-        rate = next((r for r in self.rates(mount_minutes, travel, previous) if r["unit"] == unit), None)
+                previous: SustainedTravel | None = None, water_minutes: int = 0) -> tuple[int, str]:
+        rate = next((r for r in self.rates(mount_minutes, travel, previous, water_minutes) if r["unit"] == unit), None)
         if not rate or not 1 <= count <= rate["limit"]:
             raise ValueError("Check duration, next travel save and remaining mounted allowance")
         distance = rate["totals"][count - 1] if "totals" in rate else count * rate["distance"]
+        if isinstance(distance, float) and distance.is_integer():
+            distance = int(distance)
         return count * rate["minutes"], f'{distance} {rate["label"]}'
 
     def check(self, traveler: str, ability: AbilityType, skill: SkillType | None) -> CircumstanceMode | None:
-        if traveler not in self.participants:
+        if self.pace is None or traveler not in self.participants:
             return None
         if ability == AbilityType.WISDOM and skill in (SkillType.PERCEPTION, SkillType.SURVIVAL):
             if self.pace == Pace.SLOW:

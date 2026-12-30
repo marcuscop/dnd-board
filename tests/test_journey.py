@@ -42,6 +42,9 @@ def test_route():
     for terrain in Terrain:
         def cap(**options):
             return Stage((A,), terrain, Pace.FAST, **options).maximum()
+        if terrain == Terrain.WATERBORNE:
+            assert cap() is None
+            continue
         assert cap(halfSpeed=True, bypass=True, road=True) == Pace.SLOW
         assert cap(bypass=True) == Pace.FAST
         slow = terrain in (Terrain.MOUNTAIN, Terrain.SWAMP)

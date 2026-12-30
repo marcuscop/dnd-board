@@ -1,4 +1,4 @@
-"""SRD 5.2.1 pp. 12, 192, 195. Overland Travel Terrain."""
+"""SRD 5.2.1 pp. 12, 192, 195. Travel Terrain."""
 import pytest
 
 from dnd_board import server
@@ -26,6 +26,7 @@ def distance(who="dm", revision=None):
 def test_table():
     assert set(TERRAIN) == set(Terrain)
     assert {str(key): (row.distance, *row.checks().values()) for key, row in TERRAIN.items()} == {
+        "Waterborne": ("6d6 × 10 ft", 15, 10, 15),
         "Arctic": ("6d6 × 10 ft", 20, 10, 10), "Coastal": ("2d10 × 10 ft", 10, 5, 15),
         "Desert": ("6d6 × 10 ft", 20, 10, 10), "Forest": ("2d8 × 10 ft", 10, 15, 15),
         "Grassland": ("6d6 × 10 ft", 15, 5, 15), "Hill": ("2d10 × 10 ft", 15, 10, 15),

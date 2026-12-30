@@ -169,7 +169,7 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
           </svg>
         </button>
       )}
-      {timing?.stage && <small className="rest-progress">Travel · {timing.stage.pace} · {timing.stage.terrain}</small>}
+      {timing?.stage && <small className="rest-progress">Travel · {timing.stage.voyage?.vessel ?? timing.stage.pace} · {timing.stage.terrain}</small>}
       {continuing && <small className="rest-progress">Long Rest · {duration(remaining)} left</small>}
       {isDm && mode && (
         <div className="rest-panel" role="dialog" aria-label={`${mode === "short" ? "Short" : "Long"} Rest`}>
