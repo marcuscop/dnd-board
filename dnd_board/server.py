@@ -206,7 +206,8 @@ from dnd_board.rules.shared.resources import (
     ResourceState,
     adjust_resource,
 )
-from dnd_board.rules.rest import HitDieSpend, can_benefit_from_rest, roll_hit_dice_for_rest, validate_hit_die_spends
+from dnd_board.application import inspiration_rest
+from dnd_board.rules.rest import HitDieSpend, can_benefit_from_rest, validate_hit_die_spends
 from dnd_board.rules.encounter import ActivationKind, EncounterParticipant, EncounterStatus
 from dnd_board.rules.dying import DeathSaves
 
@@ -252,7 +253,7 @@ async def guard_pending_roll(connection: HTTPConnection):
         if room and room.inspiration_awards and connection.scope["endpoint"] != respond_to_award:
             raise HTTPException(409, "Finish passing on Heroic Inspiration first")
         if room and room.pending_rest and connection.scope["endpoint"] not in (
-            respond_to_rest_grant_prompt, respond_to_inspiration,
+            respond_to_rest_grant_prompt, respond_to_rest_dice, respond_to_inspiration,
         ):
             raise HTTPException(409, "Finish the rest before changing the party")
         if room and room.pending_save and connection.scope["endpoint"] != respond_to_save:
@@ -381,7 +382,7 @@ def gameplay_checkpoint(endpoint):
                 action.key.kind == ActivationKind.ATTACK_ACTION
                 for state in room.encounter.participantStates for action in state.activeActions
             )
-        if execute in (update_sheet_resource, set_short_rest_target, rest_room_sheets, respond_to_rest_grant_prompt, respond_to_award):
+        if execute in (update_sheet_resource, set_short_rest_target, rest_room_sheets, respond_to_rest_grant_prompt, respond_to_rest_dice, respond_to_award):
             starts_action = True
         if (execute in (start_room_encounter, edit_room_encounter, advance_room_encounter,
                         end_room_encounter, adjust_room_encounter_resource)
@@ -1975,6 +1976,7 @@ class RestReport(BaseModel):
     minutes: StrictInt | None = None
     resume: StrictBool = False
     abandon: StrictBool = False
+    sequential: StrictBool = False
     hitDice: list[RestHitDieRequest] = []
 
 
@@ -2048,7 +2050,10 @@ async def rest_room_sheets(
         names = ", ".join(rest_name(s, party) for s in sheets)
         detail = timing.note or f"{enum_label(rest_type)} participants"
         timing = replace(timing, note=f"{detail} · {names}")
-    if timing.benefit != RestType.SHORT_REST and hitDice:
+    sequential = report and report.sequential
+    if sequential and hitDice:
+        raise HTTPException(400, "Choose either preset counts or one die at a time")
+    if timing.benefit != RestType.SHORT_REST and (hitDice or sequential):
         raise HTTPException(status_code=400, detail="Hit Dice require Short Rest benefits")
     if timing.benefit is None:
         # The automatic Short Rest from a knockout can itself be interrupted.
@@ -2077,6 +2082,8 @@ async def rest_room_sheets(
     # Non-resting allies can still receive a grant from a resting character.
     pending_rest = prepare_rest(party, rest_type, player.player_key, spends_by_sheet, participants=participants)
     pending_rest.timing = timing
+    if sequential:
+        pending_rest.diceQueue = [s.id for s in sheets if inspiration_rest.has_dice(s)]
     # Keep intermediate recovery logs out of the save until all grants are settled.
     room.pending_rest = pending_rest
     if pending_rest.prompts:
@@ -2119,10 +2126,48 @@ async def respond_to_rest_grant_prompt(
     return sheet_state_message(room, player)
 
 
+class RestDiceResponse(BaseModel):
+    model_config = {"extra": "forbid"}
+    resource: str | None  # Explicit null finishes the current character.
+
+
+@app.post("/api/rooms/{room_id}/sheet/rest/dice/{choice_id}")
+@gameplay_checkpoint
+async def respond_to_rest_dice(room_id: str, choice_id: str, playerKey: str, response: RestDiceResponse):
+    room = get_or_create_room(sanitize_room_id(room_id))
+    pending = room.pending_rest
+    if not pending or choice_id != pending.diceChoice:
+        raise HTTPException(404, "Hit Die choice expired")
+    key = normalize_player_key(playerKey, room.id)
+    sheet = next(s for s in all_room_sheets(room) if s.id == pending.diceQueue[0])
+    if key not in ("dm", sheet.owner):
+        raise HTTPException(403, "Cannot spend another character's Hit Dice")
+    if response.resource is None:
+        pending.diceQueue.pop(0)
+        pending.diceChoice = None
+        initiator = Player("http-sheet-rest", "DM", pending.initiatorPlayerKey, None, room.id)
+        await complete_room_rest(room, initiator, pending)
+    else:
+        resource = enum_value(ResourceId, response.resource)
+        if resource is None:
+            raise HTTPException(400, "Unknown Hit Die")
+        try:
+            await inspiration_rest.choose_die(room, sheet, resource)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
+        if not room.pending_inspiration:
+            await after_checkpoint(broadcast_sheet_state)(room)
+    return {"roomId": room.id}
+
+
 async def complete_room_rest(
     room: Room, player: Player, pending_rest: PendingRest,
     rolls: dict[str, dict[ResourceId, RollPayload]] | None = None,
 ) -> dict[str, Any]:
+    if pending_rest.diceQueue:
+        pending_rest.diceChoice = uuid4().hex
+        await after_checkpoint(broadcast_sheet_state)(room)
+        return sheet_state_message(room, player)
     rest_type = pending_rest.restType
     party = [sheet for sheet in visible_sheets(room, player) if sheet.kind == TokenKind.CHARACTER]
     sheets = [s for s in party if pending_rest.participants is None or s.id in pending_rest.participants]
@@ -2135,9 +2180,7 @@ async def complete_room_rest(
         raise HTTPException(status_code=409, detail=f"Rest state changed; start the rest again: {error}") from error
 
     if rest_type == RestType.SHORT_REST and pending_rest.hitDiceBySheet and rolls is None:
-        from dnd_board.application.inspiration_rest import stage_hit_dice
-
-        result = await stage_hit_dice(
+        result = await inspiration_rest.stage_hit_dice(
             room, sheets, pending_rest, lambda selected: complete_room_rest(room, player, pending_rest, selected),
         )
         return result if result is not None else sheet_state_message(room, player)
@@ -2163,11 +2206,8 @@ async def complete_room_rest(
                 DiceType.D20, [], action_operations(),
             )
             continue
-        selected = (rolls or {}).get(sheet.id, {})
-        next_hp, die_results = roll_hit_dice_for_rest(
-            sheet, pending_rest.hitDiceBySheet.get(sheet.id, []),
-            rolled={key: tuple(roll.dice) for key, roll in selected.items()},
-        )
+        selected = pending_rest.diceResults.get(sheet.id) or list((rolls or {}).get(sheet.id, {}).items())
+        next_hp, die_results = inspiration_rest.results(sheet, selected)
         if die_results:
             room.hit_points[sheet.tokenId] = next_hp
             if next_hp > sheet.hp.current and sheet.id in room.knockouts:
@@ -2175,10 +2215,10 @@ async def complete_room_rest(
                 conditions = room.condition_overrides.get(sheet.id, sheet.conditions)
                 room.condition_overrides[sheet.id] = recover(room, sheet.id, conditions)
                 persist_sheet_conditions(room.id, sheet.id, room.condition_overrides[sheet.id])
-        for result in die_results:
+        for result, (_, roll) in zip(die_results, selected, strict=True):
             resource = next(resource for resource in sheet.resources if resource.resource == result.resource)
             room.resource_uses.setdefault(sheet.tokenId, {})[resource.id] = result.remaining
-            replacements = selected[result.resource].dieReplacements or []
+            replacements = roll.dieReplacements or []
             note = "".join(f" (Heroic Inspiration: {r.original} → {r.replacement})" for r in replacements)
             await log_action_note(
                 room, sheet, player, enum_label(rest_type),
@@ -3798,7 +3838,8 @@ def sheet_state_message(room: Room, player: Player) -> dict[str, Any]:
         "type": "sheet_state",
         "actionPolicy": room.action_policy.value,
         "shortRests": {"taken": room.short_rests_taken, "target": room.short_rest_target},
-        "restTiming": {**asdict(room.rest_progress), "remaining": room.rest_progress.remaining},
+        "restTiming": {**asdict(room.rest_progress), "remaining": room.rest_progress.remaining,
+                       "choice": inspiration_rest.dice_choice(room.pending_rest, sheets, player.player_key)},
         "lastReview": room.last_review.get(player.player_key),
         "proposals": [p.public() for p in room.proposals.values() if is_dm(player) or p.owner == player.player_key],
         "roomId": room.id,

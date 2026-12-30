@@ -14,6 +14,7 @@ export type RestReport = {
   revision: string;
   participants: string[];
   hitDice: RestHitDieSelection[];
+  sequential: boolean;
   cause?: string;
   minutes?: number;
   resume: boolean;
@@ -35,6 +36,7 @@ type RestControlsProps = {
 
 export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestControlsProps) {
   const [mode, setMode] = useState<"short" | "long" | null>(null);
+  const [sequential, setSequential] = useState(false);
   const [selections, setSelections] = useState<RestHitDieSelection[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
@@ -59,6 +61,7 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
     setMinutes("");
     setResume(false);
     setExcluded([]);
+    setSequential(false);
     setSelections([]);
   }
 
@@ -77,7 +80,8 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
         revision: timing.revision, participants: abandoning ? [] : participants, abandon: abandoning,
         cause: interrupted ? cause : undefined, minutes: interrupted ? elapsed : undefined,
         resume: interrupted && resume,
-        hitDice: shortBenefits ? selections.filter(s => participants.includes(s.sheetId)) : []
+        sequential: shortBenefits && sequential,
+        hitDice: shortBenefits && !sequential ? selections.filter(s => participants.includes(s.sheetId)) : []
       })) {
         setMode(null);
         setSelections([]);
@@ -158,6 +162,9 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
           </>}
           {!abandoning && <>
           <small>Select the participants. Each must have started with at least 1 HP. The DM tracks time.</small>
+          {shortBenefits && <label><input type="checkbox" checked={sequential}
+            onChange={e => setSequential(e.target.checked)} /> Choose one Hit Die at a time</label>}
+          {shortBenefits && sequential && <small>Each player or the DM can roll or stop after seeing each result.</small>}
           <div className="rest-panel-characters">
             {eligible.map((sheet) => (
               <div className="rest-panel-character" key={sheet.id}>
@@ -166,7 +173,7 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
                     onChange={e => setExcluded(e.target.checked ? excluded.filter(id => id !== sheet.id) : [...excluded, sheet.id])} /> {characterLabel(sheet, sheets)}</label>
                   <span>{sheet.hp.current}/{sheet.hp.max} HP</span>
                 </div>
-                {shortBenefits && participants.includes(sheet.id) && sheet.resources.filter((resource) => resource.kind === "hitDie" && resource.currentUses > 0).map((resource) => (
+                {shortBenefits && !sequential && participants.includes(sheet.id) && sheet.resources.filter((resource) => resource.kind === "hitDie" && resource.currentUses > 0).map((resource) => (
                   <label className="rest-hit-die-row" key={resource.id}>
                     <span>{resource.name} ({resource.currentUses})</span>
                     <input

@@ -235,6 +235,9 @@ class PendingRest:
     timing: RestPlan | None = None
     participants: tuple[str, ...] | None = None
     committing: bool = False
+    diceQueue: list[str] = field(default_factory=list)
+    diceChoice: str | None = None
+    diceResults: dict[str, list[tuple[ResourceId, RollPayload]]] = field(default_factory=dict)
 
 
 @dataclass

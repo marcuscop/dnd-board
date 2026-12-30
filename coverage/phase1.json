@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flame_checkpoint (independent rest timing checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Hit Dice checkpoint review)",
     "date": "2026-12-29",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "694ceb89d5441d598b1280731419f5c292ae3159981bf735cf632327514d9fb5"
+    "digest": "4a54b26b0bf25cd26695276b62ce5fdc9b7eda5b27aecf6063d4e277eeaa6754"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flame_checkpoint (independent rest timing checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Hit Dice checkpoint review)",
     "date": "2026-12-29",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "48c663e436273cd37eb61bc7899fb096bde671ffd055f430ede869f58f8fdea7"
+    "digest": "6fab2b2c471c6ae7454efd2d07d5009ff09ef155919e93c059b8e3c72137aa3c"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent rest timing checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Hit Dice checkpoint review)",
     "date": "2026-12-29",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "250df4c849b4bc349f3e9de39ef3735a998d416774b6c476b44550528f838b0e"
+    "digest": "f56f764d094f19b2467de21e25aa5c41286fc5f7a3916c0d0234709ac4c659d6"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flame_checkpoint (independent rest timing checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Hit Dice checkpoint review)",
     "date": "2026-12-29",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "3d5eb1234f0f23e3b521190c411feb31c474f642fcdb60b83721cb74cb1f97a9"
+    "digest": "6febe4aeb0dae6074fb6ef7ae8608cfd5e18fe8b4300893629f1b8f70fbbcf22"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flame_checkpoint (independent rest timing checkpoint review)",
+    "reviewer": "flame_checkpoint (independent Hit Dice checkpoint review)",
     "date": "2026-12-29",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "51fc303489e8570eb1b0f60361b8cb6365632ddb7f3a5225403ec3c82179692d"
+    "digest": "311787c910977db1d87628d1ad833e082b433fd0f2ef8f0f922659729971baa3"
   }
 }

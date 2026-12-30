@@ -4729,18 +4729,19 @@ def with_heroic_inspiration_resource(resources: list[ResourceTracker], kind: Tok
 def with_hit_die_resources(resources: list[ResourceTracker], classes: list[CharacterClassLevel]) -> list[ResourceTracker]:
     expected = {resource.resource: resource for resource in hit_die_resources(classes)}
     result: list[ResourceTracker] = []
-    seen: set[ResourceId] = set()
+    # Authored sheets can supply one tracker per class for the same die size.
+    spent: dict[ResourceId, int] = {}
+    for row in resources:
+        if row.resource in expected:
+            spent[row.resource] = spent.get(row.resource, 0) + max(0, row.maxUses - row.currentUses)
     for resource in resources:
         if resource.kind != ResourceKind.HIT_DIE:
             result.append(resource)
             continue
-        replacement = expected.get(resource.resource)
-        if replacement is None:
-            continue
-        seen.add(resource.resource)
-        spent = max(0, resource.maxUses - resource.currentUses)
-        result.append(replace(replacement, currentUses=max(0, replacement.maxUses - spent)))
-    result.extend(resource for resource_id, resource in expected.items() if resource_id not in seen)
+        pool = expected.pop(resource.resource, None)
+        if pool is not None:
+            result.append(replace(pool, currentUses=max(0, pool.maxUses - spent[resource.resource])))
+    result.extend(expected.values())
     return result
 
 

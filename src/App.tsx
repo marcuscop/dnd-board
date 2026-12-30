@@ -6,8 +6,10 @@ import { useBoardInteractions } from "./hooks/useBoardInteractions";
 import { useRoomConnection } from "./hooks/useRoomConnection";
 import { useSheetActions } from "./hooks/useSheetActions";
 import { getDefaultWebSocketUrl, getInitialRoute } from "./routing";
+import { RestDicePanel } from "./sheet/RestDicePanel";
 import { InspirationAwardPanel, InspirationPanel } from "./sheet/InspirationPanel";
 import { SaveChoicePanel } from "./sheet/SaveChoicePanel";
+import { characterLabel } from "./sheet/sheetUtils";
 import { SheetView } from "./sheet/SheetView";
 
 const INITIAL_ROUTE = getInitialRoute();
@@ -58,10 +60,17 @@ export function App() {
     document.title = view === "sheet" ? "DnD Sheets" : "DnD Board";
   }, [view]);
 
-  const held = !!(room.pendingSaveChoices.length || room.inspirationAwards.length ||
+  function rollerName(id: string) {
+    const sheet = room.sheets.find(s => s.id === id);
+    return sheet ? characterLabel(sheet, room.sheets) : id;
+  }
+  const diceChoice = room.shortRests?.timing?.choice;
+  const held = !!(diceChoice || room.pendingSaveChoices.length || room.inspirationAwards.length ||
     room.pendingInspiration.length || room.resolutionPrompts.length);
   const decisions = held && (
     <RollDecisionDialog>
+      {diceChoice && <RestDicePanel key={diceChoice.id} choice={diceChoice} roomId={INITIAL_ROUTE.roomId}
+        playerKey={room.playerKey} reload={room.loadSheets} />}
       {room.pendingSaveChoices.map((choice) => (
         <SaveChoicePanel key={choice.id} choice={choice} roomId={INITIAL_ROUTE.roomId}
           playerKey={room.playerKey} reload={room.loadSheets} />
@@ -74,7 +83,7 @@ export function App() {
         <InspirationPanel
           key={choice.id}
           choice={choice}
-          name={room.sheets.find((sheet) => sheet.id === choice.sheetId)?.name ?? choice.sheetId}
+          name={rollerName(choice.sheetId)}
           roomId={INITIAL_ROUTE.roomId}
           playerKey={room.playerKey}
           reload={room.loadSheets}

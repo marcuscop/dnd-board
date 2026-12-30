@@ -61,24 +61,36 @@ def roll_hit_dice_for_rest(
     rolled: dict[ResourceId, tuple[int, ...]] | None = None,
 ) -> tuple[int, list[HitDieRestResult]]:
     validate_hit_die_spends(sheet, spends)
-    resources = {resource.resource: resource for resource in sheet.resources}
+    groups = [(s.resource, rolled[s.resource] if rolled is not None else draw_hit_dice(s)[1]) for s in spends]
+    if any(len(values) != s.count for s, (_, values) in zip(spends, groups)):
+        raise ValueError("Hit Dice results do not match the selected dice")
+    return apply_hit_dice(sheet, groups)
+
+
+def apply_hit_dice(sheet: CharacterSheet, groups: list[tuple[ResourceId, tuple[int, ...]]]) -> tuple[int, list[HitDieRestResult]]:
+    """Preserve spending order, including returning to a pool after another die size."""
+    counts: dict[ResourceId, int] = {}
+    for key, values in groups:
+        counts[key] = counts.get(key, 0) + len(values)
+    validate_hit_die_spends(sheet, [HitDieSpend(key, count) for key, count in counts.items()])
+    remaining = {r.resource: r.currentUses for r in sheet.resources}
     constitution_modifier = ability_modifier(sheet.abilityScores.constitution)
     current_hp = sheet.hp.current
     results: list[HitDieRestResult] = []
-    for spend in spends:
-        die = _HIT_DICE[spend.resource]
-        rolls = rolled[spend.resource] if rolled is not None else draw_hit_dice(spend)[1]
-        if len(rolls) != spend.count or any(not 1 <= value <= die.value for value in rolls):
+    for key, rolls in groups:
+        die = _HIT_DICE[key]
+        remaining[key] -= len(rolls)
+        if not rolls or any(not 1 <= value <= die.value for value in rolls):
             raise ValueError("Hit Dice results do not match the selected dice")
         healing = sum(max(1, roll + constitution_modifier) for roll in rolls)
-        next_hp = min(sheet.hp.max, current_hp + healing)
+        next_hp = current_hp if sheet.healingBlocked else min(sheet.hp.max, current_hp + healing)
         results.append(HitDieRestResult(
-            resource=spend.resource,
+            resource=key,
             die=die,
             rolls=rolls,
             healing=healing,
             hitPointsRestored=next_hp - current_hp,
-            remaining=resources[spend.resource].currentUses - spend.count,
+            remaining=remaining[key],
         ))
         current_hp = next_hp
     return current_hp, results

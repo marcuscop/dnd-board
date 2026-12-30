@@ -5821,14 +5821,28 @@
         {
           "rule": "Pool matching class dice and keep distinct sizes separate",
           "mode": "automated",
-          "status": "Partial",
-          "test": "tests/test_server.py::test_short_rest_spends_multiclass_hit_dice_and_long_rest_restores_hp",
-          "notes": "Check same-size multiclass pooling and one die per level."
+          "status": "Complete",
+          "test": "tests/test_rest_dice.py::test_shared_pools",
+          "notes": "SRD pp. 22–23, 25. One per class level. See also tests/test_server.py::test_short_rest_spends_multiclass_hit_dice_and_long_rest_restores_hp."
         },
         {
           "rule": "Let the character decide after each Hit Die whether to spend another",
-          "mode": "unsupported",
-          "status": "Missing"
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_rest_dice.py::test_spend_after_each_result",
+          "notes": "Decision 099. Owner or DM chooses a pool after any immediate Heroic Inspiration decision. Preset counts remain optional."
+        },
+        {
+          "rule": "Allow declining all dice and resolve grants independently on interrupted Long Rest benefits",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_rest_dice.py::test_grants_then_interrupted_long_rest"
+        },
+        {
+          "rule": "Reject conflicting spend modes and restore the previous checkpoint on restart during a die choice",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_rest_dice.py::test_invalid_modes_and_restart"
         },
         {
           "rule": "Cap Hit Die healing at maximum HP",

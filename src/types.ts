@@ -297,7 +297,19 @@ export type CreatureType =
   | "undead";
 export type DiceType = "d4" | "d6" | "d8" | "d10" | "d12" | "d20";
 export type TimeEconomy = "action" | "bonusAction" | "reaction" | "movement" | "passive" | "special";
+export type RestDiceChoice = {
+  id: string;
+  sheetId: string;
+  name: string;
+  hp: number;
+  maximum: number;
+  modifier: number;
+  pools: { resource: ResourceId; size: number; left: number }[];
+  history: { size: number; value: number; restored: number }[];
+};
+
 export type RestTiming = {
+  choice?: RestDiceChoice | null;
   revision: string;
   minutes: number;
   interruptions: number;
