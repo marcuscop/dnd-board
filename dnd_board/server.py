@@ -140,7 +140,7 @@ from dnd_board.application.encounter_service import (
     start_encounter as begin_encounter,
     update_encounter_order,
 )
-from dnd_board.rules import journey, rest_timing, vessels, weather
+from dnd_board.rules import draft, journey, rest_timing, vessels, weather
 from dnd_board.application.rest_service import meditation_minutes, rest_name, apply_rest_grants, choose_rest_grant, prepare_rest, rest_ready_to_commit, visible_rest_prompts
 
 from dnd_board.character_sheet import (
@@ -2088,6 +2088,13 @@ class VoyageRequest(BaseModel):
     towMph: StrictFloat | None = Field(default=None, le=2**36)
 
 
+class DraftRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    vehicle: draft.Vehicle
+    team: dict[draft.Animal, StrictInt]
+    payload: StrictFloat
+
+
 class JourneyStart(BaseModel):
     model_config = {"extra": "forbid"}
     revision: str
@@ -2095,6 +2102,7 @@ class JourneyStart(BaseModel):
     terrain: journey.Terrain
     pace: journey.Pace | None = None
     voyage: VoyageRequest | None = None
+    draft: DraftRequest | None = None
     road: StrictBool = False
     equipped: StrictBool = False
     halfSpeed: StrictBool = False
@@ -2176,7 +2184,8 @@ async def change_journey(room_id: str, playerKey: str, request: JourneyStart | J
                                   request.equipped, request.halfSpeed, request.bypass, request.mounted,
                                   request.altitude, tuple(request.acclimated), tuple(request.natives),
                                   request.sustainedSpeed, request.sustainedMinutes,
-                                  vessels.Voyage(**request.voyage.model_dump()) if request.voyage else None)
+                                  voyage=vessels.Voyage(**request.voyage.model_dump()) if request.voyage else None,
+                                  draft=draft.Draft(**request.draft.model_dump()) if request.draft else None)
             stage.validate(progress.mountMinutes, progress.waterMinutes)
             room.rest_progress = replace(progress, revision=uuid4().hex, stage=stage)
             detail = "Started · " + ", ".join(rest_name(s, party) for s in group)
@@ -2205,6 +2214,8 @@ async def change_journey(room_id: str, playerKey: str, request: JourneyStart | J
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
     mode = " · Mounted ×2" if stage.mounted else ""
+    if stage.draft:
+        mode += f" · {stage.draft.label}"
     if stage.sustainedSpeed:
         mode += f" · Sustained Speed {stage.sustainedSpeed} ft"
     if stage.altitude >= 10000:
@@ -4286,6 +4297,8 @@ def sheet_state_message(room: Room, player: Player) -> dict[str, Any]:
         "restTiming": {**asdict(progress), "remaining": progress.remaining,
                        "terrainOptions": list(journey.Terrain),
                        "vessels": vessels.options() if is_dm(player) else [],
+                       "draftOptions": {"vehicles": draft.WEIGHT, "pull": draft.PULL} if is_dm(player) else None,
+                       "draftLabel": stage.draft.label if stage and stage.draft else None,
                        "encounterDistance": journey.TERRAIN[stage.terrain].distance if stage and is_dm(player) else None,
                        "marchDC": progress.march_dc if progress.marchSaves else None,
                        "sustainedMph": run.mph if run else None,

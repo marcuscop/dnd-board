@@ -2385,6 +2385,13 @@ canvas.is-dragging,
 }
 .journey-settings { padding: 0 14px 14px; }
 .journey-settings input[type=number] { width: 6em; }
+.draft-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.4rem 1rem;
+}
+.draft-counts label { display: flex; align-items: center; justify-content: space-between; }
+.draft-counts input[type=number] { width: 4em; }
 
 .daily-supplies, .daily-supplies fieldset, .temperature-exposure {
   display: grid;

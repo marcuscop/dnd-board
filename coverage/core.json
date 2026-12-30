@@ -6300,7 +6300,56 @@
           "notes": "SRD pp. 12, 100\u2013101, 192. Decision 113. DM confirms the vessel, crew, conditions and daily limit."
         },
         {
-          "rule": "Apply land vehicle and Airship rates with crew and conditions",
+          "rule": "Use all five drawn vehicle weights and eight printed animal carrying capacities",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_draft.py::test_catalog",
+          "notes": "SRD pp. 5, 12, 100, 192. Decision 114. DM confirms one vehicle, the animals and actual payload."
+        },
+        {
+          "rule": "Combine team capacities at five times base and count vehicle weight once, accepting exactly the limit",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_draft.py::test_limit",
+          "notes": "SRD pp. 5, 12, 100, 192. Decision 114. DM confirms one vehicle, the animals and actual payload."
+        },
+        {
+          "rule": "Reject invalid teams, unauthorized loads, vessel combinations, mounted doubling and sustained Speed",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_draft.py::test_denials",
+          "notes": "SRD pp. 5, 12, 100, 192. Decision 114. DM confirms one vehicle, the animals and actual payload."
+        },
+        {
+          "rule": "Apply ordinary land vehicle pace and distinct minute, hour and day distances",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_draft.py::test_pace",
+          "notes": "SRD pp. 5, 12, 100, 192. Decision 114. DM confirms one vehicle, the animals and actual payload."
+        },
+        {
+          "rule": "Respect terrain, good roads, reduced Speed and pace on reviewed checks while traveling in a vehicle",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_draft.py::test_checks",
+          "notes": "SRD pp. 5, 12, 100, 192. Decision 114. DM confirms one vehicle, the animals and actual payload."
+        },
+        {
+          "rule": "Preserve mixed teams and fractional payload through retries and extended travel saves",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_draft.py::test_checkpoint",
+          "notes": "SRD pp. 5, 12, 100, 192. Decision 114. DM confirms one vehicle, the animals and actual payload."
+        },
+        {
+          "rule": "Load older stages without draft teams and cancel vehicle travel without time changes",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_draft.py::test_legacy",
+          "notes": "SRD pp. 5, 12, 100, 192. Decision 114. DM confirms one vehicle, the animals and actual payload."
+        },
+        {
+          "rule": "Apply Airship rates with crew and conditions",
           "mode": "unsupported",
           "status": "Unverified"
         },

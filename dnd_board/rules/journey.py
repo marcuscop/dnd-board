@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from dnd_board.character_sheet import AbilityType, CircumstanceMode, SkillType
+from dnd_board.rules.draft import Draft
 from dnd_board.rules.vessels import Voyage
 
 
@@ -104,6 +105,7 @@ class Stage:
     sustainedSpeed: int | None = None
     sustainedMinutes: int | None = None
     voyage: Voyage | None = None
+    draft: Draft | None = None
 
     def sustained(self, previous: SustainedTravel | None) -> SustainedTravel | None:
         if self.sustainedSpeed is None:
@@ -158,6 +160,10 @@ class Stage:
             self.voyage.validate(len(self.participants), water_minutes)
         elif self.voyage or not self.pace:
             raise ValueError("Select an overland pace without a vessel")
+        if self.draft:
+            if self.voyage or self.mounted or self.sustainedSpeed is not None or self.sustainedMinutes is not None:
+                raise ValueError("Use ordinary overland pace for a drawn vehicle")
+            self.draft.validate()
         if self.sustainedSpeed is not None or self.sustainedMinutes is not None:
             if self.mounted:
                 raise ValueError("Use mounted doubling only with ordinary travel")

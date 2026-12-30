@@ -2,6 +2,7 @@ import { useState } from "react";
 import { postJson } from "../api/client";
 import type { CharacterSheet, RestTiming } from "../types";
 import { formatElapsed } from "./TimeSettings";
+import { DraftSettings, draftRequest } from "./DraftSettings";
 import { VoyageSettings, voyageRequest } from "./VoyageSettings";
 import { characterLabel } from "./sheetUtils";
 
@@ -13,7 +14,9 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
   const [unit, setUnit] = useState("hour");
   const [count, setCount] = useState("1");
   const [altitude, setAltitude] = useState("");
-  const [special, setSpecial] = useState(false);
+  const [method, setMethod] = useState<"ordinary" | "drawn" | "sustained">("ordinary");
+  const special = method === "sustained";
+  const drawn = method === "drawn";
   const [confirmDay, setConfirmDay] = useState(false);
   const [terrain, setTerrain] = useState("Grassland");
   const water = terrain === "Waterborne";
@@ -44,7 +47,7 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
         { playerKey }, { ...data, revision });
       setMessage(result.summary);
       setConfirmDay(false);
-      setSpecial(false);
+      setMethod("ordinary");
       setAltitude("");
       setUnit("hour");
       setCount("1");
@@ -71,6 +74,7 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
         acclimated: data.getAll("acclimated").filter(id => participants.includes(id)),
         natives: data.getAll("native").filter(id => participants.includes(id)), terrain,
         ...(water ? {voyage: voyageRequest(data)} : {
+          ...(drawn && {draft: draftRequest(data)}),
           ...(special && {sustainedSpeed: Number(data.get("speed")), sustainedMinutes: Number(data.get("available"))}),
           pace: data.get("pace"), mounted: data.has("mounted"), road: data.has("road"),
           equipped: data.has("equipped"), halfSpeed: data.has("half"), bypass: data.has("bypass")
@@ -83,6 +87,7 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
       {timing.waterMinutes > 0 && <small>Time on water today · {formatElapsed(timing.waterMinutes * 60)}</small>}
       {stage && <>
         <strong>{stage.terrain} · {stage.voyage?.vessel ?? stage.pace}{stage.mounted && " · Mounted ×2"}</strong>
+        {timing.draftLabel && <small>{timing.draftLabel}</small>}
         <span>{sheets.filter(s => stage.participants.includes(s.id)).map(s => characterLabel(s, sheets)).join(", ")}</span>
         <small>Use Quick Search on a traveler to Forage, Navigate or Search.</small>
         {isDm && timing.encounterDistance && <>
@@ -139,9 +144,12 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
             {terrain === "Arctic" && <label><input type="checkbox" name="equipped" /> Equipped for Arctic travel</label>}
             <label><input type="checkbox" name="half" /> Anyone reduced to half Speed or less</label>
             <label><input type="checkbox" name="bypass" /> Everyone flies or ignores Difficult Terrain</label>
-            <label><input type="checkbox" checked={special} onChange={e => setSpecial(e.target.checked)} />
-              Everyone can sustain a high Speed</label>
-            {special ? <>
+            {timing.draftOptions && <label><input type="checkbox" checked={drawn}
+              onChange={e => setMethod(e.target.checked ? "drawn" : "ordinary")} /> Animal-drawn vehicle</label>}
+            {!drawn && <label><input type="checkbox" checked={special}
+              onChange={e => setMethod(e.target.checked ? "sustained" : "ordinary")} />
+              Everyone can sustain a high Speed</label>}
+            {drawn && timing.draftOptions ? <DraftSettings {...timing.draftOptions} /> : special ? <>
               <small>Use the group’s shared Speed after load and other reductions. Check the source duration and any specific travel rate separately. Confirm flight above if applicable.</small>
               <label>Sustained Speed (ft) <input required type="number" min="10" name="speed" /></label>
               <label>Available travel minutes <input required type="number" min="1" name="available" /></label>

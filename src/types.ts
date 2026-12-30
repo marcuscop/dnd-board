@@ -320,6 +320,8 @@ export type RestTiming = {
   marchSaves: string[];
   marchDC: number | null;
   waterMinutes: number;
+  draftOptions?: {vehicles: Record<string, number>; pull: Record<string, number>} | null;
+  draftLabel?: string | null;
   vessels: { name: string; crew: number; passengers: number; private: number; tons: number; mph: number; river: boolean; sails: boolean }[];
   stage: {
     participants: string[]; altitude: number; acclimated: string[]; terrain: string;
