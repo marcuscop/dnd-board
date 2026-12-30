@@ -1891,6 +1891,21 @@ class Precipitation(Enum):
     SNOW = "Heavy snow"
 
 
+class LoadMode(Enum):
+    CARRY = "carry"
+    DRAG = "drag"
+    LIFT = "lift"
+    PUSH = "push"
+
+
+@dataclass(frozen=True)
+class LoadState:
+    revision: str = "initial"
+    mode: LoadMode | None = None
+    size: CreatureSize | None = None
+    pounds: float = 0.0
+
+
 @dataclass(frozen=True)
 class WeatherState:
     revision: str = "initial"
@@ -2008,6 +2023,7 @@ class CharacterSheet:
     knockout: Knockout | None = None
     intake: DailyIntake | None = None
     weather: WeatherState | None = None
+    load: LoadState | None = None
     travelChecks: dict | None = None
     obscuredPassive: int | None = None
     ice: IceState | None = None

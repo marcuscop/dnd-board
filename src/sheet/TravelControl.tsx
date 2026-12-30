@@ -121,7 +121,7 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
       <label><input type="checkbox" disabled={slippery || space.terrain} checked={!!slippery || difficult || space.terrain} onChange={e => setDifficult(e.target.checked)} />Difficult Terrain applies{jumping && " throughout jump"}</label>
       <label><input type="checkbox" checked={drag} onChange={e => setDrag(e.target.checked)} />Dragging surcharge applies</label>
       <p>Confirm a legal route and resolve departures before recording each segment.
-        Count terrain once. Skip dragging costs for Tiny creatures or those at least two sizes smaller.
+        Weight limits are under Carrying capacity. Count terrain once. Skip dragging costs for Tiny creatures or those at least two sizes smaller.
         Fast Wrestler also waives the cost for creatures your size or smaller.</p>
     </>}
     {moving && !jumping && <>

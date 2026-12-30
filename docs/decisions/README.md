@@ -117,3 +117,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [112 · Sustained high Speed travel](112-sustained-speed.md) — Phase 2, provisional
 - [113 · Waterborne travel](113-waterborne.md) — Phase 2, provisional
 - [114 · Drawn land vehicles](114-drawn-vehicles.md) — Phase 2, provisional
+- [115 · Carrying capacity](115-carrying-capacity.md) — Phase 2, provisional

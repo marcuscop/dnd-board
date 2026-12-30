@@ -86,6 +86,7 @@ class SpeciesTraitDefinition:
     activation: TimeEconomy = TimeEconomy.PASSIVE
     restGrants: tuple[RestResourceGrant, ...] = ()
     meditationMinutes: int | None = None
+    capacitySizeIncrease: int = 0
 
 
 @dataclass(frozen=True)
@@ -186,7 +187,7 @@ COMMON_SPECIES_DEFINITIONS: dict[SpeciesType, SpeciesDefinition] = {
         traits=(
             SpeciesTraitDefinition(SpeciesTraitType.GIANT_ANCESTRY, "Choose a giant ancestry benefit when you select this species."),
             SpeciesTraitDefinition(SpeciesTraitType.LARGE_FORM, "As a Bonus Action, become Large for 10 minutes once per Long Rest.", TimeEconomy.BONUS_ACTION),
-            SpeciesTraitDefinition(SpeciesTraitType.POWERFUL_BUILD, "You have advantage on ability checks to end the Grappled condition, and your carrying capacity increases."),
+            SpeciesTraitDefinition(SpeciesTraitType.POWERFUL_BUILD, "You have advantage on ability checks to end the Grappled condition, and count as one size larger for carrying capacity.", capacitySizeIncrease=1),
         ),
     ),
     SpeciesType.HALFLING: SpeciesDefinition(

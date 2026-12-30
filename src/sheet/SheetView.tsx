@@ -8,6 +8,7 @@ import { Coating, coatingLabel } from "./Coating";
 import { Burning } from "./Burning";
 import { DailySupplies } from "./DailySupplies";
 import { ThinIceSettings } from "./ThinIceSettings";
+import { LoadControl } from "./LoadControl";
 import { Weather, SightCheck } from "./Weather";
 import { IcePosition } from "./IcePosition";
 import { Temperature } from "./Temperature";
@@ -1720,6 +1721,9 @@ function FullSheet({
         disabled={markContext.disabled || markContext.loadingTurn} />}
       {sheet.kind === TokenKind.CHARACTER && <DailySupplies key={"intake-" + sheet.id} sheet={sheet} dm={isDm} {...markContext}
         disabled={markContext.disabled || markContext.loadingTurn || markContext.reportingBlocked} />}
+      {sheet.loadOptions && <LoadControl key={"load-" + sheet.id + sheet.load?.revision} sheet={sheet} {...markContext}
+        canEdit={canRoll} review={markContext.readyReview}
+        disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
       {sheet.kind === TokenKind.CHARACTER && <Weather key={"weather-" + sheet.id} sheet={sheet} {...markContext}
         disabled={markContext.disabled || markContext.loadingTurn || markContext.reviewPending} />}
       {sheet.kind === TokenKind.CHARACTER && <IcePosition key={"ice-" + sheet.id} sheet={sheet} {...markContext}

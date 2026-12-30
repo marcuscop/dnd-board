@@ -4049,7 +4049,7 @@
           "rule": "Adjudicate separation and dragging costs with Tiny and relative size exceptions",
           "mode": "manual",
           "status": "Partial",
-          "notes": "See 085 for movement costs and Fast Wrestler guidance. Keep separation, carrying limits and multiple targets open."
+          "notes": "See 085 for movement costs and Fast Wrestler guidance. See 115 for reported loads. Keep separation, automatic target weight and multiple targets open."
         },
         {
           "rule": "Resolve resisted shoves, Prone and a DM-directed push 5 feet away",
@@ -4087,8 +4087,102 @@
           "rule": "Propagate Speed adjustments to other speeds unless specifically excluded",
           "mode": "automated",
           "status": "Partial",
-          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 5. Modeled condition, exhaustion and ongoing adjustments. Other speed sources pending.",
+          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 5. Modeled condition, exhaustion and ongoing adjustments. See 115 for load limits. Other speed sources pending.",
           "test": "tests/test_movement_actions.py::test_speed_changes"
+        },
+        {
+          "rule": "Use Strength and size for inclusive carry and drag/lift/push limits, rounding Tiny separately",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_loads.py::test_limits",
+          "notes": "SRD pp. 5, 12, 86, 96, 178, 180, 188. Decision 115. Optional party load reports."
+        },
+        {
+          "rule": "Cap Speed at five feet only above carrying capacity during a drag, lift or push and restore on release",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_loads.py::test_threshold",
+          "notes": "SRD pp. 5, 12, 86, 96, 178, 180, 188. Decision 115. Optional party load reports."
+        },
+        {
+          "rule": "Count Powerful Build as one size larger for carrying capacity without changing actual size",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_loads.py::test_build",
+          "notes": "SRD pp. 5, 12, 86, 96, 178, 180, 188. Decision 115. Optional party load reports."
+        },
+        {
+          "rule": "Reject unauthorized, invalid, unchanged and stale load reports",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_loads.py::test_denials",
+          "notes": "SRD pp. 5, 12, 86, 96, 178, 180, 188. Decision 115. Optional party load reports."
+        },
+        {
+          "rule": "Apply heavy load limits to special speeds and new Dash grants while preserving movement spent",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_loads.py::test_movement",
+          "notes": "SRD pp. 5, 12, 86, 96, 178, 180, 188. Decision 115. Optional party load reports."
+        },
+        {
+          "rule": "Keep earlier Dash grants and charge grapple movement and terrain separately from load weight",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_loads.py::test_costs",
+          "notes": "SRD pp. 5, 12, 86, 96, 178, 180, 188. Decision 115. Optional party load reports."
+        },
+        {
+          "rule": "Preserve slower and zero speeds while handling or releasing a load",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_loads.py::test_low_speed",
+          "notes": "SRD pp. 5, 12, 86, 96, 178, 180, 188. Decision 115. Optional party load reports."
+        },
+        {
+          "rule": "Review load changes and releases before committing and reject superseded proposals",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_loads.py::test_review",
+          "notes": "SRD pp. 5, 12, 86, 96, 178, 180, 188. Decision 115. Optional party load reports."
+        },
+        {
+          "rule": "Load older campaigns without a weight report and retry the first change once",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_loads.py::test_legacy",
+          "notes": "SRD pp. 5, 12, 86, 96, 178, 180, 188. Decision 115. Optional party load reports."
+        },
+        {
+          "rule": "Recheck recorded loads against current Strength before movement",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_loads.py::test_strength_change",
+          "notes": "SRD pp. 5, 12, 86, 96, 178, 180, 188. Decision 115. Optional party load reports."
+        },
+        {
+          "rule": "Use the controlled mount's own load when directing movement and Dash",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_loads.py::test_mount",
+          "notes": "SRD pp. 5, 12, 86, 96, 178, 180, 188. Decision 115. Optional party load reports."
+        },
+        {
+          "rule": "Use the current heavy load limit on readied movement",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_loads.py::test_ready",
+          "notes": "SRD pp. 5, 12, 86, 96, 178, 180, 188. Decision 115. Optional party load reports."
+        },
+        {
+          "rule": "Apply Block and Tackle hoisting with equipment validation and handling costs",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Apply creature-specific capacity traits and special equipment exceptions including Beast of Burden and Boots of Striding and Springing",
+          "mode": "unsupported",
+          "status": "Unverified"
         },
         {
           "rule": "Charge one extra foot per foot of Difficult Terrain regardless of overlapping causes",

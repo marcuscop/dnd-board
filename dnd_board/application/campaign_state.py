@@ -7,7 +7,7 @@ from functools import cache
 from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 
-from dnd_board.character_sheet import AbilityType, BreathState, DailyIntake, DamageCoating, IceState, TemperatureExposure, WeatherState, WaterExposure, ConditionDuration, ConditionType, DamageType, EquipmentSlot, Grapple
+from dnd_board.character_sheet import AbilityType, BreathState, LoadState, DailyIntake, DamageCoating, IceState, TemperatureExposure, WeatherState, WaterExposure, ConditionDuration, ConditionType, DamageType, EquipmentSlot, Grapple
 from dnd_board.rules.encounter import ActiveActionActivation, EncounterState
 from dnd_board.rules.rest_timing import RestProgress
 from dnd_board.rules.dying import DeathSaves, Knockout
@@ -95,6 +95,7 @@ class CampaignRuntime:
     condition_durations: dict[str, dict[ConditionType, ConditionDuration]] = field(default_factory=dict)
     condition_removals: dict[str, dict[ConditionType, ConditionRemovalSave]] = field(default_factory=dict)
     intake: dict[str, DailyIntake] = field(default_factory=dict)
+    loads: dict[str, LoadState] = field(default_factory=dict)
     weather: dict[str, WeatherState] = field(default_factory=dict)
     thin_ice: ThinIce = field(default_factory=ThinIce)
     ice: dict[str, IceState] = field(default_factory=dict)

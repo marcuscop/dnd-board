@@ -1,3 +1,4 @@
+import { LoadControl } from "./LoadControl";
 import { SightCheck } from "./Weather";
 import { useCheckEquipment } from "./CheckEquipment";
 import { Utilize } from "./Utilize";
@@ -76,6 +77,9 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
   const list: Action[] = [{ id: "fall", name: "Resolve fall", terms: "falling flight flying landing water hover",
     detail: sheet.flightLoss ? sheet.flightLoss + " · check hover if flying" : "Distance and landing damage" }];
   if (sheet.kind === TokenKind.CHARACTER) {
+    if (sheet.loadOptions) list.push({id: "load", name: "Carrying capacity",
+      terms: "load weight carry drag lift push release strength", detail: sheet.load?.mode
+        ? sheet.load.mode + " · " + sheet.load.pounds + " lb" : "Track a heavy load"});
     for (const item of sheet.equipment) {
       const use = activation(sheet, item);
       if (use && item.charges) list.push({
@@ -433,6 +437,9 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       : selected?.id === "extinguish"
       ? <Burning {...props} key={sheet.burning} done={remember} canAct={!props.encounter || canTakeAction(props.encounter, sheet.id)}
           review={playerKey !== "dm" && props.policy === "approval"} disabled={props.disabled || props.loadingTurn} />
+      : selected?.id === "load"
+      ? <LoadControl {...props} key={sheet.load?.revision} review={playerKey !== "dm" && props.policy === "approval"}
+          disabled={props.disabled || props.loadingTurn} done={remember} />
       : selected?.id === "fall"
       ? <FallControl key={selected.id + props.turnId} {...props} review={playerKey !== "dm" && props.policy === "approval"}
           disabled={props.disabled || props.loadingTurn} done={remember} />

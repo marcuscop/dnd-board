@@ -1087,6 +1087,10 @@ export type CharacterSheet = {
     fed: boolean; hydrated: boolean; size: string };
   dailyNeeds?: Record<string, number>;
   travelChecks?: { terrain: string; revision: string; checks: Record<string, number> };
+  loadOptions?: Record<string, { effective: string; carry: number; maximum: number; hoist: number }>;
+  load?: { revision: string; pounds: number } & (
+    { mode: "carry" | "drag" | "lift" | "push"; size: string } | { mode?: undefined; size?: undefined }
+  );
   weather?: { revision: string; strongWind: boolean; sandstorm: boolean; fog: boolean; aloft: boolean; precipitation: "clear" | "rain" | "snow"; precipitationLabel: string };
   obscuredPassive?: number;
   ice?: { revision: string; present: boolean; entered?: string | null };

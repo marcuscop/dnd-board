@@ -140,7 +140,7 @@ from dnd_board.application.encounter_service import (
     start_encounter as begin_encounter,
     update_encounter_order,
 )
-from dnd_board.rules import draft, journey, rest_timing, vessels, weather
+from dnd_board.rules import draft, journey, loads, rest_timing, vessels, weather
 from dnd_board.application.rest_service import meditation_minutes, rest_name, apply_rest_grants, choose_rest_grant, prepare_rest, rest_ready_to_commit, visible_rest_prompts
 
 from dnd_board.character_sheet import (
@@ -381,7 +381,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_weather, update_thin_ice, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_load, update_weather, update_thin_ice, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if execute is roll_sheet_ability_check and (
             room.rest_progress.stage or kwargs.get("lightlyObscured") or room.weather or room.footwear
@@ -1096,6 +1096,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.coatings.pop(member.id, None)
     room.burning.pop(member.id, None)
     room.intake.pop(member.id, None)
+    room.loads.pop(member.id, None)
     room.weather.pop(member.id, None)
     room.ice.pop(member.id, None)
     room.temperatures.pop(member.id, None)
@@ -1545,6 +1546,37 @@ async def ride_mount(room_id: str, sheet_id: str, playerKey: str, turnId: str, r
     if not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision first")
     return await action_service_response(riding.ride(room, player, sheet, turnId, request, action_operations()))
+
+
+class LoadRequest(BaseModel, extra="forbid"):
+    revision: str
+    mode: loads.LoadMode | None = None
+    size: str | None = None
+    pounds: StrictFloat | None = None
+
+
+def load_plan(room, sheet, request, turn_id):
+    if sheet.kind != TokenKind.CHARACTER:
+        raise HTTPException(400, "Track a party character's load")
+    if not checkpoint_ready(room) or turn_id != declarations.turn(room):
+        raise HTTPException(409, "Finish pending choices and check the turn")
+    if request.revision != (sheet.load.revision if sheet.load else "initial"):
+        raise HTTPException(409, "Check the current load")
+    try:
+        return loads.plan(sheet, request.mode, request.size, request.pounds)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/load")
+@gameplay_checkpoint
+async def update_load(room_id: str, sheet_id: str, playerKey: str, request: LoadRequest, turnId: str | None = None):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    state, label = load_plan(room, sheet, request, turnId)
+    room.loads[sheet.id] = replace(state, revision=uuid4().hex)
+    record_event(room, player, sheet.id, "movement", f"{sheet.name} · {label}")
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"outcome": label}
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/fall")
@@ -3944,6 +3976,7 @@ def room_state_message(room: Room) -> dict[str, Any]:
 GEAR_THROWS = {throw_oil: Kind.OIL, throw_flask: Kind.FLASK, throw_acid: Kind.ACID, throw_holy_water: Kind.HOLY_WATER}
 ACTION_KINDS = {
     **GEAR_THROWS,
+    update_load: Kind.MOVEMENT,
     activate_inventory: Kind.INVENTORY,
     pour_oil: Kind.POUR,
     change_light: Kind.LIGHTING,
@@ -4063,6 +4096,9 @@ async def prepare_action(room, handler, kind, args, approved):
             label, _ = riding.plan(room, player, actor, args["turnId"], args["request"], visible_sheets(room, player))
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
+        mode, attack, intent = declarations.TargetMode.NONE, False, ""
+    elif handler is update_load:
+        _, label = load_plan(room, actor, args["request"], args["turnId"])
         mode, attack, intent = declarations.TargetMode.NONE, False, ""
     elif handler is resolve_fall:
         if args["turnId"] != declarations.turn(room):
@@ -4515,6 +4551,7 @@ def token_to_sheet(
     if room:
         arcane_hand.project(room, sheet)
         sheet.cannotStand = movement.laughter_blocks_standing(room, sheet.id)
+    loads.project(sheet, room.loads.get(sheet.id) if room else None)
     movement.project_flight(sheet)
     sheet.entryConditionAllowsReaction = falling.condition_allows_entry(sheet)
     if room and sheet.id in ready.actors(room.encounter):
