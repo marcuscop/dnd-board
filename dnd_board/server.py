@@ -2084,6 +2084,9 @@ class JourneyStart(BaseModel):
     halfSpeed: StrictBool = False
     bypass: StrictBool = False
     mounted: StrictBool = False
+    # Keep browser integers exact, including eight hours at Fast pace (16/15 × Speed).
+    sustainedSpeed: StrictInt | None = Field(default=None, le=(2**53 - 1) * 15 // 16)
+    sustainedMinutes: StrictInt | None = Field(default=None, le=2**53 - 1)
     altitude: StrictInt = 0
     acclimated: list[str] = []
     natives: list[str] = []
@@ -2140,7 +2143,7 @@ async def change_journey(room_id: str, playerKey: str, request: JourneyStart | J
         if isinstance(request, TravelDay):
             if stage or not request.newDay or not progress.travelMinutes:
                 raise HTTPException(409, "Finish travel and confirm the next day")
-            room.rest_progress = replace(progress, revision=uuid4().hex, travelMinutes={})
+            room.rest_progress = replace(progress, revision=uuid4().hex, travelMinutes={}, sustainedTravel=None)
             record_event(room, player, "", "journey", "New travel day · cleared travel hours")
             await after_checkpoint(broadcast_sheet_state)(room)
             return {"summary": "New travel day"}
@@ -2155,7 +2158,8 @@ async def change_journey(room_id: str, playerKey: str, request: JourneyStart | J
                 raise ValueError("Select living travelers")
             stage = journey.Stage(tuple(request.participants), request.terrain, request.pace, request.road,
                                   request.equipped, request.halfSpeed, request.bypass, request.mounted,
-                                  request.altitude, tuple(request.acclimated), tuple(request.natives))
+                                  request.altitude, tuple(request.acclimated), tuple(request.natives),
+                                  request.sustainedSpeed, request.sustainedMinutes)
             stage.validate(progress.mountMinutes)
             room.rest_progress = replace(progress, revision=uuid4().hex, stage=stage)
             detail = "Started · " + ", ".join(rest_name(s, party) for s in group)
@@ -2171,15 +2175,20 @@ async def change_journey(room_id: str, playerKey: str, request: JourneyStart | J
                       if s.kind == TokenKind.CHARACTER and ConditionType.DEAD not in s.conditions}
             if not living.issuperset(stage.participants):
                 raise ValueError("Travelers changed. Cancel and select living travelers")
-            minutes, distance = stage.measure(request.unit, request.count, progress.mountMinutes, progress.travelMinutes)
+            minutes, distance = stage.measure(request.unit, request.count, progress.mountMinutes,
+                                              progress.travelMinutes, progress.sustainedTravel)
             totals, due = stage.advance(progress.travelMinutes, minutes)
             left = progress.mountMinutes - minutes if stage.mounted else progress.mountMinutes
-            room.rest_progress = replace(progress, stage=None, mountMinutes=left, travelMinutes=totals, marchSaves=due)
+            run = stage.sustained(progress.sustainedTravel)
+            room.rest_progress = replace(progress, stage=None, mountMinutes=left, travelMinutes=totals, marchSaves=due,
+                                         sustainedTravel=replace(run, minutes=run.minutes + minutes) if run else None)
             elapse_time(room, minutes * rest_timing.MINUTE_SECONDS)
             detail = f"{distance} · {minutes} min"
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
     mode = " · Mounted ×2" if stage.mounted else ""
+    if stage.sustainedSpeed:
+        mode += f" · Sustained Speed {stage.sustainedSpeed} ft"
     if stage.altitude >= 10000:
         mode += f" · {stage.altitude} ft elevation"
     summary = f"Travel · {stage.terrain} · {stage.pace}{mode} · {detail}"
@@ -4247,18 +4256,21 @@ async def decide_action(room_id: str, proposal_id: str, decision: str, playerKey
 
 def sheet_state_message(room: Room, player: Player) -> dict[str, Any]:
     sheets = visible_sheets(room, player)
+    progress = room.rest_progress
+    stage = progress.stage
+    run = stage.sustained(progress.sustainedTravel) if stage else None
     return {
         "type": "sheet_state",
         "actionPolicy": room.action_policy.value,
         **({"thinIce": thin_ice.view(room.thin_ice)} if is_dm(player) else {}),
         "shortRests": {"taken": room.short_rests_taken, "target": room.short_rest_target},
-        "restTiming": {**asdict(room.rest_progress), "remaining": room.rest_progress.remaining,
+        "restTiming": {**asdict(progress), "remaining": progress.remaining,
                        "terrainOptions": list(journey.Terrain),
-                       "encounterDistance": journey.TERRAIN[room.rest_progress.stage.terrain].distance
-                       if room.rest_progress.stage and is_dm(player) else None,
-                       "marchDC": room.rest_progress.march_dc if room.rest_progress.marchSaves else None,
-                       "rates": list(room.rest_progress.stage.rates(room.rest_progress.mountMinutes,
-                                                                    room.rest_progress.travelMinutes)) if room.rest_progress.stage else [],
+                       "encounterDistance": journey.TERRAIN[stage.terrain].distance if stage and is_dm(player) else None,
+                       "marchDC": progress.march_dc if progress.marchSaves else None,
+                       "sustainedMph": run.mph if run else None,
+                       "rates": list(stage.rates(progress.mountMinutes, progress.travelMinutes,
+                                                 progress.sustainedTravel)) if stage else [],
                        "meditationOptions": {s.id: duration for s in sheets if (duration := meditation_minutes(s))},
                        "choice": inspiration_rest.dice_choice(room.pending_rest, sheets, player.player_key)},
         "lastReview": room.last_review.get(player.player_key),

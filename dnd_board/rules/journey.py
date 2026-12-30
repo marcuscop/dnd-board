@@ -1,4 +1,4 @@
-"""Ordinary overland travel outside initiative. SRD 5.2.1 pp. 13, 192."""
+"""Overland travel outside initiative. SRD 5.2.1 pp. 12, 192."""
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -67,6 +67,24 @@ UNITS = {Unit.MINUTE: (1, 59, "ft"), Unit.HOUR: (60, 8, "mi"), Unit.DAY: (480, 1
 
 
 @dataclass(frozen=True)
+class SustainedTravel:
+    participants: tuple[str, ...]
+    speed: int
+    pace: Pace
+    minutes: int = 0
+
+    @property
+    def mph(self) -> int:
+        return self.speed // 10
+
+    def miles(self, additional: int = 0) -> int:
+        # Apply each rounding step to the total. An intervening march save
+        # must not turn eight hours at Fast pace into eight rounded hours.
+        normal = self.mph * (self.minutes + additional) // 60
+        return normal * {Pace.SLOW: 2, Pace.NORMAL: 3, Pace.FAST: 4}[self.pace] // 3
+
+
+@dataclass(frozen=True)
 class Stage:
     participants: tuple[str, ...]
     terrain: Terrain
@@ -81,6 +99,18 @@ class Stage:
     acclimated: tuple[str, ...] = ()
     natives: tuple[str, ...] = ()
 
+    sustainedSpeed: int | None = None
+    sustainedMinutes: int | None = None
+
+    def sustained(self, previous: SustainedTravel | None) -> SustainedTravel | None:
+        if self.sustainedSpeed is None:
+            return None
+        travelers = tuple(sorted(self.participants))
+        if (previous and previous.participants == travelers and previous.speed == self.sustainedSpeed
+                and previous.pace == self.pace):
+            return previous
+        return SustainedTravel(travelers, self.sustainedSpeed, self.pace)
+
     def multiplier(self, key: str) -> int:
         return 2 if self.altitude >= 10000 and key not in self.acclimated else 1
 
@@ -91,7 +121,8 @@ class Stage:
             threshold = max(9, elapsed // 60 + 1) * 60
             factor = self.multiplier(key)
             return (threshold - elapsed + factor - 1) // factor
-        return min(map(remaining, self.participants))
+        stop = min(map(remaining, self.participants))
+        return min(stop, self.sustainedMinutes) if self.sustainedMinutes is not None else stop
 
     def advance(self, travel: dict[str, int], minutes: int) -> tuple[dict[str, int], tuple[str, ...]]:
         totals = travel.copy()
@@ -115,6 +146,11 @@ class Stage:
         return Pace.FAST if self.road or self.terrain == Terrain.GRASSLAND else Pace.NORMAL
 
     def validate(self, mount_minutes: int) -> None:
+        if self.sustainedSpeed is not None or self.sustainedMinutes is not None:
+            if self.mounted:
+                raise ValueError("Use mounted doubling only with ordinary travel")
+            if not self.sustainedSpeed or self.sustainedSpeed < 10 or not self.sustainedMinutes or self.sustainedMinutes < 1:
+                raise ValueError("Confirm a sustained group Speed of at least 1 mph and available minutes")
         if self.altitude < 0 or (self.altitude < 10000 and (self.acclimated or self.natives)):
             raise ValueError("Confirm the high altitude in feet")
         for group in (self.acclimated, self.natives):
@@ -127,22 +163,32 @@ class Stage:
         if self.mounted and not mount_minutes:
             raise ValueError("The mounts need a Short or Long Rest first")
 
-    def rates(self, mount_minutes: int, travel: dict[str, int]):
+    def rates(self, mount_minutes: int, travel: dict[str, int], previous: SustainedTravel | None = None):
         stop = self.next_stop(travel)
+        run = self.sustained(previous)
         for unit, distance in zip(Unit, RATES[self.pace], strict=True):
             minutes, limit, label = UNITS[unit]
+            if run and unit == Unit.MINUTE:
+                limit = UNITS[Unit.DAY][0]
             limit = min(limit, stop // minutes)
             if self.mounted:
                 limit = min(limit, mount_minutes // minutes)
-            if limit:
+            if limit and run:
+                already = run.miles()
+                totals = [run.miles(n * minutes) - already for n in range(1, limit + 1)]
+                yield dict(unit=unit, minutes=minutes, limit=limit, label="mi", totals=totals,
+                           distance=totals[0])
+            elif limit:
                 yield dict(unit=unit, minutes=minutes, limit=limit, label=label,
                            distance=distance * (2 if self.mounted else 1))
 
-    def measure(self, unit: Unit, count: int, mount_minutes: int, travel: dict[str, int]) -> tuple[int, str]:
-        rate = next((r for r in self.rates(mount_minutes, travel) if r["unit"] == unit), None)
+    def measure(self, unit: Unit, count: int, mount_minutes: int, travel: dict[str, int],
+                previous: SustainedTravel | None = None) -> tuple[int, str]:
+        rate = next((r for r in self.rates(mount_minutes, travel, previous) if r["unit"] == unit), None)
         if not rate or not 1 <= count <= rate["limit"]:
             raise ValueError("Check duration, next travel save and remaining mounted allowance")
-        return count * rate["minutes"], f'{count * rate["distance"]} {rate["label"]}'
+        distance = rate["totals"][count - 1] if "totals" in rate else count * rate["distance"]
+        return count * rate["minutes"], f'{distance} {rate["label"]}'
 
     def check(self, traveler: str, ability: AbilityType, skill: SkillType | None) -> CircumstanceMode | None:
         if traveler not in self.participants:

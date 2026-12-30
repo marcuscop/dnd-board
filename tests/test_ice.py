@@ -1,4 +1,4 @@
-"""Slippery Ice, SRD 5.2.1 pp. 181, 187, 196."""
+"""Slippery Ice, SRD 5.2.1 pp. 181, 186, 195."""
 import json
 
 import pytest

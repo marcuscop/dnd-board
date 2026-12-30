@@ -1,4 +1,4 @@
-"""Daily nutrition and source-specific recovery, SRD 5.2.1 pp. 52, 181–182, 186."""
+"""Daily nutrition and source-specific recovery, SRD 5.2.1 pp. 52, 181–182, 185."""
 import json
 
 import pytest

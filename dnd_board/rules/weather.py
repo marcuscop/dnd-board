@@ -1,4 +1,4 @@
-"""Weather and temperature exposure. SRD 5.2.1 pp. 92, 96–97, 195–196."""
+"""Weather and temperature exposure. SRD 5.2.1 pp. 92, 96, 195."""
 from dataclasses import dataclass, replace
 from uuid import uuid4
 

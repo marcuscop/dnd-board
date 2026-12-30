@@ -1,4 +1,4 @@
-"""Extreme heat and cold, SRD pp. 96–97, 195."""
+"""Extreme heat and cold, SRD pp. 96, 195."""
 from dataclasses import replace
 import json
 

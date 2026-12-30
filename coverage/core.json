@@ -6128,56 +6128,56 @@
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_journey.py::test_rates",
-          "notes": "SRD pp. 13, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
+          "notes": "SRD pp. 12, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
         },
         {
           "rule": "Limit overland pace by predominant terrain, roads, Arctic gear, half Speed and special movement",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_journey.py::test_route",
-          "notes": "SRD pp. 13, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
+          "notes": "SRD pp. 12, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
         },
         {
           "rule": "Restrict overland stages to DM-selected party travelers outside combat and prevent overlapping time reports",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_journey.py::test_stage",
-          "notes": "SRD pp. 13, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
+          "notes": "SRD pp. 12, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
         },
         {
           "rule": "Double distance for up to one mounted hour across stages until confirmed mount rest",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_journey.py::test_mounts",
-          "notes": "SRD pp. 13, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
+          "notes": "SRD pp. 12, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
         },
         {
           "rule": "Apply pace to travelers’ Wisdom (Perception or Survival) and Dexterity (Stealth) checks",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_journey.py::test_checks",
-          "notes": "SRD pp. 13, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
+          "notes": "SRD pp. 12, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
         },
         {
           "rule": "Apply pace to Passive Perception once alongside held gear and opposing sources",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_journey.py::test_passive",
-          "notes": "SRD pp. 13, 186. Decisions 095 and 103."
+          "notes": "SRD pp. 12, 186. Decisions 095 and 103."
         },
         {
           "rule": "Preserve pace during review and cancel opposing Advantage and Disadvantage",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_journey.py::test_review",
-          "notes": "SRD pp. 13, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
+          "notes": "SRD pp. 12, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
         },
         {
           "rule": "Open older campaigns without a stage and restore travel across reloads",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_journey.py::test_migration",
-          "notes": "SRD pp. 13, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
+          "notes": "SRD pp. 12, 192. Decision 103. Ordinary party travel with DM-confirmed route conditions and one mount group."
         },
         {
           "rule": "Handle separate teams, mount-only rests and mixed mounted parties",
@@ -6185,7 +6185,61 @@
           "status": "Unverified"
         },
         {
-          "rule": "Calculate sustained high Speed travel and special mount distances",
+          "rule": "Convert sustained Speed to whole mph and round the daily pace adjustment after multiplying by hours",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_sustained_travel.py::test_day",
+          "notes": "SRD pp. 5, 12, 192, 195. Decision 112. DM confirms the shared effective Speed and duration."
+        },
+        {
+          "rule": "Confirm a sustainable group Speed separately from flight, terrain and half Speed limits, without ordinary mounted doubling",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_sustained_travel.py::test_eligibility",
+          "notes": "SRD pp. 5, 12, 192, 195. Decision 112. DM confirms the shared effective Speed and duration."
+        },
+        {
+          "rule": "Limit travel to confirmed minutes and keep pace checks and one elapsed time entry across retries",
+          "mode": "assisted",
+          "status": "Complete",
+          "test": "tests/test_sustained_travel.py::test_duration",
+          "notes": "SRD pp. 5, 12, 192, 195. Decision 112. DM confirms the shared effective Speed and duration."
+        },
+        {
+          "rule": "Carry fractional travel across matching stages, rest, cancellation and reload until the DM marks a new day",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_sustained_travel.py::test_carry",
+          "notes": "SRD pp. 5, 12, 192, 195. Decision 112. DM confirms the shared effective Speed and duration."
+        },
+        {
+          "rule": "Separate sustained calculations when the travelers, effective Speed, pace or travel method changes",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_sustained_travel.py::test_separate",
+          "notes": "SRD pp. 5, 12, 192, 195. Decision 112. DM confirms the shared effective Speed and duration."
+        },
+        {
+          "rule": "Stop for extended travel saves at altitude using actual hours for sustained distance",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_sustained_travel.py::test_altitude",
+          "notes": "SRD pp. 5, 12, 192, 195. Decision 112. DM confirms the shared effective Speed and duration."
+        },
+        {
+          "rule": "Load ordinary stages from before sustained travel without changing their distance",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_sustained_travel.py::test_legacy",
+          "notes": "SRD pp. 5, 12, 192, 195. Decision 112. DM confirms the shared effective Speed and duration."
+        },
+        {
+          "rule": "Resolve specific mount and carrier distances including Phantom Steed and Feather Token Bird",
+          "mode": "unsupported",
+          "status": "Unverified"
+        },
+        {
+          "rule": "Derive sustained eligibility and time from active sources including Wind Walk forms and Carpet of Flying load",
           "mode": "unsupported",
           "status": "Unverified"
         },
@@ -6199,63 +6253,63 @@
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_march.py::test_altitude",
-          "notes": "SRD p. 196. Decision 104. DM confirms 30 days at elevation and native status above 20,000 feet."
+          "notes": "SRD p. 195. Decision 104. DM confirms 30 days at elevation and native status above 20,000 feet."
         },
         {
           "rule": "Use predominant terrain for all ten overland encounter dice and task DC rows",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_travel_checks.py::test_table",
-          "notes": "SRD pp. 13, 192, 196. Decision 111. Overland stages only."
+          "notes": "SRD pp. 12, 192, 195. Decision 111. Overland stages only."
         },
         {
           "rule": "Roll private encounter distance in feet without starting combat or moving tokens",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_travel_checks.py::test_distance",
-          "notes": "SRD pp. 13, 192, 196. Decision 111. Overland stages only."
+          "notes": "SRD pp. 12, 192, 195. Decision 111. Overland stages only."
         },
         {
           "rule": "Require current travelers and reject stale stages or changed travel DCs",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_travel_checks.py::test_stage",
-          "notes": "SRD pp. 13, 192, 196. Decision 111. Overland stages only."
+          "notes": "SRD pp. 12, 192, 195. Decision 111. Overland stages only."
         },
         {
           "rule": "Apply terrain Foraging, Navigation and Search DCs with pace and resolve at the threshold",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_travel_checks.py::test_threshold",
-          "notes": "SRD pp. 13, 192, 196. Decision 111. Overland stages only."
+          "notes": "SRD pp. 12, 192, 195. Decision 111. Overland stages only."
         },
         {
           "rule": "Combine travel Search with weather and preserve Survival pace modifiers",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_travel_checks.py::test_weather",
-          "notes": "SRD pp. 13, 192, 196. Decision 111. Overland stages only."
+          "notes": "SRD pp. 12, 192, 195. Decision 111. Overland stages only."
         },
         {
           "rule": "Review Navigation with an accurate Map and commit the result once across retry",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_travel_checks.py::test_review",
-          "notes": "SRD pp. 13, 192, 196. Decision 111. Overland stages only."
+          "notes": "SRD pp. 12, 192, 195. Decision 111. Overland stages only."
         },
         {
           "rule": "Retry a failed automatic travel check without duplicate history",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_travel_checks.py::test_automatic",
-          "notes": "SRD pp. 13, 192. Decision 111. Overland stages only."
+          "notes": "SRD pp. 12, 192. Decision 111. Overland stages only."
         },
         {
           "rule": "Resolve travel Inspiration once after a failed save and retain the stage",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_travel_checks.py::test_inspiration",
-          "notes": "SRD pp. 13, 192. Decision 111. Overland stages only."
+          "notes": "SRD pp. 12, 192. Decision 111. Overland stages only."
         },
         {
           "rule": "Apply Waterborne encounter distance, foraging, navigation and search DCs during vehicle travel",
@@ -6267,35 +6321,35 @@
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_march.py::test_hours",
-          "notes": "SRD pp. 182, 192, 196. Decision 104. Ordinary party travel."
+          "notes": "SRD pp. 181, 192, 195. Decision 104. Ordinary party travel."
         },
         {
           "rule": "DM marks a new travel day without changing elapsed time, mount allowance or Exhaustion",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_march.py::test_day",
-          "notes": "SRD pp. 182, 192, 196. Decision 104. Ordinary party travel."
+          "notes": "SRD pp. 181, 192, 195. Decision 104. Ordinary party travel."
         },
         {
           "rule": "Save all travelers due at the next hour and resolve each once before continuing",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_march.py::test_queue",
-          "notes": "SRD pp. 182, 192, 196. Decision 104. Ordinary party travel."
+          "notes": "SRD pp. 181, 192, 195. Decision 104. Ordinary party travel."
         },
         {
           "rule": "Resolve voluntary failure, Inspiration and D20 responses before applying travel Exhaustion",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_march.py::test_interrupt",
-          "notes": "SRD pp. 182, 192, 196. Decision 104. Ordinary party travel."
+          "notes": "SRD pp. 181, 192, 195. Decision 104. Ordinary party travel."
         },
         {
           "rule": "Respect Exhaustion immunity and death at six during extended travel",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_march.py::test_lethal",
-          "notes": "SRD pp. 182, 192, 196. Decision 104. Ordinary party travel."
+          "notes": "SRD pp. 181, 192, 195. Decision 104. Ordinary party travel."
         },
         {
           "rule": "Preserve minute remainders across elevation changes and load older stages at ordinary elevation",
@@ -6308,7 +6362,7 @@
           "rule": "Apply Horseshoes of a Zephyr extended travel protection to the equipped creature",
           "mode": "unsupported",
           "status": "Unverified",
-          "notes": "SRD p. 227. Separate mount and magic item support."
+          "notes": "SRD p. 226. Separate mount and magic item support."
         },
         {
           "rule": "Apply all six size thresholds to daily intake, with automatic dehydration below half and a DC 10 Constitution save for some food below half",
@@ -6381,56 +6435,56 @@
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_temperature.py::test_bounds",
-          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+          "notes": "SRD pp. 92, 96, 195. Decision 106. DM-reported ambient exposure for party characters."
         },
         {
           "rule": "Resolve hourly heat saves from DC 5 increasing by one, ending the streak with drinkable water independently of consumption",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_temperature.py::test_heat",
-          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+          "notes": "SRD pp. 92, 96, 195. Decision 106. DM-reported ambient exposure for party characters."
         },
         {
           "rule": "Impose heat Disadvantage from worn Medium or Heavy armor",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_temperature.py::test_armor",
-          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+          "notes": "SRD pp. 92, 96, 195. Decision 106. DM-reported ambient exposure for party characters."
         },
         {
           "rule": "Confirm unclassified armor and Blanket use and cancel opposing save modifiers",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_temperature.py::test_cancel",
-          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+          "notes": "SRD pp. 92, 96, 195. Decision 106. DM-reported ambient exposure for party characters."
         },
         {
           "rule": "Allow automatic cold success in a Bedroll for a Small or Medium creature with DM confirmation for unknown sizes",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_temperature.py::test_bedroll",
-          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+          "notes": "SRD pp. 92, 96, 195. Decision 106. DM-reported ambient exposure for party characters."
         },
         {
           "rule": "Automatically succeed with matching damage resistance or immunity including Petrified resistance",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_temperature.py::test_defense",
-          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+          "notes": "SRD pp. 92, 96, 195. Decision 106. DM-reported ambient exposure for party characters."
         },
         {
           "rule": "Count protected heat hours toward escalation including Fire resistance while submerged",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_temperature.py::test_submersion",
-          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+          "notes": "SRD pp. 92, 96, 195. Decision 106. DM-reported ambient exposure for party characters."
         },
         {
           "rule": "Apply ordinary Exhaustion after failed temperature saves including immunity and death at six",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_temperature.py::test_lethal",
-          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+          "notes": "SRD pp. 92, 96, 195. Decision 106. DM-reported ambient exposure for party characters."
         },
         {
           "rule": "Preserve a DM correction clearing Dead at six Exhaustion and report the unchanged total on failed exposure saves",
@@ -6444,14 +6498,14 @@
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_temperature.py::test_interrupt",
-          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+          "notes": "SRD pp. 92, 96, 195. Decision 106. DM-reported ambient exposure for party characters."
         },
         {
           "rule": "Start legacy saves without exposure and protect hidden assets and pending action reviews",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_temperature.py::test_legacy_and_privacy",
-          "notes": "SRD pp. 92, 96–97, 195. Decision 106. DM-reported ambient exposure for party characters."
+          "notes": "SRD pp. 92, 96, 195. Decision 106. DM-reported ambient exposure for party characters."
         },
         {
           "rule": "Apply Ring of Warmth and Boots of the Winterlands protection from extreme cold",
@@ -6468,70 +6522,70 @@
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_ice.py::test_cost",
-          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+          "notes": "SRD pp. 181, 186, 195. Decision 107. Party characters and DM-confirmed surfaces."
         },
         {
           "rule": "Save on the first transition onto ice on any turn independently of the turn-start save",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_ice.py::test_entry",
-          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+          "notes": "SRD pp. 181, 186, 195. Decision 107. Party characters and DM-confirmed surfaces."
         },
         {
           "rule": "Persist DM placement and resolve DC 10 Dexterity or Prone on opening turns after Burning",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_ice.py::test_placement",
-          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+          "notes": "SRD pp. 181, 186, 195. Decision 107. Party characters and DM-confirmed surfaces."
         },
         {
           "rule": "Apply automatic Dexterity save failure on ice for Stunned, Paralyzed, Petrified and Unconscious",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_ice.py::test_forced",
-          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+          "notes": "SRD pp. 181, 186, 195. Decision 107. Party characters and DM-confirmed surfaces."
         },
         {
           "rule": "Respect Prone immunity on failed ice saves",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_ice.py::test_immunity",
-          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+          "notes": "SRD pp. 181, 186, 195. Decision 107. Party characters and DM-confirmed surfaces."
         },
         {
           "rule": "Apply Dodge and Restrained to ice saves and preserve Prone on success",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_ice.py::test_modifiers",
-          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+          "notes": "SRD pp. 181, 186, 195. Decision 107. Party characters and DM-confirmed surfaces."
         },
         {
           "rule": "Allow the owner or DM to choose failure on entry and at turn start with safe retry",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_ice.py::test_choice",
-          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+          "notes": "SRD pp. 181, 186, 195. Decision 107. Party characters and DM-confirmed surfaces."
         },
         {
           "rule": "Review an ice segment before spending movement or rolling",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_ice.py::test_review",
-          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+          "notes": "SRD pp. 181, 186, 195. Decision 107. Party characters and DM-confirmed surfaces."
         },
         {
           "rule": "Keep ice saves with the controlled mount on entry and at shared turn start",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_ice.py::test_mount",
-          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+          "notes": "SRD pp. 181, 186, 195. Decision 107. Party characters and DM-confirmed surfaces."
         },
         {
           "rule": "Resume turn start once after a Heroic Inspiration reroll and accept a tie at DC 10",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_ice.py::test_inspiration",
-          "notes": "SRD pp. 181, 187, 196. Decision 107. Party characters and DM-confirmed surfaces."
+          "notes": "SRD pp. 181, 186, 195. Decision 107. Party characters and DM-confirmed surfaces."
         },
         {
           "rule": "Exempt Boots of the Winterlands and Ring of Free Action from applicable terrain costs without skipping ice saves",
@@ -6553,42 +6607,42 @@
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_thin_ice.py::test_tolerance",
-          "notes": "SRD pp. 195–196. Decisions 060 and 108. DM-reported loads on individual squares."
+          "notes": "SRD p. 195. Decisions 060 and 108. DM-reported loads on individual squares."
         },
         {
           "rule": "Drop all listed party occupants into Frigid Water together without advancing time or rolling a save, clearing Slippery Ice and ordinary fire",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_thin_ice.py::test_break",
-          "notes": "SRD pp. 195–196. Decisions 060 and 108. DM-reported loads on individual squares."
+          "notes": "SRD p. 195. Decisions 060 and 108. DM-reported loads on individual squares."
         },
         {
           "rule": "Preserve ongoing Frigid Water minutes and use the Constitution score allowance before DC 10 saves and Exhaustion",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_thin_ice.py::test_continuity",
-          "notes": "SRD pp. 195–196. Decisions 060 and 108. DM-reported loads on individual squares."
+          "notes": "SRD p. 195. Decisions 060 and 108. DM-reported loads on individual squares."
         },
         {
           "rule": "Keep square names, rolls and weights private to the DM while reporting falls to players",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_thin_ice.py::test_privacy",
-          "notes": "SRD pp. 195–196. Decisions 060 and 108. DM-reported loads on individual squares."
+          "notes": "SRD p. 195. Decisions 060 and 108. DM-reported loads on individual squares."
         },
         {
           "rule": "Reject invalid and duplicate loads, stale areas and changes during action review",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_thin_ice.py::test_denials",
-          "notes": "SRD pp. 195–196. Decisions 060 and 108. DM-reported loads on individual squares."
+          "notes": "SRD p. 195. Decisions 060 and 108. DM-reported loads on individual squares."
         },
         {
           "rule": "Wait for held save decisions and commit fractional overload and immersion once across retries",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_thin_ice.py::test_pending",
-          "notes": "SRD pp. 195–196. Decisions 060 and 108. DM-reported loads on individual squares."
+          "notes": "SRD p. 195. Decisions 060 and 108. DM-reported loads on individual squares."
         },
         {
           "rule": "Account for creature assets on Thin Ice and link distributed loads to movement, gear and mounts",
@@ -6600,56 +6654,56 @@
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_precipitation.py::test_area",
-          "notes": "SRD pp. 8, 12, 139, 185–186, 196. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
+          "notes": "SRD pp. 8, 11, 138, 184, 186, 195. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
         },
         {
           "rule": "Apply Lightly Obscured to sight checks into the area from outside with separate passive score and review",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_precipitation.py::test_sight",
-          "notes": "SRD pp. 8, 12, 139, 185–186, 196. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
+          "notes": "SRD pp. 8, 11, 138, 184, 186, 195. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
         },
         {
           "rule": "Combine weather and travel pace once for active and passive Perception",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_precipitation.py::test_pace",
-          "notes": "SRD pp. 8, 12, 139, 185–186, 196. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
+          "notes": "SRD pp. 8, 11, 138, 184, 186, 195. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
         },
         {
           "rule": "Extinguish exposed portable flames and Burning in heavy rain, preserving fuel and protected lanterns, with no extinction from snow",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_precipitation.py::test_flames",
-          "notes": "SRD pp. 8, 12, 139, 185–186, 196. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
+          "notes": "SRD pp. 8, 11, 138, 184, 186, 195. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
         },
         {
           "rule": "Extinguish transferred lights on arrival in rain and disable attacks with extinguished Torches",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_precipitation.py::test_transfer",
-          "notes": "SRD pp. 8, 12, 139, 185–186, 196. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
+          "notes": "SRD pp. 8, 11, 138, 184, 186, 195. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
         },
         {
           "rule": "Extinguish ground Oil in DM-marked heavy rain and block ignition until clear",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_precipitation.py::test_oil",
-          "notes": "SRD pp. 8, 12, 139, 185–186, 196. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
+          "notes": "SRD pp. 8, 11, 138, 184, 186, 195. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
         },
         {
           "rule": "Start older saves clear, enforce DM-only changes and protect private assets and stale updates",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_precipitation.py::test_permissions",
-          "notes": "SRD pp. 8, 12, 139, 185–186, 196. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
+          "notes": "SRD pp. 8, 11, 138, 184, 186, 195. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
         },
         {
           "rule": "Cancel with held gear and resolve interrupted Perception checks once across retries",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_precipitation.py::test_retry",
-          "notes": "SRD pp. 8, 12, 139, 185–186, 196. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
+          "notes": "SRD pp. 8, 11, 138, 184, 186, 195. Decision 109. DM-confirmed exposure for party characters and tracked Oil squares."
         },
         {
           "rule": "Apply heavy rain and extinguish Burning on older party characters without an equipment sheet",
@@ -6675,91 +6729,91 @@
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_wind.py::test_weapon",
-          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+          "notes": "SRD pp. 8, 15, 182, 195. Decision 110. DM-confirmed exposure on party characters."
         },
         {
           "rule": "Recheck wind when a readied weapon attack is released",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_wind.py::test_ready",
-          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+          "notes": "SRD pp. 8, 15, 182, 195. Decision 110. DM-confirmed exposure on party characters."
         },
         {
           "rule": "Apply wind to a spell making a ranged attack with a weapon such as True Strike",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_wind.py::test_bound_weapon",
-          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+          "notes": "SRD pp. 8, 15, 182, 195. Decision 110. DM-confirmed exposure on party characters."
         },
         {
           "rule": "Exclude ordinary ranged spell attacks from weapon wind penalties",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_wind.py::test_spell",
-          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+          "notes": "SRD pp. 8, 15, 182, 195. Decision 110. DM-confirmed exposure on party characters."
         },
         {
           "rule": "Require DM confirmation of a desert sandstorm before penalizing active and passive Perception independently of precipitation",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_wind.py::test_sandstorm",
-          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+          "notes": "SRD pp. 8, 15, 182, 195. Decision 110. DM-confirmed exposure on party characters."
         },
         {
           "rule": "Douse exposed devices and Burning under Strong Wind including transferred flames, preserving lanterns and fuel",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_wind.py::test_flames",
-          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+          "notes": "SRD pp. 8, 15, 182, 195. Decision 110. DM-confirmed exposure on party characters."
         },
         {
           "rule": "Extinguish exposed ground Oil and prevent relighting while either heavy rain or wind persists",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_wind.py::test_oil",
-          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+          "notes": "SRD pp. 8, 15, 182, 195. Decision 110. DM-confirmed exposure on party characters."
         },
         {
           "rule": "Disperse ordinary fog concealment while preserving separate Heavily Obscured sources",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_wind.py::test_fog",
-          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+          "notes": "SRD pp. 8, 15, 182, 195. Decision 110. DM-confirmed exposure on party characters."
         },
         {
           "rule": "Require landing or a resolved fall at the flying participant’s turn end in Strong Wind",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_wind.py::test_flight",
-          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+          "notes": "SRD pp. 8, 15, 182, 195. Decision 110. DM-confirmed exposure on party characters."
         },
         {
           "rule": "Include a controlled mount flying in Strong Wind in the shared turn boundary",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_wind.py::test_mount",
-          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+          "notes": "SRD pp. 8, 15, 182, 195. Decision 110. DM-confirmed exposure on party characters."
         },
         {
           "rule": "Resolve reviewed wind falls using the existing liquid entry Reaction and damage rules",
           "mode": "assisted",
           "status": "Complete",
           "test": "tests/test_wind.py::test_liquid",
-          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+          "notes": "SRD pp. 8, 15, 182, 195. Decision 110. DM-confirmed exposure on party characters."
         },
         {
           "rule": "Preserve wind landing obligations through interrupted checks, restart and failed-write retry",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_wind.py::test_resume",
-          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+          "notes": "SRD pp. 8, 15, 182, 195. Decision 110. DM-confirmed exposure on party characters."
         },
         {
           "rule": "Load previous precipitation records and reject stale or unauthorized wind changes",
           "mode": "automated",
           "status": "Complete",
           "test": "tests/test_wind.py::test_legacy",
-          "notes": "SRD pp. 8, 15, 182, 196. Decision 110. DM-confirmed exposure on party characters."
+          "notes": "SRD pp. 8, 15, 182, 195. Decision 110. DM-confirmed exposure on party characters."
         },
         {
           "rule": "Resolve wind dispersal for Fog Cloud, Cloudkill, Incendiary Cloud, Stinking Cloud and timed smoke effects",

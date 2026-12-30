@@ -1,4 +1,4 @@
-"""Thin Ice shared loads and Frigid Water handoff. SRD 5.2.1 pp. 195–196."""
+"""Thin Ice shared loads and Frigid Water handoff. SRD 5.2.1 p. 195."""
 import json
 from dataclasses import replace
 

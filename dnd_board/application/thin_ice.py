@@ -1,4 +1,4 @@
-"""DM-declared loads on 10-foot squares of thin ice. SRD pp. 195–196."""
+"""DM-declared loads on 10-foot squares of thin ice. SRD p. 195."""
 from dataclasses import asdict, replace
 from fractions import Fraction
 import random

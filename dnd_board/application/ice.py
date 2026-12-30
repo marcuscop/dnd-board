@@ -1,4 +1,4 @@
-"""Slippery Ice (SRD 5.2.1 p. 196). Geometry belongs to the table."""
+"""Slippery Ice (SRD 5.2.1 p. 195). Geometry belongs to the table."""
 from uuid import uuid4
 
 from dnd_board.application.action_service import ActionServiceError, log_dice

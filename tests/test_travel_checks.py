@@ -1,4 +1,4 @@
-"""SRD 5.2.1 pp. 13, 192, 196. Overland Travel Terrain."""
+"""SRD 5.2.1 pp. 12, 192, 195. Overland Travel Terrain."""
 import pytest
 
 from dnd_board import server

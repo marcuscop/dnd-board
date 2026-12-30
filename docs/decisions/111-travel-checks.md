@@ -8,4 +8,4 @@ Travelers can use Quick Search on their card or sheet for Forage and Navigate wi
 
 Under [001](001-geography.md), the DM can roll a private starting distance in Overland travel settings. Like an ad hoc roll, it has no action, target, review, Quick Search, history or saved effect. Decide when to use the distance, who detects whom and where to place participants. Finish the stage separately before starting combat.
 
-Waterborne remains with vehicle travel. Resolve the land vehicle pace conflict between pp. 13 and 192 separately. No automatic encounter, elapsed time, supply or location changes.
+Waterborne remains with vehicle travel. Resolve the land vehicle pace conflict between pp. 12 and 192 separately. No automatic encounter, elapsed time, supply or location changes.

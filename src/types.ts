@@ -319,11 +319,12 @@ export type RestTiming = {
   travelMinutes: Record<string, number>;
   marchSaves: string[];
   marchDC: number | null;
-  stage: { participants: string[]; altitude: number; acclimated: string[]; terrain: string; pace: "Slow" | "Normal" | "Fast"; mounted: boolean } | null;
+  stage: { participants: string[]; altitude: number; acclimated: string[]; terrain: string; pace: "Slow" | "Normal" | "Fast"; mounted: boolean; sustainedSpeed?: number | null; sustainedMinutes?: number | null } | null;
+  sustainedMph?: number | null;
   encounterDistance?: string | null;
   terrainOptions: string[];
   mountMinutes: number;
-  rates: { unit: string; minutes: number; limit: number; label: string; distance: number }[];
+  rates: { unit: string; minutes: number; limit: number; label: string; distance: number; totals?: number[] }[];
   trackedSeconds: number;
   waitSeconds: Record<string, number>;
   lightMinutes: Record<string, number>;

@@ -114,3 +114,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [109 · Heavy Precipitation](109-precipitation.md) — Phase 2, provisional
 - [110 · Strong Wind](110-strong-wind.md) — Phase 2, provisional
 - [111 · Travel Terrain checks](111-travel-checks.md) — Phase 2, provisional
+- [112 · Sustained high Speed travel](112-sustained-speed.md) — Phase 2, provisional

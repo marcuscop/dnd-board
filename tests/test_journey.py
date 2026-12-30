@@ -1,4 +1,4 @@
-"""SRD pp. 13 and 192. Overland stages share the campaign clock."""
+"""SRD pp. 12 and 192. Overland stages share the campaign clock."""
 import pytest
 
 from dnd_board import server

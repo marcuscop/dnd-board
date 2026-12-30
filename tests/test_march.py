@@ -1,4 +1,4 @@
-"""Extended travel, SRD pp. 192, 196."""
+"""Extended travel, SRD pp. 192, 195."""
 import pytest
 
 from dnd_board import server

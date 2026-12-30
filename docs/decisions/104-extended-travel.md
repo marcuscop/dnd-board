@@ -1,6 +1,6 @@
 # 104 · Extended travel
 
-Provisional · Phase 2 · 2026-12-30 · SRD 5.2.1 pp. 192, 196 · [inventory](../../coverage/reviews/march-source.md)
+Provisional · Phase 2 · 2026-12-30 · SRD 5.2.1 pp. 192, 195 · [inventory](../../coverage/reviews/march-source.md)
 
 Extend [103](103-travel-pace.md) with per-character effective travel minutes. Only finished stages count. The DM confirms a new travel day for the party in Settings. This clears only the travel totals. A rest or manual clock advance alone does not imply a new day. Older saves have zero recorded travel minutes and assume ordinary elevation until a new route is declared.
 

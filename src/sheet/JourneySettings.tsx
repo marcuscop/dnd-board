@@ -12,6 +12,7 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
   const [unit, setUnit] = useState("hour");
   const [count, setCount] = useState("1");
   const [altitude, setAltitude] = useState("");
+  const [special, setSpecial] = useState(false);
   const [confirmDay, setConfirmDay] = useState(false);
   const [terrain, setTerrain] = useState("Grassland");
   const [busy, setBusy] = useState(false);
@@ -41,6 +42,7 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
         { playerKey }, { ...data, revision });
       setMessage(result.summary);
       setConfirmDay(false);
+      setSpecial(false);
       setAltitude("");
       setUnit("hour");
       setCount("1");
@@ -64,6 +66,7 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
       const participants = data.getAll("traveler");
       void change(stage ? { unit: rate.unit, count: Number(count) } : {
         participants, altitude: Number(altitude),
+        ...(special && {sustainedSpeed: Number(data.get("speed")), sustainedMinutes: Number(data.get("available"))}),
         acclimated: data.getAll("acclimated").filter(id => participants.includes(id)),
         natives: data.getAll("native").filter(id => participants.includes(id)), terrain, pace: data.get("pace"), mounted: data.has("mounted"),
         road: data.has("road"), equipped: data.has("equipped"), halfSpeed: data.has("half"), bypass: data.has("bypass")
@@ -87,7 +90,10 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
             .map(s => characterLabel(s, sheets)).join(", ") || "no travelers"}</small>}
         {stage.pace !== "Normal" && <small>Wisdom (Perception or Survival) · {stage.pace === "Slow" ? "Advantage" : "Disadvantage"}</small>}
         {stage.pace !== "Slow" && <small>Dexterity (Stealth) · Disadvantage</small>}
-        <small>{rates.map(r => r.distance + " " + r.label + "/" + r.unit).join(" · ")}</small>
+        {stage.sustainedSpeed ? <>
+          <strong>Sustained Speed {stage.sustainedSpeed} ft · {timing.sustainedMph} mph at Normal pace</strong>
+          <small>Confirmed for up to {stage.sustainedMinutes} min. Whole miles are counted across consecutive stages today with the same travelers, Speed and pace.</small>
+        </> : <small>{rates.map(r => r.distance + " " + r.label + "/" + r.unit).join(" · ")}</small>}
       </>}
       {isDm && <>
         <fieldset disabled={busy || disabled}>
@@ -98,11 +104,12 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
             <select aria-label="Travel unit" value={rate.unit} onChange={e => { setUnit(e.target.value); setCount("1"); }}>
               {rates.map(r => <option key={r.unit} value={r.unit}>{r.unit}</option>)}
             </select>
-            <strong>{Number(count) * rate.distance} {rate.label} · {Number(count) * rate.minutes} min</strong>
+            {Number.isInteger(Number(count)) && Number(count) > 0 && Number(count) <= rate.limit &&
+              <strong>{rate.totals?.[Number(count) - 1] ?? Number(count) * rate.distance} {rate.label} · {Number(count) * rate.minutes} min</strong>}
             <button>Finish travel</button>
             <button type="button" onClick={() => change({ cancel: true })}>Cancel without time</button>
           </> : <>
-            <small>Confirm everyone can travel. Use ordinary overland speeds only. Start a new stage when conditions change.</small>
+            <small>Confirm everyone can travel. Start a new stage when conditions change.</small>
             {sheets.map(s => <label key={s.id}><input type="checkbox" name="traveler" value={s.id} defaultChecked />
               {characterLabel(s, sheets)} · {s.speed} ft</label>)}
             <label>Elevation (ft) <input type="number" min="0" placeholder="0" value={altitude}
@@ -124,11 +131,19 @@ export function JourneySettings({ timing, sheets, roomId, playerKey, reload, isD
             {terrain === "Arctic" && <label><input type="checkbox" name="equipped" /> Equipped for Arctic travel</label>}
             <label><input type="checkbox" name="half" /> Anyone reduced to half Speed or less</label>
             <label><input type="checkbox" name="bypass" /> Everyone flies or ignores Difficult Terrain</label>
-            <label><input type="checkbox" name="mounted" disabled={!mountMinutes} /> Double mounted distance · {mountMinutes} min left</label>
-            <small>Confirm mounts rested during a Short or Long Rest to restore the hour.</small>
+            <label><input type="checkbox" checked={special} onChange={e => setSpecial(e.target.checked)} />
+              Everyone can sustain a high Speed</label>
+            {special ? <>
+              <small>Use the group’s shared Speed after load and other reductions. Check the source duration and any specific travel rate separately. Confirm flight above if applicable.</small>
+              <label>Sustained Speed (ft) <input required type="number" min="10" name="speed" /></label>
+              <label>Available travel minutes <input required type="number" min="1" name="available" /></label>
+            </> : <>
+              <label><input type="checkbox" name="mounted" disabled={!mountMinutes} /> Double mounted distance · {mountMinutes} min left</label>
+              <small>Confirm mounts rested during a Short or Long Rest to restore the hour.</small>
+            </>}
             <button>Start travel</button>
             {!!traveled.length && (confirmDay ? <>
-              <small>Clear today’s travel hours for everyone? This leaves the clock, mounts and Exhaustion unchanged.</small>
+              <small>Clear today’s travel hours for everyone? This resets sustained distance rounding and leaves the clock, mounts and Exhaustion unchanged.</small>
               <button type="button" onClick={() => change({ newDay: true })}>Confirm new day</button>
               <button type="button" onClick={() => setConfirmDay(false)}>Keep hours</button>
             </> : <button type="button" onClick={() => setConfirmDay(true)}>New travel day</button>)}

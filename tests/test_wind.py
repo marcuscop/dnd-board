@@ -1,4 +1,4 @@
-"""Strong Wind, SRD pp. 8, 15, 182, 196."""
+"""Strong Wind, SRD pp. 8, 15, 182, 195."""
 from dataclasses import replace
 import json
 

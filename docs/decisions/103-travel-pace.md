@@ -1,6 +1,6 @@
 # 103 · Overland travel pace
 
-Provisional · Phase 2 · 2026-12-30 · SRD 5.2.1 pp. 13, 192 · [inventory](../../coverage/reviews/pace-source.md)
+Provisional · Phase 2 · 2026-12-30 · SRD 5.2.1 pp. 12, 192 · [inventory](../../coverage/reviews/pace-source.md)
 
 The DM opens one stage in Settings, selects party travelers and confirms access, predominant terrain, road quality, gear and movement exceptions. Change stages when conditions change. A naturally slower traveler alone imposes no penalty. Confirm reductions relative to normal Speed at the table. A reduction to half or less takes precedence even over special movement. Otherwise allow Fast when the whole group flies or ignores Difficult Terrain. Cap unequipped Arctic travel at Normal even on roads. These precedence and fallback choices are provisional.
 
