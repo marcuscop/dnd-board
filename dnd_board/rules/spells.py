@@ -654,11 +654,10 @@ def spell_metadata_for_list(
 ) -> list[SpellCatalogMetadata]:
     return [
         metadata
-        for spell_id, metadata in SPELL_METADATA.items()
-        if spell_list in metadata.spellLists
-        and (maximum_level is None or SPELL_CATALOG[spell_id].level <= maximum_level)
-        and (exact_level is None or SPELL_CATALOG[spell_id].level == exact_level)
-        and (schools is None or SPELL_CATALOG[spell_id].school in schools)
+        for metadata in _SPELLS_BY_LIST.get(spell_list, ())
+        if (maximum_level is None or SPELL_CATALOG[metadata.spellId].level <= maximum_level)
+        and (exact_level is None or SPELL_CATALOG[metadata.spellId].level == exact_level)
+        and (schools is None or SPELL_CATALOG[metadata.spellId].school in schools)
     ]
 
 
@@ -1850,6 +1849,10 @@ SPELL_CATALOG_RECORDS: tuple[SpellCatalogRecord, ...] = (
 
 SPELL_CATALOG = build_spell_catalog(SPELL_CATALOG_RECORDS)
 SPELL_METADATA = build_spell_metadata(SPELL_CATALOG_RECORDS)
+_SPELLS_BY_LIST = {
+    spell_list: tuple(entry for entry in SPELL_METADATA.values() if spell_list in entry.spellLists)
+    for spell_list in SpellListType
+}
 
 
 def wizard_spell_entry(value: str | SpellId, *, casting_ability: AbilityType = AbilityType.INTELLIGENCE) -> SpellEntry | None:

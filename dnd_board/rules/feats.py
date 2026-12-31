@@ -2526,12 +2526,12 @@ def sheet_character_class_level(sheet) -> int:
     return getattr(character_class, FeatCharacterClassField.LEVEL.value, 0)
 
 
+_SPECIES_BY_LABEL = {enum_label(species): species for species in SpeciesType}
+
+
 def character_species(sheet) -> SpeciesType | None:
     race = sheet_value(sheet, FeatSheetField.RACE, "")
-    for species in SpeciesType:
-        if enum_label(species) == race:
-            return species
-    return None
+    return _SPECIES_BY_LABEL.get(race) if isinstance(race, str) else None
 
 
 SMALL_SPECIES = {SpeciesType.GNOME, SpeciesType.HALFLING, SpeciesType.FAERIE}

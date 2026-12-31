@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from enum import Enum
+from functools import cache
 
 from dnd_board.character_sheet import (
     CLASS_HIT_DICE,
@@ -1084,11 +1085,8 @@ def next_hit_point_progression_target(
     return None
 
 
-def feat_choice_definition(
-    character_class: ClassType,
-    class_level: int,
-    categories: tuple[FeatCategory, ...],
-) -> FeatChoiceDefinition:
+@cache
+def _feat_candidates(categories: tuple[FeatCategory, ...]) -> tuple[GeneralFeatType | FightingStyleType, ...]:
     general_candidates = tuple(
         feat_type
         for feat_type in GENERAL_FEATS
@@ -1099,11 +1097,19 @@ def feat_choice_definition(
         if FeatCategory.FIGHTING_STYLE in categories
         else ()
     )
+    return general_candidates + fighting_style_candidates
+
+
+def feat_choice_definition(
+    character_class: ClassType,
+    class_level: int,
+    categories: tuple[FeatCategory, ...],
+) -> FeatChoiceDefinition:
     return FeatChoiceDefinition(
         characterClass=character_class,
         classLevel=class_level,
         categories=categories,
-        candidates=(*general_candidates, *fighting_style_candidates),
+        candidates=_feat_candidates(categories),
     )
 
 

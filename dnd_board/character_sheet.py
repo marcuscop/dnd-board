@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Mapping
 from dataclasses import dataclass, field, fields, is_dataclass, replace
 from enum import Enum, auto
+from functools import cache, lru_cache
 from time import time_ns
-from types import SimpleNamespace, UnionType
+from types import MappingProxyType, SimpleNamespace, UnionType
 from typing import TYPE_CHECKING, Any, Iterable, Union, get_args, get_origin, get_type_hints
 
 from dnd_board.rules.dying import DeathSaves, DyingResult, Knockout
@@ -158,10 +160,13 @@ def api_field(method: Any) -> property:
     return property(method)
 
 
+# Distinct StrEnum and IntEnum classes can have equal values but different names.
+@lru_cache(maxsize=None, typed=True)
 def enum_key(member: Enum) -> str:
     return UIStringFormatter.lower_camel(member.name)
 
 
+@lru_cache(maxsize=None, typed=True)
 def enum_label(member: Enum) -> str:
     if isinstance(member.value, str):
         return member.value
@@ -5182,16 +5187,13 @@ def value_matches_type(value: Any, expected_type: Any) -> bool:
     return isinstance(value, expected_type)
 
 
-def typed_dataclass_from_json(model_type: type[Any], node: dict[str, Any]) -> Any | None:
-    raw_fields = node.get(FIELDS_KEY)
-    if not isinstance(raw_fields, dict):
-        return None
-
+@cache
+def _model_type_hints(model_type: type[Any]) -> Mapping[str, Any]:
     from dnd_board.rules.shared.effects import AppliedEffectResult, EffectNode, FeatureMechanics, Interaction, SpellDamageTrait, WeaponAttackOption
     from dnd_board.rules.equipment import EquipmentId
     from dnd_board.rules.progression import ProgressionGrantRecord
 
-    type_hints = get_type_hints(
+    hints = get_type_hints(
         model_type,
         localns={
             "AppliedEffectResult": AppliedEffectResult,
@@ -5204,6 +5206,15 @@ def typed_dataclass_from_json(model_type: type[Any], node: dict[str, Any]) -> An
             "WeaponAttackOption": WeaponAttackOption,
         },
     )
+    return MappingProxyType(hints)
+
+
+def typed_dataclass_from_json(model_type: type[Any], node: dict[str, Any]) -> Any | None:
+    raw_fields = node.get(FIELDS_KEY)
+    if not isinstance(raw_fields, dict):
+        return None
+
+    type_hints = _model_type_hints(model_type)
     kwargs: dict[str, Any] = {}
     for field in fields(model_type):
         if not field.init:
@@ -5251,7 +5262,8 @@ def typed_primitive_value(type_name: str, value: Any) -> Any:
     return None
 
 
-def typed_json_registry() -> dict[str, type[Any]]:
+@cache
+def typed_json_registry() -> Mapping[str, type[Any]]:
     from dnd_board.rules.classes.fighter.archetypes import FighterSubclassResourceType, FighterSubclassRollActionType
     from dnd_board.rules.classes.fighter.base import FighterFeatureType, FighterRollActionType, FighterSubclassType
     from dnd_board.rules.classes.rogue.archetypes import RogueSubclassAbilityType, RogueSubclassAttackType, RogueSubclassResourceType, RogueSubclassRollActionType
@@ -5263,7 +5275,7 @@ def typed_json_registry() -> dict[str, type[Any]]:
     from dnd_board.rules.shared.resources import resource_model_types
     from dnd_board.rules.progression import progression_model_types
 
-    return {
+    return MappingProxyType({
         type_.__name__: type_
         for type_ in [
             AbilityScores,
@@ -5387,7 +5399,7 @@ def typed_json_registry() -> dict[str, type[Any]]:
             *resource_model_types(),
             *progression_model_types(),
         ]
-    }
+    })
 
 
 def typed_json_from_value(value: Any) -> dict[str, Any]:
@@ -5525,16 +5537,23 @@ def spell_area_label(area: SpellArea) -> str:
     return ""
 
 
+@cache
+def _enum_lookup(enum_type: type[Enum]) -> Mapping[str, Enum]:
+    # Index only declared aliases, never arbitrary input. First matching member wins.
+    lookup = {}
+    for member in enum_type:
+        for key in (member.name, enum_key(member).upper(), enum_label(member).replace(" ", "_").upper()):
+            lookup.setdefault(key, member)
+        if isinstance(member.value, str):
+            lookup.setdefault(member.value.replace("-", "_").replace(" ", "_").upper(), member)
+    return MappingProxyType(lookup)
+
+
 def enum_value(enum_type: type[Enum], value: Any) -> Any:
     if value is None:
         return None
     normalized = str(value).strip().replace("-", "_").replace(" ", "_").upper()
-    for member in enum_type:
-        member_value = member.value if isinstance(member.value, str) else None
-        normalized_member_value = member_value.replace("-", "_").replace(" ", "_").upper() if member_value is not None else None
-        if normalized in {member.name, enum_key(member).upper(), enum_label(member).replace(" ", "_").upper(), normalized_member_value}:
-            return member
-    return None
+    return _enum_lookup(enum_type).get(normalized)
 
 
 def damage_die_formula(attack: AttackAction) -> str:
