@@ -1087,6 +1087,7 @@ def crossbow_expert_mechanics() -> FeatureMechanics:
         predicates=[
             SourceAttackKindPredicate(AttackKind.TWO_WEAPON_FIGHTING),
             SourceAttackRangePredicate(AttackRangeType.RANGED),
+            SourceWeaponCategoryPredicate(WeaponCategory.RANGED),
             WeaponHasPropertyPredicate(WeaponProperty.LIGHT),
             SourceDamageAbilityModifierPredicate((
                 AttackDamageAbilityModifierMode.EXCLUDED,
@@ -2356,13 +2357,13 @@ FIGHTING_STYLE_FEATS: dict[FightingStyleType, FeatDefinition] = {
             ModifierOperation.ADD,
             predicates=[
                 SourceAttackKindPredicate(AttackKind.TWO_WEAPON_FIGHTING),
-                SourceDamageAbilityModifierPredicate((
-                    AttackDamageAbilityModifierMode.EXCLUDED,
-                    AttackDamageAbilityModifierMode.NEGATIVE_ONLY,
-                )),
+                SourceDamageAbilityModifierPredicate((mode,)),
             ],
-            amount=CalculatedAmount(AmountCalculation.SOURCE_ABILITY_MODIFIER),
-            description="Add the attack ability modifier to two-weapon fighting bonus attack damage.",
+            amount=CalculatedAmount(amount),
+            description="Add the missing attack ability modifier to two-weapon fighting damage.",
+        ) for mode, amount in (
+            (AttackDamageAbilityModifierMode.EXCLUDED, AmountCalculation.SOURCE_ABILITY_MODIFIER),
+            (AttackDamageAbilityModifierMode.NEGATIVE_ONLY, AmountCalculation.SOURCE_POSITIVE_ABILITY_MODIFIER),
         )]),
     ),
     FightingStyleType.UNARMED_FIGHTING: FeatDefinition(
@@ -2971,19 +2972,22 @@ def attack_roll_modifiers(classes: list[CharacterClassLevel], action: AttackActi
 
 
 def damage_roll_modifiers(classes: list[CharacterClassLevel], feats, equipment: list[EquipmentItem], action: AttackAction, ability_modifier_value: int) -> list[RollModifierBreakdown]:
-    return [
-        RollModifierBreakdown(
+    parts = []
+    for definition, modifier in [
+        *fighting_style_modifiers(classes, CalculationType.DAMAGE_ROLL),
+        *selected_general_feat_modifiers(feats, CalculationType.DAMAGE_ROLL),
+    ]:
+        if modifier.operation != ModifierOperation.ADD or not fighting_style_modifier_applies(modifier, equipment, action):
+            continue
+        parts.append(RollModifierBreakdown(
             source=enum_label(definition.featType),
             value=modifier_amount(modifier, ability_modifier_value),
             description=modifier.description,
-        )
-        for definition, modifier in [
-            *fighting_style_modifiers(classes, CalculationType.DAMAGE_ROLL),
-            *selected_general_feat_modifiers(feats, CalculationType.DAMAGE_ROLL),
-        ]
-        if modifier.operation == ModifierOperation.ADD
-        and fighting_style_modifier_applies(modifier, equipment, action)
-    ]
+        ))
+        # Once restored, the attack ability is no longer missing for subsequent riders.
+        if any(isinstance(p, SourceDamageAbilityModifierPredicate) for p in modifier.predicates):
+            action = replace(action, damageAbilityModifier=AttackDamageAbilityModifierMode.INCLUDED)
+    return parts
 
 
 def great_weapon_fighting_applies(classes: list[CharacterClassLevel], action: AttackAction) -> bool:

@@ -1501,9 +1501,7 @@ function SheetAbilityList({
                     <button
                       disabled={!canRoll || Boolean(resource && resource.currentUses === 0)}
                       key={`${control.effectIndex ?? 0}:${control.attackId}`}
-                      onClick={() => sheet.attacks.find(a => a.id === control.attackId)?.underwaterRanges?.[""]
-                        ? openQuickAction({ sheetId: sheet.id, abilityKey: "ability/" + ability.id + "/" + control.attackId })
-                        : onRollResourceAction(sheet, ability.id, control.attackId!)}
+                      onClick={() => openQuickAction({ sheetId: sheet.id, abilityKey: "ability/" + ability.id + "/" + control.attackId })}
                     >
                       {control.label}
                     </button>

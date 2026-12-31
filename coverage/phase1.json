@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "rolls119_checkpoint (independent Martial Arts roll review)",
+    "reviewer": "light120_checkpoint (independent Light follow-up review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "ed424541e26b33be46e6fda854514b80cc48b58dbb70b235b9755dba89b4a747"
+    "digest": "ce2b3a2b24ca3e32c18d9ab245856a51715ca6f8efcd646850f14d4429cd3d66"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "rolls119_checkpoint (independent Martial Arts roll review)",
+    "reviewer": "light120_checkpoint (independent Light follow-up review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "e2fdbefa6bdd3ddc4b039909e34e400cc777e69f64965b0927135d3971fe7498"
+    "digest": "28c30ffec70702fa46a15b07250dd199030c816c5b627d1e9b471de87385c764"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "rolls119_checkpoint (independent Martial Arts roll review)",
+    "reviewer": "light120_checkpoint (independent Light follow-up review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "0609cf835d94d61970e7c2b21303d7c65e79f72709de8eb0d1d242adae67c4fe"
+    "digest": "6e5bedbaa92d7126aa2e30acafdffb54d6dfe197360f3f6766ec4a0030c4e072"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "rolls119_checkpoint (independent Martial Arts roll review)",
+    "reviewer": "light120_checkpoint (independent Light follow-up review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "4f0a568f4c3586493170b557944698e8bcf37af3771117e321c0f91f98a279f8"
+    "digest": "4148d04c7116d4eb41a9cad88fd353a6b42a023453ce834ea3b72fa385c9ce5f"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "rolls119_checkpoint (independent Martial Arts roll review)",
+    "reviewer": "light120_checkpoint (independent Light follow-up review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "01c2656dea284d93e02dff72284985dad17193e84b30b05a48479a38bae2d3b3"
+    "digest": "8df82ce98bdd119c126b056d771ed76c8ba369ccf1e9b64571ebfd0dc811d43a"
   }
 }

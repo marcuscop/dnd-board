@@ -64,7 +64,6 @@ type Action = {
   strike?: keyof typeof strikes;
   readyAttack?: "declare" | "respond";
   release?: boolean;
-  boundWeapon?: string;
   attack?: CharacterSheet["attacks"][number];
   path?: string;
   params?: Query;
@@ -198,7 +197,8 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
       list.push({ id: "ability/" + a.id + "/" + b.key, name: a.name,
         detail: [b.label, a.activationLabel, pool && pool.currentUses + "/" + pool.maxUses + " left"].filter(Boolean).join(" · "),
         terms: "feature ability " + a.source,
-        boundWeapon: a.controls.find(c => c.kind === "boundWeaponAttack" && c.attackId === b.key)?.attackId,
+        attack: a.controls.some(c => c.kind === "boundWeaponAttack" && c.attackId === b.key)
+          ? sheet.attacks.find(weapon => weapon.id === b.key) : undefined,
         reason: pool && !pool.currentUses ? "No uses left" : undefined,
         path: "abilities/" + encode(a.id) + "/rolls/" + encode(b.key) });
     }
@@ -557,6 +557,7 @@ function castingKey(spell: Spell, payment: Payment | undefined, quicken: boolean
 function composerRequest(entry: Action, payment: Payment | undefined, effect: number, choice: number | undefined,
                          part: number, quicken: boolean, weapon: string | undefined, dc: string) {
   const { attack, spell } = entry;
+  if (attack && entry.path) return { path: entry.path, params: { weaponOption: weapon } };
   if (attack) return { path: "rolls/attack", params: { attackId: attack.id, weaponOption: weapon } };
   if (!spell) return { path: entry.path, params: { ...entry.params, difficultyClass: dc ? Number(dc) : undefined } };
 
@@ -629,7 +630,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const [mode, selectMode] = useState<HandMode>("fist");
   const hand = spell?.id === "bigbySHand";
   const interpose = hand && mode === "interpose";
-  const boundId = entry.boundWeapon ?? (button?.kind === "boundWeaponAttack" ? button.attackId : undefined);
+  const boundId = button?.kind === "boundWeaponAttack" ? button.attackId : undefined;
   const bounds = attack?.underwaterRanges?.[weapon ?? ""] ??
     (boundId ? sheet.attacks.find(a => a.id === boundId)?.underwaterRanges?.[""] : undefined);
   const hasTargets = !interpose && (!!bounds || !!attack || (!!spell && (spellAttack || multi || spell.targeting.rangeType !== "self")));

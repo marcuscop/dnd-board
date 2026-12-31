@@ -3276,7 +3276,7 @@
           "test": "tests/test_weapon_bonds.py::test_versatile_and_expiry"
         },
         {
-          "rule": "Keep bond choices with transformed attacks, Light follow-ups and independent riders",
+          "rule": "Keep bond choices with transformed attacks and independent riders",
           "mode": "automated",
           "status": "Partial",
           "notes": "SRD 5.2.1 p. 74. Decision 024. Original spell choices remain available. Combined choices, mounted Lance, Loading and rider interactions need separate evidence.",
@@ -4936,10 +4936,92 @@
           "test": "tests/test_martial_rolls.py::test_bond"
         },
         {
-          "rule": "Resolve Martial Arts substitutions for Light follow-ups, other bound attacks and competing spell effects",
+          "rule": "Choose ordinary or Martial Arts ability, die and thrown mode on a different wielded Light weapon after a miss in either hand",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 120. SRD pp. 10, 16, 50, 74, 88–91, 177. See light-follow-source.md.",
+          "test": "tests/test_light_follow.py::test_roll"
+        },
+        {
+          "rule": "Exclude the triggering weapon and Unarmed Strike, reject invalid options and expire the Light grant at turn end",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 120. SRD pp. 10, 16, 50, 74, 88–91, 177. See light-follow-source.md.",
+          "test": "tests/test_light_follow.py::test_eligibility"
+        },
+        {
+          "rule": "Prevent a Light Bonus Action from triggering a new Light follow-up",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 120. SRD pp. 89–90.",
+          "test": "tests/test_light_follow.py::test_no_regrant"
+        },
+        {
+          "rule": "Allow a distinct wielded copy of the same Light weapon",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 120. SRD pp. 10, 16, 50, 74, 88–91, 177. See light-follow-source.md.",
+          "test": "tests/test_light_follow.py::test_two_clubs"
+        },
+        {
+          "rule": "Apply a negative modifier once, restore the missing modifier with Two-Weapon Fighting and double only dice on a critical hit",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 120. SRD pp. 10, 16, 50, 74, 88–91, 177. See light-follow-source.md.",
+          "test": "tests/test_light_follow.py::test_critical"
+        },
+        {
+          "rule": "Use submerged thrown range and charge the Bonus Action on an automatic Light miss",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 120. SRD pp. 10, 16, 50, 74, 88–91, 177. See light-follow-source.md.",
+          "test": "tests/test_light_follow.py::test_submerged_throw"
+        },
+        {
+          "rule": "Resolve Light follow-ups against a separate target through approval, Inspiration and failed saves",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 120. SRD pp. 10, 16, 50, 74, 88–91, 177. See light-follow-source.md.",
+          "test": "tests/test_light_follow.py::test_checkpoint"
+        },
+        {
+          "rule": "Reject stale Light damage choices on approval",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 120. SRD pp. 10, 16, 50, 74, 88–91, 177. See light-follow-source.md.",
+          "test": "tests/test_light_follow.py::test_stale_approval"
+        },
+        {
+          "rule": "Preserve Pact ability, type and Martial Arts die choices on Light follow-ups",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 120. SRD pp. 10, 16, 50, 74, 88–91, 177. See light-follow-source.md.",
+          "test": "tests/test_light_follow.py::test_bond"
+        },
+        {
+          "rule": "Keep restoration of a missing Light damage modifier from stacking with other riders",
+          "mode": "automated",
+          "status": "Partial",
+          "test": "tests/test_light_follow.py::test_missing_modifier",
+          "notes": "Decision 120. Covers stacking with existing Crossbow Expert and thrown melee category exclusion. Full feat verification requires the 2024 Player’s Handbook."
+        },
+        {
+          "rule": "Use Nick on the Attack action once per turn and preserve the Bonus Action",
           "mode": "unsupported",
           "status": "Missing",
-          "notes": "Decision 119. Keep Light damage modifier restrictions, Nick, extra strike grants and Empowered Strikes separate."
+          "notes": "Decision 120. Requires mastery selection, a ruling on the qualifying weapon and shared tracking across extra Attack actions."
+        },
+        {
+          "rule": "Track all eligible opening Light attacks, weapon swaps, ammunition, free hands and Loading",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "Decision 120. Current evidence covers one opener and currently wielded weapon instances."
+        },
+        {
+          "rule": "Resolve Martial Arts substitutions for other bound attacks and competing spell effects",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "Decision 120. Keep extra Monk grants and Empowered Strikes separate."
         },
         {
           "rule": "Require the departing creature to use its own movement, action, Bonus Action or Reaction",

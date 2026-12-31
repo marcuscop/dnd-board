@@ -9,9 +9,9 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt
 
 from dnd_board.application import arcane_hand
-from dnd_board.application.action_service import ActionServiceError, find_attack, find_spell
+from dnd_board.application.action_service import ActionServiceError, bound_weapon_selection, find_attack, find_spell
 from dnd_board.application.campaign_state import ActionPolicy
-from dnd_board.character_sheet import CharacterSheet, RollPayload, SpellId, SpellAreaShape, SpellRangeType, attack_needs_distance, enum_key, enum_label
+from dnd_board.character_sheet import CharacterSheet, RollPayload, SpellId, SpellAreaShape, SpellRangeType, attack_needs_distance, enum_key, enum_label, sanitize_identifier
 from dnd_board.rules.shared.character_effects import first_attack_roll_effect
 
 
@@ -119,6 +119,19 @@ def describe(kind: Kind, sheet: CharacterSheet, args: dict):
                 if enum_key(option.id) == option_label and option.modification.damageDice:
                     option_label = option.label
                     break
+        elif kind == Kind.FEATURE and "ability_id" in args and (entry := next(
+            (e for e in sheet.abilities if sanitize_identifier(e.id) == sanitize_identifier(args["ability_id"])), None
+        )) and (selection := bound_weapon_selection(sheet, entry, args["action_id"])):
+            _, weapon = selection
+            mode, attack = TargetMode.SINGLE, True
+            detail = f"{entry.name} · {weapon.name} · {enum_label(entry.activation)}"
+            if option_label and option_label.startswith("bond-"):
+                from dnd_board.application.weapon_bonds import attack_choices
+                option_label = next((c.label for c in attack_choices(sheet, weapon) if c.key == option_label), None)
+            elif option_label is not None:
+                option_label = next((o.label for o in weapon.weaponAttackOptions or () if enum_key(o.id) == option_label), None)
+            if args.get("weaponOption") is not None and not option_label:
+                raise HTTPException(409, "Choose a current weapon option")
         elif kind == Kind.REPEAT:
             if not args["confirmed"]:
                 raise HTTPException(409, "Confirm placement or reach")

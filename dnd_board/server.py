@@ -422,7 +422,7 @@ def gameplay_checkpoint(endpoint):
                 protected = True
             protected = protected or held_gear.tracked(room) or bool(room.natural_sleep)
             starts_action = execute in (roll_sheet_death_saving_throw, update_sheet_exhaustion,
-                                         roll_sheet_attack, roll_sheet_damage) or protected or bool(room.party and any(
+                                         roll_sheet_attack, roll_sheet_damage, roll_sheet_ability_action) or protected or bool(room.party and any(
                 m.sheet and m.sheet.pactWeaponId and normalize_party_member_id(m.id, f"player-{i}") in affected
                 for i, m in enumerate(room.party.members, 1)
             ))
@@ -1822,8 +1822,8 @@ async def roll_sheet_resource_action(room_id: str, sheet_id: str, resource_id: s
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/abilities/{ability_id}/rolls/{action_id}")
 @gameplay_checkpoint
-async def roll_sheet_ability_action(room_id: str, sheet_id: str, ability_id: str, action_id: str, playerKey: str, turnId: str | None = None, intent: str = "", targets: str | None = None, distanceFeet: int | None = None) -> dict[str, Any]:
-    return await create_ability_roll(room_id, sheet_id, playerKey, ability_id, action_id, turnId)
+async def roll_sheet_ability_action(room_id: str, sheet_id: str, ability_id: str, action_id: str, playerKey: str, turnId: str | None = None, intent: str = "", targets: str | None = None, distanceFeet: int | None = None, weaponOption: str | None = None) -> dict[str, Any]:
+    return await create_ability_roll(room_id, sheet_id, playerKey, ability_id, action_id, turnId, weaponOption)
 
 
 @app.post("/api/rooms/{room_id}/dice")
@@ -4214,10 +4214,7 @@ async def prepare_action(room, handler, kind, args, approved):
         if not ids or not args["confirmed"]:
             raise HTTPException(409, "Choose a target and confirm melee reach")
         visible = {key: sheet for key, sheet in visible.items() if public_subject(room, key)}
-    ability_weapon = handler is roll_sheet_ability_action and next(
-        (a for a in actor.attacks if a.id == args["action_id"] and underwater.limits(actor, a)), None)
-    if ability_weapon:
-        mode, attack = declarations.TargetMode.SINGLE, True
+    ability_weapon = handler is roll_sheet_ability_action and attack and declarations.find_attack(actor, args["action_id"])
     declarations.validate_targets(mode, ids, actor.id, visible)
     if kind == Kind.REPEAT and args.get("hand"):
         try:
@@ -4762,7 +4759,7 @@ async def create_resource_roll(room_id: str, sheet_id: str, player_key: str, res
     )
 
 
-async def create_ability_roll(room_id: str, sheet_id: str, player_key: str, ability_id: str, action_id: str, turn_id: str | None = None) -> dict[str, Any]:
+async def create_ability_roll(room_id: str, sheet_id: str, player_key: str, ability_id: str, action_id: str, turn_id: str | None = None, weapon_option: str | None = None) -> dict[str, Any]:
     room, player, sheet = roll_context(room_id, sheet_id, player_key)
     return await action_service_response(
         create_sheet_entry_action(
@@ -4774,6 +4771,7 @@ async def create_ability_roll(room_id: str, sheet_id: str, player_key: str, abil
             action_operations(),
             resource_entry=False,
             turn_id=turn_id,
+            weapon_option=weapon_option,
         )
     )
 

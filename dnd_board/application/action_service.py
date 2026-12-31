@@ -545,6 +545,20 @@ async def _create_attack_action_for(
     return await store_outgoing_roll(room, sheet, payload, operations)
 
 
+def bound_weapon_selection(sheet, entry, attack_id):
+    mechanics = entry.mechanics
+    if not mechanics or any(sanitize_identifier(enum_key(a.id)) == sanitize_identifier(attack_id)
+                            for a in entry.rollActions or ()):
+        return None
+    return next((
+        (index, attack)
+        for index, root in enumerate(mechanics.activatedEffects)
+        if (found := weapon_selection_effect(root)) is not None
+        for attack in eligible_weapon_attacks(sheet, found[1].eligibility)
+        if attack.id == attack_id
+    ), None)
+
+
 async def create_bound_weapon_ability_action(
     room: Room,
     player: Player,
@@ -553,22 +567,23 @@ async def create_bound_weapon_ability_action(
     attack_id: str,
     operations: ActionOperations,
     turn_id: str | None,
+    weapon_option: str | None,
 ) -> dict[str, Any]:
     mechanics = entry.mechanics
-    if mechanics is None:
-        raise ActionServiceError(404, "Ability attack not found")
-    selection = next(
-        (
-            (effect_index, found[1])
-            for effect_index, root in enumerate(mechanics.activatedEffects)
-            if (found := weapon_selection_effect(root)) is not None
-            if any(attack.id == attack_id for attack in eligible_weapon_attacks(sheet, found[1].eligibility))
-        ),
-        None,
-    )
+    selection = bound_weapon_selection(sheet, entry, attack_id)
     if selection is None:
         raise ActionServiceError(404, "Ability attack not found")
-    effect_index, _selection = selection
+    effect_index, attack = selection
+    if not weapon_attack_is_wielded(sheet, attack):
+        raise ActionServiceError(409, "Weapon is not currently wielded")
+    bond = None
+    if weapon_option and weapon_option.startswith("bond-"):
+        from dnd_board.application.weapon_bonds import select_attack
+        bond = select_attack(sheet, attack, weapon_option)
+    elif weapon_option is not None and not any(
+        enum_key(o.id) == weapon_option for o in attack.weaponAttackOptions or ()
+    ):
+        raise ActionServiceError(400, "Invalid weapon attack option")
     await assert_activation_allowed(
         room,
         sheet,
@@ -583,8 +598,7 @@ async def create_bound_weapon_ability_action(
     )
     from dnd_board.application import underwater
 
-    attack = next(candidate for candidate in sheet.attacks if candidate.id == attack_id)
-    missed = underwater.selected_miss(room, sheet, player, attack, None)
+    missed = underwater.selected_miss(room, sheet, player, bond or attack, None if bond else weapon_option)
     try:
         payload = build_bound_weapon_attack_payload(
             sheet,
@@ -597,6 +611,8 @@ async def create_bound_weapon_ability_action(
             source_label=entry.name,
             label=entry.name,
             automatic_miss=missed,
+            weapon_option=None if bond else weapon_option,
+            bonded_attack=bond,
         )
     except ValueError as error:
         raise ActionServiceError(400, str(error)) from error
@@ -1060,6 +1076,7 @@ async def create_sheet_entry_action(
     *,
     resource_entry: bool,
     turn_id: str | None = None,
+    weapon_option: str | None = None,
 ) -> dict[str, Any]:
     entries = sheet.resources if resource_entry else sheet.abilities
     entry = next(
@@ -1087,7 +1104,10 @@ async def create_sheet_entry_action(
             action_id,
             operations,
             turn_id,
+            weapon_option,
         )
+    if weapon_option is not None:
+        raise ActionServiceError(400, "This action has no weapon options")
     source_label = entry.name if resource_entry else entry.source
     category = action.mechanics.actionCategory if action.mechanics else ActionCategory.FEATURE
     await assert_activation_allowed(

@@ -503,6 +503,8 @@ def build_bound_weapon_attack_payload(
     label: str,
     source_spell: SpellEntry | None = None,
     eligibility_label: str = "effect",
+    weapon_option: str | None = None,
+    bonded_attack: AttackAction | None = None,
     automatic_miss: RollPayload | None = None,
 ) -> RollPayload:
     if effect_index < 0 or effect_index >= len(mechanics.activatedEffects):
@@ -516,7 +518,9 @@ def build_bound_weapon_attack_payload(
     selected_attack = selected_weapon_attack(sheet, equipment_instance_id, selection.eligibility)
     if selected_attack is None:
         raise ValueError(f"Selected weapon is not eligible for this {eligibility_label}")
-    attack = ongoing_weapon_attack(sheet, selected_attack)
+    from dnd_board.character_sheet import effective_attack_action
+
+    attack = effective_attack_action(sheet, bonded_attack or selected_attack, weapon_option)
     modified_attack = apply_weapon_attack_modification(
         sheet,
         attack,
