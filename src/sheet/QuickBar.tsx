@@ -160,7 +160,8 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
   for (const attack of sheet.attacks) {
     list.push({ id: "attack/" + attack.id, name: attack.name, attack,
       detail: [attack.activationLabel, attack.attackRangeLabel, attack.damageDie, attack.damageTypeLabel].filter(Boolean).join(" · "),
-      terms: "attack " + attack.name + " hit weapon damage " + attack.abilityLabel,
+      terms: "attack " + attack.name + " hit weapon damage " + attack.abilityLabel +
+        (attack.weaponAttackOptions?.some(o => o.label.includes("Martial Arts")) ? " martial arts dexterity" : ""),
       reason: attack.available ? undefined : attack.unavailableReason ?? "Unavailable" });
   }
   for (const spell of sheet.spells) {

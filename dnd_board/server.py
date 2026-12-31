@@ -421,7 +421,8 @@ def gameplay_checkpoint(endpoint):
             if execute is update_sheet_condition and enum_value(ConditionType, kwargs.get("condition")) in (ConditionType.PRONE, ConditionType.EXHAUSTION, ConditionType.UNCONSCIOUS):
                 protected = True
             protected = protected or held_gear.tracked(room) or bool(room.natural_sleep)
-            starts_action = execute in (roll_sheet_death_saving_throw, update_sheet_exhaustion) or protected or bool(room.party and any(
+            starts_action = execute in (roll_sheet_death_saving_throw, update_sheet_exhaustion,
+                                         roll_sheet_attack, roll_sheet_damage) or protected or bool(room.party and any(
                 m.sheet and m.sheet.pactWeaponId and normalize_party_member_id(m.id, f"player-{i}") in affected
                 for i, m in enumerate(room.party.members, 1)
             ))
@@ -4598,7 +4599,8 @@ def token_to_sheet(
             effect, slot, choice = map(int, cast.key.optionId.split(":"))
             sheet.spellParts.append(SpellParts(cast.key.sourceId, effect, slot, choice, cast.remainingPartIds, cast.key.pactSlot))
     sheet.circumstance = room.circumstances.get(sheet.id) if room else None
-    sheet.attacks = [projected_weapon_attack(sheet, attack) for attack in sheet.attacks]
+    from dnd_board.rules.martial_arts import strike_options
+    sheet.attacks = strike_options(sheet, [projected_weapon_attack(sheet, attack) for attack in sheet.attacks])
     return sheet
 
 

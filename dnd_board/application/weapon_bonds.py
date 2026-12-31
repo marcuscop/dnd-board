@@ -143,10 +143,14 @@ def attack_choices(sheet: CharacterSheet, attack: AttackAction):
             for damage in (attack.damageType, *rule.alternateDamage):
                 throwing = (base.attackType or attack.attackType) == AttackActionType.THROWN_WEAPON
                 key = "-".join(["bond", "throw" if throwing else "attack", enum_key(selected), enum_key(damage)])
+                if base.damageDice and base.fixedAbility:
+                    key += f"-die{base.damageDice.thresholds[0].dice.diceType.value}"
                 if key in seen:
                     continue
                 seen.add(key)
                 label = ("Throw · " if throwing else "") + f"{enum_label(selected)} · {enum_label(damage)}"
+                if base.damageDice and base.fixedAbility:
+                    label += f" · Martial Arts 1d{base.damageDice.thresholds[0].dice.diceType.value}"
                 yield BondAttack(key, label, replace(base, fixedAbility=selected,
                                  damageType=WeaponDamageTypeReference.FIXED, fixedDamageType=damage))
 

@@ -4887,10 +4887,59 @@
           "test": "tests/test_martial_dc.py::test_opportunity"
         },
         {
-          "rule": "Resolve Martial Arts ability and die substitutions on attack and damage rolls",
+          "rule": "Choose attack ability independently of the Monk-level damage die and double dice on critical hits",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 119. SRD pp. 16, 50, 90–91, 185, 190.",
+          "test": "tests/test_martial_rolls.py::test_progression"
+        },
+        {
+          "rule": "Keep normal weapon dice including versatile grips or substitute one Martial Arts die",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 119. SRD pp. 16, 50, 90–91, 185, 190.",
+          "test": "tests/test_martial_rolls.py::test_weapon"
+        },
+        {
+          "rule": "Allow thrown Monk weapons while restricting Opportunity Attacks to melee",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 119. SRD pp. 16, 50, 90–91, 185, 190.",
+          "test": "tests/test_martial_rolls.py::test_thrown"
+        },
+        {
+          "rule": "Reject unavailable substitutions with incompatible weapons or a Shield",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 119. SRD pp. 16, 50, 90–91, 185, 190.",
+          "test": "tests/test_martial_rolls.py::test_denied"
+        },
+        {
+          "rule": "Show the selected die at review and recheck the weapon and current equipment",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 119. SRD pp. 16, 50, 90–91, 185, 190.",
+          "test": "tests/test_martial_rolls.py::test_approval"
+        },
+        {
+          "rule": "Apply Martial Arts options on a readied or opportunity strike using one Reaction",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 119. SRD pp. 16, 50, 90–91, 185, 190.",
+          "test": "tests/test_martial_rolls.py::test_reaction"
+        },
+        {
+          "rule": "Preserve eligible damage die substitutions on ordinary Pact weapon options",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 119. SRD pp. 16, 50, 90–91, 185, 190.",
+          "test": "tests/test_martial_rolls.py::test_bond"
+        },
+        {
+          "rule": "Resolve Martial Arts substitutions for Light follow-ups, other bound attacks and competing spell effects",
           "mode": "unsupported",
           "status": "Missing",
-          "notes": "SRD 5.2.1. See opportunity-source.md 13, 16. Decision 032."
+          "notes": "Decision 119. Keep Light damage modifier restrictions, Nick, extra strike grants and Empowered Strikes separate."
         },
         {
           "rule": "Require the departing creature to use its own movement, action, Bonus Action or Reaction",
@@ -4919,10 +4968,11 @@
           "notes": "Unarmed Strikes · pp. 182, 190"
         },
         {
-          "rule": "Use Strength and proficiency for the damaging attack and deal 1 + Strength modifier Bludgeoning",
-          "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Unarmed Strikes · pp. 182, 190"
+          "rule": "Use Strength and proficiency for the standard damaging strike and deal 1 + Strength modifier Bludgeoning",
+          "mode": "automated",
+          "status": "Complete",
+          "test": "tests/test_unarmed_damage.py::test_standard_unarmed_damage_without_dice",
+          "notes": "SRD p. 190. Decision 119 retains the base choice."
         },
         {
           "rule": "Track one grapple per eligible body part and preserve exceptional monster anatomy",

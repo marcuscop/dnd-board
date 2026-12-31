@@ -149,6 +149,18 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
                 if attack.activeSpellConditions:
                     options.extend(data.get("weaponAttackOptions", []))
                 data["weaponAttackOptions"] = options
+    for attack, data in zip(sheet.attacks, projected["attacks"]):
+        if not any(o.modification.damageDice and o.modification.fixedAbility for o in attack.weaponAttackOptions or ()):
+            continue
+        for option in data.get("weaponAttackOptions") or ():
+            key = option["id"]
+            if key.startswith("bond-"):
+                from dnd_board.application.weapon_bonds import select_attack
+                selected = select_attack(sheet, attack, key)
+            else:
+                from dnd_board.character_sheet import effective_attack_action
+                selected = effective_attack_action(sheet, attack, key)
+            option["damageDie"] = selected.damageDie
     if sheet.underwater:
         from dnd_board.application.underwater import limits
         for attack, data in zip(sheet.attacks, projected["attacks"]):

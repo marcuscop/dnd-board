@@ -1,6 +1,6 @@
 """SRD 5.2.1 pp. 28–33, 41–43, 49–52. Track the owner's uses independently of ongoing effects."""
 from dnd_board.character_sheet import (
-    AbilityScores, CharacterClassLevel, ClassType, DiceType, ResourceTracker, SheetAbility,
+    AbilityScores, CharacterClassLevel, ClassType, ResourceTracker, SheetAbility,
     TimeEconomy, ability_modifier, enum_key, sanitize_identifier,
 )
 from dnd_board.rules.shared.effects import FeatureMechanics, InitiativeRefill
@@ -81,7 +81,8 @@ def initiative_pools(
             description += " Perfect Focus restores spent points to four on Initiative if you skip Uncanny Metabolism."
         grant(ResourceId.FOCUS_POINTS, "Monk", monk, description, *extra)
         if not any(r.resource == ResourceId.FOCUS_POINTS for r in configured):
-            die = DiceType.D12 if monk >= 17 else DiceType.D10 if monk >= 11 else DiceType.D8 if monk >= 5 else DiceType.D6
+            from dnd_board.rules.martial_arts import martial_die
+            die = martial_die(monk)
             grant(ResourceId.UNCANNY_METABOLISM, "Monk", 1,
                   f"Once per Long Rest when rolling Initiative, restore all spent Focus Points and heal 1d{die.value} + {monk} HP.",
                   refill=InitiativeRefill(ResourceId.FOCUS_POINTS, die, monk))

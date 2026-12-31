@@ -335,6 +335,10 @@ def apply_weapon_attack_modification(
         attack,
         ability=ability,
         damageDiceCount=damage_count,
+        # A standard Unarmed Strike stores its base 1 in the flat bonus.
+        damageBonus=attack.damageBonus - int(bool(damage_count) and not attack.damageDiceCount
+                                             and attack.attackType == AttackActionType.UNARMED_STRIKE
+                                             and attack.damageBonus > 0),
         damageDiceType=damage_type,
         damageType=attack_damage_type,
         attackKind=modification.attackKind or attack.attackKind,

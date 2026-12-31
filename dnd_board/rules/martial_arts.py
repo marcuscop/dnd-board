@@ -1,9 +1,14 @@
-"""SRD 5.2.1 pp. 50, 91, 190. Check equipment at the strike."""
-from dataclasses import dataclass
+"""SRD 5.2.1 pp. 50, 90–91, 190. Check equipment at the strike."""
+from dataclasses import dataclass, replace
 
 from dnd_board.character_sheet import (
-    AbilityType, CharacterSheet, ClassType, EquipmentSlot, EquipmentType, WeaponCategory,
+    AbilityType, AttackAction, AttackActionType, CharacterSheet, ClassType, DiceType, EquipmentSlot, EquipmentType,
+    WeaponCategory, attack_action_with_default_mechanics, attack_equipment_item, enum_label,
     WeaponProperty, ability_modifier, enum_key, worn_armor,
+)
+from dnd_board.rules.shared.effects import (
+    DiceAmount, DiceThreshold, ThresholdDiceExpression, WeaponAttackModification,
+    WeaponAttackOption, WeaponAttackOptionId as Option,
 )
 from dnd_board.rules.equipment import WeaponTrainingCategory, WeaponTrainingProfile, equipment_definition
 
@@ -45,3 +50,49 @@ def strike_dcs(sheet: CharacterSheet) -> dict[str, int]:
         abilities.append(MARTIAL_ARTS.ability)
     return {enum_key(a): 8 + sheet.proficiencyBonus + ability_modifier(getattr(sheet.abilityScores, enum_key(a)))
             for a in abilities}
+
+
+def martial_die(level: int) -> DiceType:
+    return DiceType.D12 if level >= 17 else DiceType.D10 if level >= 11 else DiceType.D8 if level >= 5 else DiceType.D6
+
+
+def strike_options(sheet: CharacterSheet, attacks: list[AttackAction]) -> list[AttackAction]:
+    if not MARTIAL_ARTS.available(sheet):
+        return attacks
+    die = martial_die(sum(c.level for c in sheet.classes if c.name == MARTIAL_ARTS.source))
+    # Resolve class progression here. Shared damage thresholds use total level.
+    dice = ThresholdDiceExpression((DiceThreshold(1, DiceAmount(1, die)),))
+    return [_options(sheet, attack, dice) for attack in attacks]
+
+
+def _options(sheet: CharacterSheet, attack: AttackAction, dice: ThresholdDiceExpression) -> AttackAction:
+    if attack.attackType != AttackActionType.UNARMED_STRIKE and not attack_equipment_item(sheet, attack):
+        return attack
+    if attack.attackType == AttackActionType.TORCH or attack.ability not in (AbilityType.STRENGTH, AbilityType.DEXTERITY):
+        return attack
+    # Rebuilding a weapon's damage must never discard bespoke effects or a spell's choices.
+    if attack.mechanics != attack_action_with_default_mechanics(replace(attack, mechanics=None)).mechanics:
+        return attack
+    options = list(attack.weaponAttackOptions or ())
+    if any(o.id not in (Option.STRENGTH, Option.DEXTERITY, Option.THROW_STRENGTH, Option.THROW_DEXTERITY)
+           for o in options):
+        return attack
+    if not options:
+        key = Option.STRENGTH if attack.ability == AbilityType.STRENGTH else Option.DEXTERITY
+        options.append(WeaponAttackOption(key, enum_label(attack.ability), WeaponAttackModification(fixedAbility=attack.ability)))
+    for original in tuple(options):
+        if original.modification.fixedAbility != AbilityType.STRENGTH:
+            continue
+        throwing = original.id == Option.THROW_STRENGTH
+        key = Option.THROW_DEXTERITY if throwing else Option.DEXTERITY
+        if not any(o.id == key for o in options):
+            options.append(WeaponAttackOption(key, ("Throw · " if throwing else "") + "Dexterity",
+                                              replace(original.modification, fixedAbility=MARTIAL_ARTS.ability)))
+    die = dice.thresholds[0].dice.diceType
+    replacements = [
+        WeaponAttackOption(Option["MARTIAL_" + option.id.name],
+                           f"{option.label} · Martial Arts 1d{die.value}",
+                           replace(option.modification, damageDice=dice))
+        for option in options
+    ]
+    return replace(attack, weaponAttackOptions=options + replacements)

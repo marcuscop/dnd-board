@@ -2063,9 +2063,10 @@ function FullSheet({
         {sheet.attacks.map((attack) => {
           const weaponOption = attack.weaponAttackOptions?.find(o => o.id === selectedWeaponOptions[attack.id])?.id
             ?? attack.weaponAttackOptions?.[0]?.id;
+          const damageDie = attack.weaponAttackOptions?.find(o => o.id === weaponOption)?.damageDie ?? attack.damageDie;
           return <div className="attack-actions" key={attack.id}>
             <span>
-              {attack.name} · {(attack.weaponAttackOptions?.length ?? 0) < 2 && `${attack.abilityLabel} · `}{attack.damageDie} {attack.damageTypeLabel}
+              {attack.name} · {(attack.weaponAttackOptions?.length ?? 0) < 2 && `${attack.abilityLabel} · `}{damageDie} {attack.damageTypeLabel}
               {canRoll && <button type="button" onClick={() => openQuickAction({
                 sheetId: sheet.id, attackId: attack.id, weaponOption
               })}>Quick action…</button>}

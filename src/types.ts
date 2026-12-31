@@ -638,7 +638,7 @@ export type AttackAction = {
   activeSpellConditions?: string[];
   mechanics?: FeatureMechanics;
   resourceCosts: ResourceCost[];
-  weaponAttackOptions?: Array<{ id: string; label: string }>;
+  weaponAttackOptions?: Array<{ id: string; label: string; damageDie?: string }>;
   available: boolean;
   unavailableReason?: string;
   requiresWieldedWeapon: boolean;

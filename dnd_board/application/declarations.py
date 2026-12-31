@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt
 from dnd_board.application import arcane_hand
 from dnd_board.application.action_service import ActionServiceError, find_attack, find_spell
 from dnd_board.application.campaign_state import ActionPolicy
-from dnd_board.character_sheet import CharacterSheet, RollPayload, SpellId, SpellAreaShape, SpellRangeType, attack_needs_distance, enum_label
+from dnd_board.character_sheet import CharacterSheet, RollPayload, SpellId, SpellAreaShape, SpellRangeType, attack_needs_distance, enum_key, enum_label
 from dnd_board.rules.shared.character_effects import first_attack_roll_effect
 
 
@@ -109,11 +109,16 @@ def turn(room):
 def describe(kind: Kind, sheet: CharacterSheet, args: dict):
     mode, attack = TargetMode.NONE, False
     label = kind.value
+    option_label = args.get("weaponOption")
     detail = ""
     try:
         if kind in (Kind.ATTACK, Kind.DAMAGE):
             weapon = find_attack(sheet, args["attackId"], damage_only=kind == Kind.DAMAGE)
             detail, mode, attack = weapon.name, TargetMode.SINGLE, kind == Kind.ATTACK
+            for option in weapon.weaponAttackOptions or ():
+                if enum_key(option.id) == option_label and option.modification.damageDice:
+                    option_label = option.label
+                    break
         elif kind == Kind.REPEAT:
             if not args["confirmed"]:
                 raise HTTPException(409, "Confirm placement or reach")
@@ -210,7 +215,7 @@ def describe(kind: Kind, sheet: CharacterSheet, args: dict):
             detail = " · ".join(str(x) if not isinstance(x, list) else ", ".join(map(str, x)) for x in parts if x)
     except ActionServiceError as exc:
         raise HTTPException(exc.status_code, exc.detail) from exc
-    pieces = [label, detail, args.get("weaponOption")]
+    pieces = [label, detail, option_label]
     if args.get("bonus"):
         pieces.append("Bonus Action")
     for key, title in (("effectIndex", "Effect"), ("instanceIndex", "Part"), ("choiceIndex", "Option")):

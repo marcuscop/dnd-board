@@ -121,3 +121,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [116 · Moving grappled creatures](116-held-movement.md) — Phase 2, provisional
 - [117 · Grapple and Shove size eligibility](117-strike-size.md) — Phase 2, provisional
 - [118 · Martial Arts and Unarmed Strike DCs](118-martial-dc.md) — Phase 2, provisional
+- [119 · Martial Arts attack and damage choices](119-martial-rolls.md) — Phase 2, provisional
