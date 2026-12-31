@@ -28,11 +28,30 @@ export function StrikeDC({sheet, choice}: {sheet: CharacterSheet; choice?: Ref<H
   </label>;
 }
 
-export function StrikeCost({choice, bonus}: {choice: Ref<HTMLSelectElement>; bonus?: boolean}) {
+export function flurryKey(sheet: CharacterSheet) {
+  const f = sheet.flurry;
+  return f && f.key + "/" + f.strike;
+}
+
+export function flurryLabel(f: NonNullable<CharacterSheet["flurry"]>) {
+  return "Flurry of Blows · " + f.strike + "/" + f.total +
+    (f.strike === 1 ? " · Bonus Action · 1 Focus (" + f.focus + " left)" : " · Paid");
+}
+
+export function strikeParams(timing: string) {
+  return { bonus: timing === "bonus" || undefined,
+    flurryStrike: timing === "bonus" || timing === "attack" ? undefined : timing };
+}
+
+export function StrikeCost({sheet, timing, change, bonus, flurry}: {
+  sheet: CharacterSheet; timing: string; change: (value: string) => void; bonus?: boolean; flurry?: boolean;
+}) {
+  const f = flurry && sheet.flurry;
   return <label>Unarmed Strike timing
-    <select ref={choice} defaultValue={bonus ? "bonus" : "attack"}>
+    <select value={timing} onChange={event => change(event.target.value)}>
       <option value="attack">Attack action</option>
-      <option value="bonus">Bonus Action · Martial Arts</option>
+      {bonus && <option value="bonus">Bonus Action · Martial Arts</option>}
+      {f && <option value={flurryKey(sheet)} disabled={f.strike === 1 && !f.focus}>{flurryLabel(f)}</option>}
     </select>
   </label>;
 }
@@ -41,6 +60,7 @@ export const strikes = {grapple: "Grapple", prone: "Shove prone", push: "Push 5 
 type Props = {
   quick?: keyof typeof strikes;
   bonusStrike?: boolean;
+  flurryStrike?: string;
   mentions?: string[];
   done?: () => void;
   review?: boolean;
@@ -53,9 +73,9 @@ type Props = {
   reload: () => Promise<void>;
 };
 
-export function UnarmedActions({ roomId, playerKey, sheet, sheets, turnId, disabled, reload, quick, bonusStrike, done, mentions = [], review }: Props) {
+export function UnarmedActions({ roomId, playerKey, sheet, sheets, turnId, disabled, reload, quick, bonusStrike, flurryStrike, done, mentions = [], review }: Props) {
   const choice = useRef<HTMLSelectElement>(null);
-  const timing = useRef<HTMLSelectElement>(null);
+  const [timing, change] = useState(flurryStrike ?? (bonusStrike ? "bonus" : "attack"));
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const publicSheet = (s: CharacterSheet) => s.kind === TokenKind.CHARACTER || s.tradeOpen != null;
@@ -69,15 +89,22 @@ export function UnarmedActions({ roomId, playerKey, sheet, sheets, turnId, disab
   if (!publicSheet(sheet)) return null;
   const target = others.find(other => other.id === selected);
   const {blocked, hint} = strikeSize(sheet, target);
-  if (!quick && !others.length && !sheet.grapples?.length) return null;
+  const current = flurryKey(sheet);
+  const paid = sheet.flurry && sheet.flurry.strike > 1;
+  const selectedStrike = strikeParams(timing).flurryStrike;
+  const unavailable = !!selectedStrike && (selectedStrike !== current || (!paid && !sheet.flurry?.focus));
+  if (!quick && !others.length && !sheet.grapples?.length && !paid) return null;
 
-  async function submit(action: Action, target: string) {
+  async function submit(action: Action | "end", target: string) {
     setBusy(true);
     setFailed(false);
     try {
-      await postJson(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/unarmed`,
-        { playerKey, turnId, bonus: (action in strikes && timing.current?.value === "bonus") || undefined },
+      const base = `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}`;
+      if (action === "end") await postJson(base + "/flurry/end", { playerKey, turnId, flurryStrike: current });
+      else await postJson(base + "/unarmed",
+        { playerKey, turnId, ...(action in strikes ? strikeParams(timing) : {}) },
         { action, target, dcAbility: action in strikes ? choice.current?.value : undefined });
+      change("attack");
       done?.();
     } catch {
       setFailed(true);
@@ -94,16 +121,21 @@ export function UnarmedActions({ roomId, playerKey, sheet, sheets, turnId, disab
         Grappling requires a free hand. The DM handles movement after a push.</small>
       {quick && <Targets multi={false} creatures={others} ids={target ? [target.id] : []}
         mentions={mentions} pick={ids => setSelected(ids[0] ?? "")} />}
-      {sheet.bonusStrike && <StrikeCost choice={timing} bonus={bonusStrike} />}
+      {(sheet.bonusStrike || sheet.flurry) && <StrikeCost sheet={sheet} timing={timing} change={change}
+        bonus={sheet.bonusStrike} flurry={!!sheet.flurry} />}
+      {paid && !quick && <button type="button" onClick={() => submit("end", "")}>
+        End Flurry early · forfeit remaining strikes
+      </button>}
       <StrikeDC sheet={sheet} choice={choice} />
       {hint && <small>{hint}</small>}
+      {unavailable && <small role="alert">Check Focus and the current Flurry strike.</small>}
       <div className="resolution-prompt-actions inspiration-actions">
         {!quick && <select aria-label="Unarmed strike target" value={target?.id ?? ""} onChange={e => setSelected(e.target.value)}>
           <option value="">Choose target</option>
           {others.map(other => <option key={other.id} value={other.id}>{other.name}</option>)}
         </select>}
         {(Object.keys(strikes) as (keyof typeof strikes)[]).filter(key => !quick || key === quick).map(key =>
-          <button key={key} type="button" disabled={!target || blocked} onClick={() => submit(key, selected)}>
+          <button key={key} type="button" disabled={!target || blocked || unavailable} onClick={() => submit(key, selected)}>
             {review ? "Send to DM · " : ""}{strikes[key]}
           </button>)}
       </div>

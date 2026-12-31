@@ -1824,6 +1824,14 @@ class ArmorClassOption:
 
 
 @dataclass(frozen=True)
+class Flurry:
+    key: str
+    strike: int
+    total: int
+    focus: int
+
+
+@dataclass(frozen=True)
 class SpellParts:
     castKey: str
     effectIndex: int
@@ -2052,6 +2060,7 @@ class CharacterSheet:
     armorBonus: int = 0
     grapples: list[Grapple] = field(default_factory=list)
     handHolds: list[HandHold] = field(default_factory=list)
+    flurry: Flurry | None = None
     spellParts: list[SpellParts] = field(default_factory=list)
     askBeforeSave: bool = False
     circumstance: D20Circumstance | None = None

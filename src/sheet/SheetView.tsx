@@ -2071,6 +2071,9 @@ function FullSheet({
               {canRoll && attack.bonusStrike && <button type="button" onClick={() => openQuickAction({
                 sheetId: sheet.id, attackId: attack.id, weaponOption, bonusStrike: true
               })}>Bonus Unarmed Strike…</button>}
+              {canRoll && attack.flurryEligible && sheet.flurry && <button type="button" onClick={() => openQuickAction({
+                sheetId: sheet.id, abilityKey: "flurry/attack/" + attack.id, weaponOption
+              })}>Flurry of Blows · {sheet.flurry.strike}/{sheet.flurry.total}…</button>}
               {attack.activeSpellConditions?.map((spellId) => (
                 <small className="attack-condition-pill" key={spellId}>{cleanName(spellId)}</small>
               ))}

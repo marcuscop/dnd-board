@@ -21,7 +21,7 @@ from pillow_heif import register_heif_opener
 from pydantic import BaseModel, Field, StrictBool, StrictFloat, StrictInt
 
 from dnd_board.application import held_gear, initiative, sleep
-from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
+from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, flurry, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application import breathing, burning, ice, thin_ice, declarations, exposure, supplies, flask, ground_oil, lighting, check_equipment, scrap, tinderbox, underwater, utilize, volley
 from dnd_board.application.declarations import Kind
@@ -392,7 +392,7 @@ def gameplay_checkpoint(endpoint):
         # An own-turn readied Attack can leave ordinary strikes after its declaration is gone.
         if room.encounter:
             protected = protected or any(
-                action.key.kind == ActivationKind.ATTACK_ACTION
+                action.key.kind in (ActivationKind.ATTACK_ACTION, ActivationKind.STRIKE_SEQUENCE)
                 for state in room.encounter.participantStates for action in state.activeActions
             )
         if execute in (update_sheet_resource, set_short_rest_target, change_journey, resolve_march, advance_time, correct_rest_interval, rest_room_sheets,
@@ -405,7 +405,7 @@ def gameplay_checkpoint(endpoint):
                     execute is adjust_room_encounter_resource and correcting_pending_reaction(room, kwargs)):
                 raise HTTPException(409, "Finish the pending decision before changing combat")
             starts_action = True
-        if execute is unarmed_action:
+        if execute in (unarmed_action, end_flurry):
             starts_action = True
         if execute in (roll_sheet_resource_action, roll_sheet_ability_action,
                        roll_sheet_death_saving_throw, update_sheet_condition, update_sheet_exhaustion,
@@ -1116,8 +1116,8 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/attack")
 @gameplay_checkpoint
-async def roll_sheet_attack(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "", distanceFeet: int | None = None, bonus: bool = False) -> dict[str, Any]:
-    return await create_attack_roll(room_id, sheet_id, playerKey, attackId, weaponOption, turnId, bonus)
+async def roll_sheet_attack(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "", distanceFeet: int | None = None, bonus: bool = False, flurryStrike: str | None = None) -> dict[str, Any]:
+    return await create_attack_roll(room_id, sheet_id, playerKey, attackId, weaponOption, turnId, bonus, flurryStrike)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/damage")
@@ -1738,7 +1738,7 @@ async def take_dodge(room_id: str, sheet_id: str, playerKey: str, turnId: str, d
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/unarmed")
 @gameplay_checkpoint
 async def unarmed_action(room_id: str, sheet_id: str, playerKey: str, request: unarmed.Move,
-                         turnId: str | None = None, bonus: bool = False) -> dict[str, Any]:
+                         turnId: str | None = None, bonus: bool = False, flurryStrike: str | None = None) -> dict[str, Any]:
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
     if not checkpoint_ready(room):
         raise HTTPException(409, "Finish pending decisions first")
@@ -1746,11 +1746,27 @@ async def unarmed_action(room_id: str, sheet_id: str, playerKey: str, request: u
     if target is None or target.id == sheet.id:
         raise HTTPException(400, "Choose another creature")
     result = await action_service_response(unarmed.perform(
-        room, player, sheet, target, request.action, turnId, action_operations(), dc_ability=request.dcAbility, bonus=bonus,
+        room, player, sheet, target, request.action, turnId, action_operations(), dc_ability=request.dcAbility, bonus=bonus, sequence=flurryStrike,
     ))
     if not room.pending_save and not room.pending_inspiration:
         await after_checkpoint(broadcast_sheet_state)(room)
     return result
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/flurry/end")
+@gameplay_checkpoint
+async def end_flurry(room_id: str, sheet_id: str, playerKey: str, flurryStrike: str, turnId: str | None = None):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room) or turnId != declarations.turn(room):
+        raise HTTPException(409, "Finish pending decisions and check the turn")
+    try:
+        flurry.end(room, sheet, flurryStrike)
+    except ActionServiceError as error:
+        raise HTTPException(error.status_code, error.detail) from error
+    record_event(room, player, sheet.id, "unarmed", f"{sheet.name} ended Flurry of Blows early")
+    save_room_to_disk(room)
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"roomId": room.id}
 
 
 @app.post("/api/rooms/{room_id}/save-choices/{decision_id}")
@@ -4060,7 +4076,7 @@ async def prepare_action(room, handler, kind, args, approved):
     raw = args.get("targets") if "intent" in args else None
     weapon_attack = handler in (roll_sheet_attack, roll_sheet_bound_weapon_attack, roll_sheet_ability_action)
     check_range = weapon_attack and (room.underwater.get(sanitize_identifier(args["sheet_id"])) or args.get("distanceFeet") is not None)
-    if not check_range and kind != Kind.REPEAT and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
+    if args.get("flurryStrike") is None and not check_range and kind != Kind.REPEAT and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
         return None, None
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
     if handler in (travel, take_movement_action, take_dodge):
@@ -4218,6 +4234,17 @@ async def prepare_action(room, handler, kind, args, approved):
         if not ids or not args["confirmed"]:
             raise HTTPException(409, "Choose a target and confirm melee reach")
         visible = {key: sheet for key, sheet in visible.items() if public_subject(room, key)}
+    if args.get("flurryStrike") is not None:
+        if ruling.withinFiveFeet is False or (kind == Kind.ATTACK and not ids):
+            raise HTTPException(409, "Choose a target within 5 feet for this Flurry strike")
+        if kind == Kind.UNARMED and args["request"].action not in unarmed.STRIKES:
+            raise HTTPException(400, "Choose a Flurry strike")
+        try:
+            weapon = declarations.find_attack(actor, args["attackId"]) if kind == Kind.ATTACK else None
+            flurry.key(actor, args["flurryStrike"], args["bonus"], weapon)
+            label = f"{flurry.label(actor)} · {label}"
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
     ability_weapon = handler is roll_sheet_ability_action and attack and declarations.find_attack(actor, args["action_id"])
     declarations.validate_targets(mode, ids, actor.id, visible)
     if kind == Kind.REPEAT and args.get("hand"):
@@ -4592,11 +4619,14 @@ def token_to_sheet(
 
         if room.encounter:
             sheet.dodging = sheet.id in dodge.actors(room.encounter) and dodge.eligible(sheet)
-            casts = [cast for state in room.encounter.participantStates if state.participantId == sheet.id
-                     for cast in state.activeActions if cast.key.kind == ActivationKind.SPELL]
+            actions = [action for state in room.encounter.participantStates if state.participantId == sheet.id
+                       for action in state.activeActions]
         else:
-            casts = room.active_casts.get(sheet.id, [])
-        for cast in casts:
+            actions = room.active_casts.get(sheet.id, [])
+        flurry.project(sheet, actions)
+        for cast in actions:
+            if cast.key.kind != ActivationKind.SPELL:
+                continue
             effect, slot, choice = map(int, cast.key.optionId.split(":"))
             sheet.spellParts.append(SpellParts(cast.key.sourceId, effect, slot, choice, cast.remainingPartIds, cast.key.pactSlot))
     sheet.circumstance = room.circumstances.get(sheet.id) if room else None
@@ -4605,10 +4635,11 @@ def token_to_sheet(
     return sheet
 
 
-async def create_attack_roll(room_id: str, sheet_id: str, player_key: str, attack_id: str, weapon_option: str | None = None, turn_id: str | None = None, bonus: bool = False) -> dict[str, Any]:
+async def create_attack_roll(room_id: str, sheet_id: str, player_key: str, attack_id: str, weapon_option: str | None = None, turn_id: str | None = None, bonus: bool = False, sequence: str | None = None) -> dict[str, Any]:
     room, player, sheet = roll_context(room_id, sheet_id, player_key)
     return await action_service_response(
-        create_attack_action(room, player, sheet, attack_id, action_operations(), weapon_option=weapon_option, turn_id=turn_id, bonus=bonus)
+        create_attack_action(room, player, sheet, attack_id, action_operations(), weapon_option=weapon_option,
+                             turn_id=turn_id, bonus=bonus, sequence=sequence)
     )
 
 

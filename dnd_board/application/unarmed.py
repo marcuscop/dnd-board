@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from dnd_board.application import flurry
 from dnd_board.application.action_service import (
     ActionOperations, ActionServiceError, assert_activation_allowed, consume_action_resources,
     assisted_check, check_bonus_strike, clear_conditions_after_event, consume_circumstance, log_dice,
@@ -19,7 +20,7 @@ from dnd_board.character_sheet import (
     TimeEconomy, build_saving_throw_roll_payload,
     condition_immunity_blocks, condition_saving_throw_forced_failure_conditions,
 )
-from dnd_board.rules.martial_arts import strike_dcs
+from dnd_board.rules.martial_arts import FLURRY, strike_dcs
 from dnd_board.rules.encounter import ActionCategory, ActivationKey, ActivationKind
 from dnd_board.rules.shared.character_effects import character_allocation_value
 from dnd_board.rules.shared.condition_effects import condition_blocks_all_actions
@@ -90,7 +91,11 @@ def end_invalid_holds(room: Room, release: Grapple | None = None) -> None:
 
 async def perform(room: Room, player: Player, sheet: CharacterSheet, target: CharacterSheet,
                   action: Action, turn_id: str | None, operations: ActionOperations, *,
-                  reaction: AttackKind | None = None, dc_ability: DCAbility | None = None, bonus: bool = False):
+                  reaction: AttackKind | None = None, dc_ability: DCAbility | None = None, bonus: bool = False,
+                  sequence: str | None = None):
+    sequence_key = flurry.key(sheet, sequence, bonus) if sequence is not None else None
+    if sequence_key and (reaction or action not in STRIKES):
+        raise ActionServiceError(400, "Choose a Flurry strike")
     if bonus:
         if reaction or action not in STRIKES:
             raise ActionServiceError(400, "Choose a Bonus Unarmed Strike")
@@ -134,19 +139,21 @@ async def perform(room: Room, player: Player, sheet: CharacterSheet, target: Cha
         prefix = "Readied Attack" if reaction == AttackKind.READIED else "Opportunity Attack"
         label = f"{prefix} · {label}"
     activation = TimeEconomy.REACTION if reaction else TimeEconomy.ACTION
-    if bonus:
+    if bonus or sequence_key:
         activation = TimeEconomy.BONUS_ACTION
-        label = f"Bonus Action · {label}"
-    key = None if escape or reaction or bonus else ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
+        prefix = flurry.label(sheet) if sequence_key else "Bonus Action"
+        label = f"{prefix} · {label}"
+    key = sequence_key if escape or reaction or bonus or sequence_key else ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
+    part = sheet.flurry.strike - 1 if sequence_key else None
     await assert_activation_allowed(room, sheet, player, activation, label, label,
-                                    operations, category, turn_id, activation_key=key)
+                                    operations, category, turn_id, activation_key=key, part_id=part)
 
     async def resolve(roll: RollPayload):
         roll.testDifficultyClass = dc
         spent = await consume_action_resources(
-            room, sheet, player, (), roll, operations, activation=activation,
-            category=category, turn_id=turn_id, activation_key=key,
-            activation_instances=1 if escape or reaction or bonus else character_allocation_value(
+            room, sheet, player, FLURRY.costs if sequence_key else (), roll, operations, activation=activation,
+            category=category, turn_id=turn_id, activation_key=key, part_id=part,
+            activation_instances=sheet.flurry.total if sequence_key else 1 if escape or reaction or bonus else character_allocation_value(
                 sheet, CalculationType.ATTACKS_PER_ACTION, participant_sheets=operations.all_sheets(room),
             ),
         )

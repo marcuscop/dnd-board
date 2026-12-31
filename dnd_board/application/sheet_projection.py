@@ -97,7 +97,7 @@ class SpellControlProjection:
 def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
     from dnd_board.application.reaction_attack import eligible, options
     from dnd_board.character_sheet import AttackKind, TokenKind
-    from dnd_board.rules.martial_arts import bonus_strike, strike_dcs
+    from dnd_board.rules.martial_arts import bonus_strike, ordinary_strike, strike_dcs
     from dnd_board.rules import loads
     from dnd_board.application.held import can_hold
 
@@ -130,6 +130,7 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
     projected["attacks"] = [
         {
             **serialized,
+            **({"flurryEligible": True} if sheet.flurry and ordinary_strike(attack) else {}),
             **({"bonusStrike": True} if bonus_strike(sheet, attack) else {}),
             **reaction_controls(attack, AttackKind.OPPORTUNITY, "opportunity"),
             **reaction_controls(attack, AttackKind.READIED, "ready"),

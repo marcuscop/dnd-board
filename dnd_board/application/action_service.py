@@ -7,6 +7,8 @@ from enum import StrEnum
 from time import time_ns
 from typing import Any, TYPE_CHECKING
 
+from dnd_board.application import flurry
+from dnd_board.rules.martial_arts import FLURRY, bonus_strike
 from dnd_board.application.save_choice import SaveRequest, offer_save, voluntary_save
 from dnd_board.application.history import log_outcome
 from dnd_board.application.inspiration import Resume, offer_inspiration, offer_outgoing_inspiration, single_die
@@ -453,7 +455,6 @@ def _text_list_label(values: list[str]) -> str:
 
 
 def check_bonus_strike(sheet, attack=None):
-    from dnd_board.rules.martial_arts import bonus_strike
     if not bonus_strike(sheet, attack):
         raise ActionServiceError(409, "Bonus Unarmed Strike requires Martial Arts and an eligible strike")
 
@@ -469,8 +470,12 @@ async def create_attack_action(
     weapon_option: str | None = None,
     turn_id: str | None = None,
     bonus: bool = False,
+    sequence: str | None = None,
 ) -> dict[str, Any]:
     attack = find_attack(sheet, attack_id, damage_only=damage_only)
+    sequence_key = flurry.key(sheet, sequence, bonus, attack) if sequence is not None else None
+    if sequence_key and (damage_only or not room.selection or room.selection.actor != sheet.id):
+        raise ActionServiceError(409, "Choose a target for this Flurry strike")
     if bonus:
         if damage_only:
             raise ActionServiceError(400, "Choose a combined attack")
@@ -487,6 +492,7 @@ async def create_attack_action(
         operations,
         damage_only=damage_only,
         bonus=bonus,
+        sequence_key=sequence_key,
         weapon_option=weapon_option,
         turn_id=turn_id,
     )
@@ -501,6 +507,7 @@ async def _create_attack_action_for(
     *,
     damage_only: bool = False,
     bonus: bool = False,
+    sequence_key: ActivationKey | None = None,
     weapon_option: str | None = None,
     turn_id: str | None = None,
 ) -> dict[str, Any]:
@@ -516,9 +523,10 @@ async def _create_attack_action_for(
     missed = None if damage_only else underwater.selected_miss(room, sheet, player, attack, weapon_option)
     label = "Damage Roll" if damage_only else "Attack Roll"
     activation = None if damage_only else attack.activation
-    if bonus:
+    if bonus or sequence_key:
         activation = TimeEconomy.BONUS_ACTION
-    attack_activation_key = None if bonus else ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
+    attack_activation_key = sequence_key if bonus or sequence_key else ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
+    part = sheet.flurry.strike - 1 if sequence_key else None
     await assert_activation_allowed(
         room,
         sheet,
@@ -529,7 +537,7 @@ async def _create_attack_action_for(
         operations,
         ActionCategory.ATTACK,
         turn_id,
-        activation_key=attack_activation_key,
+        activation_key=attack_activation_key, part_id=part,
     )
     try:
         if missed:
@@ -538,26 +546,27 @@ async def _create_attack_action_for(
             payload = build_damage_roll_payload(sheet, player.player_key, attack, weapon_option)
         else:
             payload = build_combined_attack_roll_payload(sheet, player.player_key, attack, weapon_option)
-        if bonus:
-            payload = replace(payload, attackActivation=activation, sourceLabel=f"Bonus Action · {payload.sourceLabel}")
+        if bonus or sequence_key:
+            prefix = flurry.label(sheet) if sequence_key else "Bonus Action"
+            payload = replace(payload, attackActivation=activation, sourceLabel=f"{prefix} · {payload.sourceLabel}")
     except ValueError as error:
         raise ActionServiceError(400, str(error)) from error
     await consume_action_resources(
         room,
         sheet,
         player,
-        attack.resourceCosts,
+        FLURRY.costs if sequence_key else attack.resourceCosts,
         payload,
         operations,
         activation=activation,
         category=ActionCategory.ATTACK,
         turn_id=turn_id,
-        activation_instances=1 if bonus else character_allocation_value(
+        activation_instances=sheet.flurry.total if sequence_key else 1 if bonus else character_allocation_value(
             sheet,
             CalculationType.ATTACKS_PER_ACTION,
             participant_sheets=operations.all_sheets(room),
         ),
-        activation_key=attack_activation_key,
+        activation_key=attack_activation_key, part_id=part,
     )
     return await store_outgoing_roll(room, sheet, payload, operations)
 

@@ -66,6 +66,7 @@ class ActionCategory(Enum):
 
 class ActivationKind(Enum):
     ATTACK_ACTION = "attackAction"
+    STRIKE_SEQUENCE = "strikeSequence"
     SPELL = "spell"
     FEATURE = "feature"
     ITEM = "item"
@@ -355,7 +356,7 @@ def authorize_activation(
     )
     if active_action is not None and (
         resource_id == ResourceId.ACTION
-        or (resource_id == ResourceId.BONUS_ACTION and active_action.key.kind == ActivationKind.SPELL)
+        or (resource_id == ResourceId.BONUS_ACTION and active_action.key.kind in (ActivationKind.SPELL, ActivationKind.STRIKE_SEQUENCE))
     ):
         return ActivationAuthorization(
             True,
@@ -442,7 +443,7 @@ def spend_activation(
     if activation_instances > 1 and (
         authorization.resource == ResourceId.ACTION
         or (authorization.resource == ResourceId.BONUS_ACTION and activation_key is not None
-            and activation_key.kind == ActivationKind.SPELL)
+            and activation_key.kind in (ActivationKind.SPELL, ActivationKind.STRIKE_SEQUENCE))
     ):
         if activation_key is None:
             raise ValueError("Multipart actions require an activation key")

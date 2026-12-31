@@ -190,6 +190,8 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
             or sheet.id not in (encounter.currentParticipantId, encounter.controlled_mount(encounter.currentParticipantId))
             or spent != sheet.movementSpent):
         raise ActionServiceError(409, "Check the current turn and movement spent")
+    if sheet.flurry and sheet.flurry.strike > 1 and step != Step.CORRECT:
+        raise ActionServiceError(409, "Finish or end Flurry of Blows before moving")
     # Older clients submit a matching special speed through Move.
     if step == Step.MOVE and mode in (SpeedMode.CLIMB, SpeedMode.SWIM):
         step = Step(mode.value)

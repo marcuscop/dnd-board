@@ -1,0 +1,34 @@
+import { expect, test } from "@playwright/test";
+
+test("Flurry mixes a reviewed shove with damage and can forfeit the last strike", async ({page, context, request}) => {
+  const base = "/api/rooms/flurry";
+  expect((await request.post(base + "/action-policy?playerKey=dm&policy=approval")).ok()).toBeTruthy();
+  const dm = await context.newPage();
+  await dm.goto("/flurry/player=dm/sheet");
+  await page.goto("/flurry/player=player-1/sheet");
+  const quick = page.getByRole("dialog", {name:"Quick action for Scout"});
+  const search = page.getByLabel("Search actions for Scout");
+  await search.fill("flurry");
+  await quick.getByRole("option", {name:/Flurry · Shove prone/}).click();
+  await quick.getByLabel(/Martial Arts · Save DC/).selectOption("dexterity");
+  await page.getByRole("button", {name:"Target Marina"}).click();
+  await quick.getByRole("button", {name:"Send to DM · Shove prone"}).click();
+  const proposal = dm.getByRole("article", {name:"Pending action"});
+  await expect(proposal).toContainText("Flurry of Blows · 1/3 · 1 Focus · Bonus Action");
+  await proposal.getByRole("button", {name:"Approve"}).click();
+  await dm.getByRole("button", {name:"Fail without rolling"}).click();
+  await search.fill("flurry");
+  await quick.getByRole("option", {name:/Flurry · Damage.*2\/3 · Paid/}).click();
+  await quick.getByLabel("Attack option").selectOption("martialDexterity");
+  await page.getByRole("button", {name:"Target Marina"}).click();
+  await quick.getByRole("button", {name:"Send to DM"}).click();
+  await expect(proposal).toContainText("Flurry of Blows · 2/3 · paid");
+  await proposal.getByLabel("Within five feet?").selectOption("Yes");
+  await proposal.getByRole("button", {name:"Approve"}).click();
+  await page.getByRole("button", {name:"Open Scout"}).click();
+  await expect(page.getByRole("button", {name:/Flurry of Blows · 3\/3/})).toBeVisible();
+  await page.getByRole("button", {name:/End Flurry early/}).click();
+  await expect(page.getByRole("button", {name:/Flurry of Blows · 1\/3/})).toBeVisible();
+  const view = await request.get(base + "/sheet/player-1?playerKey=player-1");
+  expect((await view.json()).sheet.flurry.focus).toBe(9);
+});

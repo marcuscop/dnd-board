@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "bonus121_checkpoint (independent Bonus Unarmed Strike review)",
+    "reviewer": "flurry122_checkpoint (independent Flurry of Blows review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "f902619a30b78021a529f353fed46909e09298f58ae166d4f16f8933ec595922"
+    "digest": "d5812f4223175c846cb68300e860eecb6a6a869b04ca1db2417529298338ddf5"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "bonus121_checkpoint (independent Bonus Unarmed Strike review)",
+    "reviewer": "flurry122_checkpoint (independent Flurry of Blows review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "c490a387a692e567dc981c145005c6daad86bbc1b81b805f49a0d9733eabce03"
+    "digest": "25714d1fbf30073a6a0e0ddf5d0bea54ca711f9ca8821e968cc519f44622a711"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "bonus121_checkpoint (independent Bonus Unarmed Strike review)",
+    "reviewer": "flurry122_checkpoint (independent Flurry of Blows review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "34ba521f77b5c530e512cb39beba90b5782c95310f7dca3a54a83fc5ae02a635"
+    "digest": "dd88489b6059fcc7603407d0760689fe9c18a166a269803ec3c17453662db5e8"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "bonus121_checkpoint (independent Bonus Unarmed Strike review)",
+    "reviewer": "flurry122_checkpoint (independent Flurry of Blows review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "5251756ae508d80b9dd575f8c07335de8ddd41cd74c3ebf75f3cc0279cba23af"
+    "digest": "6dda7a64169dc6877317084d1c66dde9041e6ff53b8ed02421f7111e98f45bc5"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "bonus121_checkpoint (independent Bonus Unarmed Strike review)",
+    "reviewer": "flurry122_checkpoint (independent Flurry of Blows review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "436b53c139485697f4caed8651d0ac7c36b26066092db05db04c7374cb954abb"
+    "digest": "47fc446d6b0a593452e01502729ae27e02590e77b1454f61b784480e1373e0fc"
   }
 }

@@ -1,4 +1,4 @@
-import { StrikeCost, strikes, UnarmedActions } from "./UnarmedActions";
+import { flurryKey, flurryLabel, strikeParams, StrikeCost, strikes, UnarmedActions } from "./UnarmedActions";
 import { LoadControl } from "./LoadControl";
 import { SightCheck } from "./Weather";
 import { useCheckEquipment } from "./CheckEquipment";
@@ -62,6 +62,7 @@ type Action = {
   ready?: Spell;
   step?: Step;
   strike?: keyof typeof strikes;
+  flurryStrike?: string;
   readyAttack?: "declare" | "respond";
   release?: boolean;
   attack?: CharacterSheet["attacks"][number];
@@ -77,8 +78,15 @@ const slotKey = (p: Pick<Payment, "slotLevel" | "pactSlot">) => (p.pactSlot ? "p
 function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterState | null): Action[] {
   const list: Action[] = [{ id: "fall", name: "Resolve fall", terms: "falling flight flying landing water hover",
     detail: sheet.flightLoss ? sheet.flightLoss + " · check hover if flying" : "Distance and landing damage" }];
+  const f = sheet.flurry;
+  const sequence = f && { flurryStrike: flurryKey(sheet), detail: flurryLabel(f),
+    reason: f.strike === 1 && !f.focus ? "No Focus Points left" : undefined };
+  if (f && f.strike > 1) list.push({id: "flurry/end", name: "End Flurry of Blows",
+    detail: "Forfeit remaining strikes without a refund", path: "flurry/end", params: {flurryStrike: flurryKey(sheet)}});
   if (sheet.kind === TokenKind.CHARACTER || sheet.tradeOpen != null) {
     for (const strike of Object.keys(strikes) as (keyof typeof strikes)[]) {
+      if (sequence) list.push({id: "flurry/" + strike, strike, name: "Flurry · " + strikes[strike],
+        terms: "flurry of blows " + strikes[strike], ...sequence});
       list.push({id: "strike/" + strike, strike, name: strikes[strike],
         terms: (sheet.bonusStrike ? "bonus unarmed strike bonus " + strikes[strike] + " " : "unarmed strike ") + (strike === "push" ? "shove away" : ""),
         detail: (sheet.bonusStrike ? "Attack or Bonus Action · Martial Arts" : "Attack") + " · 5 ft · Strength or Dexterity save"});
@@ -157,6 +165,8 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
   if (sheet.heldSpell) list.push({ id: "release", release: true,
     name: "Release " + sheet.activeConcentration?.spellName, detail: "Reaction · Choose targets now" });
   for (const attack of sheet.attacks) {
+    if (sequence && attack.flurryEligible) list.push({id: "flurry/attack/" + attack.id, attack,
+      name: "Flurry · Damage", terms: "flurry of blows damage", ...sequence});
     list.push({ id: "attack/" + attack.id, name: attack.name, attack,
       detail: [attack.bonusStrike ? "Attack or Bonus Action" : attack.activationLabel, attack.attackRangeLabel, attack.damageDie, attack.damageTypeLabel].filter(Boolean).join(" · "),
       terms: (attack.bonusStrike ? "bonus unarmed strike " : "") + "attack " + attack.name + " hit weapon damage " + attack.abilityLabel +
@@ -450,7 +460,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       ? <Burning {...props} key={sheet.burning} done={remember} canAct={!props.encounter || canTakeAction(props.encounter, sheet.id)}
           review={playerKey !== "dm" && props.policy === "approval"} disabled={props.disabled || props.loadingTurn} />
       : selected?.strike
-      ? <UnarmedActions {...props} key={selected.id + props.turnId} quick={selected.strike} bonusStrike={bonusStrike} done={remember}
+      ? <UnarmedActions {...props} key={selected.id + props.turnId} quick={selected.strike} bonusStrike={bonusStrike} flurryStrike={selected.flurryStrike} done={remember}
           mentions={mentions} review={playerKey !== "dm" && props.policy !== "automatic"} disabled={props.disabled || props.loadingTurn} />
       : selected?.id === "load"
       ? <LoadControl {...props} key={sheet.load?.revision} review={playerKey !== "dm" && props.policy === "approval"}
@@ -591,7 +601,8 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const equipment = useCheckEquipment(sheet, entry.id === "skill/survival" || entry.id === "journey/Navigate" ? "map" :
     entry.path === "rolls/ability-check" && entry.params?.ability === "strength" ? "crowbar" : undefined, "Skill check");
   const preset = props.request;
-  const strikeTiming = useRef<HTMLSelectElement>(null);
+  const [strikeTiming, changeTiming] = useState(entry.flurryStrike ?? (preset.bonusStrike && attack?.bonusStrike ? "bonus" : "attack"));
+  const timing = strikeParams(strikeTiming);
   const participant = encounter?.participantStates.find(p => p.participantId === sheet.id);
   const usedSlot = participant?.interactionUsages.some(u => u.resource === "spellSlot" && u.turnId === turnId);
   const spellResource = spell && sheet.resources.find(r => r.resource === spell.resourceId);
@@ -621,7 +632,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     && !participant?.castLevelledSpell && participant?.resources.some(r => r.resource === "bonusAction" && r.current > 0)))
     && sheet.resources.some(r => r.resource === spell.quickened?.resource && r.currentUses >= spell.quickened.amount);
   const [weapon, selectWeapon] = useState(
-    attack?.weaponAttackOptions?.find(o => preset.attackId === attack.id && o.id === preset.weaponOption)?.id
+    attack?.weaponAttackOptions?.find(o => (preset.attackId === attack.id || preset.abilityKey === entry.id) && o.id === preset.weaponOption)?.id
       ?? attack?.weaponAttackOptions?.[0]?.id
   );
   const [dc, setDc] = useState("");
@@ -653,10 +664,11 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const canAllocate = spell?.mechanics?.readyDartsBlockedBy && button?.kind === "damage" && !parts.length;
   const volley = canAllocate && !manual;
   const { path, params } = composerRequest(entry, payment, effect, choiceIndex, part, quicken, weapon, dc);
-  const review = playerKey !== "dm" && (props.policy === "approval" ||
+  const review = entry.path !== "flurry/end" && playerKey !== "dm" && (props.policy === "approval" ||
     (props.policy === "adjudication" && (hasTargets || hand || entry.id.startsWith("escape/"))));
   const requiredConfirmation = interpose ? "interpose" : targets[0];
   const invalid = entry.reason ||
+    (timing.flurryStrike && (!targets.length || timing.flurryStrike !== flurryKey(sheet)) && "Choose a target for the current Flurry strike") ||
     (equipment.invalid && "Choose current equipment and confirm its use") ||
     (bounds && (!targets.length ? "Choose a target for the underwater attack" : rangeError(bounds, feet))) ||
     (remote && (!requiredConfirmation || requiredConfirmation !== confirmedTarget || props.loadingTurn) && "Choose a creature and confirm placement") ||
@@ -677,7 +689,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     setError("");
     try {
       await postJson(`/api/rooms/${encode(props.roomId)}/sheet/${encode(sheet.id)}/${path}`, {
-        playerKey, turnId, bonus: strikeTiming.current?.value === "bonus" || undefined, ...params, ...equipment.params, lightlyObscured: (sight && obscured) || undefined, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
+        playerKey, turnId, ...timing, ...params, ...equipment.params, lightlyObscured: (sight && obscured) || undefined, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
         targets: targets.length ? JSON.stringify(targets) : undefined, intent: intent.trim() || undefined
       });
     } catch (reason) {
@@ -718,7 +730,8 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
           <input type="number" inputMode="numeric" placeholder="No DC" value={dc} min={0}
             data-initial onChange={e => setDc(e.target.value)} />
         </label>}
-        {attack?.bonusStrike && !entry.path && <StrikeCost choice={strikeTiming} bonus={preset.bonusStrike} />}
+        {(attack?.bonusStrike || attack?.flurryEligible) && !entry.path && <StrikeCost
+          sheet={sheet} timing={strikeTiming} change={changeTiming} bonus={attack.bonusStrike} flurry={attack.flurryEligible} />}
         {attack?.weaponAttackOptions && attack.weaponAttackOptions.length > 1 && <label>Attack option
           <select value={weapon} onChange={e => { selectWeapon(e.target.value); setFeet(""); }}>
             {attack.weaponAttackOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
@@ -781,7 +794,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
             placeholder="Describe what you want to do…" />
         </label>}
       </fieldset>
-      {!volley && !remote && !bounds && hasTargets && !targets.length && <small>Leave targets empty for the DM to assign the roll.</small>}
+      {!volley && !remote && !bounds && !timing.flurryStrike && hasTargets && !targets.length && <small>Leave targets empty for the DM to assign the roll.</small>}
       {review && <small>The DM will review your declaration before it resolves.</small>}
       {(invalid || error) && <small role="alert">{invalid || error}</small>}
       {volley ? <DartVolley key={[spell.castKey, cost, quicken, turnId, button.instanceCount].join("/")}

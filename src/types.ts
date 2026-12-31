@@ -155,7 +155,7 @@ export type EncounterState = {
     }[];
     activeActions: {
       key: {
-        kind: "attackAction" | "spell" | "feature" | "item";
+        kind: "attackAction" | "strikeSequence" | "spell" | "feature" | "item";
         sourceId: string;
         optionId: string;
       };
@@ -624,6 +624,7 @@ export type AttackAction = {
   weaponCategoryLabel: string;
   damageAbilityModifier: AttackDamageAbilityModifierMode;
   damageAbilityModifierLabel: string;
+  flurryEligible?: boolean;
   bonusStrike?: boolean;
   readyEligible?: boolean;
   readyOptions?: { id: string; label: string }[];
@@ -1014,6 +1015,7 @@ export type CharacterSheet = {
     mechanics?: FeatureMechanics;
   }[];
   handHolds?: { caster: string; name: string; startedAt: number; revision: number; dc: number }[];
+  flurry?: { key: string; strike: number; total: number; focus: number };
   bonusStrike?: boolean;
   strikeDCs?: {strength: number; dexterity?: number};
   grapples?: { sourceId: string; targetId: string; dc: number }[];

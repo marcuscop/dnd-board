@@ -738,13 +738,15 @@ def commit_action_authorization(
     part_id: int | None = None,
 ) -> None:
     if room.encounter is None:
-        if activation_instances > 1 and activation_key is not None and activation_key.kind == ActivationKind.SPELL:
+        if activation_instances > 1 and activation_key is not None and activation_key.kind in (
+            ActivationKind.SPELL, ActivationKind.STRIKE_SEQUENCE,
+        ):
             cast = authorization.activeAction
             parts = cast.remainingPartIds if cast else range(activation_instances)
             remaining = tuple(i for i in parts if i != part_id)
             casts = [entry for entry in room.active_casts.get(participant_id, []) if entry.key != activation_key]
             if remaining:
-                casts.append(ActiveActionActivation(activation_key, ActionCategory.MAGIC, remaining))
+                casts.append(ActiveActionActivation(activation_key, authorization.category, remaining))
             if casts:
                 room.active_casts[participant_id] = casts
             else:

@@ -6,6 +6,7 @@ from dnd_board.character_sheet import (
     WeaponCategory, attack_action_with_default_mechanics, attack_equipment_item, enum_label,
     WeaponProperty, ability_modifier, enum_key, worn_armor,
 )
+from dnd_board.rules.shared.resources import ResourceCost, ResourceId
 from dnd_board.rules.shared.effects import (
     DiceAmount, DiceThreshold, ThresholdDiceExpression, WeaponAttackModification,
     WeaponAttackOption, WeaponAttackOptionId as Option,
@@ -44,14 +45,34 @@ MARTIAL_ARTS = StrikeTraining(
 )
 
 
+@dataclass(frozen=True)
+class StrikeSequence:
+    source: str
+    training: ClassType
+    thresholds: tuple[tuple[int, int], ...]
+    costs: tuple[ResourceCost, ...]
+
+    def count(self, sheet: CharacterSheet) -> int:
+        level = sum(c.level for c in sheet.classes if c.name == self.training)
+        return next((count for minimum, count in reversed(self.thresholds) if level >= minimum), 0)
+
+
+FLURRY = StrikeSequence("flurryOfBlows", ClassType.MONK, ((2, 2), (10, 3)),
+                         (ResourceCost(ResourceId.FOCUS_POINTS),))
+
+
 def bonus_strike(sheet: CharacterSheet, attack: AttackAction | None = None) -> bool:
     """A single ordinary Unarmed Strike, independent of any Attack action."""
-    return (attack is None or (
+    return (attack is None or ordinary_strike(attack)) and MARTIAL_ARTS.available(sheet)
+
+
+def ordinary_strike(attack: AttackAction) -> bool:
+    return (
         attack.attackType == AttackActionType.UNARMED_STRIKE
         and attack.activation == TimeEconomy.ACTION and attack.attackKind == AttackKind.STANDARD
         and not attack.placeholder and not attack.resourceCosts
         and attack.mechanics == attack_action_with_default_mechanics(replace(attack, mechanics=None)).mechanics
-    )) and MARTIAL_ARTS.available(sheet)
+    )
 
 
 def strike_dcs(sheet: CharacterSheet) -> dict[str, int]:

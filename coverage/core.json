@@ -4245,7 +4245,89 @@
           "notes": "Decision 121. See bonus-strike-source.md §§4–5, 8, 10 and 12. Keep Nick under 120."
         },
         {
-          "rule": "Extend Martial Arts DCs to Flurry and combined Punch and Grab",
+          "rule": "Spend one Focus and one Bonus Action across two Flurry strikes or three at Monk 10, changing targets and preserving payment after reload",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 122. SRD pp. 10, 14, 50–51, 177, 182, 190. See flurry-source.md.",
+          "test": "tests/test_flurry.py::test_count"
+        },
+        {
+          "rule": "Reject Flurry below Monk 2, off turn, after a competing Bonus Action, with a weapon or without a damage target",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 122. SRD pp. 10, 14, 50–51, 177, 182, 190. See flurry-source.md.",
+          "test": "tests/test_flurry.py::test_access"
+        },
+        {
+          "rule": "Keep ordinary Strength strikes available without Martial Arts equipment eligibility",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 122. SRD pp. 10, 14, 50–51, 177, 182, 190. See flurry-source.md.",
+          "test": "tests/test_flurry.py::test_gear"
+        },
+        {
+          "rule": "Mix Flurry Grapple, Shove and damage, rechecking hands and allowing paid strikes with zero Focus remaining",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 122. SRD pp. 10, 14, 50–51, 177, 182, 190. See flurry-source.md.",
+          "test": "tests/test_flurry.py::test_mixed"
+        },
+        {
+          "rule": "Forfeit remaining Flurry strikes at turn end or on abandonment and limit voluntary movement to before and after",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 122. SRD pp. 10, 14, 50–51, 177, 182, 190. See flurry-source.md.",
+          "test": "tests/test_flurry.py::test_expiry"
+        },
+        {
+          "rule": "Keep free-play Flurry sequences separate and reject a stale continuation",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 122. SRD pp. 10, 14, 50–51, 177, 182, 190. See flurry-source.md.",
+          "test": "tests/test_flurry.py::test_free_play"
+        },
+        {
+          "rule": "Review first and paid strikes independently and retry failed approval without double payment",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 122. SRD pp. 10, 14, 50–51, 177, 182, 190. See flurry-source.md.",
+          "test": "tests/test_flurry.py::test_approval"
+        },
+        {
+          "rule": "Resume a Flurry after Inspiration and block incapacitated continuation",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 122. SRD pp. 10, 14, 50–51, 177, 182, 190. See flurry-source.md.",
+          "test": "tests/test_flurry.py::test_inspiration"
+        },
+        {
+          "rule": "Count a resisted Shove and resolve a later push independently",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 122. SRD pp. 10, 14, 50–51, 177, 182, 190. See flurry-source.md.",
+          "test": "tests/test_flurry.py::test_resist"
+        },
+        {
+          "rule": "Recheck close range after a Flurry knocks the target Prone",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 122. SRD pp. 10, 14, 50–51, 177, 182, 190. See flurry-source.md.",
+          "test": "tests/test_flurry.py::test_distance"
+        },
+        {
+          "rule": "Grant Monk Extra Attack at level 5 on the Attack action without stacking multiclass instances",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "SRD pp. 25, 51, 177. Existing Fighter grants survive Flurry. The independent Monk grant remains open."
+        },
+        {
+          "rule": "Apply Open Hand Technique, Fleet Step and other eligible Monk hit effects to Flurry",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "Decision 122. SRD pp. 51–52. Keep Stunning Strike, Empowered Strikes and shared action limits open."
+        },
+        {
+          "rule": "Extend Martial Arts DCs to combined Punch and Grab",
           "mode": "unsupported",
           "status": "Missing",
           "notes": "Decision 118. SRD pp. 50–51, 87. Keep these grants and special anatomy open."

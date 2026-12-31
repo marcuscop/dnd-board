@@ -657,3 +657,23 @@ def test_choose_narrow_turn_allowance_before_flexible_or_longer_lived_actions():
         assert payment.allowed and payment.allowance == expected
         encounter = spend_activation(encounter, "a", payment)
     assert not authorize_activation(encounter, "a", TimeEconomy.ACTION, ActionCategory.ATTACK).allowed
+
+
+def test_bonus_strike_sequence_is_independent_of_multipart_attack():
+    state = start_encounter_state("encounter", "turn", (EncounterParticipant("actor", 20),))
+    regular = ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
+    sequence = ActivationKey(ActivationKind.STRIKE_SEQUENCE, "example", "first")
+
+    def authorize(key, part):
+        timing = TimeEconomy.ACTION if key == regular else TimeEconomy.BONUS_ACTION
+        return authorize_activation(state, "actor", timing, ActionCategory.ATTACK, activation_key=key, part_id=part)
+
+    for key, part in [(regular, 0), (sequence, 0), (sequence, 1), (regular, 1)]:
+        payment = authorize(key, part)
+        assert payment.allowed
+        assert bool(payment.activeAction) == (part == 1)
+        state = spend_activation(state, "actor", payment, 2, key, part)
+        assert not authorize(key, part).allowed
+    actor = participant_state(state, "actor")
+    assert not actor.activeActions
+    assert all(r.current == 0 for r in actor.resources if r.resource in (ResourceId.ACTION, ResourceId.BONUS_ACTION))
