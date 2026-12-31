@@ -1,3 +1,4 @@
+import { useHeldMovement } from "./HeldMovement";
 import { usePassage } from "./OccupiedSpace";
 import { useState } from "react";
 import { postJson } from "../api/client";
@@ -15,14 +16,14 @@ export function steps(sheet: CharacterSheet, mounted = false) {
 
 type Props = MarkContext & { sheet: CharacterSheet; initial?: Step; riderId?: string; mounted?: boolean; review?: boolean; done?: () => void };
 
-export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, reload, initial, riderId, mounted, review, done }: Props) {
+export function TravelControl({ roomId, playerKey, sheet, sheets, turnId, disabled, reload, initial, riderId, mounted, review, done }: Props) {
   const choices = steps(sheet, mounted);
   if (playerKey === "dm" && !initial) choices.push({ step: "correct", name: names.correct });
   const [step, select] = useState(initial ?? choices[0].step);
   const [distance, setDistance] = useState(initial === "high" ? "1" : "5");
   const [selectedMode, setMode] = useState<MovementRate["mode"]>("speed");
   const [difficult, setDifficult] = useState(false);
-  const [drag, setDrag] = useState(false);
+  const [manualDrag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const traversal = step === "climb" || step === "swim";
@@ -39,6 +40,8 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
   const heightInches = step === "high" ? Number(height) : 0;
   const moving = jumping || traversal || step === "move" || step === "crawl";
   const space = usePassage(sheet, moving);
+  const holds = useHeldMovement(sheet, sheets, moving);
+  const drag = manualDrag && !holds.active;
   const correction = step === "correct";
   const rates: MovementRate[] = [{ mode: "speed", feet: sheet.speed }, ...sheet.specialSpeeds.filter(r =>
     step === "move" ? r.mode !== "climb" && r.mode !== "swim" : r.mode === step)];
@@ -52,11 +55,12 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
   const dash = sheet.dashes.reduce((sum, d) => sum + d.feet, 0);
   const remaining = speed ? Math.max(0, speed + dash - spent) : 0;
   const feet = moving || correction ? Number(distance) : 0;
-  const startCost = jumping && approach === "fresh" ? 10 * (1 + Number(drag)) : 0;
+  const startCost = jumping && approach === "fresh" ? 10 * (1 + Number(drag) + holds.charges.length) : 0;
   const charges = ["distance"];
   if (step === "crawl" || (traversal && mode === "speed")) charges.push(names[step].toLowerCase());
   if (slippery || difficult || space.terrain) charges.push("terrain");
   if (drag) charges.push("dragging");
+  charges.push(...holds.charges.map(name => "moving " + name));
   const cost = moving ? startCost + feet * charges.length
     : step === "stand" ? Math.floor(speed / 2) : 0;
   const blocked = !choices.some(c => c.step === step) ? "Check the current posture."
@@ -68,6 +72,8 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
     : jumping && feet > limit ? "Beyond ordinary jump distance."
     : heightInches < 0 || !Number.isSafeInteger(heightInches) ? "Enter height in whole inches."
     : space.reason ? space.reason
+    : holds.reason ? holds.reason
+    : holds.body && space.params.moverSize && holds.body.mover !== space.params.moverSize ? "Use the same mover size for passage and grapple."
     : cost > remaining ? "Not enough movement left." : "";
 
   async function submit(checkOnly = false, vault = false) {
@@ -78,7 +84,7 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
       await postJson(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(riderId ?? sheet.id)}/travel`,
         { playerKey, turnId, directMount: riderId ? sheet.id : undefined, step, spent, feet, mode, difficult, slippery, drag, checkOnly, ...space.params,
           approach: jumping ? approach : "standing", dexterity, heightInches, vault,
-          landing: step === "long" && landing && !checkOnly });
+          landing: step === "long" && landing && !checkOnly }, holds.body);
       done?.();
     } catch {
       setError("Check the current turn, conditions and movement remaining.");
@@ -93,7 +99,7 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
       const value = e.target.value as Step;
       setApproach("standing"); setLanding(false); setDex(false); setHeight("");
       select(value); setDistance(value === "correct" ? String(spent) : value === "high" ? "1" : "5");
-      space.reset(); chooseIce(undefined); setMode("speed"); setDifficult(false); setDrag(false); setError("");
+      space.reset(); holds.reset(); chooseIce(undefined); setMode("speed"); setDifficult(false); setDrag(false); setError("");
     }}>{choices.map(c => <option key={c.step} value={c.step}>{c.name}</option>)}</select></label>}
     {(step === "move" || traversal) && rates.length > 1 && <label>Travel speed <select value={mode}
       onChange={e => setMode(e.target.value as MovementRate["mode"])}>
@@ -119,7 +125,8 @@ export function TravelControl({ roomId, playerKey, sheet, turnId, disabled, relo
         ? "Stop at entry. DC 10 Dexterity save or fall Prone." : "No entry save for this segment."}
         {" "}Uncheck when leaving.</small>}
       <label><input type="checkbox" disabled={slippery || space.terrain} checked={!!slippery || difficult || space.terrain} onChange={e => setDifficult(e.target.checked)} />Difficult Terrain applies{jumping && " throughout jump"}</label>
-      <label><input type="checkbox" checked={drag} onChange={e => setDrag(e.target.checked)} />Dragging surcharge applies</label>
+      {holds.control}
+      {!holds.active && <label><input type="checkbox" checked={drag} onChange={e => setDrag(e.target.checked)} />Dragging surcharge applies (manual)</label>}
       <p>Confirm a legal route and resolve departures before recording each segment.
         Weight limits are under Carrying capacity. Count terrain once. Skip dragging costs for Tiny creatures or those at least two sizes smaller.
         Fast Wrestler also waives the cost for creatures your size or smaller.</p>

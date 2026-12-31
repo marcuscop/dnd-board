@@ -163,8 +163,9 @@
       {
         "rule": "Charge an extra foot per foot dragged or carried except Tiny or at least two sizes smaller",
         "mode": "assisted",
-        "status": "Partial",
-        "notes": "Decision 010 tracks guidance and release. See Combat and damage for hold creation and escape."
+        "status": "Complete",
+        "notes": "Decision 116. Ordinary movement with selected standard holds. See Combat and damage for remaining special transport cases.",
+        "test": "tests/test_held_movement.py::test_cost"
       },
       {
         "rule": "End a hold if separation exceeds the reach of the grapple",

@@ -67,7 +67,8 @@ export function UnarmedActions({ roomId, playerKey, sheet, sheets, turnId, disab
         );
       })}
       {!!sheet.grapples?.length && <small>Escape takes an action. Release is free. Release if separated beyond reach.
-        Dragging costs 1 extra foot per foot unless the target is Tiny or at least two sizes smaller.</small>}
+        Select holds in Track movement to drag or carry. Each costs 1 extra foot per foot unless Tiny,
+        two or more sizes smaller, or your size or smaller with Fast Wrestler.</small>}
       {failed && <small role="alert">Couldn’t resolve this move. Check the turn, free hands and any existing manual grapple.</small>}
     </fieldset>
   );

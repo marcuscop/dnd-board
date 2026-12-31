@@ -4046,10 +4046,45 @@
           "test": "tests/test_grapple_attacks.py::test_grapple_only_penalizes_attack_when_target_is_not_grappler"
         },
         {
-          "rule": "Adjudicate separation and dragging costs with Tiny and relative size exceptions",
+          "rule": "Move selected holds at one extra foot per foot with Tiny, relative size and Fast Wrestler exemptions",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 116. SRD pp. 14, 87, 182.",
+          "test": "tests/test_held_movement.py::test_cost"
+        },
+        {
+          "rule": "Combine individual hold costs with terrain and persist only the mover’s spending",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 116. SRD pp. 14, 87, 182.",
+          "test": "tests/test_held_movement.py::test_multiple"
+        },
+        {
+          "rule": "Check current sizes and source, charging fresh jump approaches and preserving check-only travel",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 116. SRD pp. 14, 87, 182.",
+          "test": "tests/test_held_movement.py::test_invalid"
+        },
+        {
+          "rule": "Show held creatures in movement review and reject released holds at approval",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 116. SRD pp. 14, 87, 182.",
+          "test": "tests/test_held_movement.py::test_review"
+        },
+        {
+          "rule": "Charge held movement once after a resumed landing check",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 116. SRD pp. 182, 185.",
+          "test": "tests/test_held_movement.py::test_resumed_landing"
+        },
+        {
+          "rule": "Adjudicate separation and special transport traits",
           "mode": "manual",
           "status": "Partial",
-          "notes": "See 085 for movement costs and Fast Wrestler guidance. See 115 for reported loads. Keep separation, automatic target weight and multiple targets open."
+          "notes": "Decisions 010, 115 and 116. DM checks reach and combined weight. Keep competing holds, Abduct, Engulf and readied movement open."
         },
         {
           "rule": "Resolve resisted shoves, Prone and a DM-directed push 5 feet away",

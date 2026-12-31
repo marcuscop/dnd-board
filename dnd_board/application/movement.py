@@ -7,6 +7,7 @@ from dnd_board.rules.weather import record_flight
 from dnd_board.application.action_service import ActionOperations, ActionServiceError, assert_activation_allowed, assisted_check, finish_test
 from dnd_board.application.character_state_service import update_condition_state
 from dnd_board.application.encounter_service import commit_action_authorization
+from dnd_board.application.held_movement import Holds, Transport
 from dnd_board.application.history import record_event
 from dnd_board.application.occupied import Passage, Space
 from dnd_board.application.room_state import Player, Room
@@ -183,7 +184,7 @@ def land(room: Room, payload: RollPayload, operations: ActionOperations):
 
 def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Step, spent: int,
          feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, jump: Jump, space: Space = Space(),
-         slippery: bool | None = None) -> tuple[str, int]:
+         slippery: bool | None = None, transport: Transport = Transport()) -> tuple[str, int]:
     encounter = room.encounter
     if (not encounter or encounter.status != EncounterStatus.ACTIVE or encounter.turnId != turn
             or sheet.id not in (encounter.currentParticipantId, encounter.controlled_mount(encounter.currentParticipantId))
@@ -195,6 +196,8 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
     traversal = step in (Step.CLIMB, Step.SWIM)
     jumping = step in (Step.HIGH, Step.LONG)
     moving = jumping or traversal or step in (Step.MOVE, Step.CRAWL)
+    if transport.label and (not moving or drag or space.mover and transport.mover != space.mover.upper()):
+        raise ActionServiceError(400, "Check transport and mover size")
     if (feet < 0 or (moving and not feet) or (not moving and (difficult or drag))
             or (step in (Step.DROP, Step.STAND) and feet)
             or (check_only and not (traversal or step == Step.LONG))
@@ -246,10 +249,10 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
             charges.append("Difficult Terrain")
         if drag:
             charges.append("dragging")
-        cost = feet * (1 + len(charges))
+        cost = feet * (1 + len(charges) + transport.charges)
         if jumping:
             label, approach = jump.describe(sheet, step, feet, check_only)
-            cost += approach * (1 + drag)
+            cost += approach * (1 + drag + transport.charges)
             if difficult:
                 label += " · Difficult Terrain during jump"
             if drag:
@@ -257,6 +260,8 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
         else:
             for charge in charges:
                 label += f" · +{feet} ft {charge}"
+    if transport.label:
+        label += f" · {transport.label}"
     if slippery:
         label += " · Slippery Ice"
         if ice.first_entry(sheet, turn):
@@ -277,8 +282,8 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
 
 async def travel(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Step, spent: int,
                  feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, jump: Jump, operations: ActionOperations, space: Space = Space(),
-                 slippery: bool | None = None):
-    label, total = plan(room, player, sheet, turn, step, spent, feet, mode, difficult, drag, check_only, jump, space, slippery)
+                 slippery: bool | None = None, transport: Transport = Transport()):
+    label, total = plan(room, player, sheet, turn, step, spent, feet, mode, difficult, drag, check_only, jump, space, slippery, transport)
     if jump.landing:
         roll = assisted_check(room, sheet, player.player_key, AbilityType.DEXTERITY, SkillType.ACROBATICS)
         roll.label = f"{label} · {roll.label}"

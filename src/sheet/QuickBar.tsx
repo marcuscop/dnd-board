@@ -116,7 +116,7 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
       for (const { step, name } of steps(sheet, !!participant?.mountId)) list.push({
         id: "travel/" + step, step, name,
         terms: "movement " + (sheet.kind === TokenKind.CHARACTER && (step === "move" || step === "crawl") ? "slippery ice " : "") +
-          (step === "stand" || step === "drop" ? "" : "difficult terrain dragging occupied space passage ") +
+          (step === "stand" || step === "drop" ? "" : "difficult terrain dragging carry grappled fast wrestler occupied space passage ") +
           (step === "long" ? "jumping athletics acrobatics vault" : step === "high" ? "jumping reach" : step === "stand" ? "prone rise" : step === "move" ? "walk" : step === "climb" ? "climbing athletics" : step === "swim" ? "swimming athletics" : ""),
         detail: "No action · " + sheet.movementSpent + " ft spent"
       });

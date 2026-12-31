@@ -1591,6 +1591,15 @@ async def resolve_fall(room_id: str, sheet_id: str, playerKey: str, feet: int, e
     ))
 
 
+def travel_transport(room, player, actor, holds):
+    if holds is None:
+        return movement.Transport()
+    try:
+        return holds.quote(actor, [s for s in visible_sheets(room, player) if public_subject(room, s.id)])
+    except ActionServiceError as error:
+        raise HTTPException(error.status_code, error.detail) from error
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/travel")
 @gameplay_checkpoint
 async def travel(room_id: str, sheet_id: str, playerKey: str, turnId: str, step: movement.Step,
@@ -1599,7 +1608,8 @@ async def travel(room_id: str, sheet_id: str, playerKey: str, turnId: str, step:
                  approach: movement.Approach = movement.Approach.STANDING, dexterity: bool = False,
                  landing: bool = False, vault: bool = False, heightInches: int = 0, directMount: str | None = None,
                  moverSize: str = "", occupantSize: str = "", passage: movement.Passage = movement.Passage.ORDINARY,
-                 stopOccupied: bool = False, slippery: bool | None = None):
+                 stopOccupied: bool = False, slippery: bool | None = None,
+                 holds: movement.Holds | None = None):
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
     sheet = directed_sheet(room, player, sheet, directMount, turnId)
     if not checkpoint_ready(room):
@@ -1607,7 +1617,7 @@ async def travel(room_id: str, sheet_id: str, playerKey: str, turnId: str, step:
     result = await action_service_response(movement.travel(
         room, player, sheet, turnId, step, spent, feet, mode, difficult, drag, checkOnly,
         movement.Jump(approach, dexterity, landing, vault, heightInches), action_operations(),
-        movement.Space(moverSize, occupantSize, passage, stopOccupied), slippery,
+        movement.Space(moverSize, occupantSize, passage, stopOccupied), slippery, travel_transport(room, player, sheet, holds),
     ))
     # Directing movement never transfers the mount owner's private die choices.
     if directMount and not can_control_sheet_roll(player, sheet) and not checkpoint_ready(room):
@@ -4115,7 +4125,8 @@ async def prepare_action(room, handler, kind, args, approved):
                                      movement.Jump(args["approach"], args["dexterity"], args["landing"],
                                                    args["vault"], args["heightInches"]),
                                      movement.Space(args["moverSize"], args["occupantSize"], args["passage"],
-                                                    args["stopOccupied"]), args["slippery"])
+                                                    args["stopOccupied"]), args["slippery"],
+                                     travel_transport(room, player, actor, args.get("holds")))
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
         mode, attack, intent = declarations.TargetMode.NONE, False, ""

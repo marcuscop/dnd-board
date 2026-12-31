@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
 import type { CharacterSheet } from "../types";
 
-const sizes = ["tiny", "small", "medium", "large", "huge", "gargantuan"];
+export const sizes = ["tiny", "small", "medium", "large", "huge", "gargantuan"];
 const footprints = ["4 per square", "1 square", "1 square", "2×2 squares", "3×3 squares", "4×4 squares"];
 
-function SizeChoice({ label, value, change, fixed }: {
+export function SizeChoice({ label, value, change, fixed }: {
   label: string; value: string; change: (size: string) => void; fixed?: boolean;
 }) {
   return <label>{label}
