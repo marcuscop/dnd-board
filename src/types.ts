@@ -856,6 +856,7 @@ export type CharacterSheet = {
   movementSpent: number;
   cannotStand: boolean;
   flightLoss?: string | null;
+  descent?: { condition: ConditionType; rate: number; rounds: number; remaining: number; liquid: boolean };
   entryConditionAllowsReaction: boolean;
   heldSpell?: { melee?: boolean; rangeFeet: number; darts: boolean; id: string; trigger: string; level: number; limit: number; protection?: object | null } | null;
   readied: { id: string; trigger: string; response: "move" | "dash" | "dodge" | "disengage" | "attack" }[];

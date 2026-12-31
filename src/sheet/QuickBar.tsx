@@ -12,7 +12,7 @@ import { Flask, flasks, thrownGear, type Gear } from "./Flask";
 import { Burning } from "./Burning";
 import { UnderwaterRange, rangeError } from "./UnderwaterRange";
 import { RidingControl, DirectMount } from "./RidingControl";
-import { FallControl } from "./FallControl";
+import { descentLabel, FallControl } from "./FallControl";
 import { steps, TravelControl, type Step } from "./TravelControl";
 import { HandChoice, type HandMode } from "./ArcaneHand";
 import { RepeatedAttack } from "./RepeatedAttack";
@@ -79,9 +79,9 @@ const slotKey = (p: Pick<Payment, "slotLevel" | "pactSlot">) => (p.pactSlot ? "p
 
 function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterState | null): Action[] {
   const slowFall = sheet.features.some(f => f.mechanics?.fallReactionReduction);
-  const list: Action[] = [{ id: "fall", name: slowFall ? "Resolve fall · Slow Fall" : "Resolve fall",
-    terms: "falling flight flying landing water hover",
-    detail: sheet.flightLoss ? sheet.flightLoss + " · check hover if flying" : "Distance and landing damage" }];
+  const list: Action[] = [{ id: "fall", name: descentLabel(sheet) ? "Resolve fall · Protected descent" : slowFall ? "Resolve fall · Slow Fall" : "Resolve fall",
+    terms: "falling flight flying landing water hover" + (descentLabel(sheet) ? " feather fall" : ""),
+    detail: descentLabel(sheet) || (sheet.flightLoss ? sheet.flightLoss + " · check hover if flying" : "Distance and landing damage") }];
   const f = sheet.flurry;
   const sequence = f && { flurryStrike: flurryKey(sheet), detail: flurryLabel(f),
     reason: f.strike === 1 && !f.focus ? "No Focus Points left" : undefined };

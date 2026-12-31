@@ -131,3 +131,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [126 · Conditional class Speed increases](126-unarmored-movement.md) — Phase 2, provisional
 - [127 · Acrobatic Movement](127-acrobatic-movement.md) — Phase 2, provisional
 - [128 · Slow Fall](128-slow-fall.md) — Phase 2, provisional
+- [129 · Timed descent and individual landings](129-timed-fall.md) — Phase 2, provisional

@@ -747,7 +747,9 @@ def update_condition_state(
     active: bool,
     persistence: CharacterStatePersistence,
 ) -> str:
+    from dnd_board.rules.descent import sync
     next_conditions = updated_conditions(sheet.conditions, condition, active)
+    sync(room, sheet.id, next_conditions)
     if condition == ConditionType.UNCONSCIOUS and active and sheet.id in room.death_saves:
         room.death_saves[sheet.id] = replace(room.death_saves[sheet.id], addedUnconscious=False)
     if state := room.knockouts.get(sheet.id):
@@ -1089,6 +1091,8 @@ def _apply_resolved_conditions(
     persistence: CharacterStatePersistence,
 ) -> None:
     room.condition_overrides[sheet_id] = list(conditions)
+    from dnd_board.rules.descent import sync
+    sync(room, sheet_id, conditions)
     active_conditions = set(conditions)
     durations = room.condition_durations.setdefault(sheet_id, {})
     removals = room.condition_removals.setdefault(sheet_id, {})
@@ -1101,6 +1105,7 @@ def _apply_resolved_conditions(
     for effect in condition_change_effects(roll.pendingEffect):
         if effect.operation != ConditionOperation.ADD or effect.condition not in active_conditions:
             continue
+        sync(room, sheet_id, conditions, reapplied=effect.condition)
         if effect.duration is not None:
             durations[effect.condition] = {
                 EffectDurationType.UNTIL_SHORT_REST: ConditionDuration.UNTIL_SHORT_REST,

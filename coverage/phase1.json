@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "acro127_checkpoint (independent Acrobatic Movement review)",
+    "reviewer": "fall129_checkpoint (independent timed fall protection review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "1037372502237eb2dc5a9dbfcb45ce2889e6472eefa5c8035e6822f8dda979a6"
+    "digest": "c5c8b145d7ee812a65b578e2493269b215964d5caa52545042a8828db87c45f2"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "acro127_checkpoint (independent Acrobatic Movement review)",
+    "reviewer": "fall129_checkpoint (independent timed fall protection review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "94a19a8b4e0d9901edaa10b78d68e3e6ae7797966f46ee468af746dd92fcf8e0"
+    "digest": "82fc2119b8f72952a3cb422c6188db087141b918f8e5e29b958a9c403fbdc260"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "acro127_checkpoint (independent Acrobatic Movement review)",
+    "reviewer": "fall129_checkpoint (independent timed fall protection review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "96273329da702cf923250a3457cd57ac0de615aab27fe418d5821ca10de60611"
+    "digest": "8d8b4b92af8ed0daf843713e9548ed262208aee19c8886e8da353b3299b8f9d2"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "acro127_checkpoint (independent Acrobatic Movement review)",
+    "reviewer": "fall129_checkpoint (independent timed fall protection review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "8745e7b76f3bd6c49f9cedeb5c83a3cb04eb292de5a43da496d60c828dd6ea5f"
+    "digest": "5ff199608e08141b4c8002976b17550dfe0b68cdb5fb92479d0acaf8b0532399"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "acro127_checkpoint (independent Acrobatic Movement review)",
+    "reviewer": "fall129_checkpoint (independent timed fall protection review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "6766c7e1133d0a2ce4b06a7b1c216a07019d2bd978b97fbf0987268258efbae2"
+    "digest": "8fe89831788fe4f5971dadb9bd45726a4783d1021bb1319f19ba82a3de8ffa8c"
   }
 }

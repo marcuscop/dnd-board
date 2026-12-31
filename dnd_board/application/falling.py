@@ -1,5 +1,6 @@
-"""SRD 5.2.1 p. 182. The table declares one landing, independent of travel."""
+"""SRD 5.2.1 pp. 130, 182. Shared standalone and movement landings."""
 import random
+from dataclasses import replace
 from enum import StrEnum
 from time import time_ns
 
@@ -8,17 +9,21 @@ from dnd_board.application.action_service import (
 )
 from dnd_board.application.character_state_service import apply_roll_result_flow, update_condition_state
 from dnd_board.application.encounter_service import commit_action_authorization
+from dnd_board.application.history import record_event
 from dnd_board.application.resolution_service import run_resolution
+from dnd_board.application.room_state import Player
 from dnd_board.rules.weather import record_flight
 from dnd_board.rules.encounter import ActionCategory, authorize_activation
 from dnd_board.rules.shared.condition_effects import activation_blocking_condition
 from dnd_board.character_sheet import (
     AbilityType, ConditionType, DamageType, DiceType, RollModifierBreakdown, RollPayload, RollResolutionMode,
-    RollSource, SheetSectionType, SkillType, TimeEconomy, condition_immunity_blocks,
+    RollSource, SheetSectionType, SkillType, TimeEconomy, condition_immunity_blocks, enum_label,
 )
 
 
 class Entry(StrEnum):
+    PROTECTED = "protected"
+    PROTECTED_LIQUID = "protectedLiquid"
     DRY = "dry"
     LIQUID = "liquid"
     ATHLETICS = "athletics"
@@ -47,6 +52,18 @@ def plan(sheet, feet, entry, flying, hover, encounter):
         raise ActionServiceError(400, "Enter the distance fallen in whole feet")
     if hover or (flying and not sheet.flightLoss):
         raise ActionServiceError(409, "No ordinary loss of flight. Check hover and current conditions.")
+    state = sheet.descent
+    safe = state and state.condition not in sheet.suppressedConditions
+    if state and state.remaining and safe:
+        raise ActionServiceError(409, "Descent already in progress")
+    if bool(safe) != (entry in (Entry.PROTECTED, Entry.PROTECTED_LIQUID)):
+        raise ActionServiceError(409, "Check current fall protection and landing")
+    if safe:
+        surface = "liquid" if entry == Entry.PROTECTED_LIQUID else "ground"
+        result = ("protected landing" if feet <= state.rate * state.rounds
+                  else "protection expires before landing · resolve impact separately")
+        return (f"Fall {feet} ft · {surface} · {enum_label(state.condition)} · {state.rate} ft per round"
+                f" · {state.rounds} rounds left · {result}")
     label = f"Fall {feet} ft · {min(feet // 10, 20)}d6 Bludgeoning"
     if flying:
         label += f" · flying without hover · {sheet.flightLoss}"
@@ -73,6 +90,13 @@ def plan(sheet, feet, entry, flying, hover, encounter):
 
 async def resolve(room, player, sheet, turn, feet, entry, flying, hover, operations):
     label = plan(sheet, feet, entry, flying, hover, room.encounter)
+    if entry in (Entry.PROTECTED, Entry.PROTECTED_LIQUID):
+        state = replace(sheet.descent, remaining=feet, liquid=entry == Entry.PROTECTED_LIQUID)
+        record_flight(room, sheet, False)
+        outcome = descend(room, player, sheet, state, operations.state_persistence)
+        await operations.broadcast_room(room)
+        await operations.broadcast_sheets(room)
+        return {"outcome": outcome}
     if entry in (Entry.DRY, Entry.LIQUID):
         return await impact(room, sheet, feet, label, operations)
     auth = await assert_activation_allowed(room, sheet, player, TimeEconomy.REACTION,
@@ -110,6 +134,10 @@ async def impact(room, sheet, feet, label, operations, check=None, *, reduction=
                                   operations.state_persistence)
 
     async def publish(result):
+        if sheet.descent:
+            # Landing also ends a currently suppressed grant.
+            landed = next(s for s in operations.all_sheets(room) if s.id == sheet.id)
+            update_condition_state(room, landed, sheet.descent.condition, False, operations.state_persistence)
         record_flight(room, sheet, False)
         if result.damageTaken > 0:
             current = next(s for s in operations.all_sheets(room) if s.id == sheet.id)
@@ -129,3 +157,43 @@ async def impact(room, sheet, feet, label, operations, check=None, *, reduction=
         return response
 
     return await run_resolution(room, flow, publish)
+
+
+def descend(room, player, sheet, state, persistence):
+    distance = min(state.rate, state.remaining)
+    left = state.remaining - distance
+    if left:
+        room.descents[sheet.id] = replace(state, remaining=left)
+        outcome = f"Descended {distance} ft · {left} ft remaining"
+    else:
+        update_condition_state(room, sheet, state.condition, False, persistence)
+        surface = "liquid" if state.liquid else "ground"
+        outcome = f"Descended {distance} ft · landed on {surface} · no fall damage"
+    record_event(room, player, sheet.id, "movement", f"{sheet.name} · {enum_label(state.condition)} · {outcome}")
+    return outcome
+
+
+def elapse(room, rounds, persistence):
+    if not room.descents or not rounds:
+        return
+    clock = Player("time", "DM", "dm", None, room.id)
+    for actor, state in list(room.descents.items()):
+        sheet = persistence.rebuild_sheet(room, actor)
+        if not sheet or state.condition not in sheet.conditions:
+            room.descents.pop(actor, None)
+            continue
+        for _ in range(min(rounds, state.rounds)):
+            state = replace(state, rounds=state.rounds - 1)
+            if not state.rounds:
+                update_condition_state(room, sheet, state.condition, False, persistence)
+                label = f"{sheet.name} · {enum_label(state.condition)} expired"
+                if state.remaining:
+                    label += f" · {state.remaining} ft remaining · confirm fall distance and resolve impact separately"
+                record_event(room, clock, actor, "movement", label)
+                break
+            room.descents[actor] = state
+            if state.remaining and state.condition not in sheet.suppressedConditions:
+                descend(room, clock, sheet, state, persistence)
+                if actor not in room.descents:
+                    break
+                state = room.descents[actor]

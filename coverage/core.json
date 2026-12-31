@@ -2147,10 +2147,105 @@
           "test": "tests/test_slow_fall.py::test_concentration"
         },
         {
-          "rule": "Track protection and landing for individual falling creatures across timed descents and Reaction refreshes",
+          "rule": "Start timed protection on a resolved spell recipient and charge the caster Reaction",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 129. SRD pp. 105–106, 130, 182. See timed-fall-source.md.",
+          "test": "tests/test_timed_fall.py::test_spell"
+        },
+        {
+          "rule": "End protection only for the landing creature without damage, Reaction cost or posture changes",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 129. SRD pp. 105–106, 130, 182. See timed-fall-source.md.",
+          "test": "tests/test_timed_fall.py::test_land"
+        },
+        {
+          "rule": "Resume declared protected surface falls once per elapsed round across reload without duplicate spending",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 129. SRD pp. 105–106, 130, 182. See timed-fall-source.md.",
+          "test": "tests/test_timed_fall.py::test_rounds"
+        },
+        {
+          "rule": "Advance protection through DM time and distinguish landing before expiry from expiry in midair",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 129. SRD pp. 105–106, 130, 182. See timed-fall-source.md.",
+          "test": "tests/test_timed_fall.py::test_expire"
+        },
+        {
+          "rule": "Defer protected surface travel for DM approval and recheck protection before committing",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 129. SRD pp. 105–106, 130, 182. See timed-fall-source.md.",
+          "test": "tests/test_timed_fall.py::test_review"
+        },
+        {
+          "rule": "Reject stale landing options, hover and unauthorized protected falls",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 129. SRD pp. 105–106, 130, 182. See timed-fall-source.md.",
+          "test": "tests/test_timed_fall.py::test_denials"
+        },
+        {
+          "rule": "Withhold suppressed protection and clear it on impact",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 129. SRD pp. 105–106, 130, 182. See timed-fall-source.md.",
+          "test": "tests/test_timed_fall.py::test_suppressed"
+        },
+        {
+          "rule": "Use the active condition rate and duration for protected descent",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 129. SRD pp. 105–106, 130, 182. See timed-fall-source.md.",
+          "test": "tests/test_timed_fall.py::test_generic"
+        },
+        {
+          "rule": "Initialize a previously untimed condition once on load",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 129. SRD pp. 105–106, 130, 182. See timed-fall-source.md.",
+          "test": "tests/test_timed_fall.py::test_legacy"
+        },
+        {
+          "rule": "Refresh an identical spell grant without moving twice",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 129. SRD pp. 105–106, 130, 182. See timed-fall-source.md.",
+          "test": "tests/test_timed_fall.py::test_recast"
+        },
+        {
+          "rule": "Cancel pending descent on early condition removal without inferring impact",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 129. SRD pp. 105–106, 130, 182. See timed-fall-source.md.",
+          "test": "tests/test_timed_fall.py::test_interruption"
+        },
+        {
+          "rule": "Bind up to five falling creatures to one Reaction cast and check the separate trigger, range and clear paths",
           "mode": "unsupported",
           "status": "Missing",
-          "notes": "Decision 128. SRD pp. 51, 130, 182, 186, 238. Include Feather Fall and expiration before landing."
+          "notes": "Decision 129. SRD pp. 51, 105–106, 130, 182, 186, 238. See timed-fall-source.md."
+        },
+        {
+          "rule": "Preserve independent overlapping protection sources through individual dismissal and dispelling",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "Decision 129. SRD pp. 51, 105–106, 130, 182, 186, 238. See timed-fall-source.md."
+        },
+        {
+          "rule": "Carry a Slow Fall choice across protection expiry and Reaction refresh before liquid impact",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "Decision 129. SRD pp. 51, 105–106, 130, 182, 186, 238. See timed-fall-source.md."
+        },
+        {
+          "rule": "Resolve continuous item protection and incompatible simultaneous descent rates",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "Decision 129. SRD pp. 51, 105–106, 130, 182, 186, 238. See timed-fall-source.md."
         },
         {
           "rule": "Resolve the fixed Jump spell and Boots of Striding and Springing limits with doubled jumps",

@@ -1927,6 +1927,15 @@ class LoadState:
 
 
 @dataclass(frozen=True)
+class Descent:
+    condition: ConditionType
+    rate: int
+    rounds: int
+    remaining: int = 0
+    liquid: bool = False
+
+
+@dataclass(frozen=True)
 class WeatherState:
     revision: str = "initial"
     precipitation: Precipitation = Precipitation.CLEAR
@@ -2035,6 +2044,7 @@ class CharacterSheet:
     movementSpent: int = 0
     cannotStand: bool = False
     flightLoss: str | None = None
+    descent: Descent | None = None
     entryConditionAllowsReaction: bool = False
     specialSpeeds: list[MovementRate] = field(default_factory=list)
     protections: list[str] = field(default_factory=list)

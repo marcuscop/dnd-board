@@ -40,11 +40,18 @@ from dnd_board.rules.shared.effects import (
 
 
 @dataclass(frozen=True)
+class SafeDescent:
+    rate: int
+    rounds: int
+
+
+@dataclass(frozen=True)
 class ConditionDefinition:
     condition: ConditionType
     ongoingEffect: OngoingEffect
     replacesConditions: tuple[ConditionType, ...] = ()
     criticalOnCloseHit: bool = False
+    descent: SafeDescent | None = None
 
 
 def modifier(
@@ -134,8 +141,12 @@ def define(
     *,
     replaces: tuple[ConditionType, ...] = (),
     critical_on_close_hit: bool = False,
+    descent: SafeDescent | None = None,
 ) -> None:
-    CONDITION_DEFINITIONS[condition] = ConditionDefinition(condition, effect, replaces, critical_on_close_hit)
+    CONDITION_DEFINITIONS[condition] = ConditionDefinition(condition, effect, replaces, critical_on_close_hit, descent)
+
+
+define(ConditionType.FEATHER_FALL, ongoing(), descent=SafeDescent(rate=60, rounds=10))
 
 
 for condition, die, calculations, operation in (

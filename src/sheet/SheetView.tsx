@@ -16,7 +16,7 @@ import { Temperature } from "./Temperature";
 import { WaterExposure } from "./WaterExposure";
 import { Breathing, breathLabel } from "./Breathing";
 import { RidingControl, DirectMount } from "./RidingControl";
-import { FallControl } from "./FallControl";
+import { descentLabel, FallControl } from "./FallControl";
 import { RepeatedAttack } from "./RepeatedAttack";
 import type { ResolvedCard } from "./sheetUtils";
 import { CardTargets, RegisterTargets, type CardSelection } from "./Targets";
@@ -1735,7 +1735,7 @@ function FullSheet({
       {isDm ? <Breathing key={"Breathing-" + sheet.id} sheet={sheet} {...markContext} inInitiative={!!encounterParticipant}
         disabled={markContext.disabled || markContext.loadingTurn} /> : sheet.breathing && <p>{breathLabel(sheet)}</p>}
       {canRoll && <details>
-        <summary>Resolve fall{sheet.flightLoss && " · if flying, check hover (" + sheet.flightLoss + ")"}</summary>
+        <summary>Resolve fall{descentLabel(sheet) && " · " + descentLabel(sheet)}{sheet.flightLoss && " · if flying, check hover (" + sheet.flightLoss + ")"}</summary>
         <FallControl key={sheet.id + markContext.turnId} {...markContext} sheet={sheet} review={markContext.readyReview}
           disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />
       </details>}

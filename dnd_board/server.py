@@ -418,8 +418,11 @@ def gameplay_checkpoint(endpoint):
                         affected.add(r.sheetId)
                         protected = protected or bool(r.pendingEffect or r.containsAttack or r.areaStrike
                                                       or r.casterOnly or r.blockedByDefense)
-            if execute is update_sheet_condition and enum_value(ConditionType, kwargs.get("condition")) in (ConditionType.PRONE, ConditionType.EXHAUSTION, ConditionType.UNCONSCIOUS):
-                protected = True
+            if execute is update_sheet_condition:
+                from dnd_board.rules.descent import grant
+                status = enum_value(ConditionType, kwargs.get("condition"))
+                if status in (ConditionType.PRONE, ConditionType.EXHAUSTION, ConditionType.UNCONSCIOUS) or grant(status):
+                    protected = True
             protected = protected or held_gear.tracked(room) or bool(room.natural_sleep)
             starts_action = execute in (roll_sheet_death_saving_throw, update_sheet_exhaustion,
                                          roll_sheet_attack, roll_sheet_damage, roll_sheet_ability_action) or protected or bool(room.party and any(
@@ -1097,6 +1100,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.burning.pop(member.id, None)
     room.intake.pop(member.id, None)
     room.loads.pop(member.id, None)
+    room.descents.pop(member.id, None)
     room.weather.pop(member.id, None)
     room.ice.pop(member.id, None)
     room.temperatures.pop(member.id, None)
@@ -2130,6 +2134,7 @@ def elapse_time(room: Room, seconds: int, *, planned: rest_timing.RestProgress |
     if not seconds:
         return
     elapse_items(room, seconds)
+    falling.elapse(room, seconds // rest_timing.ROUND_SECONDS, character_state_persistence())
     if not room.encounter:
         # Outside initiative only whole minutes are recorded.
         room.ground_hits.clear()
@@ -3911,6 +3916,13 @@ def build_room(room_id: str, saved: LoadedRoomSave | None) -> Room:
         scheduled_effects=saved.scheduled_effects if saved else {},
         pending_effect_executions={},
     )
+    from dnd_board.rules.descent import sync
+    for actor, conditions in room.condition_overrides.items():
+        sync(room, actor, conditions)
+    for index, member in enumerate(party.members if party else [], 1):
+        actor = normalize_party_member_id(member.id, f"player-{index}")
+        if actor not in room.condition_overrides and member.sheet:
+            sync(room, actor, member.sheet.conditions or [])
     room.next_token_number = max(next_dynamic_token_number(tokens), room.next_token_number)
     # Upgrade the former room-wide shop once, leaving closed campaigns untouched.
     if room.merchant_open:
@@ -4572,6 +4584,7 @@ def token_to_sheet(
         sheet.burning = room.burning.get(token.id)
         sheet.intake = room.intake.get(token.id)
         sheet.weather = room.weather.get(token.id)
+        sheet.descent = room.descents.get(token.id)
         sheet.ice = room.ice.get(token.id)
         sheet.temperature = room.temperatures.get(token.id)
         sheet.exposure = room.exposures.get(token.id)
