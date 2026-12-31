@@ -4004,10 +4004,52 @@
           "test": "tests/test_unarmed_actions.py::test_save_authority_and_persistent_hold"
         },
         {
-          "rule": "Surface reach and enforce applicable size limits for grapple and shove",
+          "rule": "Compare all six sizes and allow at most one category larger for Grapple and Shove",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 117. SRD pp. 14, 185–188, 190.",
+          "test": "tests/test_strike_size.py::test_categories"
+        },
+        {
+          "rule": "Use actual size at initiation for Grapple and both Shoves while preserving existing holds",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 117. SRD pp. 14, 185–188, 190.",
+          "test": "tests/test_strike_size.py::test_ordinary"
+        },
+        {
+          "rule": "Reject oversize targets before automatic save failure",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 117. SRD pp. 14, 185–188, 190.",
+          "test": "tests/test_strike_size.py::test_automatic_failure"
+        },
+        {
+          "rule": "Show 5-foot reach and missing sizes for table confirmation and recheck eligibility at approval",
           "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 117. SRD pp. 14, 185–188, 190.",
+          "test": "tests/test_strike_size.py::test_review"
+        },
+        {
+          "rule": "Check the selected mover against the reacting grappler or shover before spending a Reaction",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 117. SRD pp. 14, 185–188, 190.",
+          "test": "tests/test_strike_size.py::test_opportunity"
+        },
+        {
+          "rule": "Use current sizes at readied attack release and preserve Ready on size denial",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 117. SRD pp. 14, 185–188, 190.",
+          "test": "tests/test_strike_size.py::test_readied"
+        },
+        {
+          "rule": "Apply special size changes before striking and distinguish creature-specific exceptions",
+          "mode": "manual",
           "status": "Partial",
-          "notes": "Decision 010. The UI displays reach and size constraints. The DM checks both. Sheets lack reliable size data."
+          "notes": "Decision 117. Keep Large Form, Enlarge/Reduce and monster attacks separate. Current sheet sizes govern standard strikes."
         },
         {
           "rule": "Require a free hand to grapple and retain the escape DC",

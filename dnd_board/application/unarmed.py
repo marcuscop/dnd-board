@@ -38,6 +38,19 @@ class Move(BaseModel):
     action: Action
 
 
+STRIKES = {Action.GRAPPLE: "Grapple", Action.PRONE: "Shove prone", Action.PUSH: "Push 5 ft"}
+
+
+def strike_size(actor: CharacterSheet, target: CharacterSheet) -> str:
+    attacker, defender = actor.creatureSize, target.creatureSize
+    if attacker and defender and defender.value > attacker.value + 1:
+        raise ActionServiceError(409, "Target must be at most one size larger")
+    pair = " against ".join(size.name.title() if size else "unknown" for size in (attacker, defender))
+    if not attacker or not defender:
+        return f"{pair} · Confirm at most one size larger"
+    return pair
+
+
 def free_hands(sheet: CharacterSheet, slots: dict[str, EquipmentSlot] | None = None) -> int:
     occupied = {EquipmentSlot.TWO_HANDS: 2, EquipmentSlot.MAIN_HAND: 1, EquipmentSlot.OFF_HAND: 1}
     used = sum(occupied.get((slots or {}).get(i.id, i.slot), 0) for i in sheet.equipment)
@@ -84,6 +97,8 @@ async def perform(room: Room, player: Player, sheet: CharacterSheet, target: Cha
         if not escape:
             end_invalid_holds(room, hold)
             return await finish("Released")
+    if action in STRIKES:
+        strike_size(sheet, target)
     if action == Action.GRAPPLE and (hold or free_hands(sheet) < 1):
         raise ActionServiceError(409, "Already grappling this target or no free hand")
 
@@ -91,7 +106,7 @@ async def perform(room: Room, player: Player, sheet: CharacterSheet, target: Cha
             and not any(g.targetId == target.id for g in target.grapples)):
         raise ActionServiceError(409, "Resolve the existing manual grapple first")
 
-    label = {Action.GRAPPLE: "Grapple", Action.PRONE: "Shove prone", Action.PUSH: "Push 5 ft"}.get(action, "Escape")
+    label = STRIKES.get(action, "Escape")
     category = ActionCategory.OTHER if escape else ActionCategory.ATTACK
     if reaction:
         prefix = "Readied Attack" if reaction == AttackKind.READIED else "Opportunity Attack"

@@ -406,8 +406,7 @@ def gameplay_checkpoint(endpoint):
                 raise HTTPException(409, "Finish the pending decision before changing combat")
             starts_action = True
         if execute is unarmed_action:
-            riding_active = room.encounter and any(s.mountId or s.directedRound is not None for s in room.encounter.participantStates)
-            starts_action = protected or bool(riding_active or movement.actors(room.encounter) or ready.actors(room.encounter))
+            starts_action = True
         if execute in (roll_sheet_resource_action, roll_sheet_ability_action,
                        roll_sheet_death_saving_throw, update_sheet_condition, update_sheet_exhaustion,
                        resolve_roll, roll_sheet_attack, roll_sheet_damage):
@@ -4129,6 +4128,21 @@ async def prepare_action(room, handler, kind, args, approved):
                                      travel_transport(room, player, actor, args.get("holds")))
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
+        mode, attack, intent = declarations.TargetMode.NONE, False, ""
+    elif kind == Kind.UNARMED and args["request"].action in unarmed.STRIKES:
+        request = args["request"]
+        candidates = {s.id: s for s in visible_sheets(room, player) if s.id != actor.id and public_subject(room, s.id)}
+        target = candidates.get(sanitize_identifier(request.target))
+        if not target or not all(public_subject(room, s.id) for s in (actor, target)):
+            raise HTTPException(400, "Choose another public creature")
+        try:
+            size = unarmed.strike_size(actor, target)
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
+        name = target.name
+        if any(s.id != target.id and s.name == name for s in candidates.values()):
+            name += f" ({target.id})"
+        label = f"{unarmed.STRIKES[request.action]} · {name} · {size} · Check 5 ft reach"
         mode, attack, intent = declarations.TargetMode.NONE, False, ""
     elif kind == Kind.FIRST_AID:
         if args.get("turnId") != declarations.turn(room):

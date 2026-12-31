@@ -1,11 +1,27 @@
 import { useState } from "react";
 
+import { sizes } from "./OccupiedSpace";
+import { compact, Targets } from "./Targets";
 import { postJson } from "../api/client";
 import { TokenKind, type CharacterSheet } from "../types";
 
 type Action = "grapple" | "prone" | "push" | "release" | "escapeAthletics" | "escapeAcrobatics";
 
+export function strikeSize(actor?: CharacterSheet, target?: CharacterSheet) {
+  const from = actor?.creatureSize;
+  const to = target?.creatureSize;
+  const blocked = !!from && !!to && sizes.indexOf(to) > sizes.indexOf(from) + 1;
+  const hint = blocked ? "Target too large. Choose a creature at most one size larger."
+    : from && to ? "Size allowed." : "Confirm missing sizes with the DM before submitting.";
+  return {blocked, hint: target ? (from || "unknown") + " → " + (to || "unknown") + " · " + hint : ""};
+}
+
+export const strikes = {grapple: "Grapple", prone: "Shove prone", push: "Push 5 ft"};
 type Props = {
+  quick?: keyof typeof strikes;
+  mentions?: string[];
+  done?: () => void;
+  review?: boolean;
   roomId: string;
   playerKey: string;
   sheet: CharacterSheet;
@@ -15,15 +31,21 @@ type Props = {
   reload: () => Promise<void>;
 };
 
-export function UnarmedActions({ roomId, playerKey, sheet, sheets, turnId, disabled, reload }: Props) {
-  const [selected, setSelected] = useState("");
+export function UnarmedActions({ roomId, playerKey, sheet, sheets, turnId, disabled, reload, quick, done, mentions = [], review }: Props) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const publicSheet = (s: CharacterSheet) => s.kind === TokenKind.CHARACTER || s.tradeOpen != null;
+  const candidates = sheets.filter(other => other.id !== sheet.id && publicSheet(other));
+  const others = candidates.map(other => candidates.some(s => s.id !== other.id && s.name === other.name)
+    ? {...other, name: other.name + " (" + other.id + ")"} : other);
+  const [selected, setSelected] = useState(() => {
+    const matches = others.filter(other => mentions.some(m => compact(m) === compact(other.name)));
+    return matches.length === 1 ? matches[0].id : "";
+  });
   if (!publicSheet(sheet)) return null;
-  const others = sheets.filter(other => other.id !== sheet.id && publicSheet(other));
   const target = others.find(other => other.id === selected);
-  if (!others.length && !sheet.grapples?.length) return null;
+  const {blocked, hint} = strikeSize(sheet, target);
+  if (!quick && !others.length && !sheet.grapples?.length) return null;
 
   async function submit(action: Action, target: string) {
     setBusy(true);
@@ -31,6 +53,7 @@ export function UnarmedActions({ roomId, playerKey, sheet, sheets, turnId, disab
     try {
       await postJson(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/unarmed`,
         { playerKey, turnId }, { action, target });
+      done?.();
     } catch {
       setFailed(true);
     } finally {
@@ -44,16 +67,20 @@ export function UnarmedActions({ roomId, playerKey, sheet, sheets, turnId, disab
       <legend>Unarmed strike options</legend>
       <small>Confirm reach (normally 5 ft) and size with the DM. The target can be at most one size larger.
         Grappling requires a free hand. The DM handles movement after a push.</small>
+      {quick && <Targets multi={false} creatures={others} ids={target ? [target.id] : []}
+        mentions={mentions} pick={ids => setSelected(ids[0] ?? "")} />}
+      {hint && <small>{hint}</small>}
       <div className="resolution-prompt-actions inspiration-actions">
-        <select aria-label="Unarmed strike target" value={target?.id ?? ""} onChange={e => setSelected(e.target.value)}>
+        {!quick && <select aria-label="Unarmed strike target" value={target?.id ?? ""} onChange={e => setSelected(e.target.value)}>
           <option value="">Choose target</option>
           {others.map(other => <option key={other.id} value={other.id}>{other.name}</option>)}
-        </select>
-        <button type="button" disabled={!target} onClick={() => submit("grapple", selected)}>Grapple</button>
-        <button type="button" disabled={!target} onClick={() => submit("prone", selected)}>Shove prone</button>
-        <button type="button" disabled={!target} onClick={() => submit("push", selected)}>Push 5 ft</button>
+        </select>}
+        {(Object.keys(strikes) as (keyof typeof strikes)[]).filter(key => !quick || key === quick).map(key =>
+          <button key={key} type="button" disabled={!target || blocked} onClick={() => submit(key, selected)}>
+            {review ? "Send to DM · " : ""}{strikes[key]}
+          </button>)}
       </div>
-      {sheet.grapples?.map(({ sourceId, targetId, dc }) => {
+      {!quick && sheet.grapples?.map(({ sourceId, targetId, dc }) => {
         const holding = sourceId === sheet.id;
         const other = others.find(s => s.id === (holding ? targetId : sourceId));
         return (
@@ -66,7 +93,7 @@ export function UnarmedActions({ roomId, playerKey, sheet, sheets, turnId, disab
           </div>
         );
       })}
-      {!!sheet.grapples?.length && <small>Escape takes an action. Release is free. Release if separated beyond reach.
+      {!quick && !!sheet.grapples?.length && <small>Escape takes an action. Release is free. Release if separated beyond reach.
         Select holds in Track movement to drag or carry. Each costs 1 extra foot per foot unless Tiny,
         two or more sizes smaller, or your size or smaller with Fast Wrestler.</small>}
       {failed && <small role="alert">Couldn’t resolve this move. Check the turn, free hands and any existing manual grapple.</small>}

@@ -23,12 +23,12 @@ def seed_training_party(work: Path, campaign: str, *, mage_armor: bool = False) 
         party.members[0].sheet.specialSpeeds = [MovementRate(SpeedMode.FLY, 50)]
     if campaign == "help-check":
         party.members[0].sheet.proficiencies = ["Thieves’ Tools"]
-    if campaign in ("knockout", "first-aid-action", "help-attack", "help-check", "opportunity", "ready-attack", "ready-dodge", "ready", "movement", "dodge", "grapple", "held-move", "close-hit", "reaction-cost"):
+    if campaign in ("knockout", "first-aid-action", "help-attack", "help-check", "opportunity", "ready-attack", "ready-dodge", "ready", "movement", "dodge", "grapple", "strike-size", "held-move", "close-hit", "reaction-cost"):
         conditions = [ConditionType.UNCONSCIOUS] if campaign == "close-hit" else []
         party.members.append(PartyMemberConfig(id="player-2", name="Marina", maxHp=25,
                                               sheet=PartyMemberSheet(conditions=conditions),
                                               abilityScores=AbilityScores(12, 16, 10, 10, 10, 10)))
-    if campaign in ("help-attack", "reaction-cost"):
+    if campaign in ("help-attack", "reaction-cost", "strike-size"):
         from dnd_board.character_sheet import EquipmentItem, EquipmentSlot, EquipmentType, FightingStyleType
         party.members.append(PartyMemberConfig(
             id="player-3", name="Guard", maxHp=25, abilityScores=AbilityScores(14, 12, 14, 10, 10, 10),
@@ -38,6 +38,10 @@ def seed_training_party(work: Path, campaign: str, *, mage_armor: bool = False) 
                                          slot=EquipmentSlot.OFF_HAND)],
             ),
         ))
+    if campaign == "strike-size":
+        from dnd_board.character_sheet import CreatureSize
+        for member, size in zip(party.members, (CreatureSize.SMALL, CreatureSize.MEDIUM, CreatureSize.LARGE), strict=True):
+            member.sheet.creatureSize = size
     folder = work / "campaigns" / campaign / "party"
     folder.mkdir(parents=True)
     (folder / "party.json").write_text(json.dumps(typed_json_from_value(party)))
@@ -388,6 +392,7 @@ def main() -> None:
         seed_training_party(work, "chime")
         seed_training_party(work, "grapple")
         seed_training_party(work, "held-move")
+        seed_training_party(work, "strike-size")
         seed_training_party(work, "reaction-cost")
         seed_training_party(work, "close-hit")
         seed_training_party(work, "dodge")

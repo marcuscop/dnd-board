@@ -74,8 +74,7 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
         if (request.attackId is not None or request.weaponOption is not None or not request.withinFiveFeet
                 or request.control not in (unarmed.Action.GRAPPLE, unarmed.Action.PRONE, unarmed.Action.PUSH)):
             raise ActionServiceError(400, "Choose one Grapple or Shove within 5 feet")
-        if not request.sizeAllowed or (actor.creatureSize and target.creatureSize
-                                      and target.creatureSize.value > actor.creatureSize.value + 1):
+        if not request.sizeAllowed:
             raise ActionServiceError(409, "Target must be at most one size larger")
         result = await unarmed.perform(room, player, actor, target, request.control, turn, actions, reaction=kind)
         if not room.pending_save and not room.pending_inspiration:

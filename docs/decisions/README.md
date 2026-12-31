@@ -119,3 +119,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [114 · Drawn land vehicles](114-drawn-vehicles.md) — Phase 2, provisional
 - [115 · Carrying capacity](115-carrying-capacity.md) — Phase 2, provisional
 - [116 · Moving grappled creatures](116-held-movement.md) — Phase 2, provisional
+- [117 · Grapple and Shove size eligibility](117-strike-size.md) — Phase 2, provisional

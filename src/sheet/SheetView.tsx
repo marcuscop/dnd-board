@@ -528,7 +528,7 @@ export function SheetView({ thinIce, shortRests, lastReview, actionPolicy, propo
           unarmedActions={canRollSheet(expandedSheet, playerKey, isDm) && (
             <UnarmedActions key={"UnarmedActions-" + expandedSheet.id} roomId={roomId} playerKey={playerKey}
               sheet={expandedSheet} sheets={sheets} turnId={encounter?.turnId}
-              reload={onReloadSheets} disabled={pendingDecision} />
+              review={!isDm && actionPolicy !== "automatic"} reload={onReloadSheets} disabled={pendingDecision} />
           )}
           npcInitiative={isDm && expandedSheet.kind === TokenKind.ASSET && (
             <NpcInitiative key={JSON.stringify([expandedSheet.id, expandedSheet.printedInitiative])}

@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "clock_checkpoint (independent held movement review)",
+    "reviewer": "clock_checkpoint (independent strike size review)",
     "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "fc8a58b0b52887db464fcdedde5aa182a71e026022654d4ebe739610e8b7be02"
+    "digest": "bcd22a46f7a426bd96491304a029712384285c16b442153f68d9129678798b20"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "clock_checkpoint (independent held movement review)",
+    "reviewer": "clock_checkpoint (independent strike size review)",
     "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "0219822b661b351470ebc6540c3691b77ace40dabe49876b5b191006034aa162"
+    "digest": "cffbfd7b1e68cf08b3134cff78d92721024ad04279d758dd783b6faa9abcc204"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "clock_checkpoint (independent held movement review)",
+    "reviewer": "clock_checkpoint (independent strike size review)",
     "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "c634e6462be22d488dd3dbffa159870ccb8bcf0781b877ca688ddef69155ce48"
+    "digest": "c3819faeaabfdfd3a079116cba8d93ecaebb2f5c5618a9c0772d4c4dcdc9af31"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "clock_checkpoint (independent held movement review)",
+    "reviewer": "clock_checkpoint (independent strike size review)",
     "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "b0bec83518e28d21c74569478ff988e7b759a39306d4d543e611bddda38c9fbd"
+    "digest": "523a0e8d2beb987f22c98532ff74fb7761f76839dbd886609c94c77f481caf89"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "clock_checkpoint (independent held movement review)",
+    "reviewer": "clock_checkpoint (independent strike size review)",
     "date": "2026-12-30",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "afaf44a30a457663b6b60455c2246cc9995e2740499a69bf1614b03414e51bf1"
+    "digest": "07cf9ac96d187e6786e32a1c34efd626ff1a0480054897c010cbb774459f129a"
   }
 }

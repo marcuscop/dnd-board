@@ -1,3 +1,4 @@
+import { strikes, UnarmedActions } from "./UnarmedActions";
 import { LoadControl } from "./LoadControl";
 import { SightCheck } from "./Weather";
 import { useCheckEquipment } from "./CheckEquipment";
@@ -60,6 +61,7 @@ type Action = {
   spell?: Spell;
   ready?: Spell;
   step?: Step;
+  strike?: keyof typeof strikes;
   readyAttack?: "declare" | "respond";
   release?: boolean;
   boundWeapon?: string;
@@ -76,6 +78,13 @@ const slotKey = (p: Pick<Payment, "slotLevel" | "pactSlot">) => (p.pactSlot ? "p
 function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterState | null): Action[] {
   const list: Action[] = [{ id: "fall", name: "Resolve fall", terms: "falling flight flying landing water hover",
     detail: sheet.flightLoss ? sheet.flightLoss + " · check hover if flying" : "Distance and landing damage" }];
+  if (sheet.kind === TokenKind.CHARACTER || sheet.tradeOpen != null) {
+    for (const strike of Object.keys(strikes) as (keyof typeof strikes)[]) {
+      list.push({id: "strike/" + strike, strike, name: strikes[strike],
+        terms: "unarmed strike " + (strike === "push" ? "shove away" : ""),
+        detail: "Attack · 5 ft · Strength or Dexterity save"});
+    }
+  }
   if (sheet.kind === TokenKind.CHARACTER) {
     if (sheet.loadOptions) list.push({id: "load", name: "Carrying capacity",
       terms: "load weight carry drag lift push release strength", detail: sheet.load?.mode
@@ -437,6 +446,9 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       : selected?.id === "extinguish"
       ? <Burning {...props} key={sheet.burning} done={remember} canAct={!props.encounter || canTakeAction(props.encounter, sheet.id)}
           review={playerKey !== "dm" && props.policy === "approval"} disabled={props.disabled || props.loadingTurn} />
+      : selected?.strike
+      ? <UnarmedActions {...props} key={selected.id + props.turnId} quick={selected.strike} done={remember}
+          mentions={mentions} review={playerKey !== "dm" && props.policy !== "automatic"} disabled={props.disabled || props.loadingTurn} />
       : selected?.id === "load"
       ? <LoadControl {...props} key={sheet.load?.revision} review={playerKey !== "dm" && props.policy === "approval"}
           disabled={props.disabled || props.loadingTurn} done={remember} />

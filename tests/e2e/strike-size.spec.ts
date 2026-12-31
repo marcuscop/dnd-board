@@ -1,0 +1,30 @@
+import { expect, test } from "@playwright/test";
+
+test("Grapple checks size when switching cards before DM review", async ({page, context, request}) => {
+  const base = "/api/rooms/strike-size";
+  expect((await request.post(base + "/action-policy?playerKey=dm&policy=adjudication")).ok()).toBeTruthy();
+  const dm = await context.newPage();
+  await dm.goto("/strike-size/player=dm/sheet");
+  await page.goto("/strike-size/player=player-1/sheet");
+  const quick = page.getByRole("dialog", {name:"Quick action for Scout"});
+  await page.getByLabel("Search actions for Scout").fill("grapple");
+  await quick.getByRole("option", {name:/^Grapple/}).click();
+  const submit = quick.getByRole("button", {name:"Send to DM · Grapple"});
+  await page.getByRole("button", {name:"Target Guard"}).click();
+  await expect(submit).toBeDisabled();
+  await expect(quick).toContainText("Target too large");
+  await page.getByRole("button", {name:"Target Marina"}).click();
+  await expect(quick).toContainText("Size allowed");
+  await submit.click();
+  const proposal = dm.getByRole("article", {name:"Pending action"});
+  await expect(proposal).toContainText("Grapple · Marina · Small against Medium");
+  await proposal.getByRole("button", {name:"Approve"}).click();
+  await dm.getByRole("button", {name:"Fail without rolling"}).click();
+  await page.getByRole("button", {name:"Open Scout"}).click();
+  const actions = page.getByRole("group", {name:"Unarmed strike options"});
+  await expect(actions).toContainText("Holding Marina");
+  await actions.getByLabel("Unarmed strike target").selectOption({label:"Guard"});
+  await expect(actions.getByRole("button", {name:/Shove prone/})).toBeDisabled();
+  await expect(actions.getByRole("button", {name:/Push 5 ft/})).toBeDisabled();
+  await expect(actions.getByRole("button", {name:"Release"})).toBeEnabled();
+});

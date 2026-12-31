@@ -1,3 +1,4 @@
+import { strikeSize } from "./UnarmedActions";
 import { useState } from "react";
 import { postJson } from "../api/client";
 import { TokenKind, type CharacterSheet, type EncounterState } from "../types";
@@ -25,6 +26,7 @@ export function OpportunityAttack({ path, playerKey, turnId, facts, actors, move
   const reaction = (s: CharacterSheet) => participants.find(p => p.participantId === s.id)
     ?.resources.find(r => r.resource === "reaction")?.current;
   const controls = ["grapple", "prone", "push"];
+  const size = strikeSize(actor, mover);
   const control = controls.includes(choice) ? choice : undefined;
   const reach = weapon?.properties?.includes("reach");
   if (mover.kind !== TokenKind.CHARACTER && mover.tradeOpen == null) return <p>Resolve private creatures at the table.</p>;
@@ -76,7 +78,8 @@ export function OpportunityAttack({ path, playerKey, turnId, facts, actors, move
           {weapon?.opportunityOptions?.length ? <label> Melee option <select name="weaponOption">
             {weapon.opportunityOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
           </select></label> : null}
-          {control && <label><input name="size" type="checkbox" required /> Target is at most one size larger.</label>}
+          {control && <small>{size.hint}</small>}
+          {control && !size.blocked && <label><input name="size" type="checkbox" required /> Target is at most one size larger.</label>}
           {reach && <label> Within 5 feet? <select required name="close" defaultValue="">
             <option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option>
           </select></label>}
@@ -85,7 +88,7 @@ export function OpportunityAttack({ path, playerKey, turnId, facts, actors, move
           </select></label>}
           <p><label><input name="confirmed" type="checkbox" required /> {actor?.name} chooses to react and sees {mover.name} leaving this attack’s reach.
             Check cover, Charmed and any special restrictions.</label></p>
-          <button type="submit" disabled={!actor}>Spend Reaction and attack</button>
+          <button type="submit" disabled={!actor || (!!control && size.blocked)}>Spend Reaction and attack</button>
         </div>}
         <button type="button" onClick={finish}>Pass without spending</button>
         {error && <p role="alert">{error}</p>}

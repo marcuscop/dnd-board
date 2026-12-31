@@ -1,3 +1,4 @@
+import { strikeSize } from "./UnarmedActions";
 import { UnderwaterRange } from "./UnderwaterRange";
 import { useCardTargets } from "./Targets";
 import { useState } from "react";
@@ -150,6 +151,7 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
   const weapon = attacks.find(a => "attack-" + a.id === choice);
   const [feet, setFeet] = useState("");
   const bounds = weapon?.underwaterRanges?.[option || weapon?.readyOptions?.[0]?.id || ""];
+  const size = strikeSize(sheet, target);
   const control = ["grapple", "prone", "push"].includes(choice) ? choice : undefined;
   const needsDm = playerKey !== "dm" && weapon && (target?.dodging || target?.attackNeedsDistance);
   const checkDistance = weapon && (weapon.attackRange === "ranged" || weapon.attackType === "thrownWeapon" ||
@@ -187,7 +189,8 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
             {weapon.readyOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select></label> : null}
           <div key={option} className="roll-action-buttons">
-            {control && <label><input type="checkbox" name="size" required /> Target is at most one size larger.</label>}
+            {control && <small>{size.hint}</small>}
+            {control && !size.blocked && <label><input type="checkbox" name="size" required /> Target is at most one size larger.</label>}
             {bounds && <UnderwaterRange bounds={bounds} value={feet} change={setFeet} />}
             {!bounds && checkDistance && <label>Within 5 feet? <select required name="close" defaultValue="">
               <option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option>
@@ -199,7 +202,7 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
               {encounter.currentParticipantId === sheet.id ? " Use regular attacks for any Extra Attack on your turn." : " One attack off turn."}</small>
             <label><input type="checkbox" required name="confirmed" /> Target is eligible and within reach or range.</label>
             <label><input type="checkbox" required name="finished" /> This trigger just finished.</label>
-            <button className="quick-submit">Spend Reaction and attack</button>
+            <button className="quick-submit" disabled={!!control && size.blocked}>Spend Reaction and attack</button>
           </div>
         </div>}
       <button type="reset">Ignore this occurrence</button>
