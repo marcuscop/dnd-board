@@ -128,3 +128,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [123 · Shared Extra Attack](123-extra-attack.md) — Phase 2, provisional
 - [124 · Patient Defense](124-patient-defense.md) — Phase 2, provisional
 - [125 · Step of the Wind](125-step-wind.md) — Phase 2, provisional
+- [126 · Conditional class Speed increases](126-unarmored-movement.md) — Phase 2, provisional

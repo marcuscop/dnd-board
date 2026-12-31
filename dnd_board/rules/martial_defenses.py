@@ -2,7 +2,7 @@
 from dnd_board.character_sheet import AbilityType, CharacterClassLevel, ClassType, SheetFeature, TimeEconomy, enum_label
 from dnd_board.rules.shared.effects import (
     AmountCalculation, CalculatedAmount, CalculationType, CombinedAmount, FeatureMechanics, FixedAmount,
-    Modifier, ModifierOperation, OwnerWearsArmorPredicate, OwnerWieldsShieldPredicate,
+    Modifier, ModifierOperation, OwnerWearsArmorPredicate, OwnerWearsHeavyArmorPredicate, OwnerWieldsShieldPredicate,
 )
 
 
@@ -28,6 +28,9 @@ def unarmored_defense(key: str, source: str, ability: AbilityType, *, shields: b
     )
 
 
+MONK_SPEED = ((2, 10), (6, 15), (10, 20), (14, 25), (18, 30))
+
+
 def martial_features(classes: list[CharacterClassLevel]) -> list[SheetFeature]:
     features = []
     # Fighter supplies its scaling minimum through the progression table.
@@ -46,6 +49,15 @@ def martial_features(classes: list[CharacterClassLevel]) -> list[SheetFeature]:
     barbarian = sum(c.level for c in classes if c.name == ClassType.BARBARIAN)
     if barbarian:
         features.append(unarmored_defense("barbarianDefense", "Barbarian", AbilityType.CONSTITUTION, shields=True))
+    if barbarian >= 5:
+        features.append(SheetFeature(
+            "fastMovement", "Fast Movement", "Barbarian", TimeEconomy.PASSIVE,
+            "Speed increases by 10 ft while you are not wearing Heavy armor.",
+            mechanics=FeatureMechanics(passiveModifiers=[Modifier(
+                CalculationType.SPEED, ModifierOperation.ADD,
+                predicates=[OwnerWearsHeavyArmorPredicate(False)], amount=FixedAmount(10),
+            )]),
+        ))
     if barbarian >= 7:
         features.append(SheetFeature(
             "feralInstinct", "Feral Instinct", "Barbarian", TimeEconomy.PASSIVE,
@@ -54,6 +66,18 @@ def martial_features(classes: list[CharacterClassLevel]) -> list[SheetFeature]:
                 Modifier(CalculationType.INITIATIVE, ModifierOperation.ADVANTAGE),
             ]),
         ))
-    if any(c.name == ClassType.MONK and c.level >= 1 for c in classes):
+    monk = sum(c.level for c in classes if c.name == ClassType.MONK)
+    if monk:
         features.append(unarmored_defense("monkDefense", "Monk", AbilityType.WISDOM, shields=False))
+    bonus = next((feet for level, feet in reversed(MONK_SPEED) if monk >= level), 0)
+    if bonus:
+        features.append(SheetFeature(
+            "unarmoredMovement", "Unarmored Movement", "Monk", TimeEconomy.PASSIVE,
+            f"Speed increases by {bonus} ft while you wear no armor and wield no Shield.",
+            mechanics=FeatureMechanics(passiveModifiers=[Modifier(
+                CalculationType.SPEED, ModifierOperation.ADD,
+                predicates=[OwnerWearsArmorPredicate(False), OwnerWieldsShieldPredicate(False)],
+                amount=FixedAmount(bonus),
+            )]),
+        ))
     return features

@@ -68,7 +68,7 @@ def test_empty():
     start()
     assert step().status_code == 409
     assert step(False, mode="fly").is_success
-    assert sheet(1).dashes[0].feet == 45 and sheet(1).jumpMultiplier == 1
+    assert sheet(1).dashes[0].feet == 55 and sheet(1).jumpMultiplier == 1
 
 
 @pytest.mark.parametrize("kind,approach,limit", [

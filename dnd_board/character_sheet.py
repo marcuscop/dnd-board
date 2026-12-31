@@ -1093,6 +1093,13 @@ class MovementRate:
     feet: int
 
 
+@dataclass(frozen=True)
+class SpeedBonus:
+    source: str
+    feet: int
+    active: bool
+
+
 class ReadyResponse(Enum):
     ATTACK = "attack"
     MOVE = "move"
@@ -2020,6 +2027,7 @@ class CharacterSheet:
     readied: tuple[ReadiedAction, ...] = ()
     dashes: tuple[MovementRate, ...] = ()
     disengaged: bool = False
+    speedBonuses: list[SpeedBonus] = field(default_factory=list)
     jumpMultiplier: int = 1
     passengerId: str | None = None
     travelingWith: str | None = None
@@ -2428,7 +2436,8 @@ def build_character_sheet(
     )
     subclass_abilities = default_subclass_abilities(classes)
     abilities = [*resource_roll_abilities(resources), *subclass_abilities, *pool_abilities]
-    features = [*default_features(classes), *magic_features]
+    class_features = default_features(classes)
+    features = [*class_features, *magic_features]
     feat_eligibility_sheet = SimpleNamespace(
         savingThrowProficiencies=save_proficiencies,
         race=sheet_config.race if sheet_config and sheet_config.race else "",
@@ -2538,6 +2547,7 @@ def build_character_sheet(
     from dnd_board.rules.shared.character_effects import character_allocation_value
     from dnd_board.rules.shared.effects import CalculationType
 
+    apply_class_speed_bonuses(sheet, class_features)
     attack_count = character_allocation_value(sheet, CalculationType.ATTACKS_PER_ACTION)
 
     sheet.attacks = [replace(
@@ -3663,6 +3673,24 @@ def thief_level_three(classes: list[CharacterClassLevel]) -> bool:
     from dnd_board.rules.classes.rogue.base import RogueSubclassType
 
     return any(c.name == ClassType.ROGUE and c.subclass == RogueSubclassType.THIEF and c.level >= 3 for c in classes)
+
+
+def apply_class_speed_bonuses(sheet: CharacterSheet, features: list[SheetFeature]) -> None:
+    """Add conditional class increases once to each established rate before temporary effects."""
+    from dnd_board.rules.shared.effects import CalculationType, ModifierOperation, ModifierScope
+
+    sheet.speedBonuses = [
+        SpeedBonus(feature.name, condition_modifier_amount(sheet, modifier.amount),
+                   static_owner_modifier_applies(sheet, modifier.predicates))
+        for feature in features if feature.mechanics
+        for modifier in feature.mechanics.passiveModifiers
+        if modifier.calculation == CalculationType.SPEED and modifier.scope == ModifierScope.OWNER
+        and modifier.operation == ModifierOperation.ADD
+    ]
+    bonus = sum(entry.feet for entry in sheet.speedBonuses if entry.active)
+    if bonus:
+        sheet.speed += bonus
+        sheet.specialSpeeds = [replace(rate, feet=rate.feet + bonus) for rate in sheet.specialSpeeds]
 
 
 def class_movement_rates(classes: list[CharacterClassLevel], equipment: list[EquipmentItem], speed: int,

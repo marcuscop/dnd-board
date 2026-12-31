@@ -1882,6 +1882,9 @@ function FullSheet({
         <SheetStat label="Temp HP" value={String(sheet.hp.temporary)} />
       </div>
 
+      {sheet.speedBonuses.map(bonus => <small key={bonus.source}>
+        {bonus.source} · +{bonus.feet} ft {bonus.active ? "before conditions and load" : "inactive with current equipment"}
+      </small>)}
       {isDm && (sheet.kind === TokenKind.CHARACTER || sheet.tradeOpen != null)
         ? <NaturalSleep key={sheet.id} sheet={sheet} {...markContext} />
         : sheet.naturalSleep && <p>Natural sleep · The DM records waking.</p>}

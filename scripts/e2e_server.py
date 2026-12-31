@@ -41,6 +41,12 @@ def seed_training_party(work: Path, campaign: str, *, mage_armor: bool = False) 
     if campaign in ("martial-dc", "martial-rolls", "light-follow", "bonus-strike", "flurry", "step-wind", "patient-defense", "extra-attack"):
         party.members[0].sheet.classes = [CharacterClassLevel(ClassType.MONK, 1)]
         party.members[0].abilityScores = AbilityScores(12, 18, 10, 10, 14, 10)
+    if campaign == "unarmored-movement":
+        from dnd_board.character_sheet import EquipmentItem, EquipmentSlot, EquipmentType
+        party.members[0].sheet.classes = [CharacterClassLevel(ClassType.MONK, 6)]
+        party.members[0].sheet.equipment = [EquipmentItem(
+            "shield", "Shield", itemType=EquipmentType.SHIELD, slot=EquipmentSlot.CARRIED,
+        )]
     if campaign == "extra-attack":
         party.members[0].sheet.classes[0].level = 5
     if campaign in ("flurry", "step-wind", "patient-defense"):
@@ -414,6 +420,7 @@ def main() -> None:
         seed_training_party(work, "flurry")
         seed_training_party(work, "step-wind")
         seed_training_party(work, "patient-defense")
+        seed_training_party(work, "unarmored-movement")
         seed_training_party(work, "extra-attack")
         seed_training_party(work, "reaction-cost")
         seed_training_party(work, "close-hit")

@@ -1959,10 +1959,66 @@
           "notes": "Decision 125. SRD pp. 52. See step-wind-source.md."
         },
         {
-          "rule": "Apply Unarmored Movement speed progression with armor and Shield restrictions",
+          "rule": "Apply one current Unarmored Movement increase at each Monk level to authored Speed independently of weapons",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 126. SRD pp. 29, 50–51, 59, 180, 188. See unarmored-movement-source.md.",
+          "test": "tests/test_unarmored_movement.py::test_progression"
+        },
+        {
+          "rule": "Stack Fast Movement from Barbarian 5 and Unarmored Movement using separate armor restrictions",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 126. SRD pp. 29, 50–51, 59, 180, 188. See unarmored-movement-source.md.",
+          "test": "tests/test_unarmored_movement.py::test_stack"
+        },
+        {
+          "rule": "Suppress Unarmored Movement with a Shield in either hand and restore it on stowing through retry and reload",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 126. SRD pp. 29, 50–51, 59, 180, 188. See unarmored-movement-source.md.",
+          "test": "tests/test_unarmored_movement.py::test_shield"
+        },
+        {
+          "rule": "Apply class Speed bonuses once to authored special speeds and rates derived by Roving alongside Speedy",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 126. SRD pp. 29, 50–51, 59, 180, 188. See unarmored-movement-source.md.",
+          "test": "tests/test_unarmored_movement.py::test_special"
+        },
+        {
+          "rule": "Combine conditional class Speed with Haste, Longstrider, Exhaustion, Grappled and heavy load limits",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 126. SRD pp. 29, 50–51, 59, 180, 188. See unarmored-movement-source.md.",
+          "test": "tests/test_unarmored_movement.py::test_conditions"
+        },
+        {
+          "rule": "Deduct prior movement when switching between enhanced walking and flying speeds",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 126. SRD pp. 29, 50–51, 59, 180, 188. See unarmored-movement-source.md.",
+          "test": "tests/test_unarmored_movement.py::test_switch"
+        },
+        {
+          "rule": "Keep spent movement and earlier Dash amounts through armor changes and recompute the next Step grant",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 126. SRD pp. 29, 50–51, 59, 180, 188. See unarmored-movement-source.md.",
+          "test": "tests/test_unarmored_movement.py::test_dash"
+        },
+        {
+          "rule": "Reject Step approval after a Shield changes the proposed Dash amount",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 126. SRD pp. 29, 50–51, 59, 180, 188. See unarmored-movement-source.md.",
+          "test": "tests/test_unarmored_movement.py::test_review"
+        },
+        {
+          "rule": "Apply the separate Speed penalty for armor with an unmet Strength requirement",
           "mode": "unsupported",
           "status": "Missing",
-          "notes": "Decision 125. SRD pp. 50–51. See step-wind-source.md."
+          "notes": "SRD p. 92. Keep separate from the equipment gates in decision 126."
         },
         {
           "rule": "Apply Acrobatic Movement to vertical surfaces and liquids during the turn",
