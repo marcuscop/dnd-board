@@ -149,7 +149,7 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
         id: "travel/" + step, step, name,
         terms: "movement " + (sheet.kind === TokenKind.CHARACTER && (step === "move" || step === "crawl") ? "slippery ice " : "") +
           (step === "stand" || step === "drop" ? "" : "difficult terrain dragging carry grappled fast wrestler occupied space passage ") +
-          (step === "long" ? "jumping athletics acrobatics vault" : step === "high" ? "jumping reach" : step === "stand" ? "prone rise" : step === "move" ? "walk" : step === "climb" ? "climbing athletics" : step === "swim" ? "swimming athletics" : ""),
+          (step === "vertical" ? "acrobatic movement vertical surface wall run" : step === "liquid" ? "acrobatic movement across water liquid run" : step === "long" ? "jumping athletics acrobatics vault" : step === "high" ? "jumping reach" : step === "stand" ? "prone rise" : step === "move" ? "walk" : step === "climb" ? "climbing athletics" : step === "swim" ? "swimming athletics" : ""),
         detail: "No action · " + sheet.movementSpent + " ft spent"
       });
     }
@@ -513,7 +513,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       ? <HelpControl attack={selected.id === "help-attack"} key={selected.id + props.turnId} {...props} encounter={props.encounter}
           review={playerKey !== "dm" && props.policy !== "automatic"} done={remember} />
       : selected?.step && props.encounter
-      ? <TravelControl {...props} key={selected.id + props.turnId} initial={selected.step}
+      ? <TravelControl {...props} participants={props.encounter.participantStates} key={selected.id + props.turnId} initial={selected.step}
           disabled={props.disabled || props.loadingTurn || props.encounter.status !== "active"}
           review={playerKey !== "dm" && props.policy === "approval"} done={remember} />
       : selected?.readyAttack && props.encounter

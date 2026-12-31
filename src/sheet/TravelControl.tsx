@@ -1,22 +1,23 @@
+import { useLanding } from "./FallControl";
 import { useHeldMovement } from "./HeldMovement";
 import { usePassage } from "./OccupiedSpace";
 import { useState } from "react";
 import { postJson } from "../api/client";
-import { TokenKind, type CharacterSheet, type MovementRate } from "../types";
+import { TokenKind, type CharacterSheet, type EncounterState, type MovementRate } from "../types";
 import type { MarkContext } from "./MarkControl";
 
-const names = { long: "Long Jump", high: "High Jump", drop: "Drop Prone", stand: "Stand Up", move: "Move", climb: "Climb", swim: "Swim", crawl: "Crawl", correct: "Correct movement spent" };
+const names = { vertical: "Move along a wall", liquid: "Cross liquid", long: "Long Jump", high: "High Jump", drop: "Drop Prone", stand: "Stand Up", move: "Move", climb: "Climb", swim: "Swim", crawl: "Crawl", correct: "Correct movement spent" };
 export type Step = keyof typeof names;
 
 export function steps(sheet: CharacterSheet, mounted = false) {
   const prone = sheet.conditions.includes("prone") && !sheet.suppressedConditions.includes("prone");
-  const options: Step[] = prone ? ["stand", "crawl"] : ["move", "drop", "crawl", "climb", "swim", "long", "high"];
+  const options: Step[] = prone ? ["stand", "crawl"] : ["move", "drop", "crawl", "climb", "swim", "long", "high", ...sheet.surfaceSteps];
   return options.filter(step => !mounted || step === "stand" || step === "drop").map(step => ({ step, name: names[step] }));
 }
 
-type Props = MarkContext & { sheet: CharacterSheet; initial?: Step; riderId?: string; mounted?: boolean; review?: boolean; done?: () => void };
+type Props = MarkContext & { participants?: EncounterState["participantStates"]; sheet: CharacterSheet; initial?: Step; riderId?: string; mounted?: boolean; review?: boolean; done?: () => void };
 
-export function TravelControl({ roomId, playerKey, sheet, sheets, turnId, disabled, reload, initial, riderId, mounted, review, done }: Props) {
+export function TravelControl({ participants, roomId, playerKey, sheet, sheets, turnId, disabled, reload, initial, riderId, mounted, review, done }: Props) {
   const choices = steps(sheet, mounted);
   if (playerKey === "dm" && !initial) choices.push({ step: "correct", name: names.correct });
   const [step, select] = useState(initial ?? choices[0].step);
@@ -26,6 +27,10 @@ export function TravelControl({ roomId, playerKey, sheet, sheets, turnId, disabl
   const [manualDrag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const surface = step === "vertical" || step === "liquid";
+  const [ending, setEnding] = useState("");
+  const fall = useLanding(sheet, participants);
+  const falling = surface && ending === "fall";
   const traversal = step === "climb" || step === "swim";
   const [approach, setApproach] = useState("standing");
   const [useDex, setDex] = useState(false);
@@ -38,7 +43,7 @@ export function TravelControl({ roomId, playerKey, sheet, sheets, turnId, disabl
   const full = step === "long" ? score : Math.max(0, 3 + Math.floor((score - 10) / 2));
   const limit = Math.floor(full * sheet.jumpMultiplier / (approach === "standing" ? 2 : 1));
   const heightInches = step === "high" ? Number(height) : 0;
-  const moving = jumping || traversal || step === "move" || step === "crawl";
+  const moving = surface || jumping || traversal || step === "move" || step === "crawl";
   const space = usePassage(sheet, moving);
   const holds = useHeldMovement(sheet, sheets, moving);
   const drag = manualDrag && !holds.active;
@@ -68,6 +73,8 @@ export function TravelControl({ roomId, playerKey, sheet, sheets, turnId, disabl
     : correction ? (feet === spent ? "Enter the corrected total." : "")
     : !speed || sheet.conditions.includes("dead") ? "Movement unavailable."
     : step === "stand" && sheet.cannotStand ? "Hideous Laughter prevents standing."
+    : surface && !ending ? "Choose how this segment ends."
+    : falling && fall.blocked ? "Check the fall distance and Reaction."
     : jumping && approach === "paid" && spent < 10 ? "Record the approach first."
     : jumping && feet > limit ? "Beyond ordinary jump distance."
     : heightInches < 0 || !Number.isSafeInteger(heightInches) ? "Enter height in whole inches."
@@ -83,6 +90,7 @@ export function TravelControl({ roomId, playerKey, sheet, sheets, turnId, disabl
     try {
       await postJson(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(riderId ?? sheet.id)}/travel`,
         { playerKey, turnId, directMount: riderId ? sheet.id : undefined, step, spent, feet, mode, difficult, slippery, drag, checkOnly, ...space.params,
+          surfaceEnd: surface ? ending : undefined, fallFeet: falling ? fall.feet : undefined, fallEntry: falling ? fall.entry : undefined,
           approach: jumping ? approach : "standing", dexterity, heightInches, vault,
           landing: step === "long" && landing && !checkOnly }, holds.body);
       done?.();
@@ -97,7 +105,7 @@ export function TravelControl({ roomId, playerKey, sheet, sheets, turnId, disabl
     <legend>{initial ? names[initial] : "Track movement"} · {spent} ft spent · {remaining} ft left</legend>
     {!initial && <label>Movement choice <select value={step} onChange={e => {
       const value = e.target.value as Step;
-      setApproach("standing"); setLanding(false); setDex(false); setHeight("");
+      setEnding(""); fall.reset(); setApproach("standing"); setLanding(false); setDex(false); setHeight("");
       select(value); setDistance(value === "correct" ? String(spent) : value === "high" ? "1" : "5");
       space.reset(); holds.reset(); chooseIce(undefined); setMode("speed"); setDifficult(false); setDrag(false); setError("");
     }}>{choices.map(c => <option key={c.step} value={c.step}>{c.name}</option>)}</select></label>}
@@ -117,6 +125,19 @@ export function TravelControl({ roomId, playerKey, sheet, sheets, turnId, disabl
     {(moving || correction) && <label>{correction ? "Total movement spent" : "Distance in feet"}
       <input type="number" min={moving ? 1 : 0} step={1} value={distance} onChange={e => setDistance(e.target.value)} />
     </label>}
+    {surface && <>
+      <p>Acrobatic Movement prevents falling only while moving. Record the distance traveled before any interruption.
+        Confirm support and terrain with the DM. Resolve hazards separately.</p>
+      <label>End of movement <select value={ending} onChange={e => setEnding(e.target.value)}>
+        <option value="">Choose</option>
+        <option value="supported">Reach support</option>
+        {step === "liquid" && <option value="enter">Enter liquid at surface level</option>}
+        <option value="interrupted">Interrupted · resolve support or fall separately</option>
+        <option value="fall">Fall after moving · resolve landing now</option>
+      </select></label>
+      {ending === "enter" && <small>Check submersion and breathing separately. Use Swim for further travel in water.</small>}
+      {falling && fall.fields}
+    </>}
     {moving && <>
       {space.control}
       {ground && <label><input type="checkbox" checked={slippery}

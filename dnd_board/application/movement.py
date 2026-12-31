@@ -2,7 +2,7 @@
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
-from dnd_board.application import ice
+from dnd_board.application import falling, ice
 from dnd_board.rules.weather import record_flight
 from dnd_board.application.action_service import ActionOperations, ActionServiceError, assert_activation_allowed, assisted_check, finish_test
 from dnd_board.application.character_state_service import update_condition_state
@@ -13,7 +13,7 @@ from dnd_board.application.occupied import Passage, Space
 from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
     TokenKind, RollPayload, ability_modifier, thief_level_three, AbilityType, CharacterSheet, ConditionType, MovementAction, MovementRate, SkillType, SpeedMode, SpellId, TimeEconomy,
-    condition_adjusted_speed_for_exhaustion, condition_immunity_blocks,
+    condition_adjusted_speed_for_exhaustion, condition_immunity_blocks, static_owner_modifier_applies,
 )
 from dnd_board.rules.shared.condition_effects import incapacitating_conditions
 from dnd_board.rules.encounter import ActionCategory, EncounterParticipantState, EncounterState, EncounterStatus, participant_state, replace_participant_state
@@ -36,6 +36,12 @@ def project(sheet: CharacterSheet, encounter: EncounterState | None) -> None:
         )))
         for rate in sheet.specialSpeeds if rate.mode != SpeedMode.SPEED
     ]
+    if encounter and encounter.status == EncounterStatus.ACTIVE and sheet.id == encounter.currentParticipantId:
+        grants = [feature.mechanics.surfaceTravel for feature in sheet.features
+                  if feature.mechanics and feature.mechanics.surfaceTravel
+                  and static_owner_modifier_applies(sheet, feature.mechanics.surfaceTravel.predicates)]
+        sheet.surfaceSteps = tuple(step.value for step in (Step.VERTICAL, Step.LIQUID)
+                                   if any(getattr(grant, step.value) for grant in grants))
     if sheet.id in actors(encounter):
         state = participant_state(encounter, sheet.id)
         sheet.movementSpent = state.movementSpent
@@ -107,6 +113,8 @@ def apply(state: EncounterParticipantState, action: MovementAction, rate: Moveme
 
 
 class Step(StrEnum):
+    VERTICAL = "vertical"
+    LIQUID = "liquid"
     HIGH = "high"
     LONG = "long"
     DROP = "drop"
@@ -116,6 +124,37 @@ class Step(StrEnum):
     SWIM = "swim"
     MOVE = "move"
     CORRECT = "correct"
+
+
+class SurfaceEnd(StrEnum):
+    SUPPORTED = "supported"
+    ENTER = "enter"
+    INTERRUPTED = "interrupted"
+    FALL = "fall"
+
+
+@dataclass(frozen=True)
+class SurfaceStop:
+    end: SurfaceEnd | None = None
+    feet: int | None = None
+    entry: falling.Entry | None = None
+
+    def describe(self, sheet, step, encounter):
+        if step.value not in sheet.surfaceSteps or encounter.currentParticipantId != sheet.id:
+            raise ActionServiceError(409, "Check surface travel permission, equipment and turn")
+        if self.end == SurfaceEnd.FALL:
+            if self.feet is None or self.entry is None:
+                raise ActionServiceError(400, "Confirm fall distance and landing")
+            return falling.plan(sheet, self.feet, self.entry, False, False, encounter)
+        if self.feet is not None or self.entry is not None:
+            raise ActionServiceError(400, "Only a fall has a landing")
+        if self.end == SurfaceEnd.SUPPORTED:
+            return "finish with support"
+        if self.end == SurfaceEnd.ENTER and step == Step.LIQUID:
+            return "enter liquid at surface level · check submersion and hazards"
+        if self.end == SurfaceEnd.INTERRUPTED:
+            return "interrupted · resolve support or falling before continuing"
+        raise ActionServiceError(400, "Confirm where surface travel ends")
 
 
 def is_prone(sheet: CharacterSheet) -> bool:
@@ -190,7 +229,7 @@ def land(room: Room, payload: RollPayload, operations: ActionOperations):
 
 def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Step, spent: int,
          feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, jump: Jump, space: Space = Space(),
-         slippery: bool | None = None, transport: Transport = Transport()) -> tuple[str, int]:
+         slippery: bool | None = None, transport: Transport = Transport(), stop: SurfaceStop = SurfaceStop()) -> tuple[str, int]:
     encounter = room.encounter
     if (not encounter or encounter.status != EncounterStatus.ACTIVE or encounter.turnId != turn
             or sheet.id not in (encounter.currentParticipantId, encounter.controlled_mount(encounter.currentParticipantId))
@@ -201,9 +240,13 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
     # Older clients submit a matching special speed through Move.
     if step == Step.MOVE and mode in (SpeedMode.CLIMB, SpeedMode.SWIM):
         step = Step(mode.value)
+    surface = step in (Step.VERTICAL, Step.LIQUID)
+    if not surface and stop != SurfaceStop():
+        raise ActionServiceError(400, "Choose surface travel for this ending")
+    ending = stop.describe(sheet, step, encounter) if surface else ""
     traversal = step in (Step.CLIMB, Step.SWIM)
     jumping = step in (Step.HIGH, Step.LONG)
-    moving = jumping or traversal or step in (Step.MOVE, Step.CRAWL)
+    moving = surface or jumping or traversal or step in (Step.MOVE, Step.CRAWL)
     if transport.label and (not moving or drag or space.mover and transport.mover != space.mover.upper()):
         raise ActionServiceError(400, "Check transport and mover size")
     if (feet < 0 or (moving and not feet) or (not moving and (difficult or drag))
@@ -250,6 +293,9 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
             raise ActionServiceError(409, "Crawl or stand first")
         surcharge = step == Step.CRAWL or (traversal and mode == SpeedMode.SPEED)
         label = f"{step.value.capitalize()} {feet} ft ({mode.value})"
+        if surface:
+            route = "Along vertical surface" if step == Step.VERTICAL else "Across liquid"
+            label = f"{route} {feet} ft · protected only while moving · {ending}"
         charges = []
         if surcharge:
             charges.append(f"{step.value} with ordinary Speed")
@@ -292,8 +338,8 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
 
 async def travel(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Step, spent: int,
                  feet: int, mode: SpeedMode, difficult: bool, drag: bool, check_only: bool, jump: Jump, operations: ActionOperations, space: Space = Space(),
-                 slippery: bool | None = None, transport: Transport = Transport()):
-    label, total = plan(room, player, sheet, turn, step, spent, feet, mode, difficult, drag, check_only, jump, space, slippery, transport)
+                 slippery: bool | None = None, transport: Transport = Transport(), stop: SurfaceStop = SurfaceStop()):
+    label, total = plan(room, player, sheet, turn, step, spent, feet, mode, difficult, drag, check_only, jump, space, slippery, transport, stop)
     if jump.landing:
         roll = assisted_check(room, sheet, player.player_key, AbilityType.DEXTERITY, SkillType.ACROBATICS)
         roll.label = f"{label} · {roll.label}"
@@ -322,6 +368,8 @@ async def travel(room: Room, player: Player, sheet: CharacterSheet, turn: str, s
     if step in (Step.DROP, Step.STAND):
         update_condition_state(room, sheet, ConditionType.PRONE, step == Step.DROP, operations.state_persistence)
     record_event(room, player, sheet.id, "movement", f"{sheet.name} · {label}")
+    if stop.end == SurfaceEnd.FALL:
+        return await falling.resolve(room, player, sheet, turn, stop.feet, stop.entry, False, False, operations)
     await operations.broadcast_room(room)
     await operations.broadcast_sheets(room)
     return {"movementSpent": total, "outcome": label}

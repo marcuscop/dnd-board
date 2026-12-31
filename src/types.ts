@@ -860,6 +860,7 @@ export type CharacterSheet = {
   readied: { id: string; trigger: string; response: "move" | "dash" | "dodge" | "disengage" | "attack" }[];
   disengaged: boolean;
   speedBonuses: { source: string; feet: number; active: boolean }[];
+  surfaceSteps: ("vertical" | "liquid")[];
   jumpMultiplier: number;
   passengerId?: string;
   travelingWith?: string;

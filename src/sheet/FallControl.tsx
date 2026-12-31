@@ -11,31 +11,23 @@ type Props = MarkContext & {
 };
 
 export function FallControl({ roomId, sheet, turnId, playerKey, encounter, disabled, review, reload, done }: Props) {
-  const [distance, setDistance] = useState("10");
   const [cause, setCause] = useState("");
-  const [entry, setEntry] = useState("dry");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const feet = Number(distance);
-  const count = Math.min(20, Math.floor(feet / 10));
-  const reaction = encounter?.participantStates.find(s => s.participantId === sheet.id)
-    ?.resources.find(r => r.resource === "reaction")?.current;
-  const canReact = sheet.entryConditionAllowsReaction && (!encounter || (encounter.status === "active" && !!reaction));
+  const landing = useLanding(sheet, encounter?.participantStates, !encounter || encounter.status === "active");
   const flight = cause === "flight";
   const hover = cause === "hover";
-  const attempting = entry === "athletics" || entry === "acrobatics";
-  const blocked = !cause || hover || (flight && !sheet.flightLoss) || !Number.isSafeInteger(feet)
-    || feet < 1 || (attempting && !canReact);
+  const blocked = !cause || hover || (flight && !sheet.flightLoss) || landing.blocked;
   async function submit() {
     if (busy || disabled || blocked) return;
     setBusy(true);
     setError("");
     try {
       await postJson(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/fall`,
-        { playerKey, turnId, feet, entry, flying: flight });
+        { playerKey, turnId, feet: landing.feet, entry: landing.entry, flying: flight });
       done?.();
       setCause("");
-      setEntry("dry");
+      landing.reset();
     } catch {
       setError("Check the current turn, flight conditions and availability of the Reaction.");
     } finally {
@@ -56,6 +48,26 @@ export function FallControl({ roomId, sheet, turnId, playerKey, encounter, disab
     {flight && <p>{sheet.flightLoss ? sheet.flightLoss + " · resolve one fall."
       : "No flight loss from Prone, Incapacitated or zero Fly Speed."}</p>}
     {!hover && (!flight || sheet.flightLoss) && <>
+      {landing.fields}
+      <button type="button" disabled={!!blocked} onClick={submit}>{review ? "Send to DM" : "Resolve landing"}</button>
+    </>}
+    {error && <p role="alert">{error}</p>}
+  </fieldset>;
+}
+
+export function useLanding(sheet: CharacterSheet, participants?: EncounterState["participantStates"], active = true) {
+  const [distance, setDistance] = useState("10");
+  const [entry, setEntry] = useState("dry");
+  const feet = Number(distance);
+  const count = Math.min(20, Math.floor(feet / 10));
+  const reaction = participants?.find(s => s.participantId === sheet.id)
+    ?.resources.find(r => r.resource === "reaction")?.current;
+  const canReact = sheet.entryConditionAllowsReaction && (!participants || (active && !!reaction));
+  const attempting = entry === "athletics" || entry === "acrobatics";
+  return {
+    feet, entry, reset: () => setEntry("dry"),
+    blocked: !Number.isSafeInteger(feet) || feet < 1 || (attempting && !canReact),
+    fields: <>
       <label>Feet fallen<input type="number" min={1} step={1} value={distance} onChange={e => setDistance(e.target.value)} /></label>
       <label>Landing <select value={entry} onChange={e => setEntry(e.target.value)}>
         <option value="dry">Dry ground</option>
@@ -67,8 +79,6 @@ export function FallControl({ roomId, sheet, turnId, playerKey, encounter, disab
       {attempting && <p>Enter head or feet first. DC 15 for half damage. The Reaction is spent even on failure.</p>}
       <p>{Number.isSafeInteger(feet) && feet > 0 ? count ? count + "d6 Bludgeoning" : "No damage" : "Enter whole feet"} · Prone if damage is taken</p>
       <small>Confirm distance and resolve any fall prevention first. Falling does not provoke Opportunity Attacks.</small>
-      <button type="button" disabled={!!blocked} onClick={submit}>{review ? "Send to DM" : "Resolve landing"}</button>
-    </>}
-    {error && <p role="alert">{error}</p>}
-  </fieldset>;
+    </>
+  };
 }

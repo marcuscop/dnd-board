@@ -1631,7 +1631,8 @@ async def travel(room_id: str, sheet_id: str, playerKey: str, turnId: str, step:
                  landing: bool = False, vault: bool = False, heightInches: int = 0, directMount: str | None = None,
                  moverSize: str = "", occupantSize: str = "", passage: movement.Passage = movement.Passage.ORDINARY,
                  stopOccupied: bool = False, slippery: bool | None = None,
-                 holds: movement.Holds | None = None):
+                 surfaceEnd: movement.SurfaceEnd | None = None, fallFeet: int | None = None,
+                 fallEntry: falling.Entry | None = None, holds: movement.Holds | None = None):
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
     sheet = directed_sheet(room, player, sheet, directMount, turnId)
     if not checkpoint_ready(room):
@@ -1640,6 +1641,7 @@ async def travel(room_id: str, sheet_id: str, playerKey: str, turnId: str, step:
         room, player, sheet, turnId, step, spent, feet, mode, difficult, drag, checkOnly,
         movement.Jump(approach, dexterity, landing, vault, heightInches), action_operations(),
         movement.Space(moverSize, occupantSize, passage, stopOccupied), slippery, travel_transport(room, player, sheet, holds),
+        movement.SurfaceStop(surfaceEnd, fallFeet, fallEntry),
     ))
     # Directing movement never transfers the mount owner's private die choices.
     if directMount and not can_control_sheet_roll(player, sheet) and not checkpoint_ready(room):
@@ -4178,7 +4180,8 @@ async def prepare_action(room, handler, kind, args, approved):
                                                    args["vault"], args["heightInches"]),
                                      movement.Space(args["moverSize"], args["occupantSize"], args["passage"],
                                                     args["stopOccupied"]), args["slippery"],
-                                     travel_transport(room, player, actor, args.get("holds")))
+                                     travel_transport(room, player, actor, args.get("holds")),
+                                     movement.SurfaceStop(args["surfaceEnd"], args["fallFeet"], args["fallEntry"]))
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
         mode, attack, intent = declarations.TargetMode.NONE, False, ""

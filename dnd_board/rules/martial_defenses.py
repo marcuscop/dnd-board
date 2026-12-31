@@ -2,7 +2,7 @@
 from dnd_board.character_sheet import AbilityType, CharacterClassLevel, ClassType, SheetFeature, TimeEconomy, enum_label
 from dnd_board.rules.shared.effects import (
     AmountCalculation, CalculatedAmount, CalculationType, CombinedAmount, FeatureMechanics, FixedAmount,
-    Modifier, ModifierOperation, OwnerWearsArmorPredicate, OwnerWearsHeavyArmorPredicate, OwnerWieldsShieldPredicate,
+    SurfaceTravelRule, Modifier, ModifierOperation, OwnerWearsArmorPredicate, OwnerWearsHeavyArmorPredicate, OwnerWieldsShieldPredicate,
 )
 
 
@@ -79,5 +79,15 @@ def martial_features(classes: list[CharacterClassLevel]) -> list[SheetFeature]:
                 predicates=[OwnerWearsArmorPredicate(False), OwnerWieldsShieldPredicate(False)],
                 amount=FixedAmount(bonus),
             )]),
+        ))
+    if monk >= 9:
+        features.append(SheetFeature(
+            "acrobaticMovement", "Acrobatic Movement", "Monk", TimeEconomy.PASSIVE,
+            "While wearing no armor and wielding no Shield, move along vertical surfaces and across liquids "
+            "on your turn. Protection from falling ends when the movement stops.",
+            mechanics=FeatureMechanics(surfaceTravel=SurfaceTravelRule(
+                vertical=True, liquid=True,
+                predicates=[OwnerWearsArmorPredicate(False), OwnerWieldsShieldPredicate(False)],
+            )),
         ))
     return features

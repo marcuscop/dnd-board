@@ -1587,6 +1587,14 @@ class InitiativeRefill:
 
 
 @dataclass(frozen=True)
+class SurfaceTravelRule:
+    """Use ordinary Speed on the specified surfaces during the owner's movement."""
+    vertical: bool = False
+    liquid: bool = False
+    predicates: list[Predicate] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
 class FeatureMechanics:
     activatedEffects: list[EffectNode] = field(default_factory=list)
     passiveModifiers: list[Modifier] = field(default_factory=list)
@@ -1615,6 +1623,7 @@ class FeatureMechanics:
     actionCategory: ActionCategory = ActionCategory.FEATURE
     exchanges: tuple[ResourceExchange, ...] = ()
     bonusMovementActions: tuple[MovementAction, ...] = ()
+    surfaceTravel: SurfaceTravelRule | None = None
     initiativeSwap: bool = False
     firstRoundTurnPenalty: int | None = None
 

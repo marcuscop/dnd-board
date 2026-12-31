@@ -2028,6 +2028,7 @@ class CharacterSheet:
     dashes: tuple[MovementRate, ...] = ()
     disengaged: bool = False
     speedBonuses: list[SpeedBonus] = field(default_factory=list)
+    surfaceSteps: tuple[str, ...] = ()
     jumpMultiplier: int = 1
     passengerId: str | None = None
     travelingWith: str | None = None

@@ -2021,10 +2021,73 @@
           "notes": "SRD p. 92. Keep separate from the equipment gates in decision 126."
         },
         {
-          "rule": "Apply Acrobatic Movement to vertical surfaces and liquids during the turn",
+          "rule": "Require Monk level 9 for Acrobatic Movement regardless of other class levels",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 127. SRD pp. 14–15, 50–51, 182, 188. See acrobatic-movement-source.md.",
+          "test": "tests/test_acrobatic_movement.py::test_level"
+        },
+        {
+          "rule": "Recheck worn armor and either Shield hand for Acrobatic Movement",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 127. SRD pp. 14–15, 50–51, 182, 188. See acrobatic-movement-source.md.",
+          "test": "tests/test_acrobatic_movement.py::test_equipment"
+        },
+        {
+          "rule": "Spend ordinary Speed for surface travel on the current turn with Dash, terrain, dragging and departure checks",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 127. SRD pp. 14–15, 50–51, 182, 188. See acrobatic-movement-source.md.",
+          "test": "tests/test_acrobatic_movement.py::test_budget"
+        },
+        {
+          "rule": "Require a valid ending and reject mismatched movement modes, checks, ownership and stale turns",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 127. SRD pp. 14–15, 50–51, 182, 188. See acrobatic-movement-source.md.",
+          "test": "tests/test_acrobatic_movement.py::test_invalid"
+        },
+        {
+          "rule": "Preserve distance at interruption and recheck zero Speed and Prone before continuing",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 127. SRD pp. 14–15, 50–51, 182, 188. See acrobatic-movement-source.md.",
+          "test": "tests/test_acrobatic_movement.py::test_interruption"
+        },
+        {
+          "rule": "Distinguish entry at surface level from falling, submersion and subsequent swimming",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 127. SRD pp. 14–15, 50–51, 182, 188. See acrobatic-movement-source.md.",
+          "test": "tests/test_acrobatic_movement.py::test_entry"
+        },
+        {
+          "rule": "Resolve a declared fall after surface travel with damage, Prone and optional liquid entry Reaction",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 127. SRD pp. 14–15, 50–51, 182, 188. See acrobatic-movement-source.md.",
+          "test": "tests/test_acrobatic_movement.py::test_fall"
+        },
+        {
+          "rule": "Resume surface travel and a liquid landing after Heroic Inspiration and retry failed writes",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 127. SRD pp. 14–15, 50–51, 182, 188. See acrobatic-movement-source.md.",
+          "test": "tests/test_acrobatic_movement.py::test_inspiration"
+        },
+        {
+          "rule": "Review surface travel and impact together and recheck equipment before payment",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 127. SRD pp. 14–15, 50–51, 182, 188. See acrobatic-movement-source.md.",
+          "test": "tests/test_acrobatic_movement.py::test_review"
+        },
+        {
+          "rule": "Allow a Monk to spend a Reaction on Slow Fall and apply the reduction before landing consequences",
           "mode": "unsupported",
           "status": "Missing",
-          "notes": "Decision 125. SRD pp. 51. See step-wind-source.md."
+          "notes": "SRD pp. 51, 182. Include competition with the liquid entry Reaction and both landing paths."
         },
         {
           "rule": "Resolve the fixed Jump spell and Boots of Striding and Springing limits with doubled jumps",

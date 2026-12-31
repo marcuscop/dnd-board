@@ -1,0 +1,26 @@
+# Acrobatic Movement source inventory
+
+First pass · 2026-12-31 · SRD 5.2.1, printed pages from the pinned text extraction
+
+## Feature and eligibility
+
+- **Monk Features and Acrobatic Movement (pp. 50–51).** At Monk level 9, a Monk wearing no armor and wielding no Shield can move along vertical surfaces and across liquids on their own turn without falling during that movement. The wording distinguishes wielding a Shield from simply possessing one. There is no listed activation action, Focus cost, check, minimum run-up, or use limit. Movement on another creature’s turn, including a readied move then, is outside the grant.
+- **Unarmored Movement and Step of the Wind (pp. 50–51).** The separate Speed bonus under the same equipment requirements is +15 feet at Monk level 9. Step of the Wind allows a Bonus Action Dash. Spending 1 Focus Point instead grants Dash and Disengage together and doubles jump distance for the turn. Acrobatic Movement itself grants no extra distance or special speed.
+
+## Traversal and interruptions
+
+- **Movement and Position, Playing on a Grid, Speed, Dash (pp. 13–14, 180, 188).** Charge each part of the move against available movement. Switching speeds subtracts distance already moved from the newly chosen speed. Speed changes also affect special speeds. Dash adds the chosen modified speed for the current turn. On a square grid, pay the full entry cost before entering, normally 5 feet for an adjacent unoccupied square. Diagonals cannot cut through a filled corner. Moving along a wall supplies no permission to pass through it. Normal creature occupancy and ending restrictions still apply.
+- **Difficult Terrain, Climbing, Swimming (pp. 14, 178–179, 181, 189).** Difficult Terrain adds 1 foot per foot once, even with multiple causes. Examples include shin- to waist-deep liquid and slopes of at least 20 degrees. Ordinary climbing and swimming each cost 1 extra foot per foot, 2 extra in Difficult Terrain, unless using the corresponding special speed. The GM can call for DC 15 Strength (Athletics) for slippery or sparse handholds or rough water. The Monk text neither labels surface travel as climbing or swimming nor assigns a special price or blanket terrain exemption.
+- **Breaking Up Your Move and Attack (pp. 14, 177).** Movement can be split around the mover’s action, Bonus Action, or Reaction and between attacks of an Attack action with multiple attacks.
+- **Reactions, Ready, Opportunity Attacks, Disengage (pp. 10, 15, 181, 185–187).** A Reaction usually follows its trigger. An interrupted creature can resume its turn afterward. A readied response follows completion of the trigger. An Opportunity Attack against a visible creature moving out of reach resolves just before departure, potentially changing what movement remains possible. Disengage prevents provocation from movement for the rest of the turn. Teleportation and displacement using none of the mover’s movement, action, Bonus Action, or Reaction, including falling past a foe, do not provoke.
+- **Conditions (pp. 179, 182–184, 186–187).** Grappled and Restrained set Speed to 0 and prevent increases. Prone limits movement to crawling or spending half Speed rounded down to rise, which requires nonzero Speed. Incapacitated prevents actions, Bonus Actions, and Reactions but by itself does not set Speed to 0. Flying has its own fall triggers and hover exception. Acrobatic Movement does not grant flight.
+
+## Stopping and falling
+
+- **Scope (pp. 51, 173–174, 182).** Once movement ends or eligibility lapses, this feature alone supplies no continuing support. It confers no ability to stand indefinitely on a wall or liquid, traverse ceilings, or ignore a hazardous substance. Water Walk has separate language about treating surfaces as harmless solid ground and entering the liquid. Those provisions belong to that spell.
+- **Falling (p. 182).** At the end of a fall, apply 1d6 Bludgeoning damage per full 10 feet fallen, capped at 20d6. Landing causes Prone unless the creature takes no fall damage. A fall into water or another liquid allows a Reaction for DC 15 Strength (Athletics) or Dexterity (Acrobatics) to halve the damage on success. Round fractions down (p. 187). Entering liquid at surface height supplies no vertical drop by itself.
+- **Slow Fall (pp. 10, 51, 184, 186).** Starting at Monk level 4, a Reaction when falling reduces fall damage by five times Monk level. At level 9 that is 45. The usual one Reaction until the start of the next turn means choosing between Slow Fall and the liquid landing check for the same fall. A spent Reaction or Incapacitated condition can preclude both.
+
+## Questions left to adjudication
+
+The text does not define whether a pause for an action, an interrupted but resumable step, or a break between movement segments ends protection. It gives no special procedure for loss of eligibility or forced displacement mid-route. Distinguish a pause from an actual stop without independent support. Determine support, any transition to ordinary climbing or swimming, landing position, and actual vertical drop from the circumstances. The feature supplies no fixed fall distance, automatic grip check, or rule for the cost of a vertical surface treated as a slope.
