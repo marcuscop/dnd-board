@@ -403,6 +403,7 @@ export type SpellCylinderArea = {
 export type SpellArea = SpellNoArea | SpellRadiusArea | SpellConeArea | SpellCubeArea | SpellLineArea | SpellCylinderArea;
 export type SpellSaveOutcome = "none" | "negates" | "halfDamage" | "partial" | "special";
 export type SpellTargeting = {
+  reactionGroup?: { maximum: number; trigger: string; recipients: string; requirements: string };
   attackNote?: string;
   rangeType: SpellRangeType;
   rangeTypeLabel: string;
@@ -1408,7 +1409,8 @@ export type Proposal = {
   id: string;
   actor: string;
   label: string;
-  mode: "none" | "self" | "single" | "area";
+  mode: "none" | "self" | "single" | "area" | "group";
+  maximum?: number;
   targets: string[];
   intent: string;
   eligible: string[];

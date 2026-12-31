@@ -46,7 +46,7 @@ export function ActionReview({ settings, roomId, playerKey, isDm, sheets, lastRe
         {Object.entries(labels).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
       </select></label>
       <p>Applies to new player declarations, including sheet attacks and spells. All supported actions also includes checks and saves.
-        Reactions, inventory, free dice and DM actions stay direct. Distance and sight may still require a ruling.</p>
+        Prompted responses, free dice and DM actions stay direct. Declared group Reactions use targeted review. Distance and sight may still require a ruling.</p>
     </> : !isDm && <small>DM settings · {labels[policy]}</small>}
     {lastReview && <div role="status">Last review · {lastReview}</div>}
     {proposals.map(p => <Review key={p.id} proposal={p} sheets={sheets} dm={isDm} busy={busy}
@@ -67,7 +67,8 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
   const [feet, setFeet] = useState(String(p.distanceFeet ?? ""));
   const distance = !p.ranges && p.attack && target?.attackNeedsDistance;
   const sight = p.attack && target?.dodging;
-  const editable = p.mode === "single" || p.mode === "area";
+  const multi = p.mode === "area" || p.mode === "group";
+  const editable = p.mode === "single" || multi;
   return <article aria-label="Pending action">
     <strong>{find(p.actor)?.name} · {p.label}</strong>
     {p.ranges && <p>Underwater · proposed distance {p.distanceFeet} ft</p>}
@@ -77,9 +78,11 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
       <legend>DM review</legend>
       {editable && <small>Check range, clear path, required sight and cover at the table.
         {p.mode === "area" && " Confirm the origin and include everyone affected, even allies."}</small>}
+      {p.maximum && <small>Recipients · {targets.length}/{p.maximum}. Approve only after confirming the trigger and selected recipients.</small>}
       {editable && <div>{sheets.filter(s => p.eligible.includes(s.id)).map(s => <button type="button" key={s.id} aria-pressed={targets.includes(s.id)}
+        disabled={!!p.maximum && targets.length >= p.maximum && !targets.includes(s.id)}
         onClick={() => {
-          select(targets.includes(s.id) ? targets.filter(t => t !== s.id) : p.mode === "area" ? [...targets, s.id] : [s.id]);
+          select(targets.includes(s.id) ? targets.filter(t => t !== s.id) : multi ? [...targets, s.id] : [s.id]);
           setClose(""); setSees(""); setFeet("");
         }}>{s.name}</button>)}</div>}
       {p.ranges && <UnderwaterRange bounds={p.ranges} value={feet} change={setFeet} />}

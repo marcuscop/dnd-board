@@ -663,7 +663,9 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const spellAttack = !!button?.attackRange || button?.kind === "attack" || button?.kind === "boundWeaponAttack";
-  const multi = !!spell && !spellAttack && spell.targeting.area.shape !== "none";
+  const group = spell?.targeting.reactionGroup;
+  const [trigger, setTrigger] = useState("");
+  const multi = !!group || (!!spell && !spellAttack && spell.targeting.area.shape !== "none");
   const [mode, selectMode] = useState<HandMode>("fist");
   const hand = spell?.id === "bigbySHand";
   const interpose = hand && mode === "interpose";
@@ -689,8 +691,13 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const { path, params } = composerRequest(entry, payment, effect, choiceIndex, part, quicken, weapon, dc);
   const review = entry.path !== "flurry/end" && playerKey !== "dm" && (props.policy === "approval" ||
     (props.policy === "adjudication" && (hasTargets || hand || entry.id.startsWith("escape/"))));
-  const requiredConfirmation = interpose ? "interpose" : targets[0];
+  const requiredConfirmation = group ? JSON.stringify([trigger, targets, turnId]) : interpose ? "interpose" : targets[0];
   const invalid = entry.reason ||
+    (group && props.loadingTurn && "Loading the current turn…") ||
+    (group && encounter && !participant?.resources.some(r => r.resource === "reaction" && r.current > 0) && "No Reaction available") ||
+    (group && !creatures.some(s => s.id === trigger) && "Choose the triggering creature") ||
+    (group && (!targets.length || targets.length > group.maximum) && `Choose 1 to ${group.maximum} ${group.recipients}`) ||
+    (group && confirmedTarget !== requiredConfirmation && "Confirm the trigger and recipients") ||
     (timing.flurryStrike && (!targets.length || timing.flurryStrike !== flurryKey(sheet)) && "Choose a target for the current Flurry strike") ||
     (equipment.invalid && "Choose current equipment and confirm its use") ||
     (bounds && (!targets.length ? "Choose a target for the underwater attack" : rangeError(bounds, feet))) ||
@@ -713,6 +720,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     try {
       await postJson(`/api/rooms/${encode(props.roomId)}/sheet/${encode(sheet.id)}/${path}`, {
         playerKey, turnId, ...timing, ...params, ...equipment.params, lightlyObscured: (sight && obscured) || undefined, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
+        ...(group ? { triggerId: trigger, confirmed: true } : {}),
         targets: targets.length ? JSON.stringify(targets) : undefined, intent: intent.trim() || undefined
       });
     } catch (reason) {
@@ -801,10 +809,23 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
           </select>
         </label>}
         {hand && <HandChoice mode={mode} select={value => { selectMode(value); pick([]); confirmTarget(""); }} />}
-        {!volley && hasTargets && <small>Check range, clear path, required sight and cover at the table.
+        {group && <label>{group.trigger}
+          <select value={trigger} onChange={e => { setTrigger(e.target.value); confirmTarget(""); }}>
+            <option value="">Choose the trigger</option>
+            {creatures.map(s => <option key={s.id} value={s.id}>{s.name}{s.id === sheet.id ? " (self)" : ""}</option>)}
+          </select>
+        </label>}
+        {group && <small>Choose up to {group.maximum} {group.recipients}. The trigger can be left out. {group.requirements}</small>}
+        {!group && !volley && hasTargets && <small>Check range, clear path, required sight and cover at the table.
           {multi && " Describe the origin and include everyone affected, even allies."}</small>}
         {remote && props.loadingTurn && <small role="status">Loading the current turn…</small>}
         {!volley && hasTargets && !(remote && props.loadingTurn) && <Targets multi={multi} creatures={creatures} ids={targets} pick={ids => { pick(ids); confirmTarget(""); setFeet(""); }} mentions={mentions} />}
+        {group && <label><input type="checkbox" disabled={!trigger || !targets.length || targets.length > group.maximum}
+          checked={confirmedTarget === requiredConfirmation}
+          onChange={e => confirmTarget(e.target.checked ? requiredConfirmation : "")} />
+          I confirm the casting requirements, the trigger{trigger !== sheet.id && " in sight"} and clear paths to all {targets.length} recipients.
+          All are within {spell.targeting.distanceFeet} ft.
+        </label>}
         {bounds && <UnderwaterRange bounds={bounds} value={feet} change={setFeet} />}
         {remote && <label><input type="checkbox" disabled={!requiredConfirmation}
           checked={!!confirmedTarget && confirmedTarget === requiredConfirmation}
@@ -817,7 +838,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
             placeholder="Describe what you want to do…" />
         </label>}
       </fieldset>
-      {!volley && !remote && !bounds && !timing.flurryStrike && hasTargets && !targets.length && <small>Leave targets empty for the DM to assign the roll.</small>}
+      {!group && !volley && !remote && !bounds && !timing.flurryStrike && hasTargets && !targets.length && <small>Leave targets empty for the DM to assign the roll.</small>}
       {review && <small>The DM will review your declaration before it resolves.</small>}
       {(invalid || error) && <small role="alert">{invalid || error}</small>}
       {volley ? <DartVolley key={[spell.castKey, cost, quicken, turnId, button.instanceCount].join("/")}

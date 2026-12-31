@@ -836,11 +836,20 @@ SpellArea = SpellNoArea | SpellRadiusArea | SpellConeArea | SpellCubeArea | Spel
 
 
 @dataclass(frozen=True)
+class ReactionGroup:
+    maximum: int
+    trigger: str
+    recipients: str
+    requirements: str
+
+
+@dataclass(frozen=True)
 class SpellTargeting:
     rangeType: SpellRangeType
     distanceFeet: int = 0
     area: SpellArea = SpellNoArea()
     attackNote: str | None = None
+    reactionGroup: ReactionGroup | None = None
 
     @api_field
     def summary(self) -> str:
@@ -2180,6 +2189,7 @@ class RollPayload:
     exposureAfterSave: WaterExposure | None = None
     ridingSave: bool | None = None
     fallFeet: int | None = None
+    singleAssignment: bool | None = None
     jumpLandingSpent: int | None = None
     utilizeTask: bool = False
     ignitePatch: str | None = None
@@ -5434,6 +5444,7 @@ def typed_json_registry() -> Mapping[str, type[Any]]:
             SpellSchool,
             SpellSource,
             SpellStatus,
+            ReactionGroup,
             SpellTargeting,
             SheetFeature,
             SheetAbility,

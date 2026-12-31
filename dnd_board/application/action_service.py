@@ -918,6 +918,9 @@ async def create_spell_simple_action(
                 operations,
             )
         raise ActionServiceError(400 if equipment_instance_id is not None else 404, str(error)) from error
+    if spell.targeting.reactionGroup:
+        # Only the predeclared selection can apply this casting to several recipients.
+        payload.singleAssignment = True
     return await _declare_spell(
         room,
         sheet,

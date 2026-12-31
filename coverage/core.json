@@ -2224,10 +2224,94 @@
           "test": "tests/test_timed_fall.py::test_interruption"
         },
         {
-          "rule": "Bind up to five falling creatures to one Reaction cast and check the separate trigger, range and clear paths",
+          "rule": "Choose up to five falling recipients independently of the visible trigger and pay one Reaction and slot on another turn",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 130. SRD pp. 10, 104–106, 120, 130, 186. See fall-reaction-source.md.",
+          "test": "tests/test_fall_reaction.py::test_group"
+        },
+        {
+          "rule": "Allow a falling caster to trigger without sight or selecting themselves",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 130. SRD pp. 10, 104–106, 120, 130, 186. See fall-reaction-source.md.",
+          "test": "tests/test_fall_reaction.py::test_self_trigger"
+        },
+        {
+          "rule": "Reject duplicate, unknown, excess and unconfirmed recipients, stale turns and blocked Reactions",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 130. SRD pp. 10, 104–106, 120, 130, 186. See fall-reaction-source.md.",
+          "test": "tests/test_fall_reaction.py::test_invalid"
+        },
+        {
+          "rule": "Require the trigger and selected recipients to be visible in the declaring player’s roster",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 130. SRD pp. 10, 104–106, 120, 130, 186. See fall-reaction-source.md.",
+          "test": "tests/test_fall_reaction.py::test_hidden_trigger"
+        },
+        {
+          "rule": "Review and retarget the recipients within the original limit while keeping the trigger fixed",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 130. SRD pp. 10, 104–106, 120, 130, 186. See fall-reaction-source.md.",
+          "test": "tests/test_fall_reaction.py::test_review"
+        },
+        {
+          "rule": "Release uncommitted group proposals on withdrawal, decline, turn change or restart",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 130. SRD pp. 10, 104–106, 120, 130, 186. See fall-reaction-source.md.",
+          "test": "tests/test_fall_reaction.py::test_cancel"
+        },
+        {
+          "rule": "Resolve Counterspell once for the group and reserve the original Reaction through interruption",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 130. SRD pp. 10, 104–106, 120, 130, 186. See fall-reaction-source.md.",
+          "test": "tests/test_fall_reaction.py::test_counter"
+        },
+        {
+          "rule": "Defer interruptions until approval and discard unresolved recipient bindings on restart",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 130. SRD pp. 10, 104–106, 120, 130, 186. See fall-reaction-source.md.",
+          "test": "tests/test_fall_reaction.py::test_review_before_interrupt"
+        },
+        {
+          "rule": "Retry a deferred voluntary Counterspell failure without applying the group effect or spending its slot",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 130. SRD pp. 10, 104–106, 120, 130, 186. See fall-reaction-source.md.",
+          "test": "tests/test_fall_reaction.py::test_save_choice"
+        },
+        {
+          "rule": "Keep manual sheet assignment to one creature under DM review",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 130. SRD pp. 10, 104–106, 120, 130, 186. See fall-reaction-source.md.",
+          "test": "tests/test_fall_reaction.py::test_manual"
+        },
+        {
+          "rule": "Reject preserving a manually assigned group spell for additional targets",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 130. SRD pp. 10, 104–106, 120, 130, 186. See fall-reaction-source.md.",
+          "test": "tests/test_fall_reaction.py::test_drag"
+        },
+        {
+          "rule": "Retain DM-edited recipients through nested Counterspell responses and resume the original group",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 130. SRD pp. 120, 130. See fall-reaction-source.md.",
+          "test": "tests/test_fall_reaction.py::test_nested"
+        },
+        {
+          "rule": "Resolve targets discovered invalid after casting while retaining payment and other valid recipients",
           "mode": "unsupported",
           "status": "Missing",
-          "notes": "Decision 129. SRD pp. 51, 105–106, 130, 182, 186, 238. See timed-fall-source.md."
+          "notes": "Decision 130. SRD p. 106. Distinguish a committed cast from pre-cast targeting validation."
         },
         {
           "rule": "Preserve independent overlapping protection sources through individual dismissal and dispelling",

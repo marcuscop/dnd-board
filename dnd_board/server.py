@@ -1399,7 +1399,7 @@ async def roll_sheet_spell_temporary_hit_points(room_id: str, sheet_id: str, spe
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/effect")
 @gameplay_checkpoint
-async def roll_sheet_spell_effect(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, choiceIndex: int | None = None, equipmentInstanceId: str | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "") -> dict[str, Any]:
+async def roll_sheet_spell_effect(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, choiceIndex: int | None = None, equipmentInstanceId: str | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "", triggerId: str | None = None, confirmed: bool = False) -> dict[str, Any]:
     return await create_spell_condition_roll(room_id, sheet_id, playerKey, spell_id, effectIndex, spellSlotLevel, choiceIndex, equipmentInstanceId, turnId)
 
 
@@ -3497,6 +3497,8 @@ async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId
     if target is None:
         raise HTTPException(status_code=404, detail="Target sheet not found")
 
+    if preserveRoll and roll.singleAssignment:
+        raise HTTPException(409, "Assign this roll once. Choose multiple recipients when declaring the spell.")
     if roll.areaStrike:
         event, targets = room.area_hits.get(roll.sheetId, (None, set()))
         if event != roll.id or target.id in targets or not checkpoint_ready(room):
@@ -4114,7 +4116,9 @@ async def prepare_action(room, handler, kind, args, approved):
     raw = args.get("targets") if "intent" in args else None
     weapon_attack = handler in (roll_sheet_attack, roll_sheet_bound_weapon_attack, roll_sheet_ability_action)
     check_range = weapon_attack and (room.underwater.get(sanitize_identifier(args["sheet_id"])) or args.get("distanceFeet") is not None)
-    if args.get("flurryStrike") is None and not check_range and kind != Kind.REPEAT and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
+    # Keep untargeted draggable rolls available. A declared trigger always binds recipients.
+    group_request = args.get("triggerId") is not None or (handler is roll_sheet_spell_effect and args.get("confirmed"))
+    if not group_request and args.get("flurryStrike") is None and not check_range and kind != Kind.REPEAT and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
         return None, None
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
     if handler in (travel, take_movement_action, take_dodge):
@@ -4279,6 +4283,16 @@ async def prepare_action(room, handler, kind, args, approved):
     if approved and not ids and approved[0].targets:
         raise HTTPException(400, "Choose recipients or decline the action")
     visible = {s.id: s for s in visible_sheets(room, player)}
+    maximum = None
+    if mode == declarations.TargetMode.GROUP:
+        if group_request or raw is not None:
+            detail, maximum = declarations.reaction_group(
+                declarations.find_spell(actor, args["spell_id"]), args, actor, visible, ids, declarations.turn(room))
+            label += f" · {detail}"
+        else:
+            mode = declarations.TargetMode.SINGLE
+    elif group_request:
+        raise HTTPException(400, "This spell does not take a group trigger")
     if kind == Kind.SPELL and ids:
         mechanics = declarations.find_spell(actor, args["spell_id"]).mechanics
         if mechanics and mechanics.repeatedAttack:
@@ -4342,7 +4356,7 @@ async def prepare_action(room, handler, kind, args, approved):
         if any(p.actor == actor.id for p in room.proposals.values()):
             raise HTTPException(409, "Withdraw your pending action before proposing another")
         proposal = declarations.Proposal(actor.id, player.player_key, current, handler, dict(args),
-                                         label, mode, ids, intent, attack, list(visible), ranges=ranges)
+                                         label, mode, ids, intent, attack, list(visible), ranges=ranges, maximum=maximum)
         room.last_review.pop(proposal.owner, None)
         room.proposals[proposal.id] = proposal
         await broadcast_sheet_state(room)

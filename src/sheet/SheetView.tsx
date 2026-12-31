@@ -2431,7 +2431,14 @@ function SheetSpellList({
                               <button disabled={!spellCanRoll} onClick={() => onRollSpellTemporaryHitPoints(sheet, castKey(), effectIndex, selectedSlotLevel)}>{action.label}</button>
                             )}
                             {action.kind === "effect" && (
-                              <button disabled={!spellCanRoll} onClick={() => onRollSpellEffect(sheet, castKey(), effectIndex, selectedSlotLevel, choiceIndex)}>{action.label}</button>
+                              <>
+                                {spell.targeting.reactionGroup && <button disabled={!spellCanRoll} onClick={() => openQuickAction({
+                                  sheetId: sheet.id, castKey: spell.castKey, cost: payment
+                                })}>{action.label}</button>}
+                                <button disabled={!spellCanRoll} onClick={() => onRollSpellEffect(sheet, castKey(), effectIndex, selectedSlotLevel, choiceIndex)}>
+                                  {spell.targeting.reactionGroup ? "Manual roll · one recipient" : action.label}
+                                </button>
+                              </>
                             )}
                             {action.kind === "boundWeaponAttack" && action.attackId && (
                               <button disabled={!spellCanRoll} onClick={() =>

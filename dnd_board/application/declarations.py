@@ -58,6 +58,7 @@ class TargetMode(StrEnum):
     SELF = "self"
     SINGLE = "single"
     AREA = "area"
+    GROUP = "group"
 
 
 class Ruling(BaseModel):
@@ -82,11 +83,13 @@ class Proposal:
     attack: bool
     eligible: list[str]
     ranges: tuple[int, int] | None = None
+    maximum: int | None = None
     id: str = field(default_factory=lambda: uuid4().hex)
 
     def public(self):
         return dict(id=self.id, actor=self.actor, label=self.label, mode=self.mode,
                     targets=self.targets, eligible=self.eligible, intent=self.intent, attack=self.attack,
+                    **(dict(maximum=self.maximum) if self.maximum else {}),
                     **(dict(ranges=self.ranges, distanceFeet=self.arguments["distanceFeet"]) if self.ranges else {}))
 
 
@@ -208,7 +211,9 @@ def describe(kind: Kind, sheet: CharacterSheet, args: dict):
             attack = kind == Kind.SPELL_ATTACK or any(
                 first_attack_roll_effect(root) for root in (spell.mechanics.activatedEffects if spell.mechanics else [])
             )
-            if spell.targeting.area.shape != SpellAreaShape.NONE and not attack:
+            if spell.targeting.reactionGroup:
+                mode = TargetMode.GROUP
+            elif spell.targeting.area.shape != SpellAreaShape.NONE and not attack:
                 mode = TargetMode.AREA
             elif spell.targeting.rangeType == SpellRangeType.SELF and not attack:
                 mode = TargetMode.SELF
@@ -260,8 +265,21 @@ def validate_targets(mode, ids, actor, visible):
     if len(ids) != len(set(ids)) or any(i not in visible for i in ids):
         raise HTTPException(400, "Choose distinct visible targets")
     if ids and (mode == TargetMode.NONE or (mode == TargetMode.SELF and ids != [actor])
-                or (mode != TargetMode.AREA and len(ids) > 1)):
+                or (mode not in (TargetMode.AREA, TargetMode.GROUP) and len(ids) > 1)):
         raise HTTPException(400, "Invalid number or type of targets")
+
+
+def reaction_group(spell, args, actor, visible, ids, current):
+    rule = spell.targeting.reactionGroup
+    trigger = visible.get(args.get("triggerId"))
+    if not trigger or not args.get("confirmed"):
+        raise HTTPException(400, "Choose the trigger and confirm components, sight, range and clear paths")
+    if args.get("turnId") != current:
+        raise HTTPException(409, "The turn changed")
+    if not 1 <= len(ids) <= rule.maximum:
+        raise HTTPException(400, f"Choose 1 to {rule.maximum} {rule.recipients}")
+    origin = "self" if trigger.id == actor.id else f"{trigger.name} in sight"
+    return f"Reaction · {rule.trigger} {origin} · up to {rule.maximum} {rule.recipients} · clear paths", rule.maximum
 
 
 def needs_ruling(attack, target, ruling):
@@ -275,7 +293,7 @@ def needs_ruling(attack, target, ruling):
 def needs_review(policy, kind, mode):
     return policy == ActionPolicy.APPROVAL or (
         policy == ActionPolicy.ADJUDICATION and (
-            mode in (TargetMode.SINGLE, TargetMode.AREA)
+            mode in (TargetMode.SINGLE, TargetMode.AREA, TargetMode.GROUP)
             or kind in (Kind.INVENTORY, Kind.SAMPLE, Kind.ALCHEMY, Kind.TINDERBOX, Kind.POUR, Kind.OIL, Kind.HOLY_WATER, Kind.ACID, Kind.FLASK, Kind.REPEAT, Kind.VOLLEY, Kind.PROTECTION, Kind.MARK, Kind.AREA, Kind.FIRST_AID, Kind.RIDE, Kind.TRANSPORT, Kind.HELP, Kind.UNARMED)
         )
     )
