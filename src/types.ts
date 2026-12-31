@@ -859,6 +859,7 @@ export type CharacterSheet = {
   heldSpell?: { melee?: boolean; rangeFeet: number; darts: boolean; id: string; trigger: string; level: number; limit: number; protection?: object | null } | null;
   readied: { id: string; trigger: string; response: "move" | "dash" | "dodge" | "disengage" | "attack" }[];
   disengaged: boolean;
+  patientDefense?: { focus: number; free: string; focused: string };
   bonusMovementActions: MovementAction[];
   weaponBond?: {
     name: string; description: string; current?: string; weapon?: string;

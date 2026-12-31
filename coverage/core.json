@@ -1876,7 +1876,7 @@
           "notes": "SRD 5.2.1. Decision 031. See dash-source.md 11."
         },
         {
-          "rule": "Pay for Patient Defense and Step of the Wind combinations, Heightened Focus and Fleet Step",
+          "rule": "Pay for Step of the Wind combinations, its Heightened Focus upgrade and Fleet Step",
           "mode": "unsupported",
           "status": "Missing",
           "notes": "SRD 5.2.1. Decision 031. See dash-source.md 12–13, 34."
@@ -1975,10 +1975,81 @@
           "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 12."
         },
         {
-          "rule": "Resolve Patient Defense and Heightened Focus costs and benefits",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "SRD 5.2.1 p. 181. Decision 030. See dodge-source.md 13."
+          "rule": "Gate both Patient Defense options at Monk 2 in initiative",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 124. SRD pp. 10, 18, 50–52, 181. See patient-defense-source.md.",
+          "test": "tests/test_patient_defense.py::test_gates"
+        },
+        {
+          "rule": "Keep Bonus Action Disengage available without Focus and exclude the paid benefits",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 124. SRD pp. 10, 18, 50–52, 181. See patient-defense-source.md.",
+          "test": "tests/test_patient_defense.py::test_empty"
+        },
+        {
+          "rule": "Pay one Bonus Action for Patient Defense and one Focus only for the combined option with independent expiry",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 124. SRD pp. 10, 18, 50–52, 181. See patient-defense-source.md.",
+          "test": "tests/test_patient_defense.py::test_payment"
+        },
+        {
+          "rule": "Reject unauthorized, stale, incapacitated and off-turn Patient Defense",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 124. SRD pp. 10, 18, 50–52, 181. See patient-defense-source.md.",
+          "test": "tests/test_patient_defense.py::test_denials"
+        },
+        {
+          "rule": "Preserve paid Disengage and temporary HP at zero Speed without granting Dodge benefits",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 124. SRD pp. 10, 18, 50–52, 181. See patient-defense-source.md.",
+          "test": "tests/test_patient_defense.py::test_zero_speed"
+        },
+        {
+          "rule": "Roll two Martial Arts dice from Monk 10 on paid Patient Defense and retain temporary HP after Dodge expires",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 124. SRD pp. 10, 18, 50–52, 181. See patient-defense-source.md.",
+          "test": "tests/test_patient_defense.py::test_dice"
+        },
+        {
+          "rule": "Use Monk level through multiclass and equipment changes and keep Dodge lost after Speed recovers",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 124. SRD pp. 10, 18, 50–52, 181. See patient-defense-source.md.",
+          "test": "tests/test_patient_defense.py::test_equipment_and_multiclass"
+        },
+        {
+          "rule": "Allow one Heroic Inspiration reroll before applying Heightened Focus temporary HP",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 124. SRD pp. 10, 18, 50–52, 181. See patient-defense-source.md.",
+          "test": "tests/test_patient_defense.py::test_inspiration"
+        },
+        {
+          "rule": "Choose between existing and rolled temporary HP after Inspiration and checkpoint the combined action once",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 124. SRD pp. 10, 18, 50–52, 181. See patient-defense-source.md.",
+          "test": "tests/test_patient_defense.py::test_replace"
+        },
+        {
+          "rule": "Restore Focus at Short Rest while keeping Patient Defense temporary HP until Long Rest",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 124. SRD pp. 18, 50–52. See patient-defense-source.md.",
+          "test": "tests/test_patient_defense.py::test_rests"
+        },
+        {
+          "rule": "Review the full Patient Defense cost and effects before DM approval",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 124. SRD pp. 10, 18, 50–52, 181. See patient-defense-source.md.",
+          "test": "tests/test_patient_defense.py::test_review"
         },
         {
           "rule": "Distinguish Cunning Action, Uncanny Dodge, Danger Sense and Evasion from Dodge",

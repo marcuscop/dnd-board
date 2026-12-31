@@ -76,11 +76,14 @@ export function MovementControl({ current, review, roomId, playerKey, turnId, sh
   const chosen = rates.find(rate => rate.mode === mode) ?? rates[0];
   const mountId = participants.find(p => p.participantId === sheet.id)?.mountId;
   const extra = sheet.dashes.reduce((total, dash) => total + dash.feet, 0);
-  async function take(action: MovementAction, bonus: boolean) {
+  function take(action: MovementAction, bonus: boolean) {
+    return submit("movement", { action, bonus, mode: action === "dash" ? chosen.mode : undefined });
+  }
+  async function submit(route: string, params: Record<string, boolean | string | undefined>) {
     setBusy(true);
     setError(false);
     try {
-      await postJson(path + "/movement", { playerKey, turnId, action, bonus, mode: action === "dash" ? chosen.mode : undefined });
+      await postJson(path + "/" + route, { playerKey, turnId, ...params });
     } catch {
       setError(true);
     } finally {
@@ -99,6 +102,16 @@ export function MovementControl({ current, review, roomId, playerKey, turnId, sh
         </select></label>}
         <button type="button" disabled={disabled || busy || !actionAvailable} onClick={() => take("dash", false)}>Dash</button>
         <button type="button" disabled={disabled || busy || !actionAvailable} onClick={() => take("disengage", false)}>Disengage</button>
+        {sheet.patientDefense && <>
+          <button type="button" disabled={disabled || busy || !bonusAvailable} onClick={() => submit("patient-defense", { focused: false })}>
+            {review && "Send to DM · "}{sheet.patientDefense.free}
+          </button>
+          <button type="button" disabled={disabled || busy || !bonusAvailable || !sheet.patientDefense.focus}
+            onClick={() => submit("patient-defense", { focused: true })}>
+            {review && "Send to DM · "}{sheet.patientDefense.focused}
+          </button>
+          {!sheet.speed && <small>No Dodge benefit at zero Speed.</small>}
+        </>}
         {sheet.bonusMovementActions.map(action => (
           <button key={action} type="button" disabled={disabled || busy || !bonusAvailable} onClick={() => take(action, true)}>
             {action === "dash" ? "Dash" : "Disengage"} · Bonus Action

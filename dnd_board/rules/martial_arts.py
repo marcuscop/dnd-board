@@ -2,7 +2,7 @@
 from dataclasses import dataclass, replace
 
 from dnd_board.character_sheet import (
-    AbilityType, AttackAction, AttackActionType, AttackKind, TimeEconomy, CharacterSheet, ClassType, DiceType, EquipmentSlot, EquipmentType,
+    AbilityType, AttackAction, AttackActionType, AttackKind, TimeEconomy, CharacterSheet, ClassType, DiceType, EquipmentSlot, EquipmentType, MovementAction,
     WeaponCategory, attack_action_with_default_mechanics, attack_equipment_item, enum_label,
     WeaponProperty, ability_modifier, enum_key, worn_armor,
 )
@@ -127,3 +127,32 @@ def _options(sheet: CharacterSheet, attack: AttackAction, dice: ThresholdDiceExp
         for option in options
     ]
     return replace(attack, weaponAttackOptions=options + replacements)
+
+
+@dataclass(frozen=True)
+class DefenseOption:
+    label: str
+    costs: tuple[ResourceCost, ...] = ()
+    dodge: bool = False
+    temporary_die: DiceType | None = None
+    activation: TimeEconomy = TimeEconomy.BONUS_ACTION
+    movement: MovementAction = MovementAction.DISENGAGE
+
+
+@dataclass(frozen=True)
+class PatientDefense:
+    focus: int
+    free: DefenseOption
+    focused: DefenseOption
+
+
+def patient_defense(sheet: CharacterSheet) -> PatientDefense | None:
+    level = sum(c.level for c in sheet.classes if c.name == ClassType.MONK)
+    if level < 2:
+        return None
+    cost = ResourceCost(ResourceId.FOCUS_POINTS)
+    focus = next((r.currentUses for r in sheet.resources if r.resource == cost.resource), 0)
+    die = martial_die(level) if level >= 10 else None
+    label = "Patient Defense · Bonus Action · Disengage"
+    paid = label + " + Dodge · 1 Focus" + (f" · 2d{die.value} temporary HP" if die else "")
+    return PatientDefense(focus, DefenseOption(label), DefenseOption(paid, (cost,), dodge=True, temporary_die=die))

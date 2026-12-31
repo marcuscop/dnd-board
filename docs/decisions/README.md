@@ -126,3 +126,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [121 · Bonus Unarmed Strike](121-bonus-strike.md) — Phase 2, provisional
 - [122 · Flurry of Blows](122-flurry.md) — Phase 2, provisional
 - [123 · Shared Extra Attack](123-extra-attack.md) — Phase 2, provisional
+- [124 · Patient Defense](124-patient-defense.md) — Phase 2, provisional

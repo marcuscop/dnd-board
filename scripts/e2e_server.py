@@ -23,7 +23,7 @@ def seed_training_party(work: Path, campaign: str, *, mage_armor: bool = False) 
         party.members[0].sheet.specialSpeeds = [MovementRate(SpeedMode.FLY, 50)]
     if campaign == "help-check":
         party.members[0].sheet.proficiencies = ["Thieves’ Tools"]
-    if campaign in ("knockout", "first-aid-action", "help-attack", "help-check", "opportunity", "ready-attack", "ready-dodge", "ready", "movement", "dodge", "grapple", "martial-dc", "martial-rolls", "light-follow", "bonus-strike", "flurry", "extra-attack", "strike-size", "held-move", "close-hit", "reaction-cost"):
+    if campaign in ("knockout", "first-aid-action", "help-attack", "help-check", "opportunity", "ready-attack", "ready-dodge", "ready", "movement", "dodge", "grapple", "martial-dc", "martial-rolls", "light-follow", "bonus-strike", "flurry", "patient-defense", "extra-attack", "strike-size", "held-move", "close-hit", "reaction-cost"):
         conditions = [ConditionType.UNCONSCIOUS] if campaign == "close-hit" else []
         party.members.append(PartyMemberConfig(id="player-2", name="Marina", maxHp=25,
                                               sheet=PartyMemberSheet(conditions=conditions),
@@ -38,12 +38,12 @@ def seed_training_party(work: Path, campaign: str, *, mage_armor: bool = False) 
                                          slot=EquipmentSlot.OFF_HAND)],
             ),
         ))
-    if campaign in ("martial-dc", "martial-rolls", "light-follow", "bonus-strike", "flurry", "extra-attack"):
+    if campaign in ("martial-dc", "martial-rolls", "light-follow", "bonus-strike", "flurry", "patient-defense", "extra-attack"):
         party.members[0].sheet.classes = [CharacterClassLevel(ClassType.MONK, 1)]
         party.members[0].abilityScores = AbilityScores(12, 18, 10, 10, 14, 10)
     if campaign == "extra-attack":
         party.members[0].sheet.classes[0].level = 5
-    if campaign == "flurry":
+    if campaign in ("flurry", "patient-defense"):
         party.members[0].sheet.classes[0].level = 10
     if campaign == "light-follow":
         from dnd_board.character_sheet import EquipmentSlot
@@ -412,6 +412,7 @@ def main() -> None:
         seed_training_party(work, "light-follow")
         seed_training_party(work, "bonus-strike")
         seed_training_party(work, "flurry")
+        seed_training_party(work, "patient-defense")
         seed_training_party(work, "extra-attack")
         seed_training_party(work, "reaction-cost")
         seed_training_party(work, "close-hit")

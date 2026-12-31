@@ -128,6 +128,17 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
         detail: participant?.controlling ? "Controlled mount" : "Riding", terms: "riding ride unseat fall prone saddle" });
     }
     if (encounter?.currentParticipantId === sheet.id) {
+      if (sheet.patientDefense) {
+        const defense = sheet.patientDefense;
+        const available = encounter.status === "active" && participant?.resources.some(r => r.resource === "bonusAction" && r.current > 0);
+        for (const option of ["free", "focused"] as const) {
+          const focused = option === "focused";
+          list.push({ id: "patient-defense/" + option, path: "patient-defense", params: { focused: String(focused) },
+            name: defense[option], detail: defense.focus + " Focus left" + (focused && !sheet.speed ? " · No Dodge benefit at zero Speed" : ""),
+            terms: focused ? "dodge disengage heightened focus" : "disengage",
+            reason: !available ? "Bonus Action unavailable" : focused && !defense.focus ? "No Focus Points left" : undefined });
+        }
+      }
       if (participant?.controlling) list.push({ id: "direct-mount", name: "Direct mount", detail: "Shared turn",
         terms: "riding command dash disengage dodge move travel" });
       for (const { step, name } of steps(sheet, !!participant?.mountId)) list.push({

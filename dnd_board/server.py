@@ -21,7 +21,7 @@ from pillow_heif import register_heif_opener
 from pydantic import BaseModel, Field, StrictBool, StrictFloat, StrictInt
 
 from dnd_board.application import held_gear, initiative, sleep
-from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, flurry, held, hit_restrictions, inventory_service, movement, opportunity, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
+from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, flurry, held, hit_restrictions, inventory_service, movement, opportunity, patient_defense, protections, ready, riding, sustained_areas, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application import breathing, burning, ice, thin_ice, declarations, exposure, supplies, flask, ground_oil, lighting, check_equipment, scrap, tinderbox, underwater, utilize, volley
 from dnd_board.application.declarations import Kind
@@ -381,7 +381,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_load, update_weather, update_thin_ice, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_load, update_weather, update_thin_ice, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_patient_defense, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if execute is roll_sheet_ability_check and (
             room.rest_progress.stage or kwargs.get("lightlyObscured") or room.weather or room.footwear
@@ -456,7 +456,7 @@ def gameplay_checkpoint(endpoint):
             except HTTPException as error:
                 from dnd_board.character_sheet import RollLogEntryType
                 # Pre-declaration denials produce a blocked roll, which belongs in history.
-                blocked = ((casting or execute in (roll_sheet_attack, roll_sheet_damage, change_weapon_bond, extinguish_self, take_dodge, take_movement_action, travel, opportunity_attack, ready_action))
+                blocked = ((casting or execute in (roll_sheet_attack, roll_sheet_damage, change_weapon_bond, extinguish_self, take_dodge, take_patient_defense, take_movement_action, travel, opportunity_attack, ready_action))
                            and room.roll_history
                            and room.roll_history[-1].entryType == RollLogEntryType.ROLL_BLOCKED
                            and room.roll_history[-1] not in before["roll_history"])
@@ -1523,6 +1523,17 @@ def directed_sheet(room, player, rider, mount_id, turn, bonus=False):
     if not mount or mount.kind != TokenKind.CHARACTER or ConditionType.DEAD in mount.conditions:
         raise HTTPException(409, "Mount unavailable")
     return mount
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/patient-defense")
+@gameplay_checkpoint
+async def take_patient_defense(room_id: str, sheet_id: str, playerKey: str, turnId: str, focused: bool):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    return await action_service_response(patient_defense.take(
+        room, player, sheet, turnId, focused, action_operations(),
+    ))
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/movement")
@@ -4015,7 +4026,7 @@ ACTION_KINDS = {
     roll_sheet_resource_action: Kind.FEATURE, roll_sheet_ability_action: Kind.FEATURE,
     cast_table_spell: Kind.TABLE, change_area: Kind.AREA, change_conjured_weapon: Kind.CONJURED, change_repeated_attack: Kind.REPEAT, cast_protection: Kind.PROTECTION,
     cast_volley: Kind.VOLLEY, update_mark: Kind.MARK, hold_spell: Kind.READY, ready_action: Kind.READY,
-    extinguish_self: Kind.EXTINGUISH, ride_mount: Kind.RIDE, give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, resolve_fall: Kind.MOVEMENT, travel: Kind.MOVEMENT, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
+    extinguish_self: Kind.EXTINGUISH, ride_mount: Kind.RIDE, give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, resolve_fall: Kind.MOVEMENT, travel: Kind.MOVEMENT, take_patient_defense: Kind.MOVEMENT, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
     exchange_resource: Kind.EXCHANGE, unarmed_action: Kind.UNARMED,
 }
 
@@ -4084,6 +4095,12 @@ async def prepare_action(room, handler, kind, args, approved):
     if handler is roll_sheet_ability_check and args.get("task") is not None:
         try:
             label = utilize.proposal(utilize.plan(room, actor, **args))
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
+        mode, attack, intent = declarations.TargetMode.NONE, False, ""
+    elif handler is take_patient_defense:
+        try:
+            label = patient_defense.plan(actor, args["focused"]).label
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
         mode, attack, intent = declarations.TargetMode.NONE, False, ""
@@ -5003,7 +5020,7 @@ def save_room_to_disk(room: Room) -> None:
 
 
 def checkpoint_ready(room: Room) -> bool:
-    return not (room.pending_cast or room.pending_save or room.inspiration_awards or room.pending_inspiration or room.pending_effect_executions or room.pending_resolution_prompts or room.pending_rest
+    return not (room.protection_choice or room.pending_cast or room.pending_save or room.inspiration_awards or room.pending_inspiration or room.pending_effect_executions or room.pending_resolution_prompts or room.pending_rest
                 or room.encounter and room.encounter.status == EncounterStatus.TRANSITIONING)
 
 

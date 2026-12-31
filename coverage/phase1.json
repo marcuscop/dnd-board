@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "flurry122_checkpoint (independent Flurry of Blows review)",
+    "reviewer": "patient124_checkpoint (independent Patient Defense review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "d5812f4223175c846cb68300e860eecb6a6a869b04ca1db2417529298338ddf5"
+    "digest": "a611ee615e27978f9db9d404354a77b473c058080140a70a638d2140f9d54767"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "flurry122_checkpoint (independent Flurry of Blows review)",
+    "reviewer": "patient124_checkpoint (independent Patient Defense review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "25714d1fbf30073a6a0e0ddf5d0bea54ca711f9ca8821e968cc519f44622a711"
+    "digest": "9df3c43267ea5117447624708f59cc95c0ad7c5749d1c29543e54544ffd022cc"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flurry122_checkpoint (independent Flurry of Blows review)",
+    "reviewer": "patient124_checkpoint (independent Patient Defense review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "dd88489b6059fcc7603407d0760689fe9c18a166a269803ec3c17453662db5e8"
+    "digest": "e8a4a1151740c3ec3d266c8484aa5fb4c9b68ff5ff7ffac26ac92906a09e8397"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "flurry122_checkpoint (independent Flurry of Blows review)",
+    "reviewer": "patient124_checkpoint (independent Patient Defense review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "6dda7a64169dc6877317084d1c66dde9041e6ff53b8ed02421f7111e98f45bc5"
+    "digest": "9dc2e79d86ec6e0955d7c26013c576f37d2a13774e59460aeb530325dae38970"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "flurry122_checkpoint (independent Flurry of Blows review)",
+    "reviewer": "patient124_checkpoint (independent Patient Defense review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "47fc446d6b0a593452e01502729ae27e02590e77b1454f61b784480e1373e0fc"
+    "digest": "5cec439b461dac2c2172ac380d4ee71adec68aa3b9219877748d88a58555ba9b"
   }
 }
