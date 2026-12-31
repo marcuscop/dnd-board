@@ -1587,7 +1587,7 @@ def evaluate_spell_progression_choices(
     for choice in choices:
         if len(spellbook) < choice.minimumPoolSize:
             raise ProgressionRuleViolation(SkillSelectionIssue.REQUIREMENT_NOT_MET)
-        candidates = spell_choice_candidates(choice, classes, spellbook)
+        candidates = _spell_choice_definitions(choice, spellbook)
         candidates_by_id = {spell.id: spell for spell in candidates}
         segment = [spell_id for spell_id in selected if spell_id in candidates_by_id]
         if len(segment) != choice.count:
@@ -1630,42 +1630,47 @@ def spell_choice_candidates(
     classes: list[CharacterClassLevel],
     spellbook: list[SpellEntry],
 ) -> list[SpellEntry]:
+    candidates = _spell_choice_definitions(choice, spellbook)
+    if choice.pool != SpellPool.CLASS_SPELL_LIST:
+        return candidates
+
+    from dnd_board.rules.spells import normalized_spell_entry
+
+    return [
+        normalized_spell_entry(spell, source=choice.source, casting_ability=choice.castingAbility)
+        for spell in candidates
+    ]
+
+
+def _spell_choice_definitions(
+    choice: SpellChoiceDefinition,
+    spellbook: list[SpellEntry],
+) -> list[SpellEntry]:
+    """Borrow read-only entries for eligibility and labels. Only grants need copies."""
     if (
         choice.pool == SpellPool.CHARACTER_COLLECTION
         and choice.poolCollection == SpellCollection.SPELLBOOK
     ):
         candidates = list(spellbook)
     elif choice.pool == SpellPool.CLASS_SPELL_LIST and choice.poolClass is not None:
-        from dnd_board.rules.spells import class_spell_entries, normalized_spell_entry, spell_entry
+        from dnd_board.rules.spells import SPELL_CATALOG, class_spell_list, spell_metadata_for_list
 
-        catalog = {
-            spell.id: spell
-            for spell in class_spell_entries(
-            choice.poolClass,
-            source=choice.source,
-            casting_ability=choice.castingAbility,
-            maximum_level=choice.maximumSpellLevel,
-            )
-        }
+        spell_list = class_spell_list(choice.poolClass)
+        catalog = {}
+        if spell_list is not None:
+            catalog = {
+                metadata.spellId: SPELL_CATALOG[metadata.spellId]
+                for metadata in spell_metadata_for_list(spell_list, maximum_level=choice.maximumSpellLevel)
+            }
         for spell_id in choice.supplementalSpells:
-            supplemental = spell_entry(spell_id)
+            supplemental = SPELL_CATALOG.get(spell_id)
             if supplemental is None:
                 continue
-            if choice.maximumSpellLevel is not None and supplemental.level > choice.maximumSpellLevel:
-                continue
-            catalog[spell_id] = normalized_spell_entry(
-                supplemental,
-                source=choice.source,
-                casting_ability=choice.castingAbility,
-            )
+            if choice.maximumSpellLevel is None or supplemental.level <= choice.maximumSpellLevel:
+                catalog[spell_id] = supplemental
         for supplemental in choice.supplementalSpellEntries:
-            if choice.maximumSpellLevel is not None and supplemental.level > choice.maximumSpellLevel:
-                continue
-            catalog[supplemental.id] = normalized_spell_entry(
-                supplemental,
-                source=choice.source,
-                casting_ability=choice.castingAbility,
-            )
+            if choice.maximumSpellLevel is None or supplemental.level <= choice.maximumSpellLevel:
+                catalog[supplemental.id] = supplemental
         candidates = list(catalog.values())
     else:
         return []
@@ -2613,7 +2618,7 @@ def spell_progression_choice(
         selected_ids = []
         for choice in choices:
             candidate_ids = {
-                spell.id for spell in spell_choice_candidates(choice, classes, spellbook)
+                spell.id for spell in _spell_choice_definitions(choice, spellbook)
             }
             selected_ids.extend(
                 spell.id
@@ -2636,7 +2641,7 @@ def spell_progression_choice(
     option_entries: list[SpellEntry] = []
     seen_options: set[SpellId] = set()
     for choice in choices:
-        for spell in spell_choice_option_candidates(choice, classes, spellbook, selected_ids):
+        for spell in _spell_choice_option_candidates(choice, spellbook, selected_ids):
             if spell.id not in seen_options:
                 option_entries.append(spell)
                 seen_options.add(spell.id)
@@ -2655,13 +2660,12 @@ def spell_progression_choice(
     )
 
 
-def spell_choice_option_candidates(
+def _spell_choice_option_candidates(
     choice: SpellChoiceDefinition,
-    classes: list[CharacterClassLevel],
     spellbook: list[SpellEntry],
     selected_ids: list[SpellId],
 ) -> list[SpellEntry]:
-    candidates = spell_choice_candidates(choice, classes, spellbook)
+    candidates = _spell_choice_definitions(choice, spellbook)
     if choice.unrestrictedCount is None or not choice.preferredSchools:
         return candidates
     candidates_by_id = {spell.id: spell for spell in candidates}

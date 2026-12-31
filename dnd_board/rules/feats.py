@@ -2702,16 +2702,19 @@ def feature_text(feature, field: FeatFeatureField) -> str:
     return getattr(feature, field.value, "")
 
 
-def parse_general_feat(value: str) -> GeneralFeatType | None:
-    normalized = normalize_feat_key(value)
-    for feat_type in GeneralFeatType:
-        if normalized in {normalize_feat_key(feat_type.name), normalize_feat_key(enum_key(feat_type)), normalize_feat_key(enum_label(feat_type))}:
-            return feat_type
-    return None
-
-
 def normalize_feat_key(value: str) -> str:
     return value.strip().replace("-", "").replace("_", "").replace(" ", "").lower()
+
+
+# Preserve the first match in enum order, including legacy names and labels.
+_GENERAL_FEAT_KEYS: dict[str, GeneralFeatType] = {}
+for _feat in GeneralFeatType:
+    for _alias in (_feat.name, enum_key(_feat), enum_label(_feat)):
+        _GENERAL_FEAT_KEYS.setdefault(normalize_feat_key(_alias), _feat)
+
+
+def parse_general_feat(value: str) -> GeneralFeatType | None:
+    return _GENERAL_FEAT_KEYS.get(normalize_feat_key(value))
 
 
 def feat_resources(classes: list[CharacterClassLevel], feats=None, proficiency_bonus: int = 2) -> list[ResourceTracker]:
