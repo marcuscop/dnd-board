@@ -452,6 +452,12 @@ def _text_list_label(values: list[str]) -> str:
     return f"{', '.join(values[:-1])}, and {values[-1]}"
 
 
+def check_bonus_strike(sheet, attack=None):
+    from dnd_board.rules.martial_arts import bonus_strike
+    if not bonus_strike(sheet, attack):
+        raise ActionServiceError(409, "Bonus Unarmed Strike requires Martial Arts and an eligible strike")
+
+
 async def create_attack_action(
     room: Room,
     player: Player,
@@ -462,8 +468,13 @@ async def create_attack_action(
     damage_only: bool = False,
     weapon_option: str | None = None,
     turn_id: str | None = None,
+    bonus: bool = False,
 ) -> dict[str, Any]:
     attack = find_attack(sheet, attack_id, damage_only=damage_only)
+    if bonus:
+        if damage_only:
+            raise ActionServiceError(400, "Choose a combined attack")
+        check_bonus_strike(sheet, attack)
     if weapon_option and weapon_option.startswith("bond-"):
         from dnd_board.application.weapon_bonds import select_attack
         attack = select_attack(sheet, attack, weapon_option)
@@ -475,6 +486,7 @@ async def create_attack_action(
         attack,
         operations,
         damage_only=damage_only,
+        bonus=bonus,
         weapon_option=weapon_option,
         turn_id=turn_id,
     )
@@ -488,6 +500,7 @@ async def _create_attack_action_for(
     operations: ActionOperations,
     *,
     damage_only: bool = False,
+    bonus: bool = False,
     weapon_option: str | None = None,
     turn_id: str | None = None,
 ) -> dict[str, Any]:
@@ -503,7 +516,9 @@ async def _create_attack_action_for(
     missed = None if damage_only else underwater.selected_miss(room, sheet, player, attack, weapon_option)
     label = "Damage Roll" if damage_only else "Attack Roll"
     activation = None if damage_only else attack.activation
-    attack_activation_key = ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
+    if bonus:
+        activation = TimeEconomy.BONUS_ACTION
+    attack_activation_key = None if bonus else ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
     await assert_activation_allowed(
         room,
         sheet,
@@ -523,6 +538,8 @@ async def _create_attack_action_for(
             payload = build_damage_roll_payload(sheet, player.player_key, attack, weapon_option)
         else:
             payload = build_combined_attack_roll_payload(sheet, player.player_key, attack, weapon_option)
+        if bonus:
+            payload = replace(payload, attackActivation=activation, sourceLabel=f"Bonus Action · {payload.sourceLabel}")
     except ValueError as error:
         raise ActionServiceError(400, str(error)) from error
     await consume_action_resources(
@@ -535,7 +552,7 @@ async def _create_attack_action_for(
         activation=activation,
         category=ActionCategory.ATTACK,
         turn_id=turn_id,
-        activation_instances=character_allocation_value(
+        activation_instances=1 if bonus else character_allocation_value(
             sheet,
             CalculationType.ATTACKS_PER_ACTION,
             participant_sheets=operations.all_sheets(room),

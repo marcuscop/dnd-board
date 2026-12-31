@@ -1,4 +1,4 @@
-import { strikes, UnarmedActions } from "./UnarmedActions";
+import { StrikeCost, strikes, UnarmedActions } from "./UnarmedActions";
 import { LoadControl } from "./LoadControl";
 import { SightCheck } from "./Weather";
 import { useCheckEquipment } from "./CheckEquipment";
@@ -80,8 +80,8 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
   if (sheet.kind === TokenKind.CHARACTER || sheet.tradeOpen != null) {
     for (const strike of Object.keys(strikes) as (keyof typeof strikes)[]) {
       list.push({id: "strike/" + strike, strike, name: strikes[strike],
-        terms: "unarmed strike " + (strike === "push" ? "shove away" : ""),
-        detail: "Attack · 5 ft · Strength or Dexterity save"});
+        terms: (sheet.bonusStrike ? "bonus unarmed strike bonus " + strikes[strike] + " " : "unarmed strike ") + (strike === "push" ? "shove away" : ""),
+        detail: (sheet.bonusStrike ? "Attack or Bonus Action · Martial Arts" : "Attack") + " · 5 ft · Strength or Dexterity save"});
     }
   }
   if (sheet.kind === TokenKind.CHARACTER) {
@@ -158,8 +158,8 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
     name: "Release " + sheet.activeConcentration?.spellName, detail: "Reaction · Choose targets now" });
   for (const attack of sheet.attacks) {
     list.push({ id: "attack/" + attack.id, name: attack.name, attack,
-      detail: [attack.activationLabel, attack.attackRangeLabel, attack.damageDie, attack.damageTypeLabel].filter(Boolean).join(" · "),
-      terms: "attack " + attack.name + " hit weapon damage " + attack.abilityLabel +
+      detail: [attack.bonusStrike ? "Attack or Bonus Action" : attack.activationLabel, attack.attackRangeLabel, attack.damageDie, attack.damageTypeLabel].filter(Boolean).join(" · "),
+      terms: (attack.bonusStrike ? "bonus unarmed strike " : "") + "attack " + attack.name + " hit weapon damage " + attack.abilityLabel +
         (attack.weaponAttackOptions?.some(o => o.label.includes("Martial Arts")) ? " martial arts dexterity" : ""),
       reason: attack.available ? undefined : attack.unavailableReason ?? "Unavailable" });
   }
@@ -291,6 +291,7 @@ type OpenRequest = {
   sheetId: string;
   attackId?: string;
   weaponOption?: string;
+  bonusStrike?: boolean;
   castKey?: string;
   cost?: string;
   quicken?: boolean;
@@ -365,6 +366,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
   const catalog = useMemo(() => actions(sheet, props.turnId, props.encounter), [sheet, props.turnId, props.encounter]);
   const [text, ...mentions] = query.split("@");
   const term = compact(text);
+  const bonusStrike = request.bonusStrike || term.startsWith("bonus");
   const results = catalog.map(entry => ({ entry, rank: score(entry, term) }))
     .filter(r => Number.isFinite(r.rank))
     .sort((a, b) => a.rank - b.rank || Number(pinned.includes(b.entry.id)) - Number(pinned.includes(a.entry.id))
@@ -448,7 +450,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       ? <Burning {...props} key={sheet.burning} done={remember} canAct={!props.encounter || canTakeAction(props.encounter, sheet.id)}
           review={playerKey !== "dm" && props.policy === "approval"} disabled={props.disabled || props.loadingTurn} />
       : selected?.strike
-      ? <UnarmedActions {...props} key={selected.id + props.turnId} quick={selected.strike} done={remember}
+      ? <UnarmedActions {...props} key={selected.id + props.turnId} quick={selected.strike} bonusStrike={bonusStrike} done={remember}
           mentions={mentions} review={playerKey !== "dm" && props.policy !== "automatic"} disabled={props.disabled || props.loadingTurn} />
       : selected?.id === "load"
       ? <LoadControl {...props} key={sheet.load?.revision} review={playerKey !== "dm" && props.policy === "approval"}
@@ -497,7 +499,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       : selected?.release ? <ReleaseSpell key={sheet.heldSpell?.id + ":" + props.turnId} {...props} done={remember}
           canReact={props.encounter?.status === "active" && !!props.encounter.participantStates
             .find(p => p.participantId === sheet.id)?.resources.some(r => r.resource === "reaction" && r.current > 0)} />
-      : active ? selected ? <Composer {...props} entry={selected} mentions={mentions} done={remember} />
+      : active ? selected ? <Composer {...props} request={{...request, bonusStrike}} entry={selected} mentions={mentions} done={remember} />
       : <p>This action is no longer on the sheet.</p>
       : <>
         <input className="card-search" data-initial role="combobox" autoComplete="off" aria-label="Find an action"
@@ -589,6 +591,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const equipment = useCheckEquipment(sheet, entry.id === "skill/survival" || entry.id === "journey/Navigate" ? "map" :
     entry.path === "rolls/ability-check" && entry.params?.ability === "strength" ? "crowbar" : undefined, "Skill check");
   const preset = props.request;
+  const strikeTiming = useRef<HTMLSelectElement>(null);
   const participant = encounter?.participantStates.find(p => p.participantId === sheet.id);
   const usedSlot = participant?.interactionUsages.some(u => u.resource === "spellSlot" && u.turnId === turnId);
   const spellResource = spell && sheet.resources.find(r => r.resource === spell.resourceId);
@@ -674,7 +677,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     setError("");
     try {
       await postJson(`/api/rooms/${encode(props.roomId)}/sheet/${encode(sheet.id)}/${path}`, {
-        playerKey, turnId, ...params, ...equipment.params, lightlyObscured: (sight && obscured) || undefined, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
+        playerKey, turnId, bonus: strikeTiming.current?.value === "bonus" || undefined, ...params, ...equipment.params, lightlyObscured: (sight && obscured) || undefined, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
         targets: targets.length ? JSON.stringify(targets) : undefined, intent: intent.trim() || undefined
       });
     } catch (reason) {
@@ -715,6 +718,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
           <input type="number" inputMode="numeric" placeholder="No DC" value={dc} min={0}
             data-initial onChange={e => setDc(e.target.value)} />
         </label>}
+        {attack?.bonusStrike && !entry.path && <StrikeCost choice={strikeTiming} bonus={preset.bonusStrike} />}
         {attack?.weaponAttackOptions && attack.weaponAttackOptions.length > 1 && <label>Attack option
           <select value={weapon} onChange={e => { selectWeapon(e.target.value); setFeet(""); }}>
             {attack.weaponAttackOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}

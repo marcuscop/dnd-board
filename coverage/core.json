@@ -4183,7 +4183,69 @@
           "test": "tests/test_martial_dc.py::test_readied"
         },
         {
-          "rule": "Extend Martial Arts DCs to Bonus Unarmed Strike, Flurry and combined Punch and Grab",
+          "rule": "Use one Bonus Unarmed Strike before or after an independent action on the Monk’s turn, spending it on a miss",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 121. SRD pp. 10, 16, 50–51, 89, 177, 182, 190. See bonus-strike-source.md.",
+          "test": "tests/test_bonus_strike.py::test_independent"
+        },
+        {
+          "rule": "Reject ineligible equipment, weapons, escapes, release and incapacitated Bonus Unarmed Strikes",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 121. SRD pp. 10, 16, 50–51, 89, 177, 182, 190. See bonus-strike-source.md.",
+          "test": "tests/test_bonus_strike.py::test_access"
+        },
+        {
+          "rule": "Share one Bonus Action with Light in either order and preserve the chosen damage modifier",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 121. SRD pp. 10, 16, 50–51, 89, 177, 182, 190. See bonus-strike-source.md.",
+          "test": "tests/test_bonus_strike.py::test_light"
+        },
+        {
+          "rule": "Preserve remaining Extra Attack uses without multiplying Bonus Unarmed Strike",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 121. SRD pp. 10, 16, 50–51, 89, 177, 182, 190. See bonus-strike-source.md.",
+          "test": "tests/test_bonus_strike.py::test_extra_attack"
+        },
+        {
+          "rule": "Resolve Bonus Action Grapple and both Shove options through the defender’s save, including successful resistance",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 121. SRD pp. 10, 16, 50–51, 89, 177, 182, 190. See bonus-strike-source.md.",
+          "test": "tests/test_bonus_strike.py::test_save"
+        },
+        {
+          "rule": "Retain Martial Arts choices through DM approval, Inspiration, assignment, failed writes and retry",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 121. SRD pp. 10, 16, 50–51, 89, 177, 182, 190. See bonus-strike-source.md.",
+          "test": "tests/test_bonus_strike.py::test_damage"
+        },
+        {
+          "rule": "Keep Bonus Action timing for delayed attack predicates and double only the damage die on a critical hit",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 121. SRD pp. 10, 16, 50–51, 89, 177, 182, 190. See bonus-strike-source.md.",
+          "test": "tests/test_bonus_strike.py::test_timing"
+        },
+        {
+          "rule": "Recheck a reviewed Bonus Action Grapple and retain its selected escape DC",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 121. SRD pp. 10, 16, 50–51, 89, 177, 182, 190. See bonus-strike-source.md.",
+          "test": "tests/test_bonus_strike.py::test_reviewed_grapple"
+        },
+        {
+          "rule": "Reconcile Bonus Unarmed Strike with Slow, Haste, special anatomy, Stunning Strike and Empowered Strikes",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "Decision 121. See bonus-strike-source.md §§4–5, 8, 10 and 12. Keep Nick under 120."
+        },
+        {
+          "rule": "Extend Martial Arts DCs to Flurry and combined Punch and Grab",
           "mode": "unsupported",
           "status": "Missing",
           "notes": "Decision 118. SRD pp. 50–51, 87. Keep these grants and special anatomy open."

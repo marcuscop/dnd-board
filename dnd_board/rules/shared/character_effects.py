@@ -1112,6 +1112,8 @@ class CharacterEffectExecutionContext:
         )
 
     def source_time_economy(self):
+        if self.roll.attackActivation is not None:
+            return self.roll.attackActivation
         if self.roll.source.section == SheetSectionType.ABILITIES and self.roll.boundAttackId:
             # The grant pays for this strike. Its weapon's ordinary Action cannot trigger another grant.
             return next((entry.activation for entry in self.source.abilities

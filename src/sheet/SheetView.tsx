@@ -2068,6 +2068,9 @@ function FullSheet({
               {canRoll && <button type="button" onClick={() => openQuickAction({
                 sheetId: sheet.id, attackId: attack.id, weaponOption
               })}>Quick action…</button>}
+              {canRoll && attack.bonusStrike && <button type="button" onClick={() => openQuickAction({
+                sheetId: sheet.id, attackId: attack.id, weaponOption, bonusStrike: true
+              })}>Bonus Unarmed Strike…</button>}
               {attack.activeSpellConditions?.map((spellId) => (
                 <small className="attack-condition-pill" key={spellId}>{cleanName(spellId)}</small>
               ))}

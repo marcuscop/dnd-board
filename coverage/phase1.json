@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "light120_checkpoint (independent Light follow-up review)",
+    "reviewer": "bonus121_checkpoint (independent Bonus Unarmed Strike review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "ce2b3a2b24ca3e32c18d9ab245856a51715ca6f8efcd646850f14d4429cd3d66"
+    "digest": "f902619a30b78021a529f353fed46909e09298f58ae166d4f16f8933ec595922"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "light120_checkpoint (independent Light follow-up review)",
+    "reviewer": "bonus121_checkpoint (independent Bonus Unarmed Strike review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "28c30ffec70702fa46a15b07250dd199030c816c5b627d1e9b471de87385c764"
+    "digest": "c490a387a692e567dc981c145005c6daad86bbc1b81b805f49a0d9733eabce03"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "light120_checkpoint (independent Light follow-up review)",
+    "reviewer": "bonus121_checkpoint (independent Bonus Unarmed Strike review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "6e5bedbaa92d7126aa2e30acafdffb54d6dfe197360f3f6766ec4a0030c4e072"
+    "digest": "34ba521f77b5c530e512cb39beba90b5782c95310f7dca3a54a83fc5ae02a635"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "light120_checkpoint (independent Light follow-up review)",
+    "reviewer": "bonus121_checkpoint (independent Bonus Unarmed Strike review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "4148d04c7116d4eb41a9cad88fd353a6b42a023453ce834ea3b72fa385c9ce5f"
+    "digest": "5251756ae508d80b9dd575f8c07335de8ddd41cd74c3ebf75f3cc0279cba23af"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "light120_checkpoint (independent Light follow-up review)",
+    "reviewer": "bonus121_checkpoint (independent Bonus Unarmed Strike review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "8df82ce98bdd119c126b056d771ed76c8ba369ccf1e9b64571ebfd0dc811d43a"
+    "digest": "436b53c139485697f4caed8651d0ac7c36b26066092db05db04c7374cb954abb"
   }
 }

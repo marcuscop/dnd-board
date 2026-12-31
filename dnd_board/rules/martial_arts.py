@@ -2,7 +2,7 @@
 from dataclasses import dataclass, replace
 
 from dnd_board.character_sheet import (
-    AbilityType, AttackAction, AttackActionType, CharacterSheet, ClassType, DiceType, EquipmentSlot, EquipmentType,
+    AbilityType, AttackAction, AttackActionType, AttackKind, TimeEconomy, CharacterSheet, ClassType, DiceType, EquipmentSlot, EquipmentType,
     WeaponCategory, attack_action_with_default_mechanics, attack_equipment_item, enum_label,
     WeaponProperty, ability_modifier, enum_key, worn_armor,
 )
@@ -42,6 +42,16 @@ MARTIAL_ARTS = StrikeTraining(
     ClassType.MONK, AbilityType.DEXTERITY,
     WeaponTrainingProfile((WeaponTrainingCategory.SIMPLE,), (WeaponProperty.LIGHT,)),
 )
+
+
+def bonus_strike(sheet: CharacterSheet, attack: AttackAction | None = None) -> bool:
+    """A single ordinary Unarmed Strike, independent of any Attack action."""
+    return (attack is None or (
+        attack.attackType == AttackActionType.UNARMED_STRIKE
+        and attack.activation == TimeEconomy.ACTION and attack.attackKind == AttackKind.STANDARD
+        and not attack.placeholder and not attack.resourceCosts
+        and attack.mechanics == attack_action_with_default_mechanics(replace(attack, mechanics=None)).mechanics
+    )) and MARTIAL_ARTS.available(sheet)
 
 
 def strike_dcs(sheet: CharacterSheet) -> dict[str, int]:

@@ -1,0 +1,33 @@
+import { expect, test } from "@playwright/test";
+
+test("a Monk can declare a Bonus Unarmed Strike from the sheet and Quick Search", async ({page, request}) => {
+  const base = "/api/rooms/bonus-strike";
+  expect((await request.post(base + "/action-policy?playerKey=dm&policy=approval")).ok()).toBeTruthy();
+  await page.goto("/bonus-strike/player=player-1/sheet");
+  await page.getByRole("button", {name:"Open Scout"}).click();
+  await page.getByRole("button", {name:"Bonus Unarmed Strike…"}).click();
+  const quick = page.getByRole("dialog", {name:"Quick action for Scout"});
+  const timing = quick.getByLabel("Unarmed Strike timing");
+  await expect(timing).toHaveValue("bonus");
+  await page.reload();
+  const search = page.getByLabel("Search actions for Scout");
+  await search.fill("bonus unarmed strike");
+  await quick.getByRole("option", {name:/Unarmed Strike/}).click();
+  await expect(timing).toHaveValue("bonus");
+  await quick.getByLabel("Attack option").selectOption("martialDexterity");
+  await page.getByRole("button", {name:"Target Marina"}).click();
+  const attack = page.waitForResponse(r => r.url().includes("/rolls/attack?"));
+  await quick.getByRole("button", {name:"Send to DM"}).click();
+  const {proposal} = await (await attack).json();
+  expect(proposal.label).toContain("Bonus Action");
+  expect(proposal.targets).toEqual(["player-2"]);
+  expect((await request.post(base + "/proposals/" + proposal.id + "/decline?playerKey=dm")).ok()).toBeTruthy();
+  await search.fill("bonus grapple");
+  await quick.getByRole("option", {name:/^Grapple/}).click();
+  await expect(timing).toHaveValue("bonus");
+  await quick.getByLabel(/Martial Arts · Save DC/).selectOption("dexterity");
+  await page.getByRole("button", {name:"Target Marina"}).click();
+  const save = page.waitForResponse(r => r.url().includes("/unarmed?"));
+  await quick.getByRole("button", {name:"Send to DM · Grapple"}).click();
+  expect((await (await save).json()).proposal.label).toContain("Dexterity DC 14 · Bonus Action");
+});

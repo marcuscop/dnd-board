@@ -28,9 +28,19 @@ export function StrikeDC({sheet, choice}: {sheet: CharacterSheet; choice?: Ref<H
   </label>;
 }
 
+export function StrikeCost({choice, bonus}: {choice: Ref<HTMLSelectElement>; bonus?: boolean}) {
+  return <label>Unarmed Strike timing
+    <select ref={choice} defaultValue={bonus ? "bonus" : "attack"}>
+      <option value="attack">Attack action</option>
+      <option value="bonus">Bonus Action · Martial Arts</option>
+    </select>
+  </label>;
+}
+
 export const strikes = {grapple: "Grapple", prone: "Shove prone", push: "Push 5 ft"};
 type Props = {
   quick?: keyof typeof strikes;
+  bonusStrike?: boolean;
   mentions?: string[];
   done?: () => void;
   review?: boolean;
@@ -43,8 +53,9 @@ type Props = {
   reload: () => Promise<void>;
 };
 
-export function UnarmedActions({ roomId, playerKey, sheet, sheets, turnId, disabled, reload, quick, done, mentions = [], review }: Props) {
+export function UnarmedActions({ roomId, playerKey, sheet, sheets, turnId, disabled, reload, quick, bonusStrike, done, mentions = [], review }: Props) {
   const choice = useRef<HTMLSelectElement>(null);
+  const timing = useRef<HTMLSelectElement>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const publicSheet = (s: CharacterSheet) => s.kind === TokenKind.CHARACTER || s.tradeOpen != null;
@@ -65,7 +76,8 @@ export function UnarmedActions({ roomId, playerKey, sheet, sheets, turnId, disab
     setFailed(false);
     try {
       await postJson(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/unarmed`,
-        { playerKey, turnId }, { action, target, dcAbility: action in strikes ? choice.current?.value : undefined });
+        { playerKey, turnId, bonus: (action in strikes && timing.current?.value === "bonus") || undefined },
+        { action, target, dcAbility: action in strikes ? choice.current?.value : undefined });
       done?.();
     } catch {
       setFailed(true);
@@ -82,6 +94,7 @@ export function UnarmedActions({ roomId, playerKey, sheet, sheets, turnId, disab
         Grappling requires a free hand. The DM handles movement after a push.</small>
       {quick && <Targets multi={false} creatures={others} ids={target ? [target.id] : []}
         mentions={mentions} pick={ids => setSelected(ids[0] ?? "")} />}
+      {sheet.bonusStrike && <StrikeCost choice={timing} bonus={bonusStrike} />}
       <StrikeDC sheet={sheet} choice={choice} />
       {hint && <small>{hint}</small>}
       <div className="resolution-prompt-actions inspiration-actions">

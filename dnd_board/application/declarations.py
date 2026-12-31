@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt
 
 from dnd_board.application import arcane_hand
-from dnd_board.application.action_service import ActionServiceError, bound_weapon_selection, find_attack, find_spell
+from dnd_board.application.action_service import ActionServiceError, bound_weapon_selection, check_bonus_strike, find_attack, find_spell
 from dnd_board.application.campaign_state import ActionPolicy
 from dnd_board.character_sheet import CharacterSheet, RollPayload, SpellId, SpellAreaShape, SpellRangeType, attack_needs_distance, enum_key, enum_label, sanitize_identifier
 from dnd_board.rules.shared.character_effects import first_attack_roll_effect
@@ -114,6 +114,8 @@ def describe(kind: Kind, sheet: CharacterSheet, args: dict):
     try:
         if kind in (Kind.ATTACK, Kind.DAMAGE):
             weapon = find_attack(sheet, args["attackId"], damage_only=kind == Kind.DAMAGE)
+            if args.get("bonus"):
+                check_bonus_strike(sheet, weapon)
             detail, mode, attack = weapon.name, TargetMode.SINGLE, kind == Kind.ATTACK
             for option in weapon.weaponAttackOptions or ():
                 if enum_key(option.id) == option_label and option.modification.damageDice:

@@ -9,6 +9,7 @@ test("a monk chooses Dexterity for a reviewed grapple and keeps its escape DC", 
   const quick = page.getByRole("dialog", {name:"Quick action for Scout"});
   await page.getByLabel("Search actions for Scout").fill("grapple");
   await quick.getByRole("option", {name:/^Grapple/}).click();
+  await expect(quick.getByLabel("Unarmed Strike timing")).toHaveValue("attack");
   const dc = quick.getByLabel(/Martial Arts · Save DC/);
   await expect(dc).toHaveValue("strength");
   await expect(dc).toContainText("Strength · DC 11");

@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from dnd_board.application.action_service import (
     ActionOperations, ActionServiceError, assert_activation_allowed, consume_action_resources,
-    assisted_check, clear_conditions_after_event, consume_circumstance, log_dice,
+    assisted_check, check_bonus_strike, clear_conditions_after_event, consume_circumstance, log_dice,
 )
 from dnd_board.application.character_state_service import updated_conditions
 from dnd_board.application.history import public_subject, record_event
@@ -90,7 +90,11 @@ def end_invalid_holds(room: Room, release: Grapple | None = None) -> None:
 
 async def perform(room: Room, player: Player, sheet: CharacterSheet, target: CharacterSheet,
                   action: Action, turn_id: str | None, operations: ActionOperations, *,
-                  reaction: AttackKind | None = None, dc_ability: DCAbility | None = None):
+                  reaction: AttackKind | None = None, dc_ability: DCAbility | None = None, bonus: bool = False):
+    if bonus:
+        if reaction or action not in STRIKES:
+            raise ActionServiceError(400, "Choose a Bonus Unarmed Strike")
+        check_bonus_strike(sheet)
     if not all(public_subject(room, s.id) for s in (sheet, target)):
         raise ActionServiceError(409, "Both creatures need public sheets")
     escape = action in (Action.ATHLETICS, Action.ACROBATICS)
@@ -130,7 +134,10 @@ async def perform(room: Room, player: Player, sheet: CharacterSheet, target: Cha
         prefix = "Readied Attack" if reaction == AttackKind.READIED else "Opportunity Attack"
         label = f"{prefix} · {label}"
     activation = TimeEconomy.REACTION if reaction else TimeEconomy.ACTION
-    key = None if escape or reaction else ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
+    if bonus:
+        activation = TimeEconomy.BONUS_ACTION
+        label = f"Bonus Action · {label}"
+    key = None if escape or reaction or bonus else ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
     await assert_activation_allowed(room, sheet, player, activation, label, label,
                                     operations, category, turn_id, activation_key=key)
 
@@ -139,7 +146,7 @@ async def perform(room: Room, player: Player, sheet: CharacterSheet, target: Cha
         spent = await consume_action_resources(
             room, sheet, player, (), roll, operations, activation=activation,
             category=category, turn_id=turn_id, activation_key=key,
-            activation_instances=1 if escape or reaction else character_allocation_value(
+            activation_instances=1 if escape or reaction or bonus else character_allocation_value(
                 sheet, CalculationType.ATTACKS_PER_ACTION, participant_sheets=operations.all_sheets(room),
             ),
         )

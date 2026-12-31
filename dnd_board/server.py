@@ -63,7 +63,7 @@ from dnd_board.application.action_service import (
     create_ability_score_action, validate_ability_roll,
     create_death_saving_throw_action,
     create_ad_hoc_dice_action,
-    create_attack_action,
+    check_bonus_strike, create_attack_action,
     create_sheet_entry_action,
     create_spell_attack_action,
     create_spell_damage_action,
@@ -1116,8 +1116,8 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/attack")
 @gameplay_checkpoint
-async def roll_sheet_attack(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "", distanceFeet: int | None = None) -> dict[str, Any]:
-    return await create_attack_roll(room_id, sheet_id, playerKey, attackId, weaponOption, turnId)
+async def roll_sheet_attack(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "", distanceFeet: int | None = None, bonus: bool = False) -> dict[str, Any]:
+    return await create_attack_roll(room_id, sheet_id, playerKey, attackId, weaponOption, turnId, bonus)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/damage")
@@ -1738,7 +1738,7 @@ async def take_dodge(room_id: str, sheet_id: str, playerKey: str, turnId: str, d
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/unarmed")
 @gameplay_checkpoint
 async def unarmed_action(room_id: str, sheet_id: str, playerKey: str, request: unarmed.Move,
-                         turnId: str | None = None) -> dict[str, Any]:
+                         turnId: str | None = None, bonus: bool = False) -> dict[str, Any]:
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
     if not checkpoint_ready(room):
         raise HTTPException(409, "Finish pending decisions first")
@@ -1746,7 +1746,7 @@ async def unarmed_action(room_id: str, sheet_id: str, playerKey: str, request: u
     if target is None or target.id == sheet.id:
         raise HTTPException(400, "Choose another creature")
     result = await action_service_response(unarmed.perform(
-        room, player, sheet, target, request.action, turnId, action_operations(), dc_ability=request.dcAbility,
+        room, player, sheet, target, request.action, turnId, action_operations(), dc_ability=request.dcAbility, bonus=bonus,
     ))
     if not room.pending_save and not room.pending_inspiration:
         await after_checkpoint(broadcast_sheet_state)(room)
@@ -4137,6 +4137,8 @@ async def prepare_action(room, handler, kind, args, approved):
         if not target or not all(public_subject(room, s.id) for s in (actor, target)):
             raise HTTPException(400, "Choose another public creature")
         try:
+            if args["bonus"]:
+                check_bonus_strike(actor)
             size = unarmed.strike_size(actor, target)
             dc = unarmed.strike_dc(actor, request.dcAbility)
         except ActionServiceError as error:
@@ -4146,6 +4148,8 @@ async def prepare_action(room, handler, kind, args, approved):
             name += f" ({target.id})"
         label = f"{unarmed.STRIKES[request.action]} · {name} · {size} · Check 5 ft reach"
         label += f" · {(request.dcAbility or 'strength').title()} DC {dc}"
+        if args["bonus"]:
+            label += " · Bonus Action"
         mode, attack, intent = declarations.TargetMode.NONE, False, ""
     elif kind == Kind.FIRST_AID:
         if args.get("turnId") != declarations.turn(room):
@@ -4601,10 +4605,10 @@ def token_to_sheet(
     return sheet
 
 
-async def create_attack_roll(room_id: str, sheet_id: str, player_key: str, attack_id: str, weapon_option: str | None = None, turn_id: str | None = None) -> dict[str, Any]:
+async def create_attack_roll(room_id: str, sheet_id: str, player_key: str, attack_id: str, weapon_option: str | None = None, turn_id: str | None = None, bonus: bool = False) -> dict[str, Any]:
     room, player, sheet = roll_context(room_id, sheet_id, player_key)
     return await action_service_response(
-        create_attack_action(room, player, sheet, attack_id, action_operations(), weapon_option=weapon_option, turn_id=turn_id)
+        create_attack_action(room, player, sheet, attack_id, action_operations(), weapon_option=weapon_option, turn_id=turn_id, bonus=bonus)
     )
 
 

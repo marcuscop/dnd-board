@@ -2124,6 +2124,7 @@ class RollPayload:
     attackRange: AttackRangeType | None = None
     attackType: AttackActionType | None = None
     attackKind: AttackKind | None = None
+    attackActivation: TimeEconomy | None = None
     pendingEffect: EffectNode | None = None
     effectInputs: EffectResolutionInputs | None = None
     criticalHit: bool | None = None
