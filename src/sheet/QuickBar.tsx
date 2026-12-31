@@ -1,3 +1,4 @@
+import { StepWind } from "./StepWind";
 import { RemainingAttacks } from "./Charges";
 import { flurryKey, flurryLabel, strikeParams, StrikeCost, strikes, UnarmedActions } from "./UnarmedActions";
 import { LoadControl } from "./LoadControl";
@@ -128,6 +129,9 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
         detail: participant?.controlling ? "Controlled mount" : "Riding", terms: "riding ride unseat fall prone saddle" });
     }
     if (encounter?.currentParticipantId === sheet.id) {
+      if (sheet.stepWind) list.push({id: "step-wind", name: "Step of the Wind",
+        terms: "bonus dash disengage jump focus" + (sheet.stepWind.passenger ? " passenger" : ""),
+        detail: "Bonus Action · Dash or spend 1 Focus for Disengage and double jumps"});
       if (sheet.patientDefense) {
         const defense = sheet.patientDefense;
         const available = encounter.status === "active" && participant?.resources.some(r => r.resource === "bonusAction" && r.current > 0);
@@ -462,7 +466,11 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       <strong>{sheet.name}</strong>
       <button type="button" aria-label="Close quick actions" onClick={close}>✕</button>
     </header>}
-    {selected?.id === "direct-mount" && props.encounter
+    {selected?.id === "step-wind" && props.encounter
+      ? <StepWind {...props} key={sheet.id + props.turnId} encounter={props.encounter} done={remember}
+          review={playerKey !== "dm" && props.policy === "approval"}
+          targetedReview={playerKey !== "dm" && props.policy !== "automatic"} disabled={props.disabled || props.loadingTurn} />
+      : selected?.id === "direct-mount" && props.encounter
       ? <DirectMount {...props} key={props.turnId} encounter={props.encounter} done={remember}
           review={playerKey !== "dm" && props.policy === "approval"} disabled={props.disabled || props.loadingTurn} />
       : selected?.id === "ride" && props.encounter

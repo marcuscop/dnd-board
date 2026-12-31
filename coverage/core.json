@@ -1876,10 +1876,105 @@
           "notes": "SRD 5.2.1. Decision 031. See dash-source.md 11."
         },
         {
-          "rule": "Pay for Step of the Wind combinations, its Heightened Focus upgrade and Fleet Step",
+          "rule": "Require Monk 2 for either Step of the Wind option in initiative",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 125. SRD pp. 50–52, 180–181, 183–185. See step-wind-source.md.",
+          "test": "tests/test_step_wind.py::test_denials"
+        },
+        {
+          "rule": "Spend a Bonus Action for Dash and one Focus only for the combined Disengage and doubled jumps",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 125. SRD pp. 50–52, 180–181, 183–185. See step-wind-source.md.",
+          "test": "tests/test_step_wind.py::test_payment"
+        },
+        {
+          "rule": "Enforce ownership, turn and Incapacitated restrictions on Step of the Wind",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 125. SRD pp. 50–52, 180–181, 183–185. See step-wind-source.md.",
+          "test": "tests/test_step_wind.py::test_timing"
+        },
+        {
+          "rule": "Allow a free Step using a special speed even at zero Focus",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 125. SRD pp. 50–52, 180–181, 183–185. See step-wind-source.md.",
+          "test": "tests/test_step_wind.py::test_empty"
+        },
+        {
+          "rule": "Prevent a zero Speed Dash from funding movement",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 125. SRD pp. 50–52, 180–181, 183–185. See step-wind-source.md.",
+          "test": "tests/test_step_wind.py::test_zero_speed"
+        },
+        {
+          "rule": "Double ordinary High and Long Jump limits before standing rounding and charge the approach separately",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 125. SRD pp. 50–52, 180–181, 183–185. See step-wind-source.md.",
+          "test": "tests/test_step_wind.py::test_jumps"
+        },
+        {
+          "rule": "Keep body height and Difficult Terrain costs separate from the doubled jump limit",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 125. SRD pp. 50–52, 180–181, 183–185. See step-wind-source.md.",
+          "test": "tests/test_step_wind.py::test_reach"
+        },
+        {
+          "rule": "Restrict the optional passenger to the focused option at Monk 10 and confirm willingness, range and size",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 125. SRD pp. 50–52, 180–181, 183–185. See step-wind-source.md.",
+          "test": "tests/test_step_wind.py::test_limits"
+        },
+        {
+          "rule": "Preserve shared travel through reload and clear the link at expiry without spending passenger movement",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 125. SRD pp. 50–52, 180–181, 183–185. See step-wind-source.md.",
+          "test": "tests/test_step_wind.py::test_passenger"
+        },
+        {
+          "rule": "Review a fixed passenger under both DM policies and recheck size on approval",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 125. SRD pp. 50–52, 180–181, 183–185. See step-wind-source.md.",
+          "test": "tests/test_step_wind.py::test_review"
+        },
+        {
+          "rule": "Allow solo Step without targeted review",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 125. SRD pp. 50–52, 180–181, 183–185. See step-wind-source.md.",
+          "test": "tests/test_step_wind.py::test_solo_review"
+        },
+        {
+          "rule": "Grant Fleet Step immediately after another Bonus Action without chaining from Step",
           "mode": "unsupported",
           "status": "Missing",
-          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 12–13, 34."
+          "notes": "Decision 125. SRD pp. 52. See step-wind-source.md."
+        },
+        {
+          "rule": "Apply Unarmored Movement speed progression with armor and Shield restrictions",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "Decision 125. SRD pp. 50–51. See step-wind-source.md."
+        },
+        {
+          "rule": "Apply Acrobatic Movement to vertical surfaces and liquids during the turn",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "Decision 125. SRD pp. 51. See step-wind-source.md."
+        },
+        {
+          "rule": "Resolve the fixed Jump spell and Boots of Striding and Springing limits with doubled jumps",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "Decision 125. SRD pp. 143, 214. See step-wind-source.md."
         },
         {
           "rule": "Grant movement actions from Expeditious Retreat and Conjure Woodland Beings",

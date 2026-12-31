@@ -36,7 +36,7 @@ export function TravelControl({ roomId, playerKey, sheet, sheets, turnId, disabl
   const dexterity = jumping && thief && useDex;
   const score = dexterity ? sheet.abilityScores.dexterity : sheet.abilityScores.strength;
   const full = step === "long" ? score : Math.max(0, 3 + Math.floor((score - 10) / 2));
-  const limit = approach === "standing" ? Math.floor(full / 2) : full;
+  const limit = Math.floor(full * sheet.jumpMultiplier / (approach === "standing" ? 2 : 1));
   const heightInches = step === "high" ? Number(height) : 0;
   const moving = jumping || traversal || step === "move" || step === "crawl";
   const space = usePassage(sheet, moving);

@@ -2020,6 +2020,9 @@ class CharacterSheet:
     readied: tuple[ReadiedAction, ...] = ()
     dashes: tuple[MovementRate, ...] = ()
     disengaged: bool = False
+    jumpMultiplier: int = 1
+    passengerId: str | None = None
+    travelingWith: str | None = None
     movementSpent: int = 0
     cannotStand: bool = False
     flightLoss: str | None = None

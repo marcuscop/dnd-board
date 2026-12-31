@@ -1,3 +1,4 @@
+import { StepWind } from "./StepWind";
 import { useCheckEquipment } from "./CheckEquipment";
 import { Footwear, Utilize } from "./Utilize";
 import { Tinderbox } from "./Tinderbox";
@@ -930,6 +931,7 @@ function SheetCard({
         {sheet.footwear && <span className="condition-pill">{sheet.footwear.name} · Acrobatics Advantage</span>}
         {sheet.naturalSleep && <span className="condition-pill">Natural sleep</span>}
         {sheet.underwater && <span className="condition-pill">Underwater · Fire resistance</span>}
+        {sheet.jumpMultiplier > 1 && <span className="condition-pill">Jump ×{sheet.jumpMultiplier}</span>}
         {sheet.disengaged && <span className="condition-pill">Disengaged</span>}
         {sheet.dodging && <span className="condition-pill">Dodging</span>}
         {Object.keys(sheet.feyFearSources ?? {}).length > 0 && <span className="condition-pill">
@@ -1772,6 +1774,9 @@ function FullSheet({
             <ReadyControl key={`ready-${sheet.id}-${encounter.turnId}`} {...markContext} sheet={sheet} encounter={encounter}
               review={markContext.readyReview} pendingProposal={markContext.pendingProposal} />
           )}
+          {encounterParticipant && canRoll && sheet.stepWind && encounter.currentParticipantId === sheet.id &&
+            <StepWind {...markContext} key={sheet.id + encounter.turnId} sheet={sheet} encounter={encounter}
+              review={markContext.readyReview} disabled={markContext.disabled || (!isDm && markContext.pendingProposal)} />}
           {encounterParticipant && (canRoll || sheet.disengaged || sheet.dashes.length > 0) && (
             <MovementControl current={canRoll && encounter.status === "active" && encounter.currentParticipantId === sheet.id}
               review={markContext.readyReview} key={sheet.id + encounter.turnId} {...markContext}

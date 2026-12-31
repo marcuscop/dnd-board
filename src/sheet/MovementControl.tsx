@@ -49,7 +49,7 @@ function DepartureCheck({ path, turnId, playerKey, sheet, sheets, participants, 
             <option value="" disabled>Choose</option>
             <option value="own">Mover’s speed, action, Bonus Action or Reaction</option>
             <option value="teleport">Teleport</option>
-            <option value="displaced">Moved without using any of those</option>
+            <option value="displaced">Moved without using any of those{sheet.travelingWith && " · Step of the Wind passenger"}</option>
           </select></label>
           <label>Leaving reach? <select name="leaves" required defaultValue="">
             <option value="" disabled>Choose</option><option value="true">Yes</option><option value="false">No</option>
@@ -93,6 +93,9 @@ export function MovementControl({ current, review, roomId, playerKey, turnId, sh
   }
   return (
     <section aria-label="Movement">
+      {(sheet.passengerId || sheet.travelingWith) && <p>Traveling with {sheets.find(s =>
+        s.id === (sheet.passengerId ?? sheet.travelingWith))?.name} until turn end. Move both tokens together.
+        Shared travel costs the passenger no movement and provokes no Opportunity Attacks.</p>}
       <p>Speed {sheet.speed} ft{sheet.dashes.length > 0 &&
         <> · Dash +{extra} ft this turn ({sheet.dashes.map(d => d.mode + " " + d.feet).join(" + ")})</>}
         {sheet.disengaged && " · Disengaged for the rest of this turn"}</p>

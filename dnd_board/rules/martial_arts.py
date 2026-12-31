@@ -156,3 +156,22 @@ def patient_defense(sheet: CharacterSheet) -> PatientDefense | None:
     label = "Patient Defense · Bonus Action · Disengage"
     paid = label + " + Dodge · 1 Focus" + (f" · 2d{die.value} temporary HP" if die else "")
     return PatientDefense(focus, DefenseOption(label), DefenseOption(paid, (cost,), dodge=True, temporary_die=die))
+
+
+@dataclass(frozen=True)
+class DashOption:
+    costs: tuple[ResourceCost, ...] = ()
+    disengage: bool = False
+    jump_multiplier: int = 1
+    passenger: bool = False
+    activation: TimeEconomy = TimeEconomy.BONUS_ACTION
+
+
+def step_of_the_wind(sheet: CharacterSheet, focused: bool) -> DashOption | None:
+    level = sum(c.level for c in sheet.classes if c.name == ClassType.MONK)
+    if level < 2:
+        return None
+    if not focused:
+        return DashOption()
+    return DashOption((ResourceCost(ResourceId.FOCUS_POINTS),), disengage=True,
+                      jump_multiplier=2, passenger=level >= 10)

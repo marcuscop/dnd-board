@@ -401,6 +401,7 @@ def _apply_order(
             )
             states.append(replace(
                 previous,
+                passengerId=previous.passengerId if previous.passengerId in ids else None,
                 mountId=previous.mountId if previous.mountId in ids else None,
                 controlling=previous.controlling and previous.mountId in ids,
                 healingBlockedNextTurn=tuple(t for t in previous.healingBlockedNextTurn if t in ids),

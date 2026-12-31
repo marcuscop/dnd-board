@@ -41,6 +41,11 @@ def project(sheet: CharacterSheet, encounter: EncounterState | None) -> None:
         sheet.movementSpent = state.movementSpent
         sheet.dashes = state.dashes
         sheet.disengaged = state.disengaged
+        sheet.jumpMultiplier = state.jumpMultiplier
+        sheet.passengerId = state.passengerId
+    if encounter:
+        sheet.travelingWith = next((p.participantId for p in encounter.participantStates
+                                    if p.passengerId == sheet.id), None)
 
 
 def project_flight(sheet: CharacterSheet) -> None:
@@ -150,6 +155,7 @@ class Jump:
             raise ActionServiceError(409, "Record the approach first")
         score = sheet.abilityScores.dexterity if self.dexterity else sheet.abilityScores.strength
         limit = max(0, 3 + ability_modifier(score)) if high else score
+        limit *= sheet.jumpMultiplier
         if self.approach == Approach.STANDING:
             limit //= 2
         if feet > limit:
@@ -262,6 +268,8 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
         else:
             for charge in charges:
                 label += f" · +{feet} ft {charge}"
+    if moving and sheet.passengerId:
+        label += f" · Move with {sheet.passengerId} (no Opportunity Attacks for shared travel)"
     if transport.label:
         label += f" · {transport.label}"
     if slippery:

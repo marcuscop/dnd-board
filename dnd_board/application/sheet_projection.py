@@ -97,7 +97,7 @@ class SpellControlProjection:
 def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
     from dnd_board.application.reaction_attack import eligible, options
     from dnd_board.character_sheet import AttackKind, TokenKind
-    from dnd_board.rules.martial_arts import bonus_strike, ordinary_strike, patient_defense, strike_dcs
+    from dnd_board.rules.martial_arts import bonus_strike, ordinary_strike, patient_defense, step_of_the_wind, strike_dcs
     from dnd_board.rules import loads
     from dnd_board.application.held import can_hold
 
@@ -116,6 +116,9 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
     projected = serialize_dataclass(sheet)
     if defense := patient_defense(sheet):
         projected["patientDefense"] = dict(focus=defense.focus, free=defense.free.label, focused=defense.focused.label)
+    if step := step_of_the_wind(sheet, True):
+        projected["stepWind"] = dict(passenger=step.passenger, focus=next(
+            (r.currentUses for r in sheet.resources if r.resource == step.costs[0].resource), 0))
     projected["strikeDCs"] = strike_dcs(sheet)
     if bonus_strike(sheet):
         projected["bonusStrike"] = True

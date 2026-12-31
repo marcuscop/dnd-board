@@ -189,6 +189,8 @@ class EncounterParticipantState:
     healingBlockedThisTurn: tuple[str, ...] = ()
     dashes: tuple[MovementRate, ...] = ()
     disengaged: bool = False
+    jumpMultiplier: int = 1
+    passengerId: str | None = None
     attackHelp: tuple[AttackHelp, ...] = ()
     checkHelp: tuple[CheckHelp, ...] = ()
     readied: tuple[ReadiedAction, ...] = ()
@@ -498,7 +500,7 @@ def transition_encounter(encounter: EncounterState, turn_id: str) -> EncounterSt
             )
         elif participant.dashes or participant.disengaged:
             # A readied Dash or Disengage can belong to someone other than the turn owner.
-            participant = replace(participant, dashes=(), disengaged=False)
+            participant = replace(participant, dashes=(), disengaged=False, jumpMultiplier=1, passengerId=None)
         if not ending and next_round != encounter.round:
             participant = replace(
                 participant,
@@ -542,6 +544,8 @@ def participant_state_after_turn_end(
         participant,
         dashes=(),
         disengaged=False,
+        jumpMultiplier=1,
+        passengerId=None,
         movementSpent=0,
         directedTurn=None,
         healingBlockedThisTurn=(),
