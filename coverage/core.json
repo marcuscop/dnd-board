@@ -4141,10 +4141,52 @@
           "test": "tests/test_unarmed_actions.py::test_save_reroll_precedes_grapple_and_preserves_history"
         },
         {
-          "rule": "Allow Dexterity for Martial Arts grapple and shove DCs when eligible",
+          "rule": "Offer Dexterity alongside Strength from Monk 1 including multiclass PB",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 118. SRD pp. 24–25, 50, 91, 182, 185–187, 190.",
+          "test": "tests/test_martial_dc.py::test_access"
+        },
+        {
+          "rule": "Require every wielded weapon to qualify as Simple Melee or Light Martial Melee and exclude Shields",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 118. SRD pp. 24–25, 50, 91, 182, 185–187, 190.",
+          "test": "tests/test_martial_dc.py::test_equipment"
+        },
+        {
+          "rule": "Check unarmed, worn armor and unclassified wielded weapons at the strike",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 118. SRD pp. 24–25, 50, 91, 182, 185–187, 190.",
+          "test": "tests/test_martial_dc.py::test_restrictions"
+        },
+        {
+          "rule": "Use the chosen ability for Grapple and both Shoves and preserve the original escape DC",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 118. SRD pp. 24–25, 50, 91, 182, 185–187, 190.",
+          "test": "tests/test_martial_dc.py::test_choice"
+        },
+        {
+          "rule": "Recheck equipment at approval and show the proposed ability and DC",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 118. SRD pp. 24–25, 50, 91, 182, 185–187, 190.",
+          "test": "tests/test_martial_dc.py::test_review"
+        },
+        {
+          "rule": "Offer the current Martial Arts DC at readied attack release",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 118. SRD pp. 24–25, 50, 91, 182, 185–187, 190.",
+          "test": "tests/test_martial_dc.py::test_readied"
+        },
+        {
+          "rule": "Extend Martial Arts DCs to Bonus Unarmed Strike, Flurry and combined Punch and Grab",
           "mode": "unsupported",
           "status": "Missing",
-          "notes": "Monk review pending. Other feature exceptions and special anatomy need separate review."
+          "notes": "Decision 118. SRD pp. 50–51, 87. Keep these grants and special anatomy open."
         },
         {
           "rule": "Split movement before and after an action, Bonus Action or Reaction and between attacks",
@@ -4838,7 +4880,14 @@
           "notes": "SRD 5.2.1. See opportunity-source.md 13–14. Decision 032."
         },
         {
-          "rule": "Resolve Martial Arts attack substitutions and alternate escape DCs",
+          "rule": "Apply Dexterity to eligible Opportunity Attack control saves and escape DCs",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 118. SRD pp. 24–25, 50, 91, 182, 185–187, 190.",
+          "test": "tests/test_martial_dc.py::test_opportunity"
+        },
+        {
+          "rule": "Resolve Martial Arts ability and die substitutions on attack and damage rolls",
           "mode": "unsupported",
           "status": "Missing",
           "notes": "SRD 5.2.1. See opportunity-source.md 13, 16. Decision 032."

@@ -1745,7 +1745,7 @@ async def unarmed_action(room_id: str, sheet_id: str, playerKey: str, request: u
     if target is None or target.id == sheet.id:
         raise HTTPException(400, "Choose another creature")
     result = await action_service_response(unarmed.perform(
-        room, player, sheet, target, request.action, turnId, action_operations(),
+        room, player, sheet, target, request.action, turnId, action_operations(), dc_ability=request.dcAbility,
     ))
     if not room.pending_save and not room.pending_inspiration:
         await after_checkpoint(broadcast_sheet_state)(room)
@@ -4137,12 +4137,14 @@ async def prepare_action(room, handler, kind, args, approved):
             raise HTTPException(400, "Choose another public creature")
         try:
             size = unarmed.strike_size(actor, target)
+            dc = unarmed.strike_dc(actor, request.dcAbility)
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
         name = target.name
         if any(s.id != target.id and s.name == name for s in candidates.values()):
             name += f" ({target.id})"
         label = f"{unarmed.STRIKES[request.action]} · {name} · {size} · Check 5 ft reach"
+        label += f" · {(request.dcAbility or 'strength').title()} DC {dc}"
         mode, attack, intent = declarations.TargetMode.NONE, False, ""
     elif kind == Kind.FIRST_AID:
         if args.get("turnId") != declarations.turn(room):

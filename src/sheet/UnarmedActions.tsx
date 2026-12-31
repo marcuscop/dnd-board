@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState, type Ref } from "react";
 
 import { sizes } from "./OccupiedSpace";
 import { compact, Targets } from "./Targets";
@@ -14,6 +14,18 @@ export function strikeSize(actor?: CharacterSheet, target?: CharacterSheet) {
   const hint = blocked ? "Target too large. Choose a creature at most one size larger."
     : from && to ? "Size allowed." : "Confirm missing sizes with the DM before submitting.";
   return {blocked, hint: target ? (from || "unknown") + " → " + (to || "unknown") + " · " + hint : ""};
+}
+
+export function StrikeDC({sheet, choice}: {sheet: CharacterSheet; choice?: Ref<HTMLSelectElement>}) {
+  const dc = sheet.strikeDCs;
+  if (!dc) return null;
+  if (dc.dexterity === undefined) return <small>Strength DC {dc.strength}</small>;
+  return <label>Martial Arts · Save DC
+    <select ref={choice} name="dcAbility" defaultValue="strength">
+      <option value="strength">Strength · DC {dc.strength}</option>
+      <option value="dexterity">Dexterity · DC {dc.dexterity}</option>
+    </select>
+  </label>;
 }
 
 export const strikes = {grapple: "Grapple", prone: "Shove prone", push: "Push 5 ft"};
@@ -32,6 +44,7 @@ type Props = {
 };
 
 export function UnarmedActions({ roomId, playerKey, sheet, sheets, turnId, disabled, reload, quick, done, mentions = [], review }: Props) {
+  const choice = useRef<HTMLSelectElement>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const publicSheet = (s: CharacterSheet) => s.kind === TokenKind.CHARACTER || s.tradeOpen != null;
@@ -52,7 +65,7 @@ export function UnarmedActions({ roomId, playerKey, sheet, sheets, turnId, disab
     setFailed(false);
     try {
       await postJson(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/unarmed`,
-        { playerKey, turnId }, { action, target });
+        { playerKey, turnId }, { action, target, dcAbility: action in strikes ? choice.current?.value : undefined });
       done?.();
     } catch {
       setFailed(true);
@@ -69,6 +82,7 @@ export function UnarmedActions({ roomId, playerKey, sheet, sheets, turnId, disab
         Grappling requires a free hand. The DM handles movement after a push.</small>
       {quick && <Targets multi={false} creatures={others} ids={target ? [target.id] : []}
         mentions={mentions} pick={ids => setSelected(ids[0] ?? "")} />}
+      <StrikeDC sheet={sheet} choice={choice} />
       {hint && <small>{hint}</small>}
       <div className="resolution-prompt-actions inspiration-actions">
         {!quick && <select aria-label="Unarmed strike target" value={target?.id ?? ""} onChange={e => setSelected(e.target.value)}>

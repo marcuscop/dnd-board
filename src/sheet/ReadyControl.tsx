@@ -1,4 +1,4 @@
-import { strikeSize } from "./UnarmedActions";
+import { StrikeDC, strikeSize } from "./UnarmedActions";
 import { UnderwaterRange } from "./UnderwaterRange";
 import { useCardTargets } from "./Targets";
 import { useState } from "react";
@@ -167,7 +167,7 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
       confirmed: data.has("confirmed"), distanceFeet: bounds ? Number(feet) : undefined,
       withinFiveFeet: bounds ? Number(feet) <= 5 : !checkDistance || data.get("close") === "yes",
       defenderSeesAttacker: data.has("sight") ? data.get("sight") === "yes" : undefined,
-      sizeAllowed: data.has("size"),
+      sizeAllowed: data.has("size"), dcAbility: control ? data.get("dcAbility") : undefined,
     } }, form);
   }}>
     <fieldset disabled={disabled} className="roll-action-buttons">
@@ -189,7 +189,7 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
             {weapon.readyOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select></label> : null}
           <div key={option} className="roll-action-buttons">
-            {control && <small>{size.hint}</small>}
+            {control && sheet && <><small>{size.hint}</small><StrikeDC sheet={sheet} /></>}
             {control && !size.blocked && <label><input type="checkbox" name="size" required /> Target is at most one size larger.</label>}
             {bounds && <UnderwaterRange bounds={bounds} value={feet} change={setFeet} />}
             {!bounds && checkDistance && <label>Within 5 feet? <select required name="close" defaultValue="">

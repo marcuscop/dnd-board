@@ -30,6 +30,7 @@ class Strike(BaseModel):
     weaponOption: str | None = None
     control: unarmed.Action | None = None
     sizeAllowed: StrictBool = False
+    dcAbility: unarmed.DCAbility | None = None
 
 
 def eligible(sheet: CharacterSheet, attack: AttackAction, kind: AttackKind) -> bool:
@@ -76,11 +77,14 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
             raise ActionServiceError(400, "Choose one Grapple or Shove within 5 feet")
         if not request.sizeAllowed:
             raise ActionServiceError(409, "Target must be at most one size larger")
-        result = await unarmed.perform(room, player, actor, target, request.control, turn, actions, reaction=kind)
+        result = await unarmed.perform(room, player, actor, target, request.control, turn, actions, reaction=kind,
+                                       dc_ability=request.dcAbility)
         if not room.pending_save and not room.pending_inspiration:
             await actions.broadcast_sheets(room)
         return result
 
+    if request.dcAbility is not None:
+        raise ActionServiceError(400, "Only Grapple and Shove choose a DC")
     attack = next((a for a in actor.attacks if a.id == request.attackId), None)
     if not attack or not eligible(actor, attack, kind):
         raise ActionServiceError(409, "Choose an eligible wielded weapon or Unarmed Strike")

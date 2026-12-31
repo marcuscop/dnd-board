@@ -1,6 +1,7 @@
 """Standard humanoid unarmed options, SRD 5.2.1 pp. 182 and 190."""
 from dataclasses import replace
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -15,9 +16,10 @@ from dnd_board.application.room_state import Player, Room
 from dnd_board.application.save_choice import SaveRequest, offer_save, voluntary_save
 from dnd_board.character_sheet import (
     AbilityType, AttackKind, CharacterSheet, ConditionType, EquipmentSlot, Grapple, RollPayload, SkillType,
-    TimeEconomy, ability_modifier, build_saving_throw_roll_payload,
+    TimeEconomy, build_saving_throw_roll_payload,
     condition_immunity_blocks, condition_saving_throw_forced_failure_conditions,
 )
+from dnd_board.rules.martial_arts import strike_dcs
 from dnd_board.rules.encounter import ActionCategory, ActivationKey, ActivationKind
 from dnd_board.rules.shared.character_effects import character_allocation_value
 from dnd_board.rules.shared.condition_effects import condition_blocks_all_actions
@@ -33,12 +35,23 @@ class Action(StrEnum):
     ACROBATICS = "escapeAcrobatics"
 
 
+DCAbility = Literal["strength", "dexterity"]
+
+
 class Move(BaseModel):
     target: str
     action: Action
+    dcAbility: DCAbility | None = None
 
 
 STRIKES = {Action.GRAPPLE: "Grapple", Action.PRONE: "Shove prone", Action.PUSH: "Push 5 ft"}
+
+
+def strike_dc(actor: CharacterSheet, ability: DCAbility | None) -> int:
+    dc = strike_dcs(actor).get(ability or "strength")
+    if dc is None:
+        raise ActionServiceError(409, "Check the available Unarmed Strike DCs and equipment")
+    return dc
 
 
 def strike_size(actor: CharacterSheet, target: CharacterSheet) -> str:
@@ -77,7 +90,7 @@ def end_invalid_holds(room: Room, release: Grapple | None = None) -> None:
 
 async def perform(room: Room, player: Player, sheet: CharacterSheet, target: CharacterSheet,
                   action: Action, turn_id: str | None, operations: ActionOperations, *,
-                  reaction: AttackKind | None = None):
+                  reaction: AttackKind | None = None, dc_ability: DCAbility | None = None):
     if not all(public_subject(room, s.id) for s in (sheet, target)):
         raise ActionServiceError(409, "Both creatures need public sheets")
     escape = action in (Action.ATHLETICS, Action.ACROBATICS)
@@ -92,6 +105,8 @@ async def perform(room: Room, player: Player, sheet: CharacterSheet, target: Cha
         return {"roomId": room.id}
 
     if escape or action == Action.RELEASE:
+        if dc_ability is not None:
+            raise ActionServiceError(400, "The existing hold already has a DC")
         if hold is None:
             raise ActionServiceError(409, "No such grapple")
         if not escape:
@@ -107,6 +122,9 @@ async def perform(room: Room, player: Player, sheet: CharacterSheet, target: Cha
         raise ActionServiceError(409, "Resolve the existing manual grapple first")
 
     label = STRIKES.get(action, "Escape")
+    dc = hold.dc if escape else strike_dc(sheet, dc_ability)
+    if dc_ability == "dexterity":
+        label += " (using Dexterity)"
     category = ActionCategory.OTHER if escape else ActionCategory.ATTACK
     if reaction:
         prefix = "Readied Attack" if reaction == AttackKind.READIED else "Opportunity Attack"
@@ -115,7 +133,6 @@ async def perform(room: Room, player: Player, sheet: CharacterSheet, target: Cha
     key = None if escape or reaction else ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
     await assert_activation_allowed(room, sheet, player, activation, label, label,
                                     operations, category, turn_id, activation_key=key)
-    dc = hold.dc if escape else 8 + ability_modifier(sheet.abilityScores.strength) + sheet.proficiencyBonus
 
     async def resolve(roll: RollPayload):
         roll.testDifficultyClass = dc

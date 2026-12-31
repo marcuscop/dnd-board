@@ -1013,6 +1013,7 @@ export type CharacterSheet = {
     mechanics?: FeatureMechanics;
   }[];
   handHolds?: { caster: string; name: string; startedAt: number; revision: number; dc: number }[];
+  strikeDCs?: {strength: number; dexterity?: number};
   grapples?: { sourceId: string; targetId: string; dc: number }[];
   spellParts: { castKey: string; pactSlot: boolean; effectIndex: number; slotLevel: number; choiceIndex: number; remaining: number[] }[];
   spells: {

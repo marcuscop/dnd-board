@@ -23,7 +23,7 @@ def seed_training_party(work: Path, campaign: str, *, mage_armor: bool = False) 
         party.members[0].sheet.specialSpeeds = [MovementRate(SpeedMode.FLY, 50)]
     if campaign == "help-check":
         party.members[0].sheet.proficiencies = ["Thieves’ Tools"]
-    if campaign in ("knockout", "first-aid-action", "help-attack", "help-check", "opportunity", "ready-attack", "ready-dodge", "ready", "movement", "dodge", "grapple", "strike-size", "held-move", "close-hit", "reaction-cost"):
+    if campaign in ("knockout", "first-aid-action", "help-attack", "help-check", "opportunity", "ready-attack", "ready-dodge", "ready", "movement", "dodge", "grapple", "martial-dc", "strike-size", "held-move", "close-hit", "reaction-cost"):
         conditions = [ConditionType.UNCONSCIOUS] if campaign == "close-hit" else []
         party.members.append(PartyMemberConfig(id="player-2", name="Marina", maxHp=25,
                                               sheet=PartyMemberSheet(conditions=conditions),
@@ -38,6 +38,9 @@ def seed_training_party(work: Path, campaign: str, *, mage_armor: bool = False) 
                                          slot=EquipmentSlot.OFF_HAND)],
             ),
         ))
+    if campaign == "martial-dc":
+        party.members[0].sheet.classes = [CharacterClassLevel(ClassType.MONK, 1)]
+        party.members[0].abilityScores = AbilityScores(12, 18, 10, 10, 14, 10)
     if campaign == "strike-size":
         from dnd_board.character_sheet import CreatureSize
         for member, size in zip(party.members, (CreatureSize.SMALL, CreatureSize.MEDIUM, CreatureSize.LARGE), strict=True):
@@ -393,6 +396,7 @@ def main() -> None:
         seed_training_party(work, "grapple")
         seed_training_party(work, "held-move")
         seed_training_party(work, "strike-size")
+        seed_training_party(work, "martial-dc")
         seed_training_party(work, "reaction-cost")
         seed_training_party(work, "close-hit")
         seed_training_party(work, "dodge")

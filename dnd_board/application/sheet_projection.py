@@ -97,6 +97,7 @@ class SpellControlProjection:
 def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
     from dnd_board.application.reaction_attack import eligible, options
     from dnd_board.character_sheet import AttackKind, TokenKind
+    from dnd_board.rules.martial_arts import strike_dcs
     from dnd_board.rules import loads
     from dnd_board.application.held import can_hold
 
@@ -113,6 +114,7 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
     from dnd_board.application.supplies import NEEDS
     from dnd_board.rules.weather import options as temperature_options
     projected = serialize_dataclass(sheet)
+    projected["strikeDCs"] = strike_dcs(sheet)
     if sheet.kind == TokenKind.CHARACTER:
         projected["loadOptions"] = loads.options(sheet)
     projected["dailyNeeds"] = NEEDS

@@ -1,0 +1,33 @@
+import { expect, test } from "@playwright/test";
+
+test("a monk chooses Dexterity for a reviewed grapple and keeps its escape DC", async ({page, context, request}) => {
+  const base = "/api/rooms/martial-dc";
+  expect((await request.post(base + "/action-policy?playerKey=dm&policy=adjudication")).ok()).toBeTruthy();
+  const dm = await context.newPage();
+  await dm.goto("/martial-dc/player=dm/sheet");
+  await page.goto("/martial-dc/player=player-1/sheet");
+  const quick = page.getByRole("dialog", {name:"Quick action for Scout"});
+  await page.getByLabel("Search actions for Scout").fill("grapple");
+  await quick.getByRole("option", {name:/^Grapple/}).click();
+  const dc = quick.getByLabel(/Martial Arts · Save DC/);
+  await expect(dc).toHaveValue("strength");
+  await expect(dc).toContainText("Strength · DC 11");
+  await dc.selectOption("dexterity");
+  await page.getByRole("button", {name:"Target Marina"}).click();
+  await quick.getByRole("button", {name:"Send to DM · Grapple"}).click();
+  const proposal = dm.getByRole("article", {name:"Pending action"});
+  await expect(proposal).toContainText("Dexterity DC 14");
+  await proposal.getByRole("button", {name:"Approve"}).click();
+  const save = dm.getByRole("region", {name:"Saving throw for Marina"});
+  await expect(save).toContainText("DC 14");
+  await expect(save.getByRole("button", {name:"Roll Strength"})).toBeEnabled();
+  await save.getByRole("button", {name:"Fail without rolling"}).click();
+  await expect(save).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", {name:"Open Scout"}).click();
+  const actions = page.getByRole("group", {name:"Unarmed strike options"});
+  await expect(actions).toContainText("Holding Marina · Escape DC 14");
+  await expect(actions.getByLabel(/Martial Arts · Save DC/)).toHaveValue("strength");
+  await actions.getByRole("button", {name:"Release"}).click();
+  await expect(actions).not.toContainText("Holding Marina");
+});

@@ -1,4 +1,4 @@
-import { strikeSize } from "./UnarmedActions";
+import { StrikeDC, strikeSize } from "./UnarmedActions";
 import { useState } from "react";
 import { postJson } from "../api/client";
 import { TokenKind, type CharacterSheet, type EncounterState } from "../types";
@@ -41,7 +41,7 @@ export function OpportunityAttack({ path, playerKey, turnId, facts, actors, move
           attacker: id, attackId: weapon?.id, weaponOption: data.get("weaponOption"), control, departure: facts.departure,
           visible: facts.visible === "true", leaves: facts.leaves === "true",
           confirmed: data.has("confirmed"), withinFiveFeet: !reach || data.get("close") === "yes",
-          sizeAllowed: data.has("size"),
+          sizeAllowed: data.has("size"), dcAbility: control ? data.get("dcAbility") : undefined,
           defenderSeesAttacker: data.has("sight") ? data.get("sight") === "yes" : undefined
         });
         finish();
@@ -78,7 +78,7 @@ export function OpportunityAttack({ path, playerKey, turnId, facts, actors, move
           {weapon?.opportunityOptions?.length ? <label> Melee option <select name="weaponOption">
             {weapon.opportunityOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
           </select></label> : null}
-          {control && <small>{size.hint}</small>}
+          {control && actor && <><small>{size.hint}</small><StrikeDC sheet={actor} /></>}
           {control && !size.blocked && <label><input name="size" type="checkbox" required /> Target is at most one size larger.</label>}
           {reach && <label> Within 5 feet? <select required name="close" defaultValue="">
             <option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option>
