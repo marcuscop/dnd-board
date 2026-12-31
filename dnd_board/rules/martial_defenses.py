@@ -1,5 +1,5 @@
-"""SRD 5.2.1 pp. 25, 28–29, 50. Separate formulas share the normal AC selector."""
-from dnd_board.character_sheet import AbilityType, CharacterClassLevel, ClassType, SheetFeature, TimeEconomy
+"""SRD 5.2.1 pp. 25, 28–29, 50–51, 55, 59. Passive martial class features."""
+from dnd_board.character_sheet import AbilityType, CharacterClassLevel, ClassType, SheetFeature, TimeEconomy, enum_label
 from dnd_board.rules.shared.effects import (
     AmountCalculation, CalculatedAmount, CalculationType, CombinedAmount, FeatureMechanics, FixedAmount,
     Modifier, ModifierOperation, OwnerWearsArmorPredicate, OwnerWieldsShieldPredicate,
@@ -30,6 +30,19 @@ def unarmored_defense(key: str, source: str, ability: AbilityType, *, shields: b
 
 def martial_features(classes: list[CharacterClassLevel]) -> list[SheetFeature]:
     features = []
+    # Fighter supplies its scaling minimum through the progression table.
+    grants = [
+        enum_label(kind) for kind in (ClassType.BARBARIAN, ClassType.MONK, ClassType.PALADIN, ClassType.RANGER)
+        if sum(c.level for c in classes if c.name == kind) >= 5
+    ]
+    if grants:
+        features.append(SheetFeature(
+            "martialExtraAttack", "Extra Attack", ", ".join(grants), TimeEconomy.PASSIVE,
+            "You can attack twice per Attack action on your turn. Use the highest count across classes.",
+            mechanics=FeatureMechanics(passiveModifiers=[
+                Modifier(CalculationType.ATTACKS_PER_ACTION, ModifierOperation.MINIMUM, amount=FixedAmount(2)),
+            ]),
+        ))
     barbarian = sum(c.level for c in classes if c.name == ClassType.BARBARIAN)
     if barbarian:
         features.append(unarmored_defense("barbarianDefense", "Barbarian", AbilityType.CONSTITUTION, shields=True))

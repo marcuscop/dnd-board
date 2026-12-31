@@ -1,0 +1,10 @@
+# Shared Extra Attack · 2026-12-31
+
+Reconciled the [source inventory](extra-attack-source.md), [decision 123](../../docs/decisions/123-extra-attack.md), [core ledger](../core.json) and [grant and payment tests](../../tests/test_extra_attack.py).
+
+- extra123_source checked SRD 5.2.1. The open Monk grant shares its threshold and minimum with Barbarian, Paladin and Ranger. Use individual class levels and retain the higher Fighter progression. Existing Ready and Action Surge checks needed evidence with the new grants.
+- The implementer ran 143 focused cases. Four additional disposable campaigns checked an Acid substitution, a failed write and retry, movement, reload and the last weapon attack across the four classes. The [browser test](../../tests/e2e/extra-attack.spec.ts) exposed a stale remaining count on connected clients. Paid continuations with no additional cost now publish the change after checkpoint. The browser retest passed.
+- extra123_checkpoint passed the 17 linked cases and 24 probes covering Inspiration, approval, automatic and chosen saves, own-turn Ready, privacy and reload. Verified direct, approved and intermediate continuations publish nothing on write failure and exactly one room update on successful retry. Phase 1 fingerprints remain current.
+- extra123_review cleared the implementation and ledger after 174 linked and related cases and 13 independent probes. Checked incapacitation, expiry, movement after Acid, Bonus Action and Light follow-ups, a readied Shove followed by Grapple, Shield, approval outcomes and the notification queue.
+
+The earlier Fighter, Ready, movement, Light, Flurry, Opportunity Attack and flask checks retain their separate scope. No change to the separate attack grants for spells or monsters. Keep the existing pact invocation gap under 024. Added the missing Breath Weapon and familiar substitution scope. Keep item exceptions, hand changes, ammunition, Loading, mastery benefits, class riders, Haste and Slow open. Phase 2 remains in progress.

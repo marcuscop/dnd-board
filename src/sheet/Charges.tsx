@@ -7,6 +7,12 @@ export const maxShortRestTarget = 8;
 type Pool = CharacterSheet["resources"][number];
 type Participant = EncounterState["participantStates"][number];
 
+export function RemainingAttacks({ participant }: { participant?: Participant }) {
+  const count = participant?.activeActions.reduce((total, {key, remainingParts}) =>
+    key.kind === "attackAction" && key.sourceId === "attack" ? total + remainingParts : total, 0);
+  return count ? <span className="charge">{count} {count === 1 ? "attack" : "attacks"} remaining</span> : null;
+}
+
 function Charge({ label, current, maximum, hint }: {
   label: string; current: number; maximum: number; hint?: string;
 }) {
@@ -35,6 +41,7 @@ export function SheetCharges({ sheet, participant }: { sheet: CharacterSheet; pa
       {participant.resources.map(r => <Charge key={r.resource}
         label={cleanName(r.resource)}
         current={r.current} maximum={r.maximum} />)}
+      <RemainingAttacks participant={participant} />
       {participant.allowances.map(a => <span key={a.sourceResource + a.sourceGrantIndex}>
         +{a.amount} {cleanName(a.resource)} {a.allowedCategories.length > 0 && "(" + a.allowedCategories.join(", ") + ")"}
       </span>)}

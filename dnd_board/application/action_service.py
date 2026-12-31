@@ -1533,6 +1533,10 @@ async def consume_action_resources(
         )
         state = next(entry for entry in participant.resources if entry.resource == activation_resource)
         spent.append(ResourceUpdate(state.resource, state.resource.value, state.current, state.maximum))
+    # A paid continuation changes the part count without another resource
+    # spend. The usual resourcesSpent notification will skip that change.
+    if authorization.activeAction and encounter_before != room.encounter and not spent:
+        await operations.broadcast_room(room)
     payload.resourcesSpent = spent or None
     return spent
 

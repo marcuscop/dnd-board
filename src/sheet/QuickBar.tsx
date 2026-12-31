@@ -1,3 +1,4 @@
+import { RemainingAttacks } from "./Charges";
 import { flurryKey, flurryLabel, strikeParams, StrikeCost, strikes, UnarmedActions } from "./UnarmedActions";
 import { LoadControl } from "./LoadControl";
 import { SightCheck } from "./Weather";
@@ -527,6 +528,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
             }
           }} />
         <div ref={dropdown} className="quick-options">
+        <RemainingAttacks participant={props.encounter?.participantStates.find(p => p.participantId === sheet.id)} />
         <small>↑ ↓ Browse · Enter to choose · Add @name to suggest targets</small>
         <div role="listbox" id={listId} aria-label="Matching actions" className="quick-list">
           {!results.length && <p>No actions found. Try part of a name.</p>}

@@ -4315,10 +4315,52 @@
           "test": "tests/test_flurry.py::test_distance"
         },
         {
-          "rule": "Grant Monk Extra Attack at level 5 on the Attack action without stacking multiclass instances",
+          "rule": "Grant two attacks at Barbarian, Monk, Paladin or Ranger 5 and use the highest qualifying class count including Fighter",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 123. SRD pp. 25, 29, 48, 51, 55, 59, 177. See extra-attack-source.md.",
+          "test": "tests/test_extra_attack.py::test_grants"
+        },
+        {
+          "rule": "Allow another full Attack action through Action Surge with a Monk grant",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 123. SRD pp. 25, 29, 48, 51, 55, 59, 177. See extra-attack-source.md.",
+          "test": "tests/test_extra_attack.py::test_surge"
+        },
+        {
+          "rule": "Apply Monk Extra Attack to a readied Attack only on the actor’s turn",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 123. SRD pp. 25, 29, 48, 51, 55, 59, 177. See extra-attack-source.md.",
+          "test": "tests/test_extra_attack.py::test_ready"
+        },
+        {
+          "rule": "Spend one Monk attack on Grapple and preserve the remaining attack through a resumed save",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 123. SRD pp. 25, 29, 48, 51, 55, 59, 177. See extra-attack-source.md.",
+          "test": "tests/test_extra_attack.py::test_replacement"
+        },
+        {
+          "rule": "Keep the paid Monk Attack action separate from intervening Flurry strikes",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 123. SRD pp. 25, 29, 48, 51, 55, 59, 177. See extra-attack-source.md.",
+          "test": "tests/test_extra_attack.py::test_flurry_between_attacks"
+        },
+        {
+          "rule": "Recheck Monk attack approval after turn expiry",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 123. SRD pp. 25, 29, 48, 51, 55, 59, 177. See extra-attack-source.md.",
+          "test": "tests/test_extra_attack.py::test_approval_and_expiry"
+        },
+        {
+          "rule": "Preserve the other attacks when substituting Dragonborn Breath Weapon or a Pact of the Chain familiar attack",
           "mode": "unsupported",
           "status": "Missing",
-          "notes": "SRD pp. 25, 51, 177. Existing Fighter grants survive Flurry. The independent Monk grant remains open."
+          "notes": "Decision 123. SRD pp. 74, 84. Check turn, use limits and familiar Reaction separately."
         },
         {
           "rule": "Apply Open Hand Technique, Fleet Step and other eligible Monk hit effects to Flurry",
