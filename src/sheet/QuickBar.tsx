@@ -78,7 +78,9 @@ const encode = encodeURIComponent;
 const slotKey = (p: Pick<Payment, "slotLevel" | "pactSlot">) => (p.pactSlot ? "pact-" : "") + p.slotLevel;
 
 function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterState | null): Action[] {
-  const list: Action[] = [{ id: "fall", name: "Resolve fall", terms: "falling flight flying landing water hover",
+  const slowFall = sheet.features.some(f => f.mechanics?.fallReactionReduction);
+  const list: Action[] = [{ id: "fall", name: slowFall ? "Resolve fall · Slow Fall" : "Resolve fall",
+    terms: "falling flight flying landing water hover",
     detail: sheet.flightLoss ? sheet.flightLoss + " · check hover if flying" : "Distance and landing damage" }];
   const f = sheet.flurry;
   const sequence = f && { flurryStrike: flurryKey(sheet), detail: flurryLabel(f),
@@ -230,7 +232,7 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
     }
   }
   for (const feature of sheet.features) {
-    if (sheet.abilities.some(a => a.id === feature.id)) continue;
+    if (feature.mechanics?.fallReactionReduction || sheet.abilities.some(a => a.id === feature.id)) continue;
     list.push({ id: "feature/" + feature.id, name: feature.name, description: feature.description, reason: "Use sheet",
       detail: [feature.source, feature.activationLabel].filter(Boolean).join(" · "), terms: "feature" });
   }

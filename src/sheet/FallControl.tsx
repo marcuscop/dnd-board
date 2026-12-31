@@ -63,19 +63,25 @@ export function useLanding(sheet: CharacterSheet, participants?: EncounterState[
   const reaction = participants?.find(s => s.participantId === sheet.id)
     ?.resources.find(r => r.resource === "reaction")?.current;
   const canReact = sheet.entryConditionAllowsReaction && (!participants || (active && !!reaction));
+  const reduction = sheet.features.find(f => f.mechanics?.fallReactionReduction)?.mechanics?.fallReactionReduction;
+  const slow = entry === "slowDry" || entry === "slowLiquid";
   const attempting = entry === "athletics" || entry === "acrobatics";
   return {
     feet, entry, reset: () => setEntry("dry"),
-    blocked: !Number.isSafeInteger(feet) || feet < 1 || (attempting && !canReact),
+    blocked: !Number.isSafeInteger(feet) || feet < 1 || ((attempting || slow) && !canReact) || (slow && !reduction),
     fields: <>
       <label>Feet fallen<input type="number" min={1} step={1} value={distance} onChange={e => setDistance(e.target.value)} /></label>
       <label>Landing <select value={entry} onChange={e => setEntry(e.target.value)}>
         <option value="dry">Dry ground</option>
+        {!!reduction && <option value="slowDry" disabled={!canReact}>Dry ground · Reaction · Slow Fall</option>}
         <option value="liquid">Liquid · no Reaction</option>
+        {!!reduction && <option value="slowLiquid" disabled={!canReact}>Liquid · Reaction · Slow Fall</option>}
         <option value="athletics" disabled={!canReact}>Liquid · Reaction · Strength (Athletics)</option>
         <option value="acrobatics" disabled={!canReact}>Liquid · Reaction · Dexterity (Acrobatics)</option>
       </select></label>
-      {!canReact && <small>No Reaction available for liquid entry.</small>}
+      {!canReact && <small>No Reaction available for this fall.</small>}
+      {!!reduction && canReact && <small>Slow Fall reduces damage by up to {reduction}. Choose before rolling.
+        It uses your Reaction even at zero damage and replaces the liquid entry check.</small>}
       {attempting && <p>Enter head or feet first. DC 15 for half damage. The Reaction is spent even on failure.</p>}
       <p>{Number.isSafeInteger(feet) && feet > 0 ? count ? count + "d6 Bludgeoning" : "No damage" : "Enter whole feet"} · Prone if damage is taken</p>
       <small>Confirm distance and resolve any fall prevention first. Falling does not provoke Opportunity Attacks.</small>

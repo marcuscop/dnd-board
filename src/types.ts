@@ -483,6 +483,7 @@ export type EffectNode = {
   };
 };
 export type FeatureMechanics = {
+  fallReactionReduction?: number;
   firstRoundTurnPenalty?: number;
   readyDartsBlockedBy?: ConditionType;
   hitDefense?: ConditionType;

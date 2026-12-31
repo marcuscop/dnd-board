@@ -1624,6 +1624,7 @@ class FeatureMechanics:
     exchanges: tuple[ResourceExchange, ...] = ()
     bonusMovementActions: tuple[MovementAction, ...] = ()
     surfaceTravel: SurfaceTravelRule | None = None
+    fallReactionReduction: int = 0
     initiativeSwap: bool = False
     firstRoundTurnPenalty: int | None = None
 

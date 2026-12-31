@@ -80,6 +80,12 @@ def martial_features(classes: list[CharacterClassLevel]) -> list[SheetFeature]:
                 amount=FixedAmount(bonus),
             )]),
         ))
+    if monk >= 4:
+        features.append(SheetFeature(
+            "slowFall", "Slow Fall", "Monk", TimeEconomy.REACTION,
+            f"When you fall, use Resolve fall to reduce fall damage by up to {5 * monk}.",
+            mechanics=FeatureMechanics(fallReactionReduction=5 * monk),
+        ))
     if monk >= 9:
         features.append(SheetFeature(
             "acrobaticMovement", "Acrobatic Movement", "Monk", TimeEconomy.PASSIVE,

@@ -2084,10 +2084,73 @@
           "test": "tests/test_acrobatic_movement.py::test_review"
         },
         {
-          "rule": "Allow a Monk to spend a Reaction on Slow Fall and apply the reduction before landing consequences",
+          "rule": "Grant Slow Fall at Monk 4 and scale by Monk level alone regardless of armor and Shield",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 128. SRD pp. 10, 16–18, 50–51, 182, 186. See slow-fall-source.md.",
+          "test": "tests/test_slow_fall.py::test_level"
+        },
+        {
+          "rule": "Spend one Reaction for Slow Fall or liquid entry on any turn and refresh at the next turn start",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 128. SRD pp. 10, 16–18, 50–51, 182, 186. See slow-fall-source.md.",
+          "test": "tests/test_slow_fall.py::test_reaction"
+        },
+        {
+          "rule": "Reject stale, unauthorized, Slowed and incapacitated Slow Fall declarations",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 128. SRD pp. 10, 16–18, 50–51, 182, 186. See slow-fall-source.md.",
+          "test": "tests/test_slow_fall.py::test_denials"
+        },
+        {
+          "rule": "Cap Slow Fall at rolled fall damage and apply it before Resistance",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 128. SRD pp. 10, 16–18, 50–51, 182, 186. See slow-fall-source.md.",
+          "test": "tests/test_slow_fall.py::test_damage"
+        },
+        {
+          "rule": "Resolve remaining damage through Resistance, Vulnerability and temporary HP before checking landing posture",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 128. SRD pp. 10, 16–18, 50–51, 182, 186. See slow-fall-source.md.",
+          "test": "tests/test_slow_fall.py::test_defenses"
+        },
+        {
+          "rule": "Spend Slow Fall on a short flight loss without disturbing existing Prone or Concentration",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 128. SRD pp. 10, 16–18, 50–51, 182, 186. See slow-fall-source.md.",
+          "test": "tests/test_slow_fall.py::test_zero"
+        },
+        {
+          "rule": "Settle surface travel, Slow Fall and the landing together across failed saves and reload",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 128. SRD pp. 10, 16–18, 50–51, 182, 186. See slow-fall-source.md.",
+          "test": "tests/test_slow_fall.py::test_segment"
+        },
+        {
+          "rule": "Defer Slow Fall for full DM approval and recheck Reaction eligibility before spending",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 128. SRD pp. 10, 16–18, 50–51, 182, 186. See slow-fall-source.md.",
+          "test": "tests/test_slow_fall.py::test_review"
+        },
+        {
+          "rule": "Resume a Concentration save after reduced fall damage and retry settlement once",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 128. SRD pp. 10, 16–18, 50–51, 182, 186. See slow-fall-source.md.",
+          "test": "tests/test_slow_fall.py::test_concentration"
+        },
+        {
+          "rule": "Track protection and landing for individual falling creatures across timed descents and Reaction refreshes",
           "mode": "unsupported",
           "status": "Missing",
-          "notes": "SRD pp. 51, 182. Include competition with the liquid entry Reaction and both landing paths."
+          "notes": "Decision 128. SRD pp. 51, 130, 182, 186, 238. Include Feather Fall and expiration before landing."
         },
         {
           "rule": "Resolve the fixed Jump spell and Boots of Striding and Springing limits with doubled jumps",

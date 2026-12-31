@@ -23,6 +23,17 @@ class Entry(StrEnum):
     LIQUID = "liquid"
     ATHLETICS = "athletics"
     ACROBATICS = "acrobatics"
+    SLOW_DRY = "slowDry"
+    SLOW_LIQUID = "slowLiquid"
+
+    @property
+    def slow(self):
+        return self in (Entry.SLOW_DRY, Entry.SLOW_LIQUID)
+
+
+def slow_fall(sheet):
+    return next((f.mechanics.fallReactionReduction for f in sheet.features
+                 if f.mechanics and f.mechanics.fallReactionReduction), 0)
 
 
 def condition_allows_entry(sheet):
@@ -41,15 +52,22 @@ def plan(sheet, feet, entry, flying, hover, encounter):
         label += f" · flying without hover · {sheet.flightLoss}"
     if sheet.weather and sheet.weather.aloft:
         label += " · landing in Strong Wind"
-    if entry != Entry.DRY:
+    if entry not in (Entry.DRY, Entry.SLOW_DRY):
         label += " · liquid"
-        if entry != Entry.LIQUID:
-            if not sheet.entryConditionAllowsReaction or not authorize_activation(
-                    encounter, sheet.id, TimeEconomy.REACTION, ActionCategory.OTHER).allowed:
-                raise ActionServiceError(409, "Liquid entry requires an available Reaction")
-            label += f" · Reaction · DC 15 {entry.value.capitalize()} for half"
+    if entry == Entry.LIQUID:
+        label += " · no Reaction"
+    elif entry != Entry.DRY:
+        name = "Slow Fall" if entry.slow else "Liquid entry"
+        if not sheet.entryConditionAllowsReaction or not authorize_activation(
+                encounter, sheet.id, TimeEconomy.REACTION, ActionCategory.OTHER).allowed:
+            raise ActionServiceError(409, f"{name} requires an available Reaction")
+        if entry.slow:
+            reduction = slow_fall(sheet)
+            if not reduction:
+                raise ActionServiceError(409, "Slow Fall is unavailable")
+            label += f" · Reaction · Slow Fall reduces damage by up to {reduction}"
         else:
-            label += " · no Reaction"
+            label += f" · Reaction · DC 15 {entry.value.capitalize()} for half"
     return label
 
 
@@ -58,8 +76,11 @@ async def resolve(room, player, sheet, turn, feet, entry, flying, hover, operati
     if entry in (Entry.DRY, Entry.LIQUID):
         return await impact(room, sheet, feet, label, operations)
     auth = await assert_activation_allowed(room, sheet, player, TimeEconomy.REACTION,
-                                           "Liquid entry", label, operations, turn_id=turn)
+                                           "Slow Fall" if entry.slow else "Liquid entry",
+                                           label, operations, turn_id=turn)
     commit_action_authorization(room, sheet.id, auth)
+    if entry.slow:
+        return await impact(room, sheet, feet, label, operations, reduction=slow_fall(sheet))
     ability, skill = ((AbilityType.STRENGTH, SkillType.ATHLETICS) if entry == Entry.ATHLETICS
                       else (AbilityType.DEXTERITY, SkillType.ACROBATICS))
     check = assisted_check(room, sheet, player.player_key, ability, skill)
@@ -69,12 +90,13 @@ async def resolve(room, player, sheet, turn, feet, entry, flying, hover, operati
     return await finish_test(room, sheet, check, operations)
 
 
-async def impact(room, sheet, feet, label, operations, check=None):
+async def impact(room, sheet, feet, label, operations, check=None, *, reduction=0):
     # Environmental dice belong to the hazard. Only the entry check is the creature's roll.
     dice = [random.randint(1, 6) for _ in range(min(feet // 10, 20))]
     raw = sum(dice)
     halved = check is not None and check.testSucceeded
-    total = raw // 2 if halved else raw
+    total = raw // 2 if halved else max(0, raw - reduction)
+    modifier = "Slow Fall" if reduction else "Liquid entry"
     now = time_ns()
     roll = RollPayload(
         id=f"fall-{now}", sheetId=sheet.id, tokenId=sheet.tokenId, roller="dm",
@@ -82,7 +104,7 @@ async def impact(room, sheet, feet, label, operations, check=None):
         sourceLabel="Falling", resolution=RollResolutionMode.APPLY_DAMAGE,
         label=label + (" · halved" if halved else ""), iconUrl=None, dice=dice, diceType=DiceType.D6,
         die="d6", modifier=total - raw, total=total, createdAt=now, damageType=DamageType.BLUDGEONING,
-        modifierBreakdown=[RollModifierBreakdown("Liquid entry", total - raw)] if halved else [],
+        modifierBreakdown=[RollModifierBreakdown(modifier, total - raw)] if halved or reduction else [],
     )
     flow = apply_roll_result_flow(room, roll, sheet, None, None, operations.all_sheets(room),
                                   operations.state_persistence)
