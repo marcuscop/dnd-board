@@ -4,16 +4,17 @@ export function rangeError([, maximum]: number[], value: string) {
   if (feet > maximum) return `Beyond maximum range of ${maximum} ft`;
 }
 
-export function UnderwaterRange({ bounds, value, change }: {
-  bounds: number[]; value: string; change: (value: string) => void;
+export function WeaponRange({ underwater, bounds, value, change }: {
+  underwater: boolean; bounds: number[]; value: string; change: (value: string) => void;
 }) {
   const [normal, maximum] = bounds;
   return <div>
-    <label>Underwater distance (ft)
+    <label>{underwater ? "Underwater" : "Target"} distance (ft)
       <input required type="number" min={0} max={maximum} value={value} onChange={e => change(e.target.value)} />
     </label>
     <small>Normal {normal} ft · Maximum {maximum} ft</small>
     {value && <strong>{rangeError(bounds, value) || (Number(value) > normal
-      ? "Automatic miss · still spends the attack" : "Disadvantage")}</strong>}
+      ? underwater ? "Automatic miss · still spends the attack" : "Long range · Disadvantage"
+      : underwater ? "Disadvantage" : "Normal range")}</strong>}
   </div>;
 }

@@ -466,6 +466,7 @@ def build_bound_weapon_spell_attack_payload(
     choice_index: int | None,
     *,
     automatic_miss: RollPayload | None = None,
+    long_range: bool = False,
 ) -> RollPayload:
     if spell.mechanics is None:
         raise ValueError("Spell weapon effect not found")
@@ -481,7 +482,7 @@ def build_bound_weapon_spell_attack_payload(
         label=enum_label(spell.name),
         source_spell=spell,
         eligibility_label="spell",
-        automatic_miss=automatic_miss,
+        automatic_miss=automatic_miss, long_range=long_range,
     )
 
 
@@ -506,6 +507,7 @@ def build_bound_weapon_attack_payload(
     weapon_option: str | None = None,
     bonded_attack: AttackAction | None = None,
     automatic_miss: RollPayload | None = None,
+    long_range: bool = False,
 ) -> RollPayload:
     if effect_index < 0 or effect_index >= len(mechanics.activatedEffects):
         raise ValueError("Weapon effect not found")
@@ -552,7 +554,7 @@ def build_bound_weapon_attack_payload(
                        pendingEffect=pending_effect, effectInputs=EffectResolutionInputs(selections=[
                            EffectSelectionInput(selection_node_id, selection.selection, EquipmentInstanceId(equipment_instance_id)),
                        ]))
-    attack_roll = build_attack_roll_payload(sheet, roller, modified_attack)
+    attack_roll = build_attack_roll_payload(sheet, roller, modified_attack, long_range=long_range)
     base_roll = build_damage_roll_payload(sheet, roller, modified_attack)
     from dnd_board.rules.shared.character_effects import damage_effect_nodes, roll_effect_amount
 

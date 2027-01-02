@@ -95,9 +95,12 @@ def test_saved_authored_dagger_preserves_default_and_validates_choices():
     client = TestClient(server.app)
     path = "/api/rooms/authored-weapon/sheet/player-1"
     attack = path + "/rolls/attack?playerKey=player-1&attackId=" + item.id
-    def verify_pending(roll, ability, attack_range, attack_type):
+    def verify_attack(roll, ability, attack_range, attack_type):
         live = server.get_or_create_room("authored-weapon")
-        pending = next(payload for payload in live.pending_rolls.values() if payload.id == roll["id"])
+        if attack_range == AttackRangeType.MELEE:
+            pending = next(payload for payload in live.pending_rolls.values() if payload.id == roll["id"])
+        else:
+            pending = live.roll_history[-1].resolution.roll
         sheet = server.token_to_sheet(live.tokens["player-1"], live.id)
         context = CharacterEffectExecutionContext(pending, sheet, sheet)
         assert context.source_attack().ability == ability
@@ -110,10 +113,10 @@ def test_saved_authored_dagger_preserves_default_and_validates_choices():
 
     melee = client.post(attack).json()["roll"]
     assert melee["modifier"] == 4
-    verify_pending(melee, AbilityType.STRENGTH, AttackRangeType.MELEE, AttackActionType.STANDARD)
+    verify_attack(melee, AbilityType.STRENGTH, AttackRangeType.MELEE, AttackActionType.STANDARD)
     assert client.post(attack + "&weaponOption=spellcastingAbility").status_code == 400
-    thrown = client.post(attack + "&weaponOption=throwDexterity").json()["roll"]
-    verify_pending(thrown, AbilityType.DEXTERITY, AttackRangeType.RANGED, AttackActionType.THROWN_WEAPON)
+    thrown = client.post(attack + '&weaponOption=throwDexterity&targets=["player-1"]&distanceFeet=0').json()["roll"]
+    verify_attack(thrown, AbilityType.DEXTERITY, AttackRangeType.RANGED, AttackActionType.THROWN_WEAPON)
     assert thrown["modifier"] == 7 and thrown["damageComponents"][0]["modifier"] == 4
     assert client.post(path + "/equipment/" + item.id + "/slot?playerKey=player-1&slot=carried").is_success
     assert client.post(attack + "&weaponOption=throwDexterity").status_code == 409

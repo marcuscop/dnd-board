@@ -1,4 +1,4 @@
-"""Declared distances for submerged weapon attacks, SRD 5.2.1 pp. 15–16, 90."""
+"""Declared distances for weapon attacks, SRD 5.2.1 pp. 15–16, 90–91."""
 from time import time_ns
 
 from dnd_board.application.action_service import ActionServiceError
@@ -10,7 +10,9 @@ from dnd_board.rules.equipment import equipment_definition
 
 
 def limits(sheet, attack, option=None):
-    if not sheet.underwater:
+    item = attack_equipment_item(sheet, attack)
+    definition = equipment_definition(item.definitionId) if item and item.definitionId else None
+    if not definition or not definition.normalRangeFeet or not definition.longRangeFeet:
         return None
     if option and option.startswith("bond-"):
         from dnd_board.application.weapon_bonds import select_attack
@@ -19,11 +21,7 @@ def limits(sheet, attack, option=None):
     effective = effective_attack_action(sheet, attack, option)
     if effective.attackRange != AttackRangeType.RANGED and effective.attackType != AttackActionType.THROWN_WEAPON:
         return None
-    item = attack_equipment_item(sheet, effective)
-    definition = equipment_definition(item.definitionId) if item and item.definitionId else None
-    if definition and definition.normalRangeFeet and definition.longRangeFeet:
-        return definition.normalRangeFeet, definition.longRangeFeet
-    return None
+    return definition.normalRangeFeet, definition.longRangeFeet
 
 
 def check(bounds, feet, target, close=None):
@@ -33,7 +31,7 @@ def check(bounds, feet, target, close=None):
         return False
     normal, maximum = bounds
     if not target or feet is None or feet < 0:
-        raise ActionServiceError(409, "Choose a target and confirm underwater distance")
+        raise ActionServiceError(409, "Choose a target and confirm weapon distance")
     if feet > maximum:
         raise ActionServiceError(409, f"Beyond maximum range of {maximum} ft")
     if close is not None and close != (feet <= 5):
@@ -41,14 +39,14 @@ def check(bounds, feet, target, close=None):
     return feet > normal
 
 
-def selected_miss(room, sheet, player, attack, option):
+def selected(room, sheet, player, attack, option):
     selection = room.selection
     feet = selection.distanceFeet if selection else None
-    if not sheet.underwater and feet is None:
-        return None
     if check(limits(sheet, attack, option), feet, selection and selection.remaining):
-        return miss(sheet, player, effective_attack_action(sheet, attack, option), feet)
-    return None
+        if sheet.underwater:
+            return miss(sheet, player, effective_attack_action(sheet, attack, option), feet), False
+        return None, True
+    return None, False
 
 
 def miss(sheet, player, attack, feet):

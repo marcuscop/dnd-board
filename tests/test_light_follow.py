@@ -40,7 +40,8 @@ def follow(option="martialDexterity", key="dagger", **kwargs):
 ])
 def test_roll(monkeypatch, option, bonus, die, negative):
     open_attack(monkeypatch, reverse=negative, negative=negative)
-    result = follow(option)
+    ranged = dict(targets='["player-2"]', distanceFeet=10) if "Throw" in option else {}
+    result = follow(option, **ranged)
     assert result.is_success, result.text
     roll = result.json()["roll"]
     assert roll["modifier"] == sheet(1).proficiencyBonus + bonus
@@ -48,7 +49,7 @@ def test_roll(monkeypatch, option, bonus, die, negative):
     assert damage["dice"] == [die] and damage["total"] == die + min(0, bonus)
     if "Throw" in option:
         assert roll["attackRange"] == "ranged"
-    assert follow(option).status_code == 409
+    assert follow(option, **ranged).status_code == 409
 
 
 def test_eligibility(monkeypatch):
@@ -145,10 +146,11 @@ def test_bond(monkeypatch):
     actor.pactWeaponId = "dagger"
     server.save_room_to_disk(room())
     assert follow("bond-throw-charisma-radiant-die8").status_code == 409
-    result = follow("bond-throw-charisma-radiant-die6")
+    result = follow("bond-throw-charisma-radiant-die6", targets='["player-2"]', distanceFeet=60)
     assert result.is_success, result.text
     roll = result.json()["roll"]
     assert roll["attackRange"] == "ranged" and roll["damageType"] == "radiant"
+    assert roll["disadvantageSources"] == ["longRange"]
     assert roll["damageComponents"][0]["total"] == 6
 
 
@@ -180,5 +182,5 @@ def test_missing_modifier(monkeypatch, weapon, option, style, total):
     item.inventoryManaged, item.slot = True, Slot.OFF_HAND
     actor.equipment[-1] = item
     server.save_room_to_disk(room())
-    damage, = follow(option, key=item.id).json()["roll"]["damageComponents"]
+    damage, = follow(option, key=item.id, targets='["player-2"]', distanceFeet=10).json()["roll"]["damageComponents"]
     assert damage["total"] == total

@@ -1,6 +1,6 @@
 import { InfluenceReview, influenceRuling } from "./Influence";
 import { AttackSight, CoverChoice, CoverGuide, sightRuling } from "./AttackSight";
-import { UnderwaterRange, rangeError } from "./UnderwaterRange";
+import { WeaponRange, rangeError } from "./WeaponRange";
 import { useState } from "react";
 import { postJson } from "../api/client";
 import type { ActionPolicy, CharacterSheet, Proposal } from "../types";
@@ -73,7 +73,7 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
   const editable = p.mode === "single" || multi;
   return <article aria-label="Pending action">
     <strong>{find(p.actor)?.name} · {p.label}</strong>
-    {p.ranges && <p>Underwater · proposed distance {p.distanceFeet} ft</p>}
+    {p.ranges && <p>{p.underwater ? "Underwater" : "Weapon range"} · proposed distance {p.distanceFeet} ft</p>}
     {p.intent && <p>{p.intent}</p>}
     {editable && <p>Proposed targets · {p.targets.map(id => find(id)?.name ?? id).join(", ") || "Choose later by dragging"}</p>}
     {dm ? <form onChange={e => ready(e.currentTarget.checkValidity())} onSubmit={e => {
@@ -101,7 +101,7 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
         <CoverGuide />
         {targets.map(id => <CoverChoice key={id} name={"cover-" + id} target={find(id)?.name ?? id} />)}
       </>}
-      {p.ranges && <UnderwaterRange bounds={p.ranges} value={feet} change={setFeet} />}
+      {p.ranges && <WeaponRange underwater={!!p.underwater} bounds={p.ranges} value={feet} change={setFeet} />}
       {distance && <small>Measure from the attacker, including the caster of a remote spell.
         Prone grants Advantage within 5 feet and Disadvantage farther away.</small>}
       {distance && <label>Within five feet? <select value={close} onChange={e => setClose(e.target.value)}>

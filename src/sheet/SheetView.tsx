@@ -2152,7 +2152,7 @@ function FullSheet({
             <button
               disabled={!canRoll || !attack.available}
               title={attack.unavailableReason}
-              onClick={() => attack.underwaterRanges?.[weaponOption ?? ""]
+              onClick={() => attack.weaponRanges?.[weaponOption ?? ""]
                 ? openQuickAction({ sheetId: sheet.id, attackId: attack.id, weaponOption })
                 : onRollAttack(sheet, attack.id, weaponOption)}
             >
@@ -2515,7 +2515,7 @@ function SheetSpellList({
                             )}
                             {action.kind === "boundWeaponAttack" && action.attackId && (
                               <button disabled={!spellCanRoll} onClick={() =>
-                                sheet.attacks.find(a => a.id === action.attackId)?.underwaterRanges?.[""]
+                                sheet.attacks.find(a => a.id === action.attackId)?.weaponRanges?.[""]
                                   ? openQuickAction({ sheetId: sheet.id, castKey: spell.castKey, cost: payment,
                                       quicken: selected, boundWeapon: action.attackId, choice: choiceIndex })
                                   : onRollBoundWeaponSpell(sheet, castKey(), effectIndex, action.attackId!, choiceIndex)}>{action.label}</button>

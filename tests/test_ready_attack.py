@@ -187,7 +187,7 @@ def test_weapon_chosen_on_trigger(monkeypatch):
     assert not strike(plan, attackId="club").is_success
     assert not strike(plan, attackId="dagger", weaponOption="dexterity", withinFiveFeet=False).is_success
     monkeypatch.setattr("random.randint", lambda a, b: 14 if b == 20 else 2)
-    result = strike(plan, attackId="dagger", weaponOption="throwStrength", withinFiveFeet=False, key="dm")
+    result = strike(plan, attackId="dagger", weaponOption="throwStrength", withinFiveFeet=False, distanceFeet=10, key="dm")
     assert result.is_success, result.text
     roll = result.json()["resolution"]["roll"]
     assert roll["attackRange"] == "ranged" and roll["attackAbility"] == "strength"
@@ -306,7 +306,8 @@ def test_reach_and_ranged(monkeypatch, weapon):
     assert option["readyEligible"]
     assert option["opportunityEligible"] == (weapon == EquipmentId.GLAIVE)
     monkeypatch.setattr("random.randint", lambda a, b: 12 if b == 20 else 2)
-    response = strike(plan, attackId=item.id, withinFiveFeet=False, key="dm")
+    response = strike(plan, attackId=item.id, withinFiveFeet=False, key="dm",
+                      distanceFeet=80 if weapon == EquipmentId.SHORTBOW else None)
     assert response.is_success, response.text
     expected = "ranged" if weapon == EquipmentId.SHORTBOW else "melee"
     assert response.json()["resolution"]["roll"]["attackRange"] == expected

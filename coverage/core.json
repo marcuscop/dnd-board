@@ -6126,8 +6126,9 @@
         {
           "rule": "Impose Disadvantage beyond normal range and prohibit attacks beyond maximum range",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+          "status": "Complete",
+          "notes": "Decision 152. SRD pp. 8, 13, 15–16, 90–91. The table measures distance. Shared limits apply to catalog ranged modes. See test_catalog, test_review and test_readied in test_weapon_range.py and test_range in test_underwater_range.py.",
+          "test": "tests/test_weapon_range.py::test_range"
         },
         {
           "rule": "Apply ranged attack Disadvantage including spells if any enemy within 5 feet can see the attacker and is not Incapacitated",

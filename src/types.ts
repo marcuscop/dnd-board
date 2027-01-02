@@ -36,6 +36,7 @@ export enum D20DisadvantageSource {
   SURPRISE = "surprise",
   HEAVY_WEAPON = "heavyWeapon",
   UNDERWATER = "underwater",
+  LONG_RANGE = "longRange",
   UNTRAINED_ARMOR = "untrainedArmor"
 }
 
@@ -618,7 +619,7 @@ export type ResourceCost = {
 };
 
 export type AttackAction = {
-  underwaterRanges?: Record<string, [number, number]>;
+  weaponRanges?: Record<string, [number, number]>;
   id: string;
   name: string;
   ability: AbilityType;
@@ -1443,6 +1444,7 @@ export type ServerMessage =
 export type ActionPolicy = "automatic" | "approval" | "adjudication";
 export type Proposal = {
   ranges?: [number, number];
+  underwater?: boolean;
   distanceFeet?: number;
   id: string;
   actor: string;

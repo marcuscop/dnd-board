@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field, StrictBool, StrictFloat, StrictInt
 from dnd_board.application import escape_saves, held_gear, initiative, sleep
 from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, flurry, held, hit_restrictions, inventory_service, movement, opportunity, patient_defense, protections, ready, riding, step_wind, sustained_areas, timed_spells, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
-from dnd_board.application import breathing, burning, ice, thin_ice, declarations, exposure, supplies, flask, ground_oil, lighting, check_equipment, scrap, tinderbox, underwater, utilize, volley
+from dnd_board.application import breathing, burning, ice, thin_ice, declarations, exposure, supplies, flask, ground_oil, lighting, check_equipment, scrap, tinderbox, utilize, volley, weapon_range
 from dnd_board.application.declarations import Kind
 from dnd_board.application.campaign_state import MAX_SHORT_REST_TARGET, ActionPolicy, CampaignEvent, CampaignRuntime
 from dnd_board.application.history import public_roll, public_subject, record_event
@@ -4375,12 +4375,11 @@ async def prepare_action(room, handler, kind, args, approved):
             raise HTTPException(400, "Select a listed task")
     raw = args.get("targets") if "intent" in args else None
     weapon_attack = handler in (roll_sheet_attack, roll_sheet_bound_weapon_attack, roll_sheet_ability_action)
-    check_range = weapon_attack and (room.underwater.get(sanitize_identifier(args["sheet_id"])) or args.get("distanceFeet") is not None)
     # Keep untargeted draggable rolls available. A declared trigger always binds recipients.
     group_request = args.get("triggerId") is not None or (handler is roll_sheet_spell_effect and args.get("confirmed"))
     if args.get("reviewSight") and not raw:
         raise HTTPException(400, "Choose an attack target for sight review")
-    if not group_request and args.get("flurryStrike") is None and not check_range and kind not in (Kind.REPEAT, Kind.INFLUENCE) and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
+    if not group_request and args.get("flurryStrike") is None and args.get("distanceFeet") is None and kind not in (Kind.REPEAT, Kind.INFLUENCE) and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
         return None, None
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
     declarations.check_cast(kind, actor, args)
@@ -4613,20 +4612,19 @@ async def prepare_action(room, handler, kind, args, approved):
             raise HTTPException(error.status_code, error.detail) from error
     ranges = None
     feet = args.get("distanceFeet")
-    if (weapon_attack and (check_range or (approved and approved[0].ranges))
-            and (handler is not roll_sheet_ability_action or ability_weapon)):
+    if weapon_attack and (handler is not roll_sheet_ability_action or ability_weapon):
         try:
             weapon = ability_weapon or declarations.find_attack(actor, args["attackId"] if kind == Kind.ATTACK else args["equipmentInstanceId"])
             if handler is roll_sheet_bound_weapon_attack:
                 label += f" · {weapon.name}"
-            ranges = underwater.limits(actor, weapon, args.get("weaponOption"))
-            if approved and ranges != approved[0].ranges:
+            ranges = weapon_range.limits(actor, weapon, args.get("weaponOption"))
+            if approved and (ranges != approved[0].ranges or (ranges and actor.underwater != approved[0].underwater)):
                 raise HTTPException(409, "Weapon range changed. Declare again")
             if ruling.distanceFeet is not None:
                 feet = ruling.distanceFeet
             elif approved and ranges and ids != approved[0].targets:
                 raise HTTPException(409, "Confirm distance for the new target")
-            underwater.check(ranges, feet, ids, ruling.withinFiveFeet)
+            weapon_range.check(ranges, feet, ids, ruling.withinFiveFeet)
         except (ActionServiceError, ValueError) as error:
             raise HTTPException(409, str(error)) from error
         if ranges:
@@ -4665,7 +4663,7 @@ async def prepare_action(room, handler, kind, args, approved):
         if any(p.actor == actor.id for p in room.proposals.values()):
             raise HTTPException(409, "Withdraw your pending action before proposing another")
         proposal = declarations.Proposal(actor.id, player.player_key, current, handler, dict(args),
-                                         label, mode, ids, intent, attack, list(visible), ranges=ranges, maximum=maximum,
+                                         label, mode, ids, intent, attack, list(visible), ranges=ranges, underwater=actor.underwater, maximum=maximum,
                                          influence=appeal if kind == Kind.INFLUENCE else None)
         room.last_review.pop(proposal.owner, None)
         room.proposals[proposal.id] = proposal

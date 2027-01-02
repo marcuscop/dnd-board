@@ -13,7 +13,7 @@ import { Lighting, devices } from "./Lighting";
 import { PourOil } from "./GroundOil";
 import { Flask, flasks, thrownGear, type Gear } from "./Flask";
 import { Burning } from "./Burning";
-import { UnderwaterRange, rangeError } from "./UnderwaterRange";
+import { WeaponRange, rangeError } from "./WeaponRange";
 import { RidingControl, DirectMount } from "./RidingControl";
 import { descentLabel, FallControl } from "./FallControl";
 import { steps, TravelControl, type Step } from "./TravelControl";
@@ -730,8 +730,8 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const hand = spell?.id === "bigbySHand";
   const interpose = hand && mode === "interpose";
   const boundId = button?.kind === "boundWeaponAttack" ? button.attackId : undefined;
-  const bounds = attack?.underwaterRanges?.[weapon ?? ""] ??
-    (boundId ? sheet.attacks.find(a => a.id === boundId)?.underwaterRanges?.[""] : undefined);
+  const bounds = attack?.weaponRanges?.[weapon ?? ""] ??
+    (boundId ? sheet.attacks.find(a => a.id === boundId)?.weaponRanges?.[""] : undefined);
   const hasTargets = !interpose && (!!bounds || !!attack || (!!spell && (spellAttack || multi || spell.targeting.rangeType !== "self")));
   const creatures = sheets.filter(s => s.kind === TokenKind.CHARACTER || s.tradeOpen != null);
   const [targets, pick] = useState(() => {
@@ -772,7 +772,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     (group && confirmedTarget !== requiredConfirmation && (reaction ? "Confirm the trigger and recipients" : "Confirm willingness and touch")) ||
     (timing.flurryStrike && (!targets.length || timing.flurryStrike !== flurryKey(sheet)) && "Choose a target for the current Flurry strike") ||
     (equipment.invalid && "Choose current equipment and confirm its use") ||
-    (bounds && (!targets.length ? "Choose a target for the underwater attack" : rangeError(bounds, feet))) ||
+    (bounds && (!targets.length ? "Choose a target for the ranged attack" : rangeError(bounds, feet))) ||
     (remote && (!requiredConfirmation || requiredConfirmation !== confirmedTarget || props.loadingTurn) && "Choose a creature and confirm placement") ||
     (disabled && "Finish the pending decision before declaring another action") ||
     (spell && !payment && (spell.controls.requiresSpellSlot || (free && (cost !== "0" || !spellResource?.currentUses))) && "Choose an available payment") ||
@@ -920,7 +920,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
             All are within {spell?.targeting.distanceFeet} ft.</>
             : "I confirm the components, willingness, touch and a clear path to each recipient."}
         </label>}
-        {bounds && <UnderwaterRange bounds={bounds} value={feet} change={setFeet} />}
+        {bounds && <WeaponRange underwater={sheet.underwater} bounds={bounds} value={feet} change={setFeet} />}
         {remote && <label><input type="checkbox" disabled={!requiredConfirmation}
           checked={!!confirmedTarget && confirmedTarget === requiredConfirmation}
           onChange={e => confirmTarget(e.target.checked ? requiredConfirmation : "")} />

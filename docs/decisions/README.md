@@ -154,3 +154,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [149 · Influence](149-influence.md) — Phase 2, provisional
 - [150 · Cover from the effect’s origin](150-cover.md) — Phase 2, provisional
 - [151 · Ranged attacks in close combat](151-nearby-enemy.md) — Phase 2, provisional
+- [152 · Weapon range](152-weapon-range.md) — Phase 2, provisional

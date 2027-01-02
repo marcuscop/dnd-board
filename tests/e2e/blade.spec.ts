@@ -16,7 +16,15 @@ test("conjure a weapon, change its attack and replace the bond with a touched bo
   await options.selectOption({ label: "Throw · Charisma · Radiant" });
   const request = page.waitForResponse(r => new URL(r.url()).pathname.endsWith("/rolls/attack"));
   await page.locator(".attack-actions").filter({ has: options }).getByRole("button", {name: "Attack", exact: true}).click();
-  expect((await (await request).json()).roll).toMatchObject({ attackAbility: "charisma", damageType: "radiant", attackRange: "ranged" });
+  await page.locator(".quick-targets").getByRole("button", {name: "Guard"}).click();
+  const feet = page.getByLabel("Target distance (ft)");
+  await feet.fill("61");
+  const confirm = page.getByRole("button", { name: /Declare action|Confirm action/ });
+  await expect(confirm).toBeDisabled();
+  await feet.fill("60");
+  await expect(page.getByText("Long range · Disadvantage")).toBeVisible();
+  await confirm.click();
+  expect((await (await request).json()).roll).toMatchObject({ disadvantageSources: ["longRange"], attackAbility: "charisma", damageType: "radiant", attackRange: "ranged" });
   await bond.getByLabel("Weapon to bond").selectOption("player-1/shortbow");
   await bond.getByRole("button", { name: "Confirm touch and bond" }).click();
   await expect(bond).toContainText("Bonded to Shortbow");

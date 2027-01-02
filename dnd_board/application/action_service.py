@@ -524,9 +524,9 @@ async def _create_attack_action_for(
         for option in attack.weaponAttackOptions or []
     ):
         raise ActionServiceError(400, "Invalid weapon attack option")
-    from dnd_board.application import underwater
+    from dnd_board.application import weapon_range
 
-    missed = None if damage_only else underwater.selected_miss(room, sheet, player, attack, weapon_option)
+    missed, long_range = (None, False) if damage_only else weapon_range.selected(room, sheet, player, attack, weapon_option)
     label = "Damage Roll" if damage_only else "Attack Roll"
     activation = None if damage_only else attack.activation
     if bonus or sequence_key:
@@ -551,7 +551,7 @@ async def _create_attack_action_for(
         elif damage_only:
             payload = build_damage_roll_payload(sheet, player.player_key, attack, weapon_option)
         else:
-            payload = build_combined_attack_roll_payload(sheet, player.player_key, attack, weapon_option)
+            payload = build_combined_attack_roll_payload(sheet, player.player_key, attack, weapon_option, long_range=long_range)
         if bonus or sequence_key:
             prefix = flurry.label(sheet) if sequence_key else "Bonus Action"
             payload = replace(payload, attackActivation=activation, sourceLabel=f"{prefix} · {payload.sourceLabel}")
@@ -628,9 +628,9 @@ async def create_bound_weapon_ability_action(
         turn_id,
         activation_key=ActivationKey(ActivationKind.ATTACK_ACTION, "attack"),
     )
-    from dnd_board.application import underwater
+    from dnd_board.application import weapon_range
 
-    missed = underwater.selected_miss(room, sheet, player, bond or attack, None if bond else weapon_option)
+    missed, long_range = weapon_range.selected(room, sheet, player, bond or attack, None if bond else weapon_option)
     try:
         payload = build_bound_weapon_attack_payload(
             sheet,
@@ -642,7 +642,7 @@ async def create_bound_weapon_ability_action(
             source=RollSource(SheetSectionType.ABILITIES, entry.id, f"weapon-attack-{effect_index}"),
             source_label=entry.name,
             label=entry.name,
-            automatic_miss=missed,
+            automatic_miss=missed, long_range=long_range,
             weapon_option=None if bond else weapon_option,
             bonded_attack=bond,
         )
@@ -734,12 +734,12 @@ async def create_bound_weapon_spell_action(
         turn_id,
     )
     await assert_spell_cast_allowed(room, sheet, player, spell, operations, None)
-    from dnd_board.application import underwater
+    from dnd_board.application import weapon_range
 
-    missed = None
-    if sheet.underwater:
-        weapon = find_attack(sheet, equipment_instance_id)
-        missed = underwater.selected_miss(room, sheet, player, weapon, None)
+    missed, long_range = None, False
+    weapon = next((a for a in sheet.attacks if a.id == equipment_instance_id), None)
+    if weapon:
+        missed, long_range = weapon_range.selected(room, sheet, player, weapon, None)
     try:
         payload = build_bound_weapon_spell_attack_payload(
             sheet,
@@ -748,7 +748,7 @@ async def create_bound_weapon_spell_action(
             effect_index,
             equipment_instance_id,
             choice_index,
-            automatic_miss=missed,
+            automatic_miss=missed, long_range=long_range,
         )
     except ValueError as error:
         await log_blocked_roll(

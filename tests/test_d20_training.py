@@ -142,7 +142,8 @@ def test_dagger_choices_survive_projection_and_apply_to_both_rolls():
     expected = {"dexterity": (7, 4), "strength": (4, 1), "throwDexterity": (7, 6), "throwStrength": (4, 3)}
     assert [option["id"] for option in attack["weaponAttackOptions"]] == list(expected)
     for option, (hit, damage) in expected.items():
-        response = client.post(f"{url}/rolls/attack", params=dict(params, attackId=dagger.id, weaponOption=option))
+        ranged = dict(targets='["player-1"]', distanceFeet=0) if option.startswith("throw") else {}
+        response = client.post(f"{url}/rolls/attack", params=dict(params, attackId=dagger.id, weaponOption=option, **ranged))
         assert response.status_code == 200, response.text
         roll = response.json()["roll"]
         assert roll["source"]["sourceId"] == dagger.id

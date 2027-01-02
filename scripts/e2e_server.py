@@ -322,7 +322,7 @@ def seed_hit_party(work: Path, campaign: str) -> None:
         from dnd_board.rules.equipment import EquipmentId, equipment_item
         config = party.members[0].sheet
         config.classes = [CharacterClassLevel(ClassType.WARLOCK, 5)]
-        config.invocations = [Invocation.PACT_OF_THE_BLADE, Invocation.ELDRITCH_SMITE]
+        config.invocations = [Invocation.PACT_OF_THE_BLADE]
         bow = equipment_item(EquipmentId.SHORTBOW)
         bow.magicWeapon = True
         config.equipment = [bow]

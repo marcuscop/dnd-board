@@ -93,6 +93,7 @@ class Proposal:
     attack: bool
     eligible: list[str]
     ranges: tuple[int, int] | None = None
+    underwater: bool = False
     maximum: int | None = None
     influence: dict | None = None
     id: str = field(default_factory=lambda: uuid4().hex)
@@ -103,7 +104,7 @@ class Proposal:
                     **(dict(influence=self.influence) if self.influence else {}),
                     **(dict(reviewSight=True) if self.arguments.get("reviewSight") else {}),
                     **(dict(maximum=self.maximum) if self.maximum else {}),
-                    **(dict(ranges=self.ranges, distanceFeet=self.arguments["distanceFeet"]) if self.ranges else {}))
+                    **(dict(ranges=self.ranges, underwater=self.underwater, distanceFeet=self.arguments["distanceFeet"]) if self.ranges else {}))
 
 
 @dataclass

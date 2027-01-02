@@ -1,6 +1,6 @@
 import { AttackSight, sightRuling } from "./AttackSight";
 import { StrikeDC, strikeSize } from "./UnarmedActions";
-import { UnderwaterRange } from "./UnderwaterRange";
+import { WeaponRange } from "./WeaponRange";
 import { useCardTargets } from "./Targets";
 import { useState } from "react";
 import { postJson } from "../api/client";
@@ -151,7 +151,7 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
   const attacks = sheet.attacks.filter(a => a.readyEligible);
   const weapon = attacks.find(a => "attack-" + a.id === choice);
   const [feet, setFeet] = useState("");
-  const bounds = weapon?.underwaterRanges?.[option || weapon?.readyOptions?.[0]?.id || ""];
+  const bounds = weapon?.weaponRanges?.[option || weapon?.readyOptions?.[0]?.id || ""];
   const size = strikeSize(sheet, target);
   const control = ["grapple", "prone", "push"].includes(choice) ? choice : undefined;
   const needsDm = playerKey !== "dm" && weapon && (target?.dodging || target?.attackNeedsDistance);
@@ -192,7 +192,7 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
           <div key={option} className="roll-action-buttons">
             {control && sheet && <><small>{size.hint}</small><StrikeDC sheet={sheet} /></>}
             {control && !size.blocked && <label><input type="checkbox" name="size" required /> Target is at most one size larger.</label>}
-            {bounds && <UnderwaterRange bounds={bounds} value={feet} change={setFeet} />}
+            {bounds && <WeaponRange underwater={sheet.underwater} bounds={bounds} value={feet} change={setFeet} />}
             {!bounds && checkDistance && <label>Within 5 feet? <select required name="close" defaultValue="">
               <option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option>
             </select></label>}

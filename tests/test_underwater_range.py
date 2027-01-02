@@ -65,8 +65,8 @@ def test_throw(monkeypatch):
     assert len(room().roll_history[-1].resolution.roll.dice) == 2
     assert attack(21).json()["roll"]["attackHit"] is False
     assert water(False, target=FIRST).is_success
-    assert attack(20).status_code == 409
-    assert not attack(None).json()["roll"].get("d20Disadvantage")
+    assert attack(None).status_code == 409
+    assert not attack(20).json()["roll"].get("d20Disadvantage")
 
 
 def test_readied(monkeypatch):
@@ -236,7 +236,7 @@ def test_readied_enemy(monkeypatch, observer):
 
     def respond(key):
         return strike(plan, key=key, attackId="dagger", weaponOption="throwStrength",
-                      withinFiveFeet=observer == TARGET, nearbyEnemy=observer)
+                      withinFiveFeet=observer == TARGET, distanceFeet=5 if observer == TARGET else 10, nearbyEnemy=observer)
     assert respond(ACTOR).status_code == 409 and left(ResourceId.REACTION)
     active = room()
     checkpoint(monkeypatch, active, lambda: respond("dm"))

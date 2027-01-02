@@ -151,6 +151,7 @@ class D20DisadvantageSource(Enum):
     UNTRAINED_ARMOR = "Untrained armor"
     HEAVY_WEAPON = "Heavy weapon"
     UNDERWATER = "Underwater"
+    LONG_RANGE = "Long range"
 
 
 class UIStringFormatter:
@@ -2736,6 +2737,7 @@ def build_attack_roll_payload(
     roller: str,
     action: AttackAction,
     weapon_option: str | None = None,
+    *, long_range: bool = False,
 ) -> RollPayload:
     action = effective_attack_action(sheet, action, weapon_option)
     ability_score = getattr(sheet.abilityScores, enum_key(action.ability))
@@ -2757,6 +2759,8 @@ def build_attack_roll_payload(
             and (action.attackRange == AttackRangeType.RANGED or action.attackType == AttackActionType.THROWN_WEAPON)
             and attack_equipment_item(sheet, action)):
         disadvantage_sources.append(D20DisadvantageSource.STRONG_WIND)
+    if long_range:
+        disadvantage_sources.append(D20DisadvantageSource.LONG_RANGE)
     if impeded_underwater(sheet, action):
         disadvantage_sources.append(D20DisadvantageSource.UNDERWATER)
     if WeaponProperty.HEAVY in (action.properties or []):
@@ -2894,9 +2898,10 @@ def build_combined_attack_roll_payload(
     roller: str,
     action: AttackAction,
     weapon_option: str | None = None,
+    *, long_range: bool = False,
 ) -> RollPayload:
     action = effective_attack_action(sheet, action, weapon_option)
-    attack_roll = build_attack_roll_payload(sheet, roller, action, weapon_option)
+    attack_roll = build_attack_roll_payload(sheet, roller, action, weapon_option, long_range=long_range)
     damage_roll = build_damage_roll_payload(sheet, roller, action, weapon_option)
     pending_effect = None
     effect_inputs = None

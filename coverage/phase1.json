@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "near151_checkpoint (independent nearby enemy review)",
+    "reviewer": "range152_checkpoint (independent weapon range review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "3c978605c90434a402aec7066614b4e37ab0d9ea5c2befedd495f31b2337ef81"
+    "digest": "38d7465d65539b0ad4a13ec207680b27db83b235929770c48f9b5a5d713d2be9"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "near151_checkpoint (independent nearby enemy review)",
+    "reviewer": "range152_checkpoint (independent weapon range review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "d150cd9b6def35b7ac8d4f39c92124f3a6b6cde4b39e5706d82be836ddd07d10"
+    "digest": "807dd0e0dd8c3db4a379c72730317dff55d40a90cf565db3fd77f24f48ef4879"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "near151_checkpoint (independent nearby enemy review)",
+    "reviewer": "range152_checkpoint (independent weapon range review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "e9af1d4adb0183eb040927355b191dc4d8d9f7e08aa4ea9374904b4e2c466a5a"
+    "digest": "2e5d02c320329dc0ee14c83d3f16cf960fb82eec6fbd9e254dd8296600e33df8"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "near151_checkpoint (independent nearby enemy review)",
+    "reviewer": "range152_checkpoint (independent weapon range review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "9ec83e3e611bf028916e8aba70045df2256b34f9ce31190c5b562a9f3d8803b2"
+    "digest": "f2928e983909303ec02174dde2a69172dc93f5d8b608a63ccf90db85a34cc6ff"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "near151_checkpoint (independent nearby enemy review)",
+    "reviewer": "range152_checkpoint (independent weapon range review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "036ac3c34bd8af1545a24a7396cd55bb87193bdc5984ad81149902e6bfe846de"
+    "digest": "31f29f0f3d8583569f3d41feaac2e577ee4a207b5c00e0ef91b6fe558099ac94"
   }
 }

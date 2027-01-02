@@ -128,7 +128,8 @@ def test_touch_does_not_transfer(monkeypatch):
 
 
 def attack(client, key, option):
-    response = client.post(PATH + "/rolls/attack", params=dict(attackId=key, playerKey=ACTOR, weaponOption=option))
+    extra = dict(targets=f'["{OTHER}"]', distanceFeet=10) if key == "shortbow" or "-throw-" in option else {}
+    response = client.post(PATH + "/rolls/attack", params=dict(attackId=key, playerKey=ACTOR, weaponOption=option, **extra))
     assert response.is_success, response.text
     return response.json()["roll"]
 
@@ -142,8 +143,7 @@ def test_attack_options(monkeypatch, damage):
     roll = attack(client, key, "bond-throw-charisma-" + damage)
     assert roll["attackRange"] == "ranged" and roll["damageType"] == damage
     assert roll["modifier"] == 6 and roll["damageComponents"][0]["total"] == 4
-    result = client.post(f"{BASE}/rolls/{roll['id']}/resolve?playerKey=dm&targetSheetId={OTHER}")
-    response = answer(client, result.json()["prompt"], "damage")
+    response = answer(client, {"id": next(iter(live().pending_resolution_prompts))}, "damage")
     assert response.json()["resolution"]["targetHp"]["current"] == 92
     assert left(PACT) == 1
     roll = attack(client, key, "bond-attack-strength-piercing")
@@ -221,7 +221,7 @@ def test_free_hand_and_incapacitation(monkeypatch):
 
 
 def test_versatile_and_expiry(monkeypatch):
-    client = setup(monkeypatch)
+    client = setup(monkeypatch, choices=(BLADE,))
     assert change(client, "trident").is_success
     key = config().pactWeaponId
     assert client.post(f"{PATH}/equipment/{key}/slot?playerKey={ACTOR}&slot=twoHands").is_success
@@ -289,13 +289,15 @@ def test_death_cleanup_retry(monkeypatch, cause):
 
 @pytest.mark.parametrize("kind", ["attack", "damage", "inspiration"])
 def test_attack_retry(monkeypatch, kind):
-    client = setup(monkeypatch, encounter=True)
+    client = setup(monkeypatch, encounter=True, choices=(BLADE,))
     assert change(client).is_success
     room = live()
     key = config().pactWeaponId
     action = "attack" if kind == "inspiration" else kind
     url = (f"{PATH}/rolls/{action}?playerKey={ACTOR}&attackId={key}"
            f"&turnId={room.encounter.turnId}&weaponOption=bond-throw-charisma-radiant")
+    if action == "attack":
+        url += f'&targets=["{OTHER}"]&distanceFeet=10'
     sent = []
     async def notify(*args):
         sent.append(args)
@@ -321,8 +323,8 @@ def test_attack_retry(monkeypatch, kind):
     response = client.post(url)
     assert response.is_success and sent
     assert response.json()["roll"]["damageType"] == "radiant"
-    assert len(room.events) == len(before[2]) + 1
-    assert len(room.pending_rolls) == 1
+    assert len(room.events) == len(before[2]) + (2 if action == "attack" else 1)
+    assert len(room.pending_rolls) == (0 if action == "attack" else 1)
     server.rooms.clear()
     assert live().events == room.events and live().encounter == room.encounter
     assert config().pactWeaponId == key

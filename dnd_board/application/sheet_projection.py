@@ -172,14 +172,13 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
                 from dnd_board.character_sheet import effective_attack_action
                 selected = effective_attack_action(sheet, attack, key)
             option["damageDie"] = selected.damageDie
-    if sheet.underwater:
-        from dnd_board.application.underwater import limits
-        for attack, data in zip(sheet.attacks, projected["attacks"]):
-            options = [*data.get("weaponAttackOptions", []), *data.get("readyOptions", [])]
-            keys = {"", *(o["id"] for o in options)}
-            ranges = {key: bounds for key in keys if (bounds := limits(sheet, attack, key or None))}
-            if ranges:
-                data["underwaterRanges"] = ranges
+    from dnd_board.application.weapon_range import limits
+    for attack, data in zip(sheet.attacks, projected["attacks"]):
+        options = [*data.get("weaponAttackOptions", []), *data.get("readyOptions", [])]
+        keys = {"", *(o["id"] for o in options)}
+        ranges = {key: bounds for key in keys if (bounds := limits(sheet, attack, key or None))}
+        if ranges:
+            data["weaponRanges"] = ranges
     projected["stock"] = catalog()
     from dnd_board.rules.equipment import held_benefit, worn_benefit
 

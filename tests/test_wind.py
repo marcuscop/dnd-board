@@ -49,7 +49,7 @@ def test_weapon(monkeypatch, bow):
     assert wind().is_success
     monkeypatch.setattr("random.randint", lambda *_: 1)
     options = dict(attackId="shortbow", weaponOption=None) if bow else {}
-    roll = attack(None, **options).json()["roll"]
+    roll = attack(10, **options).json()["roll"]
     assert roll["disadvantageSources"] == ["strongWind"] and len(roll["dice"]) == 2
     if not bow:
         assert len(attack(None, weaponOption="strength").json()["roll"]["dice"]) == 1
@@ -64,7 +64,7 @@ def test_ready(monkeypatch):
     plan = prepare()
     assert wind().is_success
     monkeypatch.setattr("random.randint", lambda *_: 1)
-    result = strike(plan, attackId="dagger", weaponOption="throwStrength", withinFiveFeet=False)
+    result = strike(plan, attackId="dagger", weaponOption="throwStrength", withinFiveFeet=False, distanceFeet=10)
     assert result.json()["resolution"]["roll"]["disadvantageSources"] == ["strongWind"]
 
 
@@ -183,7 +183,8 @@ def test_legacy():
     assert wind().is_success and not update(wind="calm", revision="initial").is_success
 
 
-def test_bound_weapon(monkeypatch):
+@pytest.mark.parametrize("feet", [80, 81])
+def test_bound_weapon(monkeypatch, feet):
     from dnd_board.character_sheet import CharacterClassLevel, ClassType
     from test_spell_sources import PATH, setup_caster, grant as spell, live, start_turns
 
@@ -195,11 +196,13 @@ def test_bound_weapon(monkeypatch):
     start_turns(caster)
     assert caster.post(PATH + "/weather?playerKey=dm&revision=initial&wind=strong").is_success
     args = dict(playerKey=A, equipmentInstanceId="shortbow", choiceIndex=0, turnId=live()[0].encounter.turnId,
-                targets=json.dumps([B]))
+                targets=json.dumps([B]), distanceFeet=feet)
     monkeypatch.setattr("random.randint", lambda *_: 1)
     result = caster.post(PATH + "/spells/trueStrike/rolls/weapon-attack", params=args)
     assert result.is_success
-    assert live()[0].roll_history[-1].resolution.roll.disadvantageSources[0].value == "Strong Wind"
+    roll = live()[0].roll_history[-1].resolution.roll
+    assert [p.value for p in roll.disadvantageSources] == (["Strong Wind", "Long range"] if feet > 80 else ["Strong Wind"])
+    assert roll.die == "2d20kl1"
 
 
 def test_resume(monkeypatch):
