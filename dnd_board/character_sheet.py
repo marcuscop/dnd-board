@@ -1953,6 +1953,15 @@ class TimedCast:
 
 
 @dataclass(frozen=True)
+class DelayedImpact:
+    id: str
+    distance: int
+    remaining: int
+    liquid: bool
+    reduction: int
+
+
+@dataclass(frozen=True)
 class Descent:
     condition: ConditionType
     rate: int
@@ -1960,6 +1969,12 @@ class Descent:
     remaining: int = 0
     liquid: bool = False
     sources: tuple[TimedSource, ...] = ()
+    reduction: int = 0
+    distance: int = 0
+    routeId: str = ""
+
+    def impact(self):
+        return DelayedImpact(self.routeId or "legacy", self.distance, self.remaining, self.liquid, self.reduction)
 
 
 @dataclass(frozen=True)
@@ -2072,6 +2087,7 @@ class CharacterSheet:
     cannotStand: bool = False
     flightLoss: str | None = None
     descent: Descent | None = None
+    delayedImpact: DelayedImpact | None = None
     timedCasts: tuple[TimedCast, ...] = ()
     entryConditionAllowsReaction: bool = False
     specialSpeeds: list[MovementRate] = field(default_factory=list)
@@ -2208,6 +2224,7 @@ class RollPayload:
     exposureAfterSave: WaterExposure | None = None
     ridingSave: bool | None = None
     fallFeet: int | None = None
+    liquidFirst: bool = False
     singleAssignment: bool | None = None
     timedRounds: int | None = None
     jumpLandingSpent: int | None = None

@@ -858,7 +858,8 @@ export type CharacterSheet = {
   cannotStand: boolean;
   flightLoss?: string | null;
   timedCasts?: { castId: string; name: string; rounds: number; recipients: string[]; blocked: boolean }[];
-  descent?: { condition: ConditionType; rate: number; rounds: number; remaining: number; liquid: boolean };
+  delayedImpact?: { id: string; remaining: number; distance: number; liquid: boolean; reduction: number };
+  descent?: { reduction: number; condition: ConditionType; rate: number; rounds: number; remaining: number; liquid: boolean };
   entryConditionAllowsReaction: boolean;
   heldSpell?: { melee?: boolean; rangeFeet: number; darts: boolean; id: string; trigger: string; level: number; limit: number; protection?: object | null } | null;
   readied: { id: string; trigger: string; response: "move" | "dash" | "dodge" | "disengage" | "attack" }[];

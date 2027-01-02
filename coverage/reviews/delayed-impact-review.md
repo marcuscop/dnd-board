@@ -1,0 +1,11 @@
+# Delayed impact and Reaction timing · 2027-01-01
+
+Compared the [source inventory](delayed-impact-source.md), [decision 132](../../docs/decisions/132-delayed-impact.md), [ledger](../core.json), [backend cases](../../tests/test_delayed_impact.py) and [browser flow](../../tests/e2e/delayed-impact.spec.ts).
+
+- delay132_source separated the fall trigger from damage at impact and flagged unresolved liquid entry timing and adjustment order. Split the original gap into twelve checks. Use existing decisions 128–131 for immediate landings, Reaction casting, source overlap and individual safe landings.
+- The implementer ran 165 focused cases, 17 dashboard cases, TypeScript and six related browser flows. The fall now persists through lost or renewed protection. The sheet asks for distance and surface and offers both orders for the two adjustments before defenses. The table confirms the order with the current turn controller. The SRD supplies no fixed priority between those adjustments.
+- delay132_checkpoint caught a bypass where toggling manual protection erased pending impact. Restrict manual corrections during a fall to the DM after pending choices. Verified all 49 Phase 1 requirements across 30 nodes and 33 parameter cases, 33 fall cases and 17 independent probes, including rollback, retry, older saves, deferred saves, NPC deletion and overlapping protection. Renewed the five affected signatures.
+- delay132_review cleared all twelve checks with 111 linked and neighboring cases plus ten independent probes. A declined sheet proposal could leave the hidden cause empty. Preserve the pending landing form for resubmission and exercise rejection in Chromium. Rechecked 71 cases including independent probes after moving Reaction eligibility onto the typed entry and separating damage adjustments from display names.
+- The full run exposed [a dismissal race](../../tests/e2e/descent-sources.spec.ts) after reload. A sheet could arrive before the encounter turn. Disable dismissal while loading and delay both room state channels in the regression test.
+
+Keep continuous grants, conflicting rates, exact simultaneous expiry and landing, ordinary fall speed and separate liquid hazards open.

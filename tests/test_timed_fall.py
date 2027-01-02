@@ -80,7 +80,7 @@ def test_expire(monkeypatch, feet):
     assert ("expired" in history) == (feet != 600)
     if feet == 601:
         assert "1 ft remaining" in history
-        assert fall(10, "dry").is_success and C.PRONE in jumper().conditions
+        assert fall(10, "dry", impactId=jumper().delayedImpact.id).is_success and C.PRONE in jumper().conditions
 
 
 def test_review(monkeypatch):

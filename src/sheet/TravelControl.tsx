@@ -74,6 +74,7 @@ export function TravelControl({ participants, roomId, playerKey, sheet, sheets, 
     : !speed || sheet.conditions.includes("dead") ? "Movement unavailable."
     : step === "stand" && sheet.cannotStand ? "Hideous Laughter prevents standing."
     : surface && !ending ? "Choose how this segment ends."
+    : falling && sheet.delayedImpact ? "Resolve the previous landing first."
     : falling && fall.blocked ? "Check the fall distance and Reaction."
     : jumping && approach === "paid" && spent < 10 ? "Record the approach first."
     : jumping && feet > limit ? "Beyond ordinary jump distance."
@@ -136,7 +137,7 @@ export function TravelControl({ participants, roomId, playerKey, sheet, sheets, 
         <option value="fall">Fall after moving · resolve landing now</option>
       </select></label>
       {ending === "enter" && <small>Check submersion and breathing separately. Use Swim for further travel in water.</small>}
-      {falling && fall.fields}
+      {falling && !sheet.delayedImpact && fall.fields}
     </>}
     {moving && <>
       {space.control}

@@ -31,6 +31,10 @@ def sync(room, actor, conditions, *, grants=(), roll=None):
             # A manual roll may be assigned after a later cast. Use casting order.
             sources = tuple(sorted((*prior, source), key=lambda item: item.castId))
             state = replace(state, rounds=sources[-1].rounds, sources=sources)
+        # Renewed protection resumes the same fall without granting a second initial step.
+        if pending := room.impacts.pop(actor, None):
+            state = replace(state, remaining=pending.remaining, liquid=pending.liquid,
+                            distance=pending.distance, reduction=pending.reduction, routeId=pending.id)
         room.descents[actor] = state
         break
 

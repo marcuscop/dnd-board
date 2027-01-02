@@ -2383,10 +2383,88 @@
           "notes": "Decision 131. SRD p. 124. Track Dispel Magic separately from voluntary dismissal."
         },
         {
-          "rule": "Carry a Slow Fall choice across protection expiry and Reaction refresh before liquid impact",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "Decision 129. SRD pp. 51, 105–106, 130, 182, 186, 238. See timed-fall-source.md."
+          "rule": "Deny double Reaction payment for self-casting and prevent a new Slow Fall trigger after refresh",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 132. SRD pp. 10, 17, 51, 130, 182, 186–187. See delayed-impact-source.md.",
+          "test": "tests/test_delayed_impact.py::test_trigger"
+        },
+        {
+          "rule": "Carry Slow Fall and the original distance through caster dismissal and reject repeated impact",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 132. SRD pp. 10, 17, 51, 130, 182, 186–187. See delayed-impact-source.md.",
+          "test": "tests/test_delayed_impact.py::test_dismiss"
+        },
+        {
+          "rule": "Spend a recovered Reaction at liquid entry and apply both damage adjustments in the chosen order",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 132. SRD pp. 10, 17, 51, 130, 182, 186–187. See delayed-impact-source.md.",
+          "test": "tests/test_delayed_impact.py::test_order"
+        },
+        {
+          "rule": "Keep the earlier reduction through expiry and apply adjustments before Resistance and Vulnerability",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 132. SRD pp. 10, 17, 51, 130, 182, 186–187. See delayed-impact-source.md.",
+          "test": "tests/test_delayed_impact.py::test_expiry"
+        },
+        {
+          "rule": "Resume the same protected route without extra movement and end the reduction on safe landing",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 132. SRD pp. 10, 17, 51, 130, 182, 186–187. See delayed-impact-source.md.",
+          "test": "tests/test_delayed_impact.py::test_resume"
+        },
+        {
+          "rule": "Spend Slow Fall on a protected surface drop even when the landing prevents all damage",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 132. SRD pp. 10, 17, 51, 130, 182, 186–187. See delayed-impact-source.md.",
+          "test": "tests/test_delayed_impact.py::test_surface"
+        },
+        {
+          "rule": "Defer a protected Slow Fall for approval and recheck availability before payment",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 132. SRD pp. 10, 17, 51, 130, 182, 186–187. See delayed-impact-source.md.",
+          "test": "tests/test_delayed_impact.py::test_review"
+        },
+        {
+          "rule": "Reject stale impact proposals after the DM clears the fall",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 132. SRD pp. 10, 17, 51, 130, 182, 186–187. See delayed-impact-source.md.",
+          "test": "tests/test_delayed_impact.py::test_correction"
+        },
+        {
+          "rule": "Recover a failed DM correction without refunding the original Reaction",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 132. SRD pp. 10, 17, 51, 130, 182, 186–187. See delayed-impact-source.md.",
+          "test": "tests/test_delayed_impact.py::test_cancel_checkpoint"
+        },
+        {
+          "rule": "Keep both reductions and their chosen order across a deferred Inspiration decision",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 132. SRD pp. 10, 17, 51, 130, 182, 186–187. See delayed-impact-source.md.",
+          "test": "tests/test_delayed_impact.py::test_inspiration"
+        },
+        {
+          "rule": "Resolve a suppressed descent with its original reduction and remove the grant on landing",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 132. SRD pp. 10, 17, 51, 130, 182, 186–187. See delayed-impact-source.md.",
+          "test": "tests/test_delayed_impact.py::test_suppressed"
+        },
+        {
+          "rule": "Prevent the recipient from clearing the pending impact through manual protection toggles",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 132. SRD pp. 10, 17, 51, 130, 182, 186–187. See delayed-impact-source.md.",
+          "test": "tests/test_delayed_impact.py::test_toggle"
         },
         {
           "rule": "Resolve continuous item protection and incompatible simultaneous descent rates",

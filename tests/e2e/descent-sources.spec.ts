@@ -30,10 +30,27 @@ test("dismiss a newer casting from the sheet and the surviving one from Quick Se
   await quick.getByRole("button", {name:"Dismiss casting"}).click();
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("9 rounds left");
+  // Let the sheet arrive before either channel supplies the encounter turn.
+  let releaseRoom!: () => void;
+  const ready = new Promise<void>(resolve => { releaseRoom = resolve; });
+  await page.route("**/api/rooms/descent-sources/state", async route => {
+    await ready;
+    await route.continue();
+  });
+  await page.routeWebSocket("**/ws", socket => {
+    const server = socket.connectToServer();
+    server.onMessage(async message => {
+      await ready;
+      socket.send(message);
+    });
+  });
   await page.reload();
   await page.getByLabel("Search actions for Merlin").fill("dismiss feather fall");
   await quick.getByRole("option", {name:/Dismiss Feather Fall/}).click();
   await expect(quick).toContainText("Grunt 1");
+  await expect(quick.getByRole("button", {name:"Dismiss casting"})).toBeDisabled();
+  releaseRoom();
+  await expect(quick.getByText("Loading the current turn…")).toHaveCount(0);
   await quick.getByRole("button", {name:"Dismiss casting"}).click();
   await expect(quick).toHaveCount(0);
   const state = await (await request.get(base + "/sheet?playerKey=dm")).json();

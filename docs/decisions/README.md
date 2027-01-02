@@ -134,3 +134,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [129 · Timed descent and individual landings](129-timed-fall.md) — Phase 2, provisional
 - [130 · Multi-target Reaction declarations](130-fall-reaction.md) — Phase 2, provisional
 - [131 · Independent timed protection sources](131-descent-sources.md) — Phase 2, provisional
+- [132 · Delayed impact and Reaction timing](132-delayed-impact.md) — Phase 2, provisional

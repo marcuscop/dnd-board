@@ -1100,6 +1100,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.burning.pop(member.id, None)
     room.intake.pop(member.id, None)
     room.loads.pop(member.id, None)
+    room.impacts.pop(member.id, None)
     room.descents.pop(member.id, None)
     room.weather.pop(member.id, None)
     room.ice.pop(member.id, None)
@@ -1607,13 +1608,13 @@ async def update_load(room_id: str, sheet_id: str, playerKey: str, request: Load
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/fall")
 @gameplay_checkpoint
-async def resolve_fall(room_id: str, sheet_id: str, playerKey: str, feet: int, entry: falling.Entry,
+async def resolve_fall(room_id: str, sheet_id: str, playerKey: str, feet: int, entry: falling.Entry, impactId: str | None = None,
                        turnId: str | None = None, flying: bool = False, hover: bool = False):
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
     if not checkpoint_ready(room) or turnId != declarations.turn(room):
         raise HTTPException(409, "Finish pending choices and check the current turn")
     return await action_service_response(falling.resolve(
-        room, player, sheet, turnId, feet, entry, flying, hover, action_operations(),
+        room, player, sheet, turnId, feet, entry, flying, hover, action_operations(), impactId,
     ))
 
 
@@ -3009,7 +3010,11 @@ async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, pl
     if (condition_type == ConditionType.PRONE and not is_dm(player) and room.encounter
             and any(p.participantId == sheet.id for p in room.encounter.participantStates)):
         raise HTTPException(409, "Use Drop Prone or Stand Up on your turn, or ask the DM to correct Prone")
+    from dnd_board.rules.descent import grant
     protected = room.descents.get(sheet.id)
+    if grant(condition_type) and (sheet.delayedImpact or (protected and protected.remaining)):
+        if not is_dm(player) or not checkpoint_ready(room):
+            raise HTTPException(409, "Finish pending decisions and ask the DM to correct a fall in progress")
     if (not active and protected and protected.condition == condition_type and not is_dm(player)
             and any(source.castId for source in protected.sources)):
         raise HTTPException(409, "Resolve the landing, dismiss the casting or ask the DM to correct protection")
@@ -4198,7 +4203,8 @@ async def prepare_action(room, handler, kind, args, approved):
         if args["turnId"] != declarations.turn(room):
             raise HTTPException(409, "Check the current turn")
         try:
-            label = falling.plan(actor, args["feet"], args["entry"], args["flying"], args["hover"], room.encounter)
+            label = falling.plan(actor, args["feet"], args["entry"], args["flying"], args["hover"], room.encounter,
+                                 args["impactId"], is_dm(player))
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
         mode, attack, intent = declarations.TargetMode.NONE, False, ""
@@ -4618,6 +4624,7 @@ def token_to_sheet(
         sheet.burning = room.burning.get(token.id)
         sheet.intake = room.intake.get(token.id)
         sheet.weather = room.weather.get(token.id)
+        sheet.delayedImpact = room.impacts.get(token.id)
         if state := room.descents.get(token.id):
             # Source identities can include private NPCs. Project controls only to the caster.
             sheet.descent = replace(state, sources=())
@@ -4643,6 +4650,8 @@ def token_to_sheet(
             *explicit,
             *(condition for condition in sheet.conditions if condition in derived_suppressions),
         ]))
+        if sheet.descent and sheet.descent.remaining and sheet.descent.condition in sheet.suppressedConditions:
+            sheet.delayedImpact = sheet.descent.impact()
         if ConditionType.FRIGHTENED not in derived_suppressions and ConditionType.FRIGHTENED not in explicit:
             hit_restrictions.project_fear(room, sheet)
         sheet.ongoingEffects = list(room.ongoing_effects.get(token.id, []))

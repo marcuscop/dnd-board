@@ -79,8 +79,8 @@ const slotKey = (p: Pick<Payment, "slotLevel" | "pactSlot">) => (p.pactSlot ? "p
 
 function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterState | null): Action[] {
   const slowFall = sheet.features.some(f => f.mechanics?.fallReactionReduction);
-  const list: Action[] = [{ id: "fall", name: descentLabel(sheet) ? "Resolve fall · Protected descent" : slowFall ? "Resolve fall · Slow Fall" : "Resolve fall",
-    terms: "falling flight flying landing water hover" + (descentLabel(sheet) ? " feather fall" : ""),
+  const list: Action[] = [{ id: "fall", name: sheet.delayedImpact ? "Resolve fall · Delayed impact" : descentLabel(sheet) ? "Resolve fall · Protected descent" : slowFall ? "Resolve fall · Slow Fall" : "Resolve fall",
+    terms: "falling flight flying landing water hover" + (slowFall ? " slow fall" : "") + (descentLabel(sheet) ? " feather fall" : ""),
     detail: descentLabel(sheet) || (sheet.flightLoss ? sheet.flightLoss + " · check hover if flying" : "Distance and landing damage") }];
   const f = sheet.flurry;
   const sequence = f && { flurryStrike: flurryKey(sheet), detail: flurryLabel(f),
@@ -705,7 +705,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     (props.policy === "adjudication" && (hasTargets || hand || entry.id.startsWith("escape/"))));
   const requiredConfirmation = group ? JSON.stringify([trigger, targets, turnId]) : interpose ? "interpose" : targets[0];
   const invalid = entry.reason ||
-    (group && props.loadingTurn && "Loading the current turn…") ||
+    ((group || dismissing) && props.loadingTurn && "Loading the current turn…") ||
     (group && encounter && !participant?.resources.some(r => r.resource === "reaction" && r.current > 0) && "No Reaction available") ||
     (group && !creatures.some(s => s.id === trigger) && "Choose the triggering creature") ||
     (group && (!targets.length || targets.length > group.maximum) && `Choose 1 to ${group.maximum} ${group.recipients}`) ||
