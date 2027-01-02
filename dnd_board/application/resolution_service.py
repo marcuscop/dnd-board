@@ -1850,7 +1850,7 @@ def _record_resolution(
 
 
 def roll_queue_key(roll: RollPayload) -> tuple[str, str, str, str]:
-    return (roll.tokenId, enum_key(roll.source.section), roll.source.sourceId, roll.source.actionId)
+    return roll.queue_key()
 
 
 def _decision_summary(prompt: ResolutionInterceptorPrompt, use: bool) -> str:

@@ -403,5 +403,6 @@ function upsertToken(tokens: Token[], token: Token) {
 }
 
 function rollKey(roll: RollPayload) {
+  if (roll.timedRounds) return roll.id;
   return `${roll.tokenId}:${roll.source.section}:${roll.source.sourceId}:${roll.source.actionId}`;
 }

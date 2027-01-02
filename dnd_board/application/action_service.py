@@ -920,7 +920,13 @@ async def create_spell_simple_action(
         raise ActionServiceError(400 if equipment_instance_id is not None else 404, str(error)) from error
     if spell.targeting.reactionGroup:
         # Only the predeclared selection can apply this casting to several recipients.
+        from dnd_board.rules.descent import grant
+        from dnd_board.rules.shared.character_effects import added_condition_types
         payload.singleAssignment = True
+        for condition in added_condition_types(payload.pendingEffect):
+            if rule := grant(condition):
+                payload.timedRounds = rule.rounds
+                break
     return await _declare_spell(
         room,
         sheet,
@@ -1446,6 +1452,8 @@ async def store_roll(
     if room.selection and room.selection.actor == payload.sheetId and room.selection.roll_id is None:
         room.selection.roll_id = payload.id
     room.pending_rolls[_roll_queue_key(payload)] = payload
+    if payload.timedRounds and not room.selection:
+        await operations.broadcast_sheets(room)
     roll = roll_payload_to_dict(payload)
     log_entry = append_roll_log_entry(room, _created_log_entry(payload), operations.history_limit)
     operations.save(room)
@@ -2150,9 +2158,4 @@ def _created_log_entry(payload: RollPayload) -> RollLogEntry:
 
 
 def _roll_queue_key(roll: RollPayload) -> tuple[str, str, str, str]:
-    return (
-        roll.tokenId,
-        enum_key(roll.source.section),
-        roll.source.sourceId,
-        roll.source.actionId,
-    )
+    return roll.queue_key()

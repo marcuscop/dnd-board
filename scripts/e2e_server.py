@@ -188,7 +188,7 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             caster.equipment = [
                 replace(equipment_item(EquipmentId.SHORTBOW), slot=EquipmentSlot.TWO_HANDS, inventoryManaged=True)
             ]
-    if campaign in ("timed-hits", "spell-knockout", "declare", "fall-reaction", "review", "projectiles", "volley", "volley-review"):
+    if campaign in ("timed-hits", "spell-knockout", "declare", "descent-manual", "descent-sources", "fall-reaction", "review", "projectiles", "volley", "volley-review"):
         from copy import deepcopy
         from dnd_board.rules.spells import wizard_spell_entry, SpellId
         caster, guard = party.members
@@ -198,7 +198,7 @@ def seed_hit_party(work: Path, campaign: str) -> None:
         caster.sheet.spells = [wizard_spell_entry(SpellId.FIREBALL), wizard_spell_entry(SpellId.FIRE_BOLT)]
         if campaign in ("projectiles", "volley", "volley-review"):
             caster.sheet.spells.append(wizard_spell_entry(SpellId.MAGIC_MISSILE))
-        if campaign == "fall-reaction":
+        if campaign in ("descent-sources", "descent-manual", "fall-reaction"):
             caster.sheet.spells.append(wizard_spell_entry(SpellId.FEATHER_FALL))
         if campaign == "timed-hits":
             caster.sheet.spells.append(wizard_spell_entry(SpellId.SHOCKING_GRASP))
@@ -313,6 +313,8 @@ def main() -> None:
         seed_hit_party(work, "spell-knockout")
         seed_hit_party(work, "declare")
         seed_hit_party(work, "fall-reaction")
+        seed_hit_party(work, "descent-sources")
+        seed_hit_party(work, "descent-manual")
         seed_hit_party(work, "projectiles")
         seed_hit_party(work, "volley")
         seed_hit_party(work, "volley-review")

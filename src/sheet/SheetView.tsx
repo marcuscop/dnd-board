@@ -24,7 +24,7 @@ import { ConjuredWeapon, missingPreparation } from "./ConjuredWeapon";
 import { FirstAid } from "./FirstAid";
 import { HelpControl } from "./HelpControl";
 import { DartVolley, ManualDartHint } from "./DartVolley";
-import { openQuickAction, QuickBar } from "./QuickBar";
+import { openQuickAction, QuickBar, timedCastDetail } from "./QuickBar";
 import { ActionReview } from "./ActionReview";
 import type { ActionPolicy, Proposal } from "../types";
 import { HoldSpell, ReleaseSpell } from "./HeldSpell";
@@ -2254,11 +2254,19 @@ function SheetSpellList({
   const [selectedSpellSlots, setSelectedSpellSlots] = useState<Record<string, string>>({});
   const [selectedSpellChoices, setSelectedSpellChoices] = useState<Record<string, number>>({});
   const repeated = sheet.activeConcentration?.repeatedAttack;
-  if (!repeated && !missingPreparation(sheet) && !sheet.tableCasts?.length && !sheet.activeConcentration?.ritualActionsLeft && sheet.spells.length === 0 && sheet.spellbook.length === 0) return null;
+  if (!sheet.timedCasts?.length && !repeated && !missingPreparation(sheet) && !sheet.tableCasts?.length && !sheet.activeConcentration?.ritualActionsLeft && sheet.spells.length === 0 && sheet.spellbook.length === 0) return null;
 
   return (
     <section className="sheet-panel">
       <h2>Spells</h2>
+      {canRoll && sheet.timedCasts?.map(cast => <article className="spell-row" key={cast.castId}>
+        <strong>{cast.name}</strong>
+        <small>{timedCastDetail(cast)}</small>
+        {cast.blocked ? <small>Cannot dismiss while Incapacitated</small> :
+          <button type="button" disabled={markContext.disabled} onClick={() => openQuickAction({
+            sheetId: sheet.id, abilityKey: "dismiss-timed/" + cast.castId
+          })}>Dismiss {cast.name}…</button>}
+      </article>)}
       {repeated && <RepeatedAttack {...markContext} sheet={sheet} review={markContext.targetedReview}
         disabled={markContext.disabled || markContext.pendingProposal}
         key={[markContext.turnId, repeated.startedAt, repeated.revision].join("/")} />}

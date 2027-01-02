@@ -857,6 +857,7 @@ export type CharacterSheet = {
   movementSpent: number;
   cannotStand: boolean;
   flightLoss?: string | null;
+  timedCasts?: { castId: string; name: string; rounds: number; recipients: string[]; blocked: boolean }[];
   descent?: { condition: ConditionType; rate: number; rounds: number; remaining: number; liquid: boolean };
   entryConditionAllowsReaction: boolean;
   heldSpell?: { melee?: boolean; rangeFeet: number; darts: boolean; id: string; trigger: string; level: number; limit: number; protection?: object | null } | null;
@@ -1195,6 +1196,7 @@ export type ActiveConcentrationStatus = {
 };
 
 export type RollPayload = {
+  timedRounds?: number;
   areaStrike?: number;
   circumstance?: Circumstance;
   checkSkill?: string;

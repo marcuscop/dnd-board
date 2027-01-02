@@ -12,6 +12,7 @@ from dnd_board.application.encounter_service import commit_action_authorization
 from dnd_board.application.history import record_event
 from dnd_board.application.resolution_service import run_resolution
 from dnd_board.application.room_state import Player
+from dnd_board.rules import descent
 from dnd_board.rules.weather import record_flight
 from dnd_board.rules.encounter import ActionCategory, authorize_activation
 from dnd_board.rules.shared.condition_effects import activation_blocking_condition
@@ -91,7 +92,7 @@ def plan(sheet, feet, entry, flying, hover, encounter):
 async def resolve(room, player, sheet, turn, feet, entry, flying, hover, operations):
     label = plan(sheet, feet, entry, flying, hover, room.encounter)
     if entry in (Entry.PROTECTED, Entry.PROTECTED_LIQUID):
-        state = replace(sheet.descent, remaining=feet, liquid=entry == Entry.PROTECTED_LIQUID)
+        state = replace(room.descents[sheet.id], remaining=feet, liquid=entry == Entry.PROTECTED_LIQUID)
         record_flight(room, sheet, False)
         outcome = descend(room, player, sheet, state, operations.state_persistence)
         await operations.broadcast_room(room)
@@ -174,6 +175,12 @@ def descend(room, player, sheet, state, persistence):
 
 
 def elapse(room, rounds, persistence):
+    for key, roll in list(room.pending_rolls.items()):
+        if roll.timedRounds and rounds:
+            if rounds >= roll.timedRounds:
+                del room.pending_rolls[key]
+            else:
+                room.pending_rolls[key] = replace(roll, timedRounds=roll.timedRounds - rounds)
     if not room.descents or not rounds:
         return
     clock = Player("time", "DM", "dm", None, room.id)
@@ -183,7 +190,7 @@ def elapse(room, rounds, persistence):
             room.descents.pop(actor, None)
             continue
         for _ in range(min(rounds, state.rounds)):
-            state = replace(state, rounds=state.rounds - 1)
+            state = descent.tick(state)
             if not state.rounds:
                 update_condition_state(room, sheet, state.condition, False, persistence)
                 label = f"{sheet.name} · {enum_label(state.condition)} expired"
@@ -197,3 +204,30 @@ def elapse(room, rounds, persistence):
                 if actor not in room.descents:
                     break
                 state = room.descents[actor]
+
+
+async def dismiss(room, player, caster, cast_id, operations):
+    cast = next((c for c in caster.timedCasts if c.castId == cast_id), None)
+    if not cast:
+        raise ActionServiceError(409, "Check the current casting")
+    if cast.blocked:
+        raise ActionServiceError(409, "Cannot dismiss a spell while Incapacitated")
+    for key, roll in list(room.pending_rolls.items()):
+        if roll.id == cast_id and roll.sheetId == caster.id and roll.timedRounds:
+            del room.pending_rolls[key]
+    for actor, state in list(room.descents.items()):
+        active = tuple(s for s in state.sources if (s.caster, s.castId) != (caster.id, cast_id))
+        if active == state.sources:
+            continue
+        if active:
+            room.descents[actor] = replace(state, rounds=active[-1].rounds, sources=active)
+            continue
+        target = operations.state_persistence.rebuild_sheet(room, actor)
+        if not target:
+            raise ActionServiceError(409, "Check the remaining recipients")
+        update_condition_state(room, target, state.condition, False, operations.state_persistence)
+        if state.remaining:
+            record_event(room, player, actor, "movement",
+                         f"{target.name} · {state.remaining} ft remaining · confirm impact separately")
+    record_event(room, player, caster.id, "spell", f"{caster.name} · Dismissed {cast.name}")
+    await operations.broadcast_sheets(room)

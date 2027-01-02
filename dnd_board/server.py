@@ -381,7 +381,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_load, update_weather, update_thin_ice, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_patient_defense, take_step_wind, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_load, update_weather, update_thin_ice, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_timed_cast, dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_patient_defense, take_step_wind, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if execute is roll_sheet_ability_check and (
             room.rest_progress.stage or kwargs.get("lightlyObscured") or room.weather or room.footwear
@@ -1681,6 +1681,16 @@ async def opportunity_attack(room_id: str, sheet_id: str, playerKey: str, turnId
         raise HTTPException(error.status_code, error.detail) from error
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/dismiss-timed-cast")
+@gameplay_checkpoint
+async def dismiss_timed_cast(room_id: str, sheet_id: str, playerKey: str, castId: str, turnId: str | None = None):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not checkpoint_ready(room) or turnId != declarations.turn(room):
+        raise HTTPException(409, "Finish pending decisions and check the current turn")
+    await action_service_response(falling.dismiss(room, player, sheet, castId, action_operations()))
+    return {"roomId": room.id}
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/dismiss-defense")
 @gameplay_checkpoint
 async def dismiss_defense(room_id: str, sheet_id: str, playerKey: str, turnId: str):
@@ -1886,7 +1896,7 @@ async def clear_sheet_rolls(room_id: str, sheet_id: str, playerKey: str) -> dict
     if not can_control_sheet_roll(player, sheet):
         raise HTTPException(status_code=403, detail="Cannot clear this sheet's rolls")
 
-    remove_pending_rolls_for_token(room, sheet.tokenId)
+    remove_pending_rolls_for_token(room, sheet.tokenId, keep_timed=True)
     if is_dm(player) and sheet.kind == TokenKind.ASSET:
         # Resolved cards are projected from the live log. Keep the log itself.
         for entry in room.roll_history:
@@ -2999,6 +3009,10 @@ async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, pl
     if (condition_type == ConditionType.PRONE and not is_dm(player) and room.encounter
             and any(p.participantId == sheet.id for p in room.encounter.participantStates)):
         raise HTTPException(409, "Use Drop Prone or Stand Up on your turn, or ask the DM to correct Prone")
+    protected = room.descents.get(sheet.id)
+    if (not active and protected and protected.condition == condition_type and not is_dm(player)
+            and any(source.castId for source in protected.sources)):
+        raise HTTPException(409, "Resolve the landing, dismiss the casting or ask the DM to correct protection")
     if condition_type == ConditionType.GRAPPLED and not active:
         arcane_hand.end_invalid_holds(room, sheet.id)
     updated_sheet_id = update_condition_state(
@@ -4509,6 +4523,12 @@ def visible_sheets(room: Room, player: Player) -> list[CharacterSheet]:
             sheet.readied = ()
         elif active := room.active_concentrations.get(sheet.id):
             sheet.heldSpell = active.held
+    if room.descents or any(r.timedRounds for r in room.pending_rolls.values()):
+        from dnd_board.rules.descent import cast_options
+        names = {s.id: s.name for s in sheets}
+        for sheet in sheets:
+            if can_control_sheet_roll(player, sheet):
+                sheet.timedCasts = cast_options(room, sheet, names)
     if room.protection_choice:
         target, amount = room.protection_choice
         for sheet in sheets:
@@ -4598,7 +4618,9 @@ def token_to_sheet(
         sheet.burning = room.burning.get(token.id)
         sheet.intake = room.intake.get(token.id)
         sheet.weather = room.weather.get(token.id)
-        sheet.descent = room.descents.get(token.id)
+        if state := room.descents.get(token.id):
+            # Source identities can include private NPCs. Project controls only to the caster.
+            sheet.descent = replace(state, sources=())
         sheet.ice = room.ice.get(token.id)
         sheet.temperature = room.temperatures.get(token.id)
         sheet.exposure = room.exposures.get(token.id)
@@ -4930,11 +4952,13 @@ def hit_points_after_max_increases(hp: HitPoints, increases: list[ActiveMaxHitPo
 
 
 def roll_queue_key(roll: RollPayload) -> tuple[str, str, str, str]:
-    return (roll.tokenId, enum_key(roll.source.section), roll.source.sourceId, roll.source.actionId)
+    return roll.queue_key()
 
 
-def remove_pending_rolls_for_token(room: Room, token_id: str) -> None:
-    for key in [key for key, roll in room.pending_rolls.items() if roll.tokenId == token_id]:
+def remove_pending_rolls_for_token(room: Room, token_id: str, *, keep_timed=False) -> None:
+    for key, roll in list(room.pending_rolls.items()):
+        if roll.tokenId != token_id or (keep_timed and roll.timedRounds):
+            continue
         room.pending_rolls.pop(key, None)
 
 

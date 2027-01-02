@@ -1936,12 +1936,30 @@ class LoadState:
 
 
 @dataclass(frozen=True)
+class TimedSource:
+    rounds: int
+    castId: str = ""
+    caster: str = ""
+    name: str = ""
+
+
+@dataclass(frozen=True)
+class TimedCast:
+    castId: str
+    name: str
+    rounds: int
+    recipients: tuple[str, ...]
+    blocked: bool
+
+
+@dataclass(frozen=True)
 class Descent:
     condition: ConditionType
     rate: int
     rounds: int
     remaining: int = 0
     liquid: bool = False
+    sources: tuple[TimedSource, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -2054,6 +2072,7 @@ class CharacterSheet:
     cannotStand: bool = False
     flightLoss: str | None = None
     descent: Descent | None = None
+    timedCasts: tuple[TimedCast, ...] = ()
     entryConditionAllowsReaction: bool = False
     specialSpeeds: list[MovementRate] = field(default_factory=list)
     protections: list[str] = field(default_factory=list)
@@ -2190,6 +2209,7 @@ class RollPayload:
     ridingSave: bool | None = None
     fallFeet: int | None = None
     singleAssignment: bool | None = None
+    timedRounds: int | None = None
     jumpLandingSpent: int | None = None
     utilizeTask: bool = False
     ignitePatch: str | None = None
@@ -2210,6 +2230,11 @@ class RollPayload:
     areaStrike: int | None = None
     conjuredStrike: bool | None = None
     repeatedAttack: bool | None = None  # False for the attack on casting, True for later uses.
+
+    def queue_key(self) -> tuple[str, str, str, str]:
+        # Each paid timed casting remains assignable until resolved, dismissed or expired.
+        action = self.id if self.timedRounds else self.source.actionId
+        return self.tokenId, enum_key(self.source.section), self.source.sourceId, action
 
     @api_field
     def containsAttack(self) -> bool:

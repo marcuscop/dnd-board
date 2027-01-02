@@ -1092,7 +1092,9 @@ def _apply_resolved_conditions(
 ) -> None:
     room.condition_overrides[sheet_id] = list(conditions)
     from dnd_board.rules.descent import sync
-    sync(room, sheet_id, conditions)
+    changes = list(condition_change_effects(roll.pendingEffect))
+    grants = {effect.condition for effect in changes if effect.operation == ConditionOperation.ADD}
+    sync(room, sheet_id, conditions, grants=grants, roll=roll)
     active_conditions = set(conditions)
     durations = room.condition_durations.setdefault(sheet_id, {})
     removals = room.condition_removals.setdefault(sheet_id, {})
@@ -1102,10 +1104,9 @@ def _apply_resolved_conditions(
     for condition in list(removals):
         if condition not in active_conditions:
             removals.pop(condition, None)
-    for effect in condition_change_effects(roll.pendingEffect):
+    for effect in changes:
         if effect.operation != ConditionOperation.ADD or effect.condition not in active_conditions:
             continue
-        sync(room, sheet_id, conditions, reapplied=effect.condition)
         if effect.duration is not None:
             durations[effect.condition] = {
                 EffectDurationType.UNTIL_SHORT_REST: ConditionDuration.UNTIL_SHORT_REST,
@@ -1221,9 +1222,4 @@ def _text_list_label(values: list[str]) -> str:
 
 
 def _roll_queue_key(roll: RollPayload) -> tuple[str, str, str, str]:
-    return (
-        roll.tokenId,
-        enum_key(roll.source.section),
-        roll.source.sourceId,
-        roll.source.actionId,
-    )
+    return roll.queue_key()

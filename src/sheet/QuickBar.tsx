@@ -174,6 +174,12 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
         params: { confirmed: "true", startedAt: hold.startedAt, revision: hold.revision } });
     }
   }
+  for (const cast of sheet.timedCasts ?? []) {
+    list.push({ id: "dismiss-timed/" + cast.castId, name: "Dismiss " + cast.name,
+      terms: "end spell " + cast.recipients.join(" "), detail: timedCastDetail(cast),
+      reason: cast.blocked ? "Cannot dismiss a spell while Incapacitated" : undefined,
+      path: "dismiss-timed-cast", params: { castId: cast.castId } });
+  }
   const ongoing = sheet.activeConcentration;
   if (ongoing?.repeatedAttack) list.push({ id: "repeat/" + ongoing.repeatedAttack.castKey,
     name: "Repeat " + ongoing.spellName, terms: "attack move strike end concentration" + (ongoing.repeatedAttack.hand ? " Repeat Arcane Hand command crush release grasping forceful interposing clenched fist" : ongoing.spellId === "mordenkainenSSword" ? " Repeat Arcane Sword" : ""),
@@ -309,6 +315,11 @@ function readList(key: string): string[] {
 
 function writeList(key: string, value: string[]) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Private browsing */ }
+}
+
+export function timedCastDetail(cast: NonNullable<CharacterSheet["timedCasts"]>[number]) {
+  const targets = cast.recipients.join(", ") || "No visible recipients";
+  return cast.rounds + (cast.rounds === 1 ? " round" : " rounds") + " left · " + targets;
 }
 
 type OpenRequest = {
@@ -689,7 +700,8 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const canAllocate = spell?.mechanics?.readyDartsBlockedBy && button?.kind === "damage" && !parts.length;
   const volley = canAllocate && !manual;
   const { path, params } = composerRequest(entry, payment, effect, choiceIndex, part, quicken, weapon, dc);
-  const review = entry.path !== "flurry/end" && playerKey !== "dm" && (props.policy === "approval" ||
+  const dismissing = entry.path === "dismiss-timed-cast";
+  const review = !dismissing && entry.path !== "flurry/end" && playerKey !== "dm" && (props.policy === "approval" ||
     (props.policy === "adjudication" && (hasTargets || hand || entry.id.startsWith("escape/"))));
   const requiredConfirmation = group ? JSON.stringify([trigger, targets, turnId]) : interpose ? "interpose" : targets[0];
   const invalid = entry.reason ||
@@ -743,6 +755,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   return <Container onSubmit={volley ? undefined : event => { event.preventDefault(); void submit(); }}>
     <h3>{entry.name}</h3>
     <small>{entry.detail}</small>
+    {dismissing && <p>End this casting for every remaining recipient. Other castings keep their own timers. No action required.</p>}
     {spell && <p>{spell.targeting.summary} · {spell.componentsLabel.join(", ")}
       {spell.concentration && " · Concentration"}</p>}
     {button?.attackRange === "melee" && <p>Melee spell attack · {spell?.targeting.attackNote ?? "Confirm reach at the table."}</p>}
@@ -846,7 +859,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
         castKey={castingKey(spell, payment, quicken)}
         review={review} disabled={disabled || !!invalid} />
       : <button type="submit" disabled={busy || disabled || !!invalid || !path} className="quick-submit">
-        {busy ? "Sending…" : review ? "Send to DM" : props.inline && targets.length ? "Confirm action · " + targets.length + (targets.length === 1 ? " target" : " targets") : "Declare action"}
+        {busy ? "Sending…" : dismissing ? "Dismiss casting" : review ? "Send to DM" : props.inline && targets.length ? "Confirm action · " + targets.length + (targets.length === 1 ? " target" : " targets") : "Declare action"}
       </button>}
     </>}
   </Container>;

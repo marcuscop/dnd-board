@@ -2314,10 +2314,73 @@
           "notes": "Decision 130. SRD p. 106. Distinguish a committed cast from pre-cast targeting validation."
         },
         {
-          "rule": "Preserve independent overlapping protection sources through individual dismissal and dispelling",
+          "rule": "Track equal grants from different casters independently and resume the older timer without adding movement",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 131. SRD pp. 106, 130, 182, 184. See descent-sources-source.md.",
+          "test": "tests/test_descent_sources.py::test_sources"
+        },
+        {
+          "rule": "Clear every copy on landing for that creature alone and retain other recipients",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 131. SRD pp. 106, 130, 182, 184. See descent-sources-source.md.",
+          "test": "tests/test_descent_sources.py::test_land"
+        },
+        {
+          "rule": "Expire earlier protection without disturbing the later casting or extending the original timer",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 131. SRD pp. 106, 130, 182, 184. See descent-sources-source.md.",
+          "test": "tests/test_descent_sources.py::test_expiry"
+        },
+        {
+          "rule": "Require caster control and current timing for dismissal and keep existing grants during Incapacitation",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 131. SRD pp. 106, 130, 182, 184. See descent-sources-source.md.",
+          "test": "tests/test_descent_sources.py::test_denials"
+        },
+        {
+          "rule": "Dismiss one casting without spending an action or Reaction and report last-source loss in midair",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 131. SRD pp. 106, 130, 182, 184. See descent-sources-source.md.",
+          "test": "tests/test_descent_sources.py::test_same_caster"
+        },
+        {
+          "rule": "Keep manual and older unattributed protection independent of later spell grants",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 131. SRD pp. 106, 130, 182, 184. See descent-sources-source.md.",
+          "test": "tests/test_descent_sources.py::test_legacy"
+        },
+        {
+          "rule": "Allow dismissal before manual assignment and expire the pending roll with DM time",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 131. SRD pp. 106, 130, 182, 184. See descent-sources-source.md.",
+          "test": "tests/test_descent_sources.py::test_manual"
+        },
+        {
+          "rule": "Limit dismissal controls to the caster and DM and withhold hidden recipient names",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "Decision 131. SRD pp. 106, 130, 182, 184. See descent-sources-source.md.",
+          "test": "tests/test_descent_sources.py::test_private"
+        },
+        {
+          "rule": "Allow a DM to remove protection from one creature without ending other recipients’ grants",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 131. SRD pp. 106, 130, 182, 184. See descent-sources-source.md.",
+          "test": "tests/test_descent_sources.py::test_correction"
+        },
+        {
+          "rule": "Resolve target-specific dispelling independently for each spell and casting level",
           "mode": "unsupported",
           "status": "Missing",
-          "notes": "Decision 129. SRD pp. 51, 105–106, 130, 182, 186, 238. See timed-fall-source.md."
+          "notes": "Decision 131. SRD p. 124. Track Dispel Magic separately from voluntary dismissal."
         },
         {
           "rule": "Carry a Slow Fall choice across protection expiry and Reaction refresh before liquid impact",

@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "reaction130_checkpoint (independent group Reaction review)",
+    "reviewer": "overlap131_checkpoint (independent timed protection sources review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "15d788fdd09e328cb278d14e33c29b0efa2a2321938bfb4d543cf9aed4ca6c3b"
+    "digest": "98f199a04b5287b850ae4f79882ded0d593d6a7906ae811ac64b7674199a2010"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "reaction130_checkpoint (independent group Reaction review)",
+    "reviewer": "overlap131_checkpoint (independent timed protection sources review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "f95b2a5d086c0ee2223f7963ca63a27804a2c57a8521d4279aba7ff70789d317"
+    "digest": "cfe40ad21fc247796f900d6d12c82efb1105ef2320c85029caa77091d1d2a3bc"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "reaction130_checkpoint (independent group Reaction review)",
+    "reviewer": "overlap131_checkpoint (independent timed protection sources review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "60514f0c65e64f05827ba36d6bc7ee23f97038be681c79e8b5ae2ea9f1839af3"
+    "digest": "9b8af4d8f0f5efacfe4932da75ffbfcf8b2319236c3b6eb2da8418bdea9e5197"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "reaction130_checkpoint (independent group Reaction review)",
+    "reviewer": "overlap131_checkpoint (independent timed protection sources review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "7caa987f29d1379e83268232b4f7664a659d729067e657b78cb3c3f1d83e1ec3"
+    "digest": "f33e439eb70235ca49f2a4e8dc0b125c1febfbe03c53a250506357d70952d25b"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "reaction130_checkpoint (independent group Reaction review)",
+    "reviewer": "overlap131_checkpoint (independent timed protection sources review)",
     "date": "2026-12-31",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "4166afbde8a38cacb927b637aecc4ff958a90a9e4867da7999e19b84fd418f54"
+    "digest": "a7583ddac2b79d22525da6254f7fbd6fe80d036bc3f0d29b2dc0cbcbc48ccd64"
   }
 }
