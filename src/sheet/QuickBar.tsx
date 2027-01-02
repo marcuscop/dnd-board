@@ -80,7 +80,7 @@ const slotKey = (p: Pick<Payment, "slotLevel" | "pactSlot">) => (p.pactSlot ? "p
 function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterState | null): Action[] {
   const slowFall = sheet.features.some(f => f.mechanics?.fallReactionReduction);
   const list: Action[] = [{ id: "fall", name: sheet.delayedImpact ? "Resolve fall · Delayed impact" : descentLabel(sheet) ? "Resolve fall · Protected descent" : slowFall ? "Resolve fall · Slow Fall" : "Resolve fall",
-    terms: "falling flight flying landing water hover" + (slowFall ? " slow fall" : "") + (descentLabel(sheet) ? " feather fall" : ""),
+    terms: "falling flight flying landing water hover" + (slowFall ? " slow fall" : "") + (descentLabel(sheet) ? " feather fall " + descentLabel(sheet) : ""),
     detail: descentLabel(sheet) || (sheet.flightLoss ? sheet.flightLoss + " · check hover if flying" : "Distance and landing damage") }];
   const f = sheet.flurry;
   const sequence = f && { flurryStrike: flurryKey(sheet), detail: flurryLabel(f),

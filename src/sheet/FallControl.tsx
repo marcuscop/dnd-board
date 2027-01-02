@@ -11,7 +11,7 @@ type Props = MarkContext & {
 };
 
 function protection(sheet: CharacterSheet) {
-  return sheet.descent && !sheet.suppressedConditions.includes(sheet.descent.condition) ? sheet.descent : undefined;
+  return sheet.descentRates?.length ? sheet.descent : undefined;
 }
 
 export function descentLabel(sheet: CharacterSheet) {
@@ -21,7 +21,12 @@ export function descentLabel(sheet: CharacterSheet) {
     (pending.reduction ? " · Slow Fall up to " + pending.reduction : "");
   if (!state) return "";
   const remaining = state.remaining ? state.remaining + " ft remaining · " : "";
-  return remaining + state.rate + " ft per round · " + state.rounds + " rounds of protection left" +
+  const worn = sheet.equipment.filter(i => state.worn.includes(i.id)).map(i => i.name);
+  const duration = worn.length ? worn.join(" + ") + " · while worn" +
+    (state.rounds ? " · spell " + state.rounds + " rounds left" : "") : state.rounds + " rounds of protection left";
+  const rate = (sheet.descentRates?.length ?? 0) > 1 && !state.chosenRate
+    ? "DM rate needed" : state.rate + " ft per round";
+  return remaining + rate + " · " + duration +
     (state.reduction ? " · Slow Fall up to " + state.reduction : "");
 }
 
@@ -38,6 +43,19 @@ function FallForm({ roomId, sheet, turnId, playerKey, encounter, disabled, revie
   const flight = cause === "flight";
   const hover = cause === "hover";
   const blocked = !cause || hover || (flight && !sheet.flightLoss) || landing.blocked;
+  async function chooseRate(rate: number) {
+    setBusy(true);
+    setError("");
+    try {
+      await postJson(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/descent-rate`,
+        { playerKey, turnId, rate, routeId: sheet.descent?.routeId });
+    } catch {
+      setError("Check the current fall and available rates.");
+    } finally {
+      await reload();
+      setBusy(false);
+    }
+  }
   async function submit(cancel = false) {
     if (busy || disabled || (blocked && !cancel)) return;
     setBusy(true);
@@ -61,6 +79,10 @@ function FallForm({ roomId, sheet, turnId, playerKey, encounter, disabled, revie
   }
   return <fieldset disabled={disabled || busy}>
     <legend>Resolve fall · {sheet.name}</legend>
+    {playerKey === "dm" && (sheet.descentRates?.length ?? 0) > 1 &&
+      <div>Confirm the applicable rate {sheet.descentRates?.map(rate =>
+        <button type="button" key={rate} aria-pressed={sheet.descent?.chosenRate === rate}
+          onClick={() => chooseRate(rate)}>{rate} ft per round</button>)}</div>}
     {protection(sheet)?.remaining ? landing.fields : <>
     {!pending && <>
     <label>Cause <select value={cause} onChange={e => setCause(e.target.value)}>
@@ -98,6 +120,10 @@ export function useLanding(sheet: CharacterSheet, participants?: EncounterState[
   const count = Math.min(20, Math.floor(feet / 10));
   const state = protection(sheet);
   if (state) {
+    if ((sheet.descentRates?.length ?? 0) > 1 && !state.chosenRate) {
+      return {feet, entry: "protected", reset: () => setEntry("dry"), blocked: true,
+        fields: <p>Different descent rates apply. Ask the DM to choose a rate in Resolve fall before advancing time.</p>};
+    }
     const valid = Number.isSafeInteger(feet) && feet > 0;
     const selected = entry.startsWith("protected") ? entry : "protected";
     const spend = selected.startsWith("protectedSlow");
@@ -119,7 +145,7 @@ export function useLanding(sheet: CharacterSheet, participants?: EncounterState[
             ? "Choose Slow Fall now to reduce any later damage by up to " + reduction + ". A safe landing still spends the Reaction."
             : "No Reaction available for Slow Fall."}</small>}
           <small>Confirm the full drop. Descend up to {state.rate} ft now and again each round.
-            {valid && (feet <= state.rate * state.rounds
+            {state.worn.length ? " Protection continues while worn and attuned." : valid && (feet <= state.rate * state.rounds
               ? " Landing ends protection without fall damage."
               : " Protection expires before landing. Resolve impact separately.")}</small>
         </>}

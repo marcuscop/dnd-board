@@ -2467,10 +2467,108 @@
           "test": "tests/test_delayed_impact.py::test_toggle"
         },
         {
-          "rule": "Resolve continuous item protection and incompatible simultaneous descent rates",
+          "rule": "Require an individual worn item of the correct definition and current attuned owner",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 133. SRD pp. 102–103, 130, 182, 204, 238. See continuous-descent-source.md.",
+          "test": "tests/test_continuous_descent.py::test_eligibility"
+        },
+        {
+          "rule": "Withhold the benefit for duplicate attuned copies or excess authored attunements",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 133. SRD pp. 102–103, 130, 182, 204, 238. See continuous-descent-source.md.",
+          "test": "tests/test_continuous_descent.py::test_attunement"
+        },
+        {
+          "rule": "Persist the finger slot and reject unauthorized or invalid slot changes without conferring hover",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 133. SRD pp. 102–103, 130, 182, 204, 238. See continuous-descent-source.md.",
+          "test": "tests/test_continuous_descent.py::test_wear"
+        },
+        {
+          "rule": "Protect successive landings without spending a Reaction or changing Prone",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 133. SRD pp. 102–103, 130, 182, 204, 238. See continuous-descent-source.md.",
+          "test": "tests/test_continuous_descent.py::test_repeat"
+        },
+        {
+          "rule": "Advance continuous descent beyond a minute without refreshing a spell",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 133. SRD pp. 102–103, 130, 182, 204, 238. See continuous-descent-source.md.",
+          "test": "tests/test_continuous_descent.py::test_long"
+        },
+        {
+          "rule": "Keep delayed impact distance and Slow Fall across removal and rewear",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 133. SRD pp. 102–103, 130, 182, 204, 238. See continuous-descent-source.md.",
+          "test": "tests/test_continuous_descent.py::test_remove"
+        },
+        {
+          "rule": "Advance one route through overlapping grants and end timed effects for each landing",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 133. SRD pp. 102–103, 130, 182, 204, 238. See continuous-descent-source.md.",
+          "test": "tests/test_continuous_descent.py::test_overlap"
+        },
+        {
+          "rule": "Continue at the worn rate on the round a timed source expires",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 133. SRD pp. 102–103, 130, 182, 204, 238. See continuous-descent-source.md.",
+          "test": "tests/test_continuous_descent.py::test_expiry"
+        },
+        {
+          "rule": "Exclude equipment first worn after the fall begins",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 133. SRD pp. 102–103, 130, 182, 204, 238. See continuous-descent-source.md.",
+          "test": "tests/test_continuous_descent.py::test_late"
+        },
+        {
+          "rule": "Recover a pending impact on reload after losing attunement",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 133. SRD pp. 102–103, 130, 182, 204, 238. See continuous-descent-source.md.",
+          "test": "tests/test_continuous_descent.py::test_lost_attunement"
+        },
+        {
+          "rule": "Revalidate continuous protection when a fall awaits DM approval",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 133. SRD pp. 102–103, 130, 182, 204, 238. See continuous-descent-source.md.",
+          "test": "tests/test_continuous_descent.py::test_review"
+        },
+        {
+          "rule": "Pause conflicting descent rates until resolved while continuing the spell clock",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 133. SRD pp. 102–103, 130, 182, 204, 238. See continuous-descent-source.md.",
+          "test": "tests/test_continuous_descent.py::test_conflict"
+        },
+        {
+          "rule": "Restrict rate selection to the DM and persist only applicable rates for the current route",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 133. SRD pp. 102–103, 130, 182, 204, 238. See continuous-descent-source.md.",
+          "test": "tests/test_continuous_descent.py::test_ruling"
+        },
+        {
+          "rule": "Retain the worn ring through unconsciousness and end its attunement on death without losing a surviving spell",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 133. SRD pp. 102–103, 238. Extend decision 095 to continuous protection.",
+          "test": "tests/test_continuous_descent.py::test_death"
+        },
+        {
+          "rule": "Distinguish forced safe descent at flight expiry from falling, including Wind Walk and Winged Boots",
           "mode": "unsupported",
           "status": "Missing",
-          "notes": "Decision 129. SRD pp. 51, 105–106, 130, 182, 186, 238. See timed-fall-source.md."
+          "notes": "Decision 133. SRD pp. 174, 253. A rate alone does not establish a fall trigger."
         },
         {
           "rule": "Resolve the fixed Jump spell and Boots of Striding and Springing limits with doubled jumps",

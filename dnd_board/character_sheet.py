@@ -1046,6 +1046,7 @@ class EquipmentSlot(Enum):
     TWO_HANDS = auto()
     ARMOR = auto()
     HEAD = auto()
+    FINGER = auto()
 
 
 class ArmorCategory(Enum):
@@ -1963,7 +1964,7 @@ class DelayedImpact:
 
 @dataclass(frozen=True)
 class Descent:
-    condition: ConditionType
+    condition: ConditionType | None
     rate: int
     rounds: int
     remaining: int = 0
@@ -1972,6 +1973,8 @@ class Descent:
     reduction: int = 0
     distance: int = 0
     routeId: str = ""
+    worn: tuple[str, ...] = ()
+    chosenRate: int | None = None
 
     def impact(self):
         return DelayedImpact(self.routeId or "legacy", self.distance, self.remaining, self.liquid, self.reduction)
@@ -2087,6 +2090,7 @@ class CharacterSheet:
     cannotStand: bool = False
     flightLoss: str | None = None
     descent: Descent | None = None
+    descentRates: tuple[int, ...] = ()
     delayedImpact: DelayedImpact | None = None
     timedCasts: tuple[TimedCast, ...] = ()
     entryConditionAllowsReaction: bool = False

@@ -179,12 +179,12 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
             if ranges:
                 data["underwaterRanges"] = ranges
     projected["stock"] = catalog()
-    from dnd_board.rules.equipment import held_benefit
+    from dnd_board.rules.equipment import held_benefit, worn_descent
 
     projected["equipment"] = [
         {
             **serialized,
-            **({"gripNote": note} if (note := held_benefit(sheet, item)[1]) else {}),
+            **({"gripNote": note} if (note := held_benefit(sheet, item)[1] or worn_descent(sheet.id, sheet.equipment, item)[1]) else {}),
             "validSlots": [
                 enum_key(slot)
                 for slot in EquipmentSlot

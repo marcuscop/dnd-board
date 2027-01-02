@@ -359,7 +359,7 @@ export type WeaponCategory = "melee" | "ranged";
 export type AttackDamageAbilityModifierMode = "included" | "excluded";
 export type AttackKind = "standard" | "twoWeaponFighting" | "opportunity" | "readied";
 export type AttackActionType = "standard" | "unarmedStrike" | "thrownWeapon" | "torch";
-export type EquipmentSlot = "head" | "carried" | "mainHand" | "offHand" | "twoHands" | "armor";
+export type EquipmentSlot = "finger" | "head" | "carried" | "mainHand" | "offHand" | "twoHands" | "armor";
 export type EquipmentType = "armor" | "gear" | "shield" | "weapon";
 export type ArmorCategory = "light" | "medium" | "heavy";
 export type SpellSchool = "abjuration" | "conjuration" | "divination" | "enchantment" | "evocation" | "illusion" | "necromancy" | "transmutation";
@@ -859,7 +859,8 @@ export type CharacterSheet = {
   flightLoss?: string | null;
   timedCasts?: { castId: string; name: string; rounds: number; recipients: string[]; blocked: boolean }[];
   delayedImpact?: { id: string; remaining: number; distance: number; liquid: boolean; reduction: number };
-  descent?: { reduction: number; condition: ConditionType; rate: number; rounds: number; remaining: number; liquid: boolean };
+  descentRates?: number[];
+  descent?: { worn: string[]; routeId: string; chosenRate?: number; reduction: number; condition?: ConditionType; rate: number; rounds: number; remaining: number; liquid: boolean };
   entryConditionAllowsReaction: boolean;
   heldSpell?: { melee?: boolean; rangeFeet: number; darts: boolean; id: string; trigger: string; level: number; limit: number; protection?: object | null } | null;
   readied: { id: string; trigger: string; response: "move" | "dash" | "dodge" | "disengage" | "attack" }[];

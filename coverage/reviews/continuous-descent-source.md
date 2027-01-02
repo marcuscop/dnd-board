@@ -1,0 +1,19 @@
+# Continuous descent source review
+
+2027-01-01 · Independent rules review using only the pinned SRD 5.2.1 text. Page numbers refer to the SRD. No implementation assessment.
+
+## Requirements and interactions
+
+- **Ring of Feather Falling** (p. 238). The rare ring requires attunement. When the wearer falls, descent is 60 feet per round with no falling damage. There is no action, charge, spellcasting, concentration, time limit, or use limit. Landing leaves the ring available for subsequent falls. This grants neither flight nor hover.
+- **Eligibility** (pp. 102–103, 204, Attunement, Wearing and Wielding Items, Rings). The attuned creature must wear the ring on a finger or similar digit. Carrying it, holding it, or wearing it without attunement gives no magical benefit. Removal stops the ring functioning but does not by itself break attunement. Loss of attunement also disables the benefit. A creature can attune to at most three items and only one copy of this ring. Different rings can coexist.
+- **Feather Fall** (p. 130). The spell uses a Reaction when the caster or a visible creature within 60 feet falls. It affects up to five falling creatures within 60 feet for up to one minute, about ten rounds (p. 13). Each descends at 60 feet per round. A creature landing before expiry takes no falling damage and ends the spell for itself alone. Expiry in midair leaves no later landing protection from that spell.
+- **Overlap** (pp. 106, 130, 238). Repeated castings of the same spell use the most potent active effect, with the latest winning ties. The ring is a separate item effect. Both prescribe the same 60 feet per round, so one round still covers 60 feet at most, with no extra descent per grant. Removing one source leaves any other applicable source intact. Landing ends the spell for that creature even when the ring also protects it. A later fall requires a fresh spell if the ring is unavailable.
+- **Landing** (p. 182, Falling). With no falling damage, landing imposes no new Prone condition. It does not clear an existing condition. Ordinarily the fall deals 1d6 Bludgeoning per full 10 feet at the end, capped at 20d6. A fall into liquid permits a Reaction and DC 15 Strength (Athletics) or Dexterity (Acrobatics) check to halve damage on success. The ring needs no such check. Monk Slow Fall (p. 51) reduces damage by five times Monk level as a Reaction and supplies no descent rate.
+
+## Limits of the source
+
+- **Changes during a fall.** Continued wear is required for ring magic. Recheck remaining protection when the ring is removed or attunement ends. The text does not explicitly address donning the ring after a fall starts, how to count already slowed distance if protection lapses, or how to schedule the next descent step. The ordinary hazard gives no universal unprotected rate per round. Record any convention for these cases separately.
+- **Different rates.** Winged Boots (p. 253) prescribe 30 feet per round until landing if flying at expiry. Wind Walk (p. 174) gives a flying cloud-form target 60 feet per round for up to one minute after the effect ends, then a fall for the remaining distance. These special descents do not establish that every descent is a fall. Neither supplies a general priority rule for conflicting rates. A slowest-rate convention would be an adjudication. Keep the source of damage protection distinct from the numerical rate.
+- **Timing ties.** If landing and expiry coincide on a turn, the person whose turn it is orders simultaneous events (p. 187). Feather Fall requires landing before the spell ends. A still-functioning ring independently covers the landing.
+
+This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/

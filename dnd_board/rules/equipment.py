@@ -141,6 +141,7 @@ class EquipmentId(Enum):
     HALBERD = "Halberd"
     HAND_CROSSBOW = "Hand Crossbow"
     HEAVY_CROSSBOW = "Heavy Crossbow"
+    RING_OF_FEATHER_FALLING = "Ring of Feather Falling"
     SENTINEL_SHIELD = "Sentinel Shield"
     ROD_OF_ALERTNESS = "Rod of Alertness"
     CHIME_OF_OPENING = "Chime of Opening"
@@ -367,6 +368,12 @@ class HeldAdvantage:
 
 
 @dataclass(frozen=True)
+class WornDescent:
+    rate: int
+    requiresAttunement: bool = True
+
+
+@dataclass(frozen=True)
 class EquipmentDefinition:
     equipmentId: EquipmentId
     name: str
@@ -392,6 +399,7 @@ class EquipmentDefinition:
     notes: str = ""
     wornSpell: SpellId | None = None
     wornSlot: EquipmentSlot | None = None
+    wornDescent: WornDescent | None = None
     heldAdvantage: HeldAdvantage | None = None
 
     @property
@@ -420,6 +428,8 @@ def valid_equipment_slots(item: EquipmentItem) -> set[EquipmentSlot]:
             return {EquipmentSlot.CARRIED}
         return {EquipmentSlot.CARRIED, EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND}
     if definition and definition.wornSlot:
+        if definition.wornDescent and (item.quantity != 1 or item.itemType != definition.itemType):
+            return {EquipmentSlot.CARRIED}
         return {EquipmentSlot.CARRIED, definition.wornSlot}
     if item.itemType == EquipmentType.ARMOR:
         return {EquipmentSlot.CARRIED, EquipmentSlot.ARMOR}
@@ -437,6 +447,23 @@ def valid_equipment_slots(item: EquipmentItem) -> set[EquipmentSlot]:
     if definition is None or WeaponProperty.VERSATILE in properties:
         slots.add(EquipmentSlot.TWO_HANDS)
     return slots
+
+
+def worn_descent(actor, equipment, item):
+    definition = EQUIPMENT_DEFINITIONS.get(item.definitionId)
+    if not definition or not (rule := definition.wornDescent):
+        return None, ""
+    if item.quantity != 1 or item.itemType != definition.itemType:
+        return None, "Requires one individual item of the correct type."
+    if rule.requiresAttunement:
+        if item.attunedTo != actor:
+            return None, "Requires attunement to this character."
+        attuned = [i for i in equipment if i.attunedTo == actor]
+        if len(attuned) > 3 or sum(i.definitionId == item.definitionId for i in attuned) != 1:
+            return None, "Check attunement limits and duplicate items with the DM."
+    if item.slot != definition.wornSlot:
+        return None, definition.notes
+    return rule, definition.notes
 
 
 def active_grip(sheet: CharacterSheet) -> bool:
@@ -693,6 +720,11 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.GAMING_SET: gear_definition(EquipmentId.GAMING_SET, 0, VARIABLE_COST, category=EquipmentCategory.TOOL),
     EquipmentId.GLASS_BOTTLE: gear_definition(EquipmentId.GLASS_BOTTLE, 2, cost_gp(2)),
     EquipmentId.GRAPPLING_HOOK: gear_definition(EquipmentId.GRAPPLING_HOOK, 4, cost_gp(2)),
+    EquipmentId.RING_OF_FEATHER_FALLING: EquipmentDefinition(
+        EquipmentId.RING_OF_FEATHER_FALLING, EquipmentId.RING_OF_FEATHER_FALLING.value,
+        EquipmentCategory.CLOTHING, VARIABLE_COST, wornSlot=EquipmentSlot.FINGER,
+        wornDescent=WornDescent(60), notes="While worn and attuned, descend 60 feet per round without falling damage.",
+    ),
     EquipmentId.SENTINEL_SHIELD: EquipmentDefinition(
         EquipmentId.SENTINEL_SHIELD, EquipmentId.SENTINEL_SHIELD.value, EquipmentCategory.SHIELD,
         VARIABLE_COST, 6, armorClassBonus=2,

@@ -381,7 +381,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_load, update_weather, update_thin_ice, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (dismiss_timed_cast, dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_patient_defense, take_step_wind, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_load, update_weather, update_thin_ice, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (choose_descent_rate, dismiss_timed_cast, dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_patient_defense, take_step_wind, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if execute is roll_sheet_ability_check and (
             room.rest_progress.stage or kwargs.get("lightlyObscured") or room.weather or room.footwear
@@ -1604,6 +1604,23 @@ async def update_load(room_id: str, sheet_id: str, playerKey: str, request: Load
     record_event(room, player, sheet.id, "movement", f"{sheet.name} · {label}")
     await after_checkpoint(broadcast_sheet_state)(room)
     return {"outcome": label}
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/descent-rate")
+@gameplay_checkpoint
+async def choose_descent_rate(room_id: str, sheet_id: str, playerKey: str, rate: int, routeId: str,
+                              turnId: str | None = None):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not is_dm(player):
+        raise HTTPException(403, "The DM confirms the applicable descent rate")
+    if (not checkpoint_ready(room) or turnId != declarations.turn(room) or not sheet.descent
+            or routeId != sheet.descent.routeId or len(sheet.descentRates) < 2 or rate not in sheet.descentRates):
+        raise HTTPException(409, "Check the current fall and available rates")
+    state = room.descents.get(sheet.id, sheet.descent)
+    room.descents[sheet.id] = replace(state, chosenRate=rate, worn=sheet.descent.worn)
+    record_event(room, player, sheet.id, "movement", f"{sheet.name} · DM selected {rate} ft per round")
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"rate": rate}
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/fall")
@@ -2834,7 +2851,16 @@ async def update_sheet_equipment_slot(room_id: str, sheet_id: str, item_id: str,
     staged.equipment_slots = deepcopy(room.equipment_slots)
     staged.ongoing_effects = dict(room.ongoing_effects)
     staged.events = list(room.events)
+    staged.descents = dict(room.descents)
+    staged.impacts = dict(room.impacts)
     set_equipment_slot(staged, sheet, item.id, equipment_slot)
+    if equipment_slot != item.slot:
+        from dnd_board.rules.descent import remove_worn
+        remove_worn(staged, sheet.id, item.id)
+        if sheet.id in staged.impacts and sheet.id not in room.impacts:
+            pending = staged.impacts[sheet.id]
+            record_event(staged, player, sheet.id, "movement",
+                         f"{sheet.name} · {pending.remaining} ft remaining · confirm impact separately")
     if unarmed.free_hands(sheet, staged.equipment_slots[sheet.id]) < 0:
         if sheet.activeConcentration and sheet.activeConcentration.conjuredWeapon and sheet.activeConcentration.conjuredWeapon.present:
             raise HTTPException(409, "Release the conjured weapon before equipping this item")
@@ -2845,6 +2871,7 @@ async def update_sheet_equipment_slot(room_id: str, sheet_id: str, item_id: str,
         save_room_to_disk(staged)
     except (OSError, ValueError) as exc:
         raise HTTPException(503, "Equipment changes could not be saved") from exc
+    room.descents, room.impacts = staged.descents, staged.impacts
     room.equipment_slots = staged.equipment_slots
     room.ongoing_effects = staged.ongoing_effects
     room.events = staged.events
@@ -3937,11 +3964,12 @@ def build_room(room_id: str, saved: LoadedRoomSave | None) -> Room:
         scheduled_effects=saved.scheduled_effects if saved else {},
         pending_effect_executions={},
     )
-    from dnd_board.rules.descent import sync
+    from dnd_board.rules.descent import reconcile_worn, sync
     for actor, conditions in room.condition_overrides.items():
         sync(room, actor, conditions)
     for index, member in enumerate(party.members if party else [], 1):
         actor = normalize_party_member_id(member.id, f"player-{index}")
+        reconcile_worn(room, actor, member.sheet.equipment or [] if member.sheet else [])
         if actor not in room.condition_overrides and member.sheet:
             sync(room, actor, member.sheet.conditions or [])
     room.next_token_number = max(next_dynamic_token_number(tokens), room.next_token_number)
@@ -4624,10 +4652,6 @@ def token_to_sheet(
         sheet.burning = room.burning.get(token.id)
         sheet.intake = room.intake.get(token.id)
         sheet.weather = room.weather.get(token.id)
-        sheet.delayedImpact = room.impacts.get(token.id)
-        if state := room.descents.get(token.id):
-            # Source identities can include private NPCs. Project controls only to the caster.
-            sheet.descent = replace(state, sources=())
         sheet.ice = room.ice.get(token.id)
         sheet.temperature = room.temperatures.get(token.id)
         sheet.exposure = room.exposures.get(token.id)
@@ -4650,8 +4674,8 @@ def token_to_sheet(
             *explicit,
             *(condition for condition in sheet.conditions if condition in derived_suppressions),
         ]))
-        if sheet.descent and sheet.descent.remaining and sheet.descent.condition in sheet.suppressedConditions:
-            sheet.delayedImpact = sheet.descent.impact()
+        from dnd_board.rules.descent import project as project_descent
+        project_descent(room, sheet)
         if ConditionType.FRIGHTENED not in derived_suppressions and ConditionType.FRIGHTENED not in explicit:
             hit_restrictions.project_fear(room, sheet)
         sheet.ongoingEffects = list(room.ongoing_effects.get(token.id, []))
@@ -5094,6 +5118,7 @@ def save_room_to_disk(room: Room) -> None:
             dodge.end(room, actor)
     # Apply loss of grip before projecting even a deferred checkpoint's response.
     previous_party, previous_slots = room.party, room.equipment_slots
+    previous_descents, previous_impacts = room.descents, room.impacts
     held_gear.release(room, normalize_party_member_id)
     if room.casting_notifications is None and checkpoint_ready(room):
         try:
@@ -5101,6 +5126,7 @@ def save_room_to_disk(room: Room) -> None:
         except (OSError, ValueError):
             room.condition_overrides, room.natural_sleep = prior_conditions, prior_sleep
             room.party, room.equipment_slots = previous_party, previous_slots
+            room.descents, room.impacts = previous_descents, previous_impacts
             room.encounter = prior
             raise
 

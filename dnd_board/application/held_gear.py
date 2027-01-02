@@ -8,7 +8,7 @@ from dnd_board.rules.shared.condition_effects import suppressed_conditions
 
 def tracked(room):
     return room.party and any(
-        (definition := EQUIPMENT_DEFINITIONS.get(item.definitionId)) and definition.heldAdvantage
+        (definition := EQUIPMENT_DEFINITIONS.get(item.definitionId)) and (definition.heldAdvantage or definition.wornDescent)
         for member in room.party.members if member.sheet
         for item in member.sheet.equipment or []
     )
@@ -34,6 +34,7 @@ def release(room, normalize):
         return
     members = None
     slots = None
+    lost = []
     for index, (key, member) in enumerate(roster):
         config = member.sheet
         if not config or not config.equipment:
@@ -41,10 +42,10 @@ def release(room, normalize):
         equipment = None
         for i, item in enumerate(config.equipment):
             definition = EQUIPMENT_DEFINITIONS.get(item.definitionId)
-            if not definition or not definition.heldAdvantage:
+            if not definition or not (definition.heldAdvantage or definition.wornDescent):
                 continue
             current = room.equipment_slots.get(key, {}).get(item.id, item.slot)
-            if (key in released and item.itemType != EquipmentType.SHIELD
+            if (definition.heldAdvantage and key in released and item.itemType != EquipmentType.SHIELD
                     and current in (EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND)):
                 if slots is None:
                     slots = dict(room.equipment_slots)
@@ -53,6 +54,8 @@ def release(room, normalize):
                 if equipment is None:
                     equipment = list(config.equipment)
                 equipment[i] = replace(item, attunedTo=None)
+                if definition.wornDescent and definition.wornDescent.requiresAttunement:
+                    lost.append((key, item.id))
         if equipment is not None:
             if members is None:
                 members = list(room.party.members)
@@ -61,3 +64,8 @@ def release(room, normalize):
         room.party = replace(room.party, members=members)
     if slots is not None:
         room.equipment_slots = slots
+    if lost:
+        from dnd_board.rules.descent import remove_worn
+        room.descents, room.impacts = dict(room.descents), dict(room.impacts)
+        for actor, item_id in lost:
+            remove_worn(room, actor, item_id)

@@ -21,6 +21,11 @@ def seed_training_party(work: Path, campaign: str, *, mage_armor: bool = False) 
         from dnd_board.character_sheet import MovementRate, SpeedMode
         party.members[0].sheet.classes = [CharacterClassLevel(ClassType.ROGUE, 2)]
         party.members[0].sheet.specialSpeeds = [MovementRate(SpeedMode.FLY, 50)]
+    if campaign == "continuous-descent":
+        from dnd_board.rules.equipment import EquipmentId, equipment_item
+        ring = equipment_item(EquipmentId.RING_OF_FEATHER_FALLING)
+        ring.attunedTo = "player-1"
+        party.members[0].sheet.equipment = [ring]
     if campaign == "help-check":
         party.members[0].sheet.proficiencies = ["Thieves’ Tools"]
     if campaign in ("knockout", "first-aid-action", "help-attack", "help-check", "opportunity", "ready-attack", "ready-dodge", "ready", "movement", "dodge", "grapple", "martial-dc", "martial-rolls", "light-follow", "bonus-strike", "flurry", "delayed-impact", "timed-fall", "slow-fall", "acrobatic-movement", "step-wind", "patient-defense", "extra-attack", "strike-size", "held-move", "close-hit", "reaction-cost"):
@@ -426,6 +431,7 @@ def main() -> None:
         seed_training_party(work, "acrobatic-movement")
         seed_training_party(work, "slow-fall")
         seed_training_party(work, "timed-fall")
+        seed_training_party(work, "continuous-descent")
         seed_training_party(work, "delayed-impact")
         seed_training_party(work, "step-wind")
         seed_training_party(work, "patient-defense")

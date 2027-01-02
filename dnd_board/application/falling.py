@@ -65,6 +65,12 @@ def condition_allows_entry(sheet):
     return blocked is None
 
 
+def protection_label(sheet, state):
+    names = [enum_label(state.condition)] if state.condition and state.condition not in sheet.suppressedConditions else []
+    names.extend(item.name for item in sheet.equipment if item.id in state.worn)
+    return " + ".join(names)
+
+
 def plan(sheet, feet, entry, flying, hover, encounter, impact_id=None, dm=False):
     pending = sheet.delayedImpact
     if impact_id != (pending.id if pending else None):
@@ -82,7 +88,9 @@ def plan(sheet, feet, entry, flying, hover, encounter, impact_id=None, dm=False)
     if hover or (flying and not sheet.flightLoss):
         raise ActionServiceError(409, "No ordinary loss of flight. Check hover and current conditions.")
     state = sheet.descent
-    safe = state and state.condition not in sheet.suppressedConditions
+    safe = bool(sheet.descentRates)
+    if len(sheet.descentRates) > 1 and not state.chosenRate:
+        raise ActionServiceError(409, "Conflicting descent rates. Resolve the applicable protection with the DM")
     if state and state.remaining and safe:
         raise ActionServiceError(409, "Descent already in progress")
     if bool(safe) != entry.protected:
@@ -100,10 +108,12 @@ def plan(sheet, feet, entry, flying, hover, encounter, impact_id=None, dm=False)
             reaction = f" · Reaction · DC 15 {entry.value.removesuffix('First').capitalize()} for half"
     if safe:
         surface = "liquid" if entry in (Entry.PROTECTED_LIQUID, Entry.PROTECTED_SLOW_LIQUID) else "ground"
-        result = ("protected landing" if feet <= state.rate * state.rounds
+        rate = state.rate
+        result = ("protected landing" if state.worn or feet <= rate * state.rounds
                   else "protection expires before landing · resolve impact separately")
-        return (f"Fall {feet} ft · {surface} · {enum_label(state.condition)} · {state.rate} ft per round"
-                f" · {state.rounds} rounds left · {result}{reaction}")
+        duration = f"{state.rounds} rounds left" if not state.worn else "while worn"
+        return (f"Fall {feet} ft · {surface} · {protection_label(sheet, state)} · {rate} ft per round"
+                f" · {duration} · {result}{reaction}")
     label = f"Fall {feet} ft · {min(feet // 10, 20)}d6 Bludgeoning"
     if flying:
         label += f" · flying without hover · {sheet.flightLoss}"
@@ -135,13 +145,14 @@ async def resolve(room, player, sheet, turn, feet, entry, flying, hover, operati
                                                label, operations, turn_id=turn)
         commit_action_authorization(room, sheet.id, auth)
     if entry.protected:
-        state = replace(room.descents[sheet.id], remaining=feet, distance=feet, routeId=str(time_ns()),
+        state = replace(room.descents.get(sheet.id, sheet.descent), worn=sheet.descent.worn,
+                        remaining=feet, distance=feet, routeId=str(time_ns()),
                         liquid=entry in (Entry.PROTECTED_LIQUID, Entry.PROTECTED_SLOW_LIQUID),
                         reduction=slow_fall(sheet) if entry.slow else 0)
         if entry.slow:
             record_event(room, player, sheet.id, "movement", f"{sheet.name} · {label}")
         record_flight(room, sheet, False)
-        outcome = descend(room, player, sheet, state, operations.state_persistence)
+        outcome = descend(room, player, sheet, state, operations.state_persistence, sheet.descent.rate)
         await operations.broadcast_room(room)
         await operations.broadcast_sheets(room)
         return {"outcome": outcome}
@@ -193,10 +204,11 @@ async def impact(room, sheet, feet, label, operations, check=None, *, reduction=
 
     async def publish(result):
         room.impacts.pop(sheet.id, None)
-        if sheet.descent:
+        if sheet.descent and sheet.descent.condition:
             # Landing also ends a currently suppressed grant.
             landed = next(s for s in operations.all_sheets(room) if s.id == sheet.id)
             update_condition_state(room, landed, sheet.descent.condition, False, operations.state_persistence)
+        room.descents.pop(sheet.id, None)
         record_flight(room, sheet, False)
         if result.damageTaken > 0:
             current = next(s for s in operations.all_sheets(room) if s.id == sheet.id)
@@ -218,17 +230,19 @@ async def impact(room, sheet, feet, label, operations, check=None, *, reduction=
     return await run_resolution(room, flow, publish)
 
 
-def descend(room, player, sheet, state, persistence):
-    distance = min(state.rate, state.remaining)
+def descend(room, player, sheet, state, persistence, allowance):
+    distance = min(allowance, state.remaining)
     left = state.remaining - distance
     if left:
         room.descents[sheet.id] = replace(state, remaining=left)
         outcome = f"Descended {distance} ft · {left} ft remaining"
     else:
-        update_condition_state(room, sheet, state.condition, False, persistence)
+        if state.condition:
+            update_condition_state(room, sheet, state.condition, False, persistence)
+        room.descents.pop(sheet.id, None)
         surface = "liquid" if state.liquid else "ground"
         outcome = f"Descended {distance} ft · landed on {surface} · no fall damage"
-    record_event(room, player, sheet.id, "movement", f"{sheet.name} · {enum_label(state.condition)} · {outcome}")
+    record_event(room, player, sheet.id, "movement", f"{sheet.name} · {protection_label(sheet, state)} · {outcome}")
     return outcome
 
 
@@ -244,22 +258,34 @@ def elapse(room, rounds, persistence):
     clock = Player("time", "DM", "dm", None, room.id)
     for actor, state in list(room.descents.items()):
         sheet = persistence.rebuild_sheet(room, actor)
-        if not sheet or state.condition not in sheet.conditions:
+        if not sheet:
             room.descents.pop(actor, None)
             continue
-        for _ in range(min(rounds, state.rounds)):
-            state = descent.tick(state)
-            if not state.rounds:
-                update_condition_state(room, sheet, state.condition, False, persistence)
-                label = f"{sheet.name} · {enum_label(state.condition)} expired"
-                if state.remaining:
-                    room.impacts[actor] = state.impact()
-                    label += f" · {state.remaining} ft remaining · confirm fall distance and resolve impact separately"
-                record_event(room, clock, actor, "movement", label)
-                break
+        worn = descent.worn_rates(sheet, state)
+        state = replace(state, worn=tuple(worn))
+        left = rounds
+        while left:
+            if state.condition:
+                state = descent.tick(state)
+                if not state.rounds:
+                    update_condition_state(room, sheet, state.condition, False, persistence)
+                    label = f"{sheet.name} · {enum_label(state.condition)} expired"
+                    if state.remaining and not worn:
+                        room.impacts[actor] = state.impact()
+                        label += f" · {state.remaining} ft remaining · confirm fall distance and resolve impact separately"
+                    record_event(room, clock, actor, "movement", label)
+                    if not state.remaining or not worn:
+                        room.descents.pop(actor, None)
+                        break
+                    state = replace(state, condition=None, sources=(), chosenRate=None)
+            # After all timers end, consume the remaining interval in one bounded step.
+            steps = 1 if state.condition else left
+            left -= steps
             room.descents[actor] = state
-            if state.remaining and state.condition not in sheet.suppressedConditions:
-                descend(room, clock, sheet, state, persistence)
+            rates = descent.rates(sheet, state, worn)
+            rate = descent.effective_rate(state, rates)
+            if state.remaining and rate:
+                descend(room, clock, sheet, state, persistence, rate * steps)
                 if actor not in room.descents:
                     break
                 state = room.descents[actor]
@@ -285,7 +311,8 @@ async def dismiss(room, player, caster, cast_id, operations):
         if not target:
             raise ActionServiceError(409, "Check the remaining recipients")
         update_condition_state(room, target, state.condition, False, operations.state_persistence)
-        if state.remaining:
+        if state.remaining and not target.descent.worn:
+            room.descents.pop(actor, None)
             room.impacts[actor] = state.impact()
             record_event(room, player, actor, "movement",
                          f"{target.name} · {state.remaining} ft remaining · confirm impact separately")
