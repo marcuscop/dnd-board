@@ -18,7 +18,7 @@ from test_declarations import ACTOR, FIRST, SECOND, PATH, client, decide, policy
 
 @pytest.mark.parametrize("ranged", [False, True])
 def test_drop(monkeypatch, ranged):
-    fighters(1, False, 40, ranged=ranged)
+    fighters(1, False, 40, ranged=ranged, reach=not ranged)
     c = TestClient(server.app)
     target = BASE + "/sheet/player-2"
     assert c.post(target + "/conditions/prone?playerKey=dm&active=true").is_success

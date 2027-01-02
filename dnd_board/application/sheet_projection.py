@@ -173,9 +173,12 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
                 selected = effective_attack_action(sheet, attack, key)
             option["damageDie"] = selected.damageDie
     from dnd_board.application.weapon_range import limits
+    from dnd_board.character_sheet import melee_reach
     for attack, data in zip(sheet.attacks, projected["attacks"]):
         options = [*data.get("weaponAttackOptions", []), *data.get("readyOptions", [])]
         keys = {"", *(o["id"] for o in options)}
+        if reach := melee_reach(attack):
+            data["reachFeet"] = reach
         ranges = {key: bounds for key in keys if (bounds := limits(sheet, attack, key or None))}
         if ranges:
             data["weaponRanges"] = ranges

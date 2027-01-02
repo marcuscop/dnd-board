@@ -59,7 +59,8 @@ def test_range(monkeypatch, weapon, key, normal, maximum):
 def test_throw(monkeypatch):
     setup()
     monkeypatch.setattr("random.randint", lambda *_: 1)
-    assert attack(5, weaponOption="strength").status_code == 409
+    assert attack(6, weaponOption="strength").status_code == 409
+    assert attack(5, weaponOption="strength").is_success
     assert not attack(None, weaponOption="strength").json()["roll"].get("d20Disadvantage")
     assert attack(20).json()["roll"]["disadvantageSources"] == ["underwater"]
     assert len(room().roll_history[-1].resolution.roll.dice) == 2

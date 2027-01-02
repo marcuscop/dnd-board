@@ -21,6 +21,13 @@ def seed_training_party(work: Path, campaign: str, *, mage_armor: bool = False) 
         from dnd_board.character_sheet import MovementRate, SpeedMode
         party.members[0].sheet.classes = [CharacterClassLevel(ClassType.ROGUE, 2)]
         party.members[0].sheet.specialSpeeds = [MovementRate(SpeedMode.FLY, 50)]
+    if campaign == "close-hit":
+        from dnd_board.character_sheet import EquipmentSlot
+        from dnd_board.rules.equipment import EquipmentId, equipment_item
+        whip = equipment_item(EquipmentId.WHIP)
+        whip.slot = EquipmentSlot.MAIN_HAND
+        whip.inventoryManaged = True
+        party.members[0].sheet.equipment = [whip]
     if campaign == "fixed-jump":
         from dnd_board.character_sheet import EquipmentSlot
         from dnd_board.rules.equipment import EquipmentId, equipment_item

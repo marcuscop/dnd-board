@@ -6120,8 +6120,9 @@
         {
           "rule": "Check default melee reach of 5 feet and specific reach overrides",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+          "status": "Complete",
+          "notes": "Decision 153. SRD pp. 13, 15, 90–91, 185–186, 190. The table judges geometry and exceptional reach. See test_inventory, test_control, test_review, test_ready and test_opportunity in test_melee_reach.py.",
+          "test": "tests/test_melee_reach.py::test_limit"
         },
         {
           "rule": "Impose Disadvantage beyond normal range and prohibit attacks beyond maximum range",

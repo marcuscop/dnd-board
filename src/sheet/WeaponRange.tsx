@@ -18,3 +18,13 @@ export function WeaponRange({ underwater, bounds, value, change }: {
       : underwater ? "Disadvantage" : "Normal range")}</strong>}
   </div>;
 }
+
+export function MeleeReach({limit, value, change}: {
+  limit: number; value: string; change: (value: string) => void;
+}) {
+  return <label>Reach {limit} ft · Target distance (ft)
+    <input type="number" min={0} max={limit} placeholder="Confirm at table" value={value}
+      onChange={e => change(e.target.value)} />
+    {value && Number(value) > limit && <strong>Beyond reach</strong>}
+  </label>;
+}

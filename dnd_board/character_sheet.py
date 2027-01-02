@@ -2294,6 +2294,7 @@ class RollPayload:
     criticalMinimum: int = 20
     defenderSeesAttacker: bool | None = None
     targetSight: str | None = None
+    reachFeet: int | None = None
     nearbyEnemy: bool = False
     cover: Cover | None = None
     ignoresSaveCover: bool = False
@@ -2732,6 +2733,15 @@ def impeded_underwater(sheet: CharacterSheet, action: AttackAction) -> bool:
     return action.damageType != DamageType.PIERCING and not any(rate.mode == SpeedMode.SWIM for rate in sheet.specialSpeeds)
 
 
+def melee_reach(action: AttackAction) -> int | None:
+    """SRD 5.2.1 pp. 15, 90, 190. Only this weapon extends its own reach."""
+    if action.attackRange != AttackRangeType.MELEE or action.attackType == AttackActionType.THROWN_WEAPON:
+        return None
+    if action.attackType == AttackActionType.UNARMED_STRIKE:
+        return 5
+    return 10 if WeaponProperty.REACH in (action.properties or ()) else 5
+
+
 def build_attack_roll_payload(
     sheet: CharacterSheet,
     roller: str,
@@ -2781,6 +2791,7 @@ def build_attack_roll_payload(
         source=RollSource(section=SheetSectionType.ATTACKS, sourceId=action.id, actionId=enum_key(RollResolutionMode.ATTACK_VS_ARMOR_CLASS)),
         sourceLabel=action.name,
         attackAbility=action.ability,
+        reachFeet=melee_reach(action),
         attackRange=action.attackRange,
         attackType=action.attackType,
         criticalMinimum=min((

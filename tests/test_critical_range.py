@@ -8,7 +8,7 @@ from dnd_board import server
 from dnd_board.application.resolution_service import runtime_attack_roll_for_effect
 from dnd_board.character_sheet import (
     AbilityScores, AbilityType, AttackAction, AttackActionType, AttackRangeType, CharacterClassLevel, ClassType, ConditionType, DiceType,
-    PartyManifest, PartyMemberConfig, PartyMemberSheet, SpellId, build_attack_roll_payload,
+    PartyManifest, PartyMemberConfig, PartyMemberSheet, SpellId, WeaponProperty, build_attack_roll_payload,
     build_spell_attack_roll_payload,
 )
 from dnd_board.rules.classes.fighter.base import FighterSubclassType
@@ -21,7 +21,7 @@ from dnd_board.rules.spells import wizard_spell_entry
 BASE = "/api/rooms/critical-range"
 
 
-def fighters(level, champion=True, ac=40, ranged=False):
+def fighters(level, champion=True, ac=40, ranged=False, reach=False):
     room = server.get_or_create_room("critical-range")
     subclass = FighterSubclassType.CHAMPION if champion else None
     room.party = PartyManifest(members=[
@@ -29,6 +29,7 @@ def fighters(level, champion=True, ac=40, ranged=False):
             abilityScores=AbilityScores(16, 12, 10, 10, 10, 10),
             sheet=PartyMemberSheet(classes=[CharacterClassLevel(ClassType.FIGHTER, level, subclass=subclass)],
                                    attacks=[AttackAction("axe", "Axe", AbilityType.STRENGTH, 1, DiceType.D8,
+                                       properties=[WeaponProperty.REACH] if reach else None,
                                        attackRange=AttackRangeType.RANGED if ranged else AttackRangeType.MELEE)])),
         PartyMemberConfig(id="player-2", name="Target", maxHp=30,
             abilityScores=AbilityScores(10, 10, 10, 10, 10, 10), sheet=PartyMemberSheet(armorClass=ac)),
@@ -109,7 +110,7 @@ def test_close_range_converts_hits_only(monkeypatch, condition, close, face, ac,
 
 
 def test_close_hit_at_zero_and_preserved_card(monkeypatch):
-    fighters(1, False, 10)
+    fighters(1, False, 10, reach=True)
     client = TestClient(server.app)
     assert client.post(BASE + "/sheet/player-2/hp?playerKey=dm", json={"current": 0}).is_success
     monkeypatch.setattr("random.randint", lambda a, b: 14 if b == 20 else 2)

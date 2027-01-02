@@ -29,7 +29,7 @@ export function OpportunityAttack({ path, playerKey, turnId, facts, actors, move
   const controls = ["grapple", "prone", "push"];
   const size = strikeSize(actor, mover);
   const control = controls.includes(choice) ? choice : undefined;
-  const reach = weapon?.properties?.includes("reach");
+  const reach = (weapon?.reachFeet ?? 5) > 5;
   if (mover.kind !== TokenKind.CHARACTER && mover.tradeOpen == null) return <p>Resolve private creatures at the table.</p>;
   return (
     <form onSubmit={async event => {
@@ -70,7 +70,7 @@ export function OpportunityAttack({ path, playerKey, turnId, facts, actors, move
         </select></label>
         {actor && <label> Attack <select required value={choice} onChange={e => { setChoice(e.target.value); setError(""); }}>
           <option value="">Choose one</option>
-          {attacks.map(a => <option key={a.id} value={"attack-" + a.id}>{a.name} · {a.properties?.includes("reach") ? 10 : 5} ft</option>)}
+          {attacks.map(a => <option key={a.id} value={"attack-" + a.id}>{a.name} · {a.reachFeet ?? 5} ft</option>)}
           <option value="grapple">Grapple · free hand · 5 ft</option>
           <option value="prone">Shove Prone · 5 ft</option>
           <option value="push">Shove away · 5 ft</option>

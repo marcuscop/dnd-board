@@ -332,6 +332,7 @@ export function SheetView({ thinIce, shortRests, lastReview, actionPolicy, propo
     target: CharacterSheet;
     preserveRoll: boolean;
     askDistance: boolean;
+    reachFeet?: number;
     attack: boolean;
     actor?: string;
   } | null>(null);
@@ -345,7 +346,8 @@ export function SheetView({ thinIce, shortRests, lastReview, actionPolicy, propo
       if (!isDm || !isTargetableRoll(roll)) return;
       const askDistance = !!target.attackNeedsDistance || roll?.resolution !== RollResolutionMode.ATTACK_VS_ARMOR_CLASS;
       if (withinFiveFeet === undefined && (reviewDrops || (roll?.containsAttack && (target.dodging || askDistance)))) {
-        setDistanceChoice({ rollId, target, preserveRoll, askDistance, attack: !!roll?.containsAttack, actor: roll?.sheetId });
+        const reachFeet = roll?.resolution === RollResolutionMode.ATTACK_VS_ARMOR_CLASS ? roll.reachFeet : undefined;
+        setDistanceChoice({ rollId, target, preserveRoll, askDistance, reachFeet, attack: !!roll?.containsAttack, actor: roll?.sheetId });
         distanceDialog.current?.showModal();
         return;
       }
@@ -487,7 +489,7 @@ export function SheetView({ thinIce, shortRests, lastReview, actionPolicy, propo
           {distanceChoice.attack ? <AttackSight required enemies={sheets.filter(s => s.id !== distanceChoice.actor)} dodge={!!distanceChoice.target.dodging} /> : <><CoverGuide /><CoverChoice /></>}
           {distanceChoice.attack && distanceChoice.askDistance && <label>Within 5 feet?
             <select required name="close" defaultValue=""><option value="">Choose</option>
-              <option value="yes">Yes</option><option value="no">No</option></select></label>}
+              <option value="yes">Yes</option><option value="no" disabled={distanceChoice.reachFeet === 5}>No</option></select></label>}
           <div className="roll-action-buttons">
             <button type="submit">{distanceChoice.attack ? "Resolve attack" : "Resolve effect"}</button>
             <button type="button" onClick={() => distanceDialog.current?.close()}>Cancel</button>
@@ -496,7 +498,7 @@ export function SheetView({ thinIce, shortRests, lastReview, actionPolicy, propo
           <h2 id="attack-distance-title">Can {distanceChoice.target.name} see the attacker?</h2>
           <p>Judge sight at the time of the attack, including darkness, conditions and special senses.
             Dodge gives a visible attacker Disadvantage. An unseen attacker gains Advantage.</p>
-          {(distanceChoice.askDistance ? [true, false] : [false]).map(close => (
+          {(distanceChoice.askDistance ? (distanceChoice.reachFeet === 5 ? [true] : [true, false]) : [false]).map(close => (
             <div key={String(close)} className="roll-action-buttons" role="group"
               aria-label={distanceChoice.askDistance ? (close ? "Within 5 feet" : "Farther away") : "Sight"}>
               {distanceChoice.askDistance && <span>{close ? "Within 5 feet" : "Farther away"}</span>}
@@ -507,11 +509,12 @@ export function SheetView({ thinIce, shortRests, lastReview, actionPolicy, propo
           <button onClick={() => distanceDialog.current?.close()}>Cancel</button>
         </> : <>
           <h2 id="attack-distance-title">Is the attacker within 5 feet of {distanceChoice?.target.name}?</h2>
+          {distanceChoice?.reachFeet && <p>Check this attack’s {distanceChoice.reachFeet} ft reach before assigning it.</p>}
           <p>Against a Prone target, attacks have Advantage within 5 feet and Disadvantage farther away.
             The attack still has to hit. Hits against a Paralyzed or Unconscious target become critical within 5 feet.</p>
           <div className="roll-action-buttons">
             <button onClick={() => chooseDistance(true)}>Within 5 feet</button>
-            <button onClick={() => chooseDistance(false)}>Farther away</button>
+            <button disabled={distanceChoice?.reachFeet === 5} onClick={() => chooseDistance(false)}>Farther away</button>
             <button onClick={() => distanceDialog.current?.close()}>Cancel</button>
           </div>
         </>}
@@ -2121,6 +2124,7 @@ function FullSheet({
           return <div className="attack-actions" key={attack.id}>
             <span>
               {attack.name} · {(attack.weaponAttackOptions?.length ?? 0) < 2 && `${attack.abilityLabel} · `}{damageDie} {attack.damageTypeLabel}
+              {attack.reachFeet && !attack.weaponRanges?.[weaponOption ?? ""] && <small> · Reach {attack.reachFeet} ft</small>}
               {canRoll && <button type="button" onClick={() => openQuickAction({
                 sheetId: sheet.id, attackId: attack.id, weaponOption
               })}>Quick action…</button>}

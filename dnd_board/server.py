@@ -1918,6 +1918,11 @@ async def unarmed_action(room_id: str, sheet_id: str, playerKey: str, request: u
     target = get_visible_sheet(room, player, sanitize_identifier(request.target))
     if target is None or target.id == sheet.id:
         raise HTTPException(400, "Choose another creature")
+    if request.action in unarmed.STRIKES:
+        try:
+            weapon_range.check_reach(5, request.distanceFeet, None)
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
     result = await action_service_response(unarmed.perform(
         room, player, sheet, target, request.action, turnId, action_operations(), dc_ability=request.dcAbility, bonus=bonus, sequence=flurryStrike,
     ))
@@ -3692,7 +3697,8 @@ async def update_sheet_damage_defense(room_id: str, sheet_id: str, defense: str,
 async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId: str,
                        preserveRoll: bool = False, withinFiveFeet: bool | None = None,
                        defenderSeesAttacker: bool | None = None, targetSight: declarations.TargetSight | None = None,
-                       cover: Cover | None = None, nearbyEnemy: str | None = None) -> dict[str, Any]:
+                       cover: Cover | None = None, nearbyEnemy: str | None = None,
+                       distanceFeet: int | None = None) -> dict[str, Any]:
     sanitized_room_id = sanitize_room_id(room_id)
     room = get_or_create_room(sanitized_room_id)
     player = Player(id="http-roll-resolve", name="DM", player_key=normalize_player_key(playerKey, room.id), websocket=None, room_id=room.id)
@@ -3718,6 +3724,14 @@ async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId
             raise HTTPException(409, "Choose a new creature for the current strike after pending decisions")
         targets.add(target.id)
 
+    reach = roll.reachFeet if roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS else None
+    if distanceFeet is not None and not reach:
+        raise HTTPException(400, "Only melee weapon attacks and Unarmed Strikes use reach")
+    if reach:
+        try:
+            withinFiveFeet = weapon_range.check_reach(reach, distanceFeet, withinFiveFeet)
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
     if not roll.containsAttack and (targetSight is not None or defenderSeesAttacker is not None or nearbyEnemy is not None):
         raise HTTPException(400, "Sight rulings require an attack roll")
     if roll.containsAttack:
@@ -4476,6 +4490,7 @@ async def prepare_action(room, handler, kind, args, approved):
         if not target or not all(public_subject(room, s.id) for s in (actor, target)):
             raise HTTPException(400, "Choose another public creature")
         try:
+            weapon_range.check_reach(5, request.distanceFeet, None)
             if args["bonus"]:
                 check_bonus_strike(actor)
             size = unarmed.strike_size(actor, target)
@@ -4610,21 +4625,33 @@ async def prepare_action(room, handler, kind, args, approved):
             arcane_hand.check_target(actor, args["hand"], visible.get(ids[0]) if ids else None, bool(args.get("castKey")))
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
-    ranges = None
+    ranges = reach = None
     feet = args.get("distanceFeet")
+    if kind == Kind.UNARMED and args["request"].action in unarmed.STRIKES:
+        try:
+            weapon_range.check_reach(5, ruling.distanceFeet, ruling.withinFiveFeet)
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
     if weapon_attack and (handler is not roll_sheet_ability_action or ability_weapon):
         try:
             weapon = ability_weapon or declarations.find_attack(actor, args["attackId"] if kind == Kind.ATTACK else args["equipmentInstanceId"])
             if handler is roll_sheet_bound_weapon_attack:
                 label += f" · {weapon.name}"
             ranges = weapon_range.limits(actor, weapon, args.get("weaponOption"))
-            if approved and (ranges != approved[0].ranges or (ranges and actor.underwater != approved[0].underwater)):
+            reach = weapon_range.reach(actor, weapon, args.get("weaponOption"))
+            if approved and (ranges != approved[0].ranges or reach != approved[0].reachFeet
+                             or (ranges and actor.underwater != approved[0].underwater)):
                 raise HTTPException(409, "Weapon range changed. Declare again")
             if ruling.distanceFeet is not None:
                 feet = ruling.distanceFeet
-            elif approved and ranges and ids != approved[0].targets:
+            elif approved and (ranges or feet is not None) and ids != approved[0].targets:
                 raise HTTPException(409, "Confirm distance for the new target")
-            weapon_range.check(ranges, feet, ids, ruling.withinFiveFeet)
+            if reach:
+                if feet is not None and not ids:
+                    raise HTTPException(409, "Choose a target for this distance")
+                ruling.withinFiveFeet = weapon_range.check_reach(reach, feet, ruling.withinFiveFeet)
+            else:
+                weapon_range.check(ranges, feet, ids, ruling.withinFiveFeet)
         except (ActionServiceError, ValueError) as error:
             raise HTTPException(409, str(error)) from error
         if ranges:
@@ -4639,6 +4666,9 @@ async def prepare_action(room, handler, kind, args, approved):
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
     requires = declarations.needs_ruling(attack, visible.get(ids[0]) if ids else None, ruling)
+    # A proposed melee distance cannot bypass the DM's close-hit and Prone ruling.
+    if reach and not approved and ids and declarations.attack_needs_distance(visible[ids[0]]):
+        requires = True
     if sight_requested and (ruling.targetSight is None or ruling.defenderSeesAttacker is None):
         requires = True
     if kind == Kind.INFLUENCE:
@@ -4663,7 +4693,8 @@ async def prepare_action(room, handler, kind, args, approved):
         if any(p.actor == actor.id for p in room.proposals.values()):
             raise HTTPException(409, "Withdraw your pending action before proposing another")
         proposal = declarations.Proposal(actor.id, player.player_key, current, handler, dict(args),
-                                         label, mode, ids, intent, attack, list(visible), ranges=ranges, underwater=actor.underwater, maximum=maximum,
+                                         label, mode, ids, intent, attack, list(visible), ranges=ranges, underwater=actor.underwater,
+                                         reachFeet=reach, maximum=maximum,
                                          influence=appeal if kind == Kind.INFLUENCE else None)
         room.last_review.pop(proposal.owner, None)
         room.proposals[proposal.id] = proposal

@@ -34,7 +34,10 @@ test("Fear requires a paid Dash and separate movement or a DM route ruling", asy
   expect((await request.post(base + "/sheet/player-2/travel", {params:{
     playerKey:"player-2", turnId:encounter.turnId, step:"move", feet:40, spent:0
   }})).ok()).toBeTruthy();
+  // Travel returns before the updated sheet necessarily reaches this browser.
+  await expect(route.locator("option[value=fled]")).toHaveJSProperty("disabled", false);
   await route.selectOption("fled");
+  await expect(route).toHaveValue("fled");
   const sight = page.getByLabel("Line of sight to Merlin");
   await expect(end).toBeDisabled();
   await sight.selectOption("false");

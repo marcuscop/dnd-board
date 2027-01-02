@@ -13,7 +13,7 @@ import { Lighting, devices } from "./Lighting";
 import { PourOil } from "./GroundOil";
 import { Flask, flasks, thrownGear, type Gear } from "./Flask";
 import { Burning } from "./Burning";
-import { WeaponRange, rangeError } from "./WeaponRange";
+import { MeleeReach, WeaponRange, rangeError } from "./WeaponRange";
 import { RidingControl, DirectMount } from "./RidingControl";
 import { descentLabel, FallControl } from "./FallControl";
 import { steps, TravelControl, type Step } from "./TravelControl";
@@ -732,6 +732,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const boundId = button?.kind === "boundWeaponAttack" ? button.attackId : undefined;
   const bounds = attack?.weaponRanges?.[weapon ?? ""] ??
     (boundId ? sheet.attacks.find(a => a.id === boundId)?.weaponRanges?.[""] : undefined);
+  const reach = !bounds && (attack?.reachFeet ?? sheet.attacks.find(a => a.id === boundId)?.reachFeet);
   const hasTargets = !interpose && (!!bounds || !!attack || (!!spell && (spellAttack || multi || spell.targeting.rangeType !== "self")));
   const creatures = sheets.filter(s => s.kind === TokenKind.CHARACTER || s.tradeOpen != null);
   const [targets, pick] = useState(() => {
@@ -772,6 +773,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     (group && confirmedTarget !== requiredConfirmation && (reaction ? "Confirm the trigger and recipients" : "Confirm willingness and touch")) ||
     (timing.flurryStrike && (!targets.length || timing.flurryStrike !== flurryKey(sheet)) && "Choose a target for the current Flurry strike") ||
     (equipment.invalid && "Choose current equipment and confirm its use") ||
+    (reach && targets.length && feet && rangeError([reach, reach], feet)) ||
     (bounds && (!targets.length ? "Choose a target for the ranged attack" : rangeError(bounds, feet))) ||
     (remote && (!requiredConfirmation || requiredConfirmation !== confirmedTarget || props.loadingTurn) && "Choose a creature and confirm placement") ||
     (disabled && "Finish the pending decision before declaring another action") ||
@@ -792,7 +794,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     try {
       await postJson(`/api/rooms/${encode(props.roomId)}/sheet/${encode(sheet.id)}/${path}`, {
         playerKey, turnId, ...timing, ...params, ...equipment.params, requiresHearing: (entry.path === "rolls/ability-check" && hearing) || undefined,
-        ...(entry.path === "rolls/ability-check" ? sight.params(perception) : {}), distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
+        ...(entry.path === "rolls/ability-check" ? sight.params(perception) : {}), distanceFeet: bounds || (reach && targets.length && feet) ? Number(feet) : undefined, hand: hand ? mode : undefined,
         ...(spell?.movementSpell ? { componentsConfirmed: components, dashMode: chooseDash ? dashMode : undefined } : {}),
         ...(movementDash ? {mode: dashMode} : {}),
         ...(group ? { triggerId: reaction ? trigger : undefined, confirmed: true } : {}),
@@ -920,6 +922,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
             All are within {spell?.targeting.distanceFeet} ft.</>
             : "I confirm the components, willingness, touch and a clear path to each recipient."}
         </label>}
+        {!!reach && targets.length > 0 && <MeleeReach limit={reach} value={feet} change={setFeet} />}
         {bounds && <WeaponRange underwater={sheet.underwater} bounds={bounds} value={feet} change={setFeet} />}
         {remote && <label><input type="checkbox" disabled={!requiredConfirmation}
           checked={!!confirmedTarget && confirmedTarget === requiredConfirmation}

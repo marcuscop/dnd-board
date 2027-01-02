@@ -3,7 +3,7 @@ from dataclasses import replace
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictInt
 
 from dnd_board.application import flurry
 from dnd_board.application.action_service import (
@@ -41,6 +41,7 @@ DCAbility = Literal["strength", "dexterity"]
 
 
 class Move(BaseModel):
+    distanceFeet: StrictInt | None = None
     target: str
     action: Action
     dcAbility: DCAbility | None = None

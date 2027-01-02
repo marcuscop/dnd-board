@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("the DM decides distance separately for each attack drop, including Shift drops", async ({ page }) => {
   await page.goto("/close-hit/player=dm/sheet");
   await page.getByRole("button", { name: "Open Scout" }).click();
-  const row = page.locator(".attack-actions").filter({ hasText: "Unarmed Strike" });
+  const row = page.locator(".attack-actions").filter({ hasText: "Whip" });
   // The socket may show the roll before the attack's HTTP sheet refresh finishes.
   const sheetRefresh = () => page.waitForResponse(r => new URL(r.url()).pathname.endsWith("/close-hit/sheet"));
   const initialRefresh = sheetRefresh();

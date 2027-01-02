@@ -619,6 +619,7 @@ export type ResourceCost = {
 };
 
 export type AttackAction = {
+  reachFeet?: number;
   weaponRanges?: Record<string, [number, number]>;
   id: string;
   name: string;
@@ -1306,6 +1307,7 @@ export type RollPayload = {
   attackHit?: boolean;
   automaticMiss?: boolean;
   resolvedDamageIndices?: number[];
+  reachFeet?: number;
   containsAttack?: boolean;
   d20TestType?: D20TestType;
   proactiveResource?: ResourceId;
@@ -1444,6 +1446,7 @@ export type ServerMessage =
 export type ActionPolicy = "automatic" | "approval" | "adjudication";
 export type Proposal = {
   ranges?: [number, number];
+  reachFeet?: number;
   underwater?: boolean;
   distanceFeet?: number;
   id: string;

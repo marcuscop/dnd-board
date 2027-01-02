@@ -1,6 +1,6 @@
 import { InfluenceReview, influenceRuling } from "./Influence";
 import { AttackSight, CoverChoice, CoverGuide, sightRuling } from "./AttackSight";
-import { WeaponRange, rangeError } from "./WeaponRange";
+import { MeleeReach, WeaponRange, rangeError } from "./WeaponRange";
 import { useState } from "react";
 import { postJson } from "../api/client";
 import type { ActionPolicy, CharacterSheet, Proposal } from "../types";
@@ -67,7 +67,7 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
   const find = (id: string) => sheets.find(s => s.id === id);
   const target = find(targets[0]);
   const [feet, setFeet] = useState(String(p.distanceFeet ?? ""));
-  const distance = !p.ranges && p.attack && target?.attackNeedsDistance;
+  const distance = !p.ranges && !feet && p.attack && target?.attackNeedsDistance;
   const sight = p.attack && target;
   const multi = p.mode === "area" || p.mode === "group";
   const editable = p.mode === "single" || multi;
@@ -83,7 +83,7 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
         const degree = data.get(sight ? "cover" : "cover-" + id);
         return degree ? [[id, degree]] : [];
       }));
-      decide("approve", {targets, ...influenceRuling(data), distanceFeet: p.ranges ? Number(feet) : undefined,
+      decide("approve", {targets, ...influenceRuling(data), distanceFeet: p.ranges || feet ? Number(feet) : undefined,
         withinFiveFeet: distance ? close === "Yes" : undefined, ...sightRuling(data), cover});
     }}><fieldset disabled={busy}>
       <legend>DM review</legend>
@@ -101,14 +101,16 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
         <CoverGuide />
         {targets.map(id => <CoverChoice key={id} name={"cover-" + id} target={find(id)?.name ?? id} />)}
       </>}
+      {p.reachFeet && target && <MeleeReach limit={p.reachFeet} value={feet} change={value => { setFeet(value); setClose(""); }} />}
       {p.ranges && <WeaponRange underwater={!!p.underwater} bounds={p.ranges} value={feet} change={setFeet} />}
       {distance && <small>Measure from the attacker, including the caster of a remote spell.
         Prone grants Advantage within 5 feet and Disadvantage farther away.</small>}
       {distance && <label>Within five feet? <select value={close} onChange={e => setClose(e.target.value)}>
-        <option value="">Choose</option><option>Yes</option><option>No</option>
+        <option value="">Choose</option><option>Yes</option><option disabled={p.reachFeet === 5}>No</option>
       </select></label>}
       {sight && <AttackSight key={target.id} enemies={sheets.filter(s => s.id !== p.actor)} dodge={!!target.dodging} required={p.reviewSight} />}
       <button type="submit" disabled={!!((p.ranges && rangeError(p.ranges, feet)) || (p.targets.length && !targets.length)
+        || (p.reachFeet && ((p.distanceFeet != null && !feet) || (feet && rangeError([p.reachFeet, p.reachFeet], feet))))
         || (distance && !close) || (sight && (target.dodging || p.reviewSight) && !sightReady))}>Approve</button>
       <button type="button" onClick={() => decide("decline")}>Decline</button>
     </fieldset></form> : <div>Awaiting DM review <button disabled={busy} onClick={() => decide("withdraw")}>Withdraw</button></div>}

@@ -4,9 +4,28 @@ from time import time_ns
 from dnd_board.application.action_service import ActionServiceError
 from dnd_board.character_sheet import (
     AttackActionType, AttackRangeType, DiceType, RollPayload, RollResolutionMode,
-    RollSource, SheetSectionType, attack_equipment_item, effective_attack_action, enum_key,
+    RollSource, SheetSectionType, attack_equipment_item, effective_attack_action, enum_key, melee_reach,
 )
 from dnd_board.rules.equipment import equipment_definition
+
+
+def reach(sheet, attack, option=None):
+    if option and option.startswith("bond-"):
+        from dnd_board.application.weapon_bonds import select_attack
+        return melee_reach(select_attack(sheet, attack, option))
+    return melee_reach(effective_attack_action(sheet, attack, option))
+
+
+def check_reach(limit, feet, close):
+    if feet is not None:
+        if not 0 <= feet <= limit:
+            raise ActionServiceError(409, f"Choose a target within {limit} feet for this attack")
+        if close is not None and close != (feet <= 5):
+            raise ActionServiceError(409, "Check the target distance")
+        return feet <= 5
+    if close is False and limit == 5:
+        raise ActionServiceError(409, "This attack requires a target within 5 feet")
+    return close
 
 
 def limits(sheet, attack, option=None):
@@ -42,6 +61,9 @@ def check(bounds, feet, target, close=None):
 def selected(room, sheet, player, attack, option):
     selection = room.selection
     feet = selection.distanceFeet if selection else None
+    if feet is not None and (limit := reach(sheet, attack, option)):
+        check_reach(limit, feet, selection.close)
+        return None, False
     if check(limits(sheet, attack, option), feet, selection and selection.remaining):
         if sheet.underwater:
             return miss(sheet, player, effective_attack_action(sheet, attack, option), feet), False

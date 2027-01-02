@@ -193,8 +193,9 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
             {control && sheet && <><small>{size.hint}</small><StrikeDC sheet={sheet} /></>}
             {control && !size.blocked && <label><input type="checkbox" name="size" required /> Target is at most one size larger.</label>}
             {bounds && <WeaponRange underwater={sheet.underwater} bounds={bounds} value={feet} change={setFeet} />}
+            {!bounds && weapon?.reachFeet && <small>Reach {weapon.reachFeet} ft</small>}
             {!bounds && checkDistance && <label>Within 5 feet? <select required name="close" defaultValue="">
-              <option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option>
+              <option value="">Choose</option><option value="yes">Yes</option><option value="no" disabled={weapon?.reachFeet === 5}>No</option>
             </select></label>}
             {weapon && playerKey === "dm" && <AttackSight target={target.name} dodge={!!target.dodging}
               enemies={weapon.attackRange === "ranged" || weapon.attackType === "thrownWeapon" || weapon.properties?.includes("thrown")

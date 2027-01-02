@@ -16,7 +16,7 @@ from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
     Cover, cover_from_origin,
     AttackAction, AttackActionType, AttackKind, AttackRangeType, CharacterSheet, ConditionType, RollPayload,
-    TimeEconomy, WeaponProperty, build_combined_attack_roll_payload, effective_attack_action, enum_key, weapon_attack_is_wielded,
+    TimeEconomy, melee_reach, build_combined_attack_roll_payload, effective_attack_action, enum_key, weapon_attack_is_wielded,
 )
 from dnd_board.rules.encounter import ActionCategory
 from dnd_board.rules.shared.character_effects import first_attack_roll_effect
@@ -91,6 +91,7 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
         if (request.attackId is not None or request.weaponOption is not None or not request.withinFiveFeet
                 or request.control not in (unarmed.Action.GRAPPLE, unarmed.Action.PRONE, unarmed.Action.PUSH)):
             raise ActionServiceError(400, "Choose one Grapple or Shove within 5 feet")
+        weapon_range.check_reach(5, request.distanceFeet, request.withinFiveFeet)
         if not request.sizeAllowed:
             raise ActionServiceError(409, "Target must be at most one size larger")
         result = await unarmed.perform(room, player, actor, target, request.control, turn, actions, reaction=kind,
@@ -109,12 +110,12 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
     ):
         raise ActionServiceError(400, "Choose an eligible weapon option")
     effective = effective_attack_action(actor, attack, request.weaponOption)
-    if not request.withinFiveFeet and effective.attackRange == AttackRangeType.MELEE and (
-        effective.attackType == AttackActionType.UNARMED_STRIKE or WeaponProperty.REACH not in (effective.properties or [])
-    ):
-        raise ActionServiceError(409, "This attack requires a target within 5 feet")
-    long_range = weapon_range.check(weapon_range.limits(actor, attack, request.weaponOption),
-                                 request.distanceFeet, target, request.withinFiveFeet)
+    if limit := melee_reach(effective):
+        weapon_range.check_reach(limit, request.distanceFeet, request.withinFiveFeet)
+        long_range = False
+    else:
+        long_range = weapon_range.check(weapon_range.limits(actor, attack, request.weaponOption),
+                                        request.distanceFeet, target, request.withinFiveFeet)
     if target.dodging and request.defenderSeesAttacker is None:
         raise ActionServiceError(409, "Confirm whether the dodging defender sees the attacker")
     await assert_activation_allowed(room, actor, player, TimeEconomy.REACTION, attack.name, label,
