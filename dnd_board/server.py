@@ -21,7 +21,7 @@ from pillow_heif import register_heif_opener
 from pydantic import BaseModel, Field, StrictBool, StrictFloat, StrictInt
 
 from dnd_board.application import held_gear, initiative, sleep
-from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, flurry, held, hit_restrictions, inventory_service, movement, opportunity, patient_defense, protections, ready, riding, step_wind, sustained_areas, unarmed, weapon_bonds
+from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, flurry, held, hit_restrictions, inventory_service, movement, opportunity, patient_defense, protections, ready, riding, step_wind, sustained_areas, timed_spells, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application import breathing, burning, ice, thin_ice, declarations, exposure, supplies, flask, ground_oil, lighting, check_equipment, scrap, tinderbox, underwater, utilize, volley
 from dnd_board.application.declarations import Kind
@@ -419,9 +419,9 @@ def gameplay_checkpoint(endpoint):
                         protected = protected or bool(r.pendingEffect or r.containsAttack or r.areaStrike
                                                       or r.casterOnly or r.blockedByDefense)
             if execute is update_sheet_condition:
-                from dnd_board.rules.descent import grant
+                from dnd_board.rules.timed_spells import duration
                 status = enum_value(ConditionType, kwargs.get("condition"))
-                if status in (ConditionType.PRONE, ConditionType.EXHAUSTION, ConditionType.UNCONSCIOUS) or grant(status):
+                if status in (ConditionType.PRONE, ConditionType.EXHAUSTION, ConditionType.UNCONSCIOUS) or duration(status):
                     protected = True
             protected = protected or held_gear.tracked(room) or bool(room.natural_sleep)
             starts_action = execute in (roll_sheet_death_saving_throw, update_sheet_exhaustion,
@@ -1102,6 +1102,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.loads.pop(member.id, None)
     room.impacts.pop(member.id, None)
     room.descents.pop(member.id, None)
+    room.timed_conditions.pop(member.id, None)
     room.weather.pop(member.id, None)
     room.ice.pop(member.id, None)
     room.temperatures.pop(member.id, None)
@@ -1714,7 +1715,7 @@ async def dismiss_timed_cast(room_id: str, sheet_id: str, playerKey: str, castId
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
     if not checkpoint_ready(room) or turnId != declarations.turn(room):
         raise HTTPException(409, "Finish pending decisions and check the current turn")
-    await action_service_response(falling.dismiss(room, player, sheet, castId, action_operations()))
+    await action_service_response(timed_spells.dismiss(room, player, sheet, castId, action_operations()))
     return {"roomId": room.id}
 
 
@@ -2171,7 +2172,7 @@ def elapse_time(room: Room, seconds: int, *, planned: rest_timing.RestProgress |
     if not seconds:
         return
     elapse_items(room, seconds)
-    falling.elapse(room, seconds // rest_timing.ROUND_SECONDS, character_state_persistence())
+    timed_spells.elapse(room, seconds // rest_timing.ROUND_SECONDS, character_state_persistence())
     if not room.encounter:
         # Outside initiative only whole minutes are recorded.
         room.ground_hits.clear()
@@ -3047,6 +3048,9 @@ async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, pl
             and any(p.participantId == sheet.id for p in room.encounter.participantStates)):
         raise HTTPException(409, "Use Drop Prone or Stand Up on your turn, or ask the DM to correct Prone")
     from dnd_board.rules.descent import grant
+    sources = room.timed_conditions.get(sheet.id, {}).get(condition_type, ())
+    if not active and not is_dm(player) and any(s.castId for s in sources):
+        raise HTTPException(409, "Ask the caster to dismiss the spell or the DM to correct it")
     protected = room.descents.get(sheet.id)
     if grant(condition_type) and (sheet.delayedImpact or (protected and protected.remaining)):
         if not is_dm(player) or not checkpoint_ready(room):
@@ -3973,7 +3977,8 @@ def build_room(room_id: str, saved: LoadedRoomSave | None) -> Room:
         scheduled_effects=saved.scheduled_effects if saved else {},
         pending_effect_executions={},
     )
-    from dnd_board.rules.descent import reconcile_worn, sync
+    from dnd_board.rules.descent import reconcile_worn
+    from dnd_board.rules.timed_spells import sync
     for actor, conditions in room.condition_overrides.items():
         sync(room, actor, conditions)
     for index, member in enumerate(party.members if party else [], 1):
@@ -4343,7 +4348,7 @@ async def prepare_action(room, handler, kind, args, approved):
     maximum = None
     if mode == declarations.TargetMode.GROUP:
         if group_request or raw is not None:
-            detail, maximum = declarations.reaction_group(
+            detail, maximum = declarations.spell_group(
                 declarations.find_spell(actor, args["spell_id"]), args, actor, visible, ids, declarations.turn(room))
             label += f" · {detail}"
         else:
@@ -4566,8 +4571,8 @@ def visible_sheets(room: Room, player: Player) -> list[CharacterSheet]:
             sheet.readied = ()
         elif active := room.active_concentrations.get(sheet.id):
             sheet.heldSpell = active.held
-    if room.descents or any(r.timedRounds for r in room.pending_rolls.values()):
-        from dnd_board.rules.descent import cast_options
+    if room.descents or room.timed_conditions or any(r.timedRounds for r in room.pending_rolls.values()):
+        from dnd_board.rules.timed_spells import cast_options
         names = {s.id: s.name for s in sheets}
         for sheet in sheets:
             if can_control_sheet_roll(player, sheet):

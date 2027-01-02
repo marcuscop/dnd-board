@@ -675,7 +675,11 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const spellAttack = !!button?.attackRange || button?.kind === "attack" || button?.kind === "boundWeaponAttack";
-  const group = spell?.targeting.reactionGroup;
+  const reaction = spell?.targeting.reactionGroup;
+  const group = spell?.targeting.willingTouchesPerLevel ? {
+    maximum: 1 + spell.targeting.willingTouchesPerLevel * ((payment?.slotLevel ?? spell.level) - spell.level),
+    recipients: "willing creatures"
+  } : reaction;
   const [trigger, setTrigger] = useState("");
   const multi = !!group || (!!spell && !spellAttack && spell.targeting.area.shape !== "none");
   const [mode, selectMode] = useState<HandMode>("fist");
@@ -704,13 +708,13 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const dismissing = entry.path === "dismiss-timed-cast";
   const review = !dismissing && entry.path !== "flurry/end" && playerKey !== "dm" && (props.policy === "approval" ||
     (props.policy === "adjudication" && (hasTargets || hand || entry.id.startsWith("escape/"))));
-  const requiredConfirmation = group ? JSON.stringify([trigger, targets, turnId]) : interpose ? "interpose" : targets[0];
+  const requiredConfirmation = group ? JSON.stringify([trigger, targets, turnId, cost]) : interpose ? "interpose" : targets[0];
   const invalid = entry.reason ||
     ((group || dismissing) && props.loadingTurn && "Loading the current turn…") ||
-    (group && encounter && !participant?.resources.some(r => r.resource === "reaction" && r.current > 0) && "No Reaction available") ||
-    (group && !creatures.some(s => s.id === trigger) && "Choose the triggering creature") ||
+    (reaction && encounter && !participant?.resources.some(r => r.resource === "reaction" && r.current > 0) && "No Reaction available") ||
+    (reaction && !creatures.some(s => s.id === trigger) && "Choose the triggering creature") ||
     (group && (!targets.length || targets.length > group.maximum) && `Choose 1 to ${group.maximum} ${group.recipients}`) ||
-    (group && confirmedTarget !== requiredConfirmation && "Confirm the trigger and recipients") ||
+    (group && confirmedTarget !== requiredConfirmation && (reaction ? "Confirm the trigger and recipients" : "Confirm willingness and touch")) ||
     (timing.flurryStrike && (!targets.length || timing.flurryStrike !== flurryKey(sheet)) && "Choose a target for the current Flurry strike") ||
     (equipment.invalid && "Choose current equipment and confirm its use") ||
     (bounds && (!targets.length ? "Choose a target for the underwater attack" : rangeError(bounds, feet))) ||
@@ -733,7 +737,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     try {
       await postJson(`/api/rooms/${encode(props.roomId)}/sheet/${encode(sheet.id)}/${path}`, {
         playerKey, turnId, ...timing, ...params, ...equipment.params, lightlyObscured: (sight && obscured) || undefined, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
-        ...(group ? { triggerId: trigger, confirmed: true } : {}),
+        ...(group ? { triggerId: reaction ? trigger : undefined, confirmed: true } : {}),
         targets: targets.length ? JSON.stringify(targets) : undefined, intent: intent.trim() || undefined
       });
     } catch (reason) {
@@ -784,6 +788,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
         </label>}
         {(payments.length > 0 || free) && <label>Casting cost
           <select value={cost} disabled={paidCosts.size === 1} onChange={e => {
+            if (group) confirmTarget("");
             selectCost(e.target.value);
             selectEffect(0);
             selectChoice(undefined);
@@ -823,22 +828,25 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
           </select>
         </label>}
         {hand && <HandChoice mode={mode} select={value => { selectMode(value); pick([]); confirmTarget(""); }} />}
-        {group && <label>{group.trigger}
+        {reaction && <label>{reaction.trigger}
           <select value={trigger} onChange={e => { setTrigger(e.target.value); confirmTarget(""); }}>
             <option value="">Choose the trigger</option>
             {creatures.map(s => <option key={s.id} value={s.id}>{s.name}{s.id === sheet.id ? " (self)" : ""}</option>)}
           </select>
         </label>}
-        {group && <small>Choose up to {group.maximum} {group.recipients}. The trigger can be left out. {group.requirements}</small>}
+        {group && <small>Choose up to {group.maximum} {group.recipients}. {reaction
+          ? "The trigger can be left out. " + reaction.requirements
+          : "You can include yourself."}</small>}
         {!group && !volley && hasTargets && <small>Check range, clear path, required sight and cover at the table.
           {multi && " Describe the origin and include everyone affected, even allies."}</small>}
         {remote && props.loadingTurn && <small role="status">Loading the current turn…</small>}
         {!volley && hasTargets && !(remote && props.loadingTurn) && <Targets multi={multi} creatures={creatures} ids={targets} pick={ids => { pick(ids); confirmTarget(""); setFeet(""); }} mentions={mentions} />}
-        {group && <label><input type="checkbox" disabled={props.loadingTurn || !trigger || !targets.length || targets.length > group.maximum}
+        {group && <label><input type="checkbox" disabled={props.loadingTurn || (!!reaction && !trigger) || !targets.length || targets.length > group.maximum}
           checked={confirmedTarget === requiredConfirmation}
           onChange={e => confirmTarget(e.target.checked ? requiredConfirmation : "")} />
-          I confirm the casting requirements, the trigger{trigger !== sheet.id && " in sight"} and clear paths to all {targets.length} recipients.
-          All are within {spell.targeting.distanceFeet} ft.
+          {reaction ? <>I confirm the casting requirements, the trigger{trigger !== sheet.id && " in sight"} and clear paths to all {targets.length} recipients.
+            All are within {spell?.targeting.distanceFeet} ft.</>
+            : "I confirm the components, willingness, touch and a clear path to each recipient."}
         </label>}
         {bounds && <UnderwaterRange bounds={bounds} value={feet} change={setFeet} />}
         {remote && <label><input type="checkbox" disabled={!requiredConfirmation}

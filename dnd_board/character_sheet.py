@@ -850,6 +850,7 @@ class SpellTargeting:
     area: SpellArea = SpellNoArea()
     attackNote: str | None = None
     reactionGroup: ReactionGroup | None = None
+    willingTouchesPerLevel: int = 0
 
     @api_field
     def summary(self) -> str:

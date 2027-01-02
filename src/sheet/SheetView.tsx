@@ -2440,11 +2440,11 @@ function SheetSpellList({
                             )}
                             {action.kind === "effect" && (
                               <>
-                                {spell.targeting.reactionGroup && <button disabled={!spellCanRoll} onClick={() => openQuickAction({
+                                {(spell.targeting.reactionGroup || !!spell.targeting.willingTouchesPerLevel) && <button disabled={!spellCanRoll} onClick={() => openQuickAction({
                                   sheetId: sheet.id, castKey: spell.castKey, cost: payment
                                 })}>{action.label}</button>}
                                 <button disabled={!spellCanRoll} onClick={() => onRollSpellEffect(sheet, castKey(), effectIndex, selectedSlotLevel, choiceIndex)}>
-                                  {spell.targeting.reactionGroup ? "Manual roll · one recipient" : action.label}
+                                  {(spell.targeting.reactionGroup || !!spell.targeting.willingTouchesPerLevel) ? "Manual roll · one recipient" : action.label}
                                 </button>
                               </>
                             )}

@@ -211,7 +211,7 @@ def describe(kind: Kind, sheet: CharacterSheet, args: dict):
             attack = kind == Kind.SPELL_ATTACK or any(
                 first_attack_roll_effect(root) for root in (spell.mechanics.activatedEffects if spell.mechanics else [])
             )
-            if spell.targeting.reactionGroup:
+            if spell.targeting.reactionGroup or spell.targeting.willingTouchesPerLevel:
                 mode = TargetMode.GROUP
             elif spell.targeting.area.shape != SpellAreaShape.NONE and not attack:
                 mode = TargetMode.AREA
@@ -267,6 +267,19 @@ def validate_targets(mode, ids, actor, visible):
     if ids and (mode == TargetMode.NONE or (mode == TargetMode.SELF and ids != [actor])
                 or (mode not in (TargetMode.AREA, TargetMode.GROUP) and len(ids) > 1)):
         raise HTTPException(400, "Invalid number or type of targets")
+
+
+def spell_group(spell, args, actor, visible, ids, current):
+    if scaling := spell.targeting.willingTouchesPerLevel:
+        if args.get("triggerId") is not None or not args.get("confirmed"):
+            raise HTTPException(400, "Confirm components, willingness, touch and clear paths")
+        if args.get("turnId") != current:
+            raise HTTPException(409, "The turn changed")
+        maximum = 1 + scaling * ((args.get("spellSlotLevel") or spell.level) - spell.level)
+        if not 1 <= len(ids) <= maximum:
+            raise HTTPException(400, f"Choose 1 to {maximum} willing recipients")
+        return f"Touch · up to {maximum} willing creatures · components and clear paths", maximum
+    return reaction_group(spell, args, actor, visible, ids, current)
 
 
 def reaction_group(spell, args, actor, visible, ids, current):

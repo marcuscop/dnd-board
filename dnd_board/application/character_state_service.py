@@ -747,7 +747,7 @@ def update_condition_state(
     active: bool,
     persistence: CharacterStatePersistence,
 ) -> str:
-    from dnd_board.rules.descent import sync
+    from dnd_board.rules.timed_spells import sync
     next_conditions = updated_conditions(sheet.conditions, condition, active)
     sync(room, sheet.id, next_conditions)
     if condition == ConditionType.UNCONSCIOUS and active and sheet.id in room.death_saves:
@@ -1091,7 +1091,7 @@ def _apply_resolved_conditions(
     persistence: CharacterStatePersistence,
 ) -> None:
     room.condition_overrides[sheet_id] = list(conditions)
-    from dnd_board.rules.descent import sync
+    from dnd_board.rules.timed_spells import sync
     changes = list(condition_change_effects(roll.pendingEffect))
     grants = {effect.condition for effect in changes if effect.operation == ConditionOperation.ADD}
     sync(room, sheet_id, conditions, grants=grants, roll=roll)

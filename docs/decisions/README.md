@@ -137,3 +137,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [132 · Delayed impact and Reaction timing](132-delayed-impact.md) — Phase 2, provisional
 - [133 · Continuous protection and competing descent rates](133-continuous-descent.md) — Phase 2, provisional
 - [134 · Fixed jump distance and movement payment](134-fixed-jump.md) — Phase 2, provisional
+- [135 · Timed spells and willing touch recipients](135-timed-jump.md) — Phase 2, provisional

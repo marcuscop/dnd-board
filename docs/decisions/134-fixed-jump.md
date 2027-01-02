@@ -10,4 +10,4 @@ Use the movement controls on the sheet or Quick Search. The source selector show
 
 The Feet slot represents both boots. The table confirms fit and attunement using [133](133-continuous-descent.md). Apply the Speed floor after class increases and before conditions and load checks under [126](126-unarmored-movement.md). Keep excess carrying weight and Heavy Armor exceptions separate from dragging costs, maximum loads and class requirements.
 
-This movement rule starts from active grants. The table tracks Jump’s one-minute duration and confirms touch and willingness. Keep timed spell source handling, target counts, alternate casting paths, other leap actions and separate Speed exceptions open.
+This movement rule starts from active grants. See [135](135-timed-jump.md) for spell timing and willing touch targets. Keep alternate casting paths, other leap actions and separate Speed exceptions open.

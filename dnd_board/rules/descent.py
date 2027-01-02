@@ -1,9 +1,9 @@
 """Overlapping equal grants share one route, with an independent timer per casting."""
 from dataclasses import replace
 
-from dnd_board.character_sheet import Descent, SheetSectionType, TimedCast, TimedSource
+from dnd_board.character_sheet import Descent, SheetSectionType, TimedSource
 from dnd_board.rules.equipment import worn_descent
-from dnd_board.rules.shared.condition_effects import condition_blocks_all_actions, condition_definition
+from dnd_board.rules.shared.condition_effects import condition_definition
 
 
 def grant(condition):
@@ -115,17 +115,3 @@ def tick(state):
         return replace(state, rounds=state.rounds - 1)
     active = tuple(replace(s, rounds=s.rounds - 1) for s in state.sources if s.rounds > 1)
     return replace(state, rounds=active[-1].rounds if active else 0, sources=active)
-
-
-def cast_options(room, sheet, names):
-    casts = {TimedSource(r.timedRounds, r.id, r.sheetId, r.sourceLabel): []
-             for r in room.pending_rolls.values() if r.timedRounds and r.sheetId == sheet.id}
-    for actor, state in room.descents.items():
-        for source in state.sources:
-            if source.caster == sheet.id:
-                casts.setdefault(source, [])
-                if actor in names:
-                    casts[source].append(names[actor])
-    blocked = any(condition_blocks_all_actions(c) for c in sheet.conditions if c not in sheet.suppressedConditions)
-    return tuple(TimedCast(s.castId, s.name, s.rounds, tuple(targets), blocked)
-                 for s, targets in sorted(casts.items(), key=lambda item: item[0].castId))

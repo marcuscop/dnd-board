@@ -2662,10 +2662,66 @@
           "test": "tests/test_fixed_jump.py::test_transport"
         },
         {
-          "rule": "Track Jump duration, overlapping castings, dismissal and willing touch recipients by slot level",
+          "rule": "Confirm willing touch targets including self up to the Jump slot level and pay once",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 135. SRD pp. 10, 13, 104–106, 143. See timed-jump-source.md.",
+          "test": "tests/test_timed_jump.py::test_targets"
+        },
+        {
+          "rule": "Review and revise Jump recipients within the same limit before payment",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 135. SRD pp. 10, 13, 104–106, 143. See timed-jump-source.md.",
+          "test": "tests/test_timed_jump.py::test_review"
+        },
+        {
+          "rule": "Withhold all Jump grants when Counterspell stops the casting",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 135. SRD pp. 10, 13, 104–106, 143. See timed-jump-source.md.",
+          "test": "tests/test_timed_jump.py::test_interrupted"
+        },
+        {
+          "rule": "Dismiss one Jump casting without refreshing a shared turn use or ending older grants",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 135. SRD pp. 10, 13, 104–106, 143. See timed-jump-source.md.",
+          "test": "tests/test_timed_jump.py::test_overlap"
+        },
+        {
+          "rule": "Separate Jump casters and correct one recipient without removing other recipients",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 135. SRD pp. 10, 13, 104–106, 143. See timed-jump-source.md.",
+          "test": "tests/test_timed_jump.py::test_different_casters"
+        },
+        {
+          "rule": "Expire overlapping Jump timers independently across rounds and reload",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 135. SRD pp. 10, 13, 104–106, 143. See timed-jump-source.md.",
+          "test": "tests/test_timed_jump.py::test_expiry"
+        },
+        {
+          "rule": "Restrict an unassigned manual Jump roll to one recipient and block turn advancement",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 135. SRD pp. 10, 13, 104–106, 143. See timed-jump-source.md.",
+          "test": "tests/test_timed_jump.py::test_manual"
+        },
+        {
+          "rule": "Advance anonymous and cast Jump grants on the shared clock without inventing a caster",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 135. SRD pp. 10, 13, 104–106, 143. See timed-jump-source.md.",
+          "test": "tests/test_timed_jump.py::test_clock"
+        },
+        {
+          "rule": "Invalidate one Jump grant after payment while preserving older valid grants on that recipient",
           "mode": "unsupported",
           "status": "Missing",
-          "notes": "Decision 134. SRD pp. 74, 143, 214, 238. Separate from active jump movement."
+          "notes": "Decision 135. SRD pp. 106, 143. DM correction removes the entire condition. Keep the slot spent on a later invalidation."
         },
         {
           "rule": "Resolve alternate Jump casting paths from Otherworldly Leap and Ring of Jumping",

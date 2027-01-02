@@ -918,14 +918,14 @@ async def create_spell_simple_action(
                 operations,
             )
         raise ActionServiceError(400 if equipment_instance_id is not None else 404, str(error)) from error
-    if spell.targeting.reactionGroup:
+    if spell.targeting.reactionGroup or spell.targeting.willingTouchesPerLevel:
         # Only the predeclared selection can apply this casting to several recipients.
-        from dnd_board.rules.descent import grant
+        from dnd_board.rules.timed_spells import duration
         from dnd_board.rules.shared.character_effects import added_condition_types
         payload.singleAssignment = True
         for condition in added_condition_types(payload.pendingEffect):
-            if rule := grant(condition):
-                payload.timedRounds = rule.rounds
+            if rounds := duration(condition):
+                payload.timedRounds = rounds
                 break
     return await _declare_spell(
         room,

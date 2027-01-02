@@ -247,12 +247,6 @@ def descend(room, player, sheet, state, persistence, allowance):
 
 
 def elapse(room, rounds, persistence):
-    for key, roll in list(room.pending_rolls.items()):
-        if roll.timedRounds and rounds:
-            if rounds >= roll.timedRounds:
-                del room.pending_rolls[key]
-            else:
-                room.pending_rolls[key] = replace(roll, timedRounds=roll.timedRounds - rounds)
     if not room.descents or not rounds:
         return
     clock = Player("time", "DM", "dm", None, room.id)
@@ -291,15 +285,7 @@ def elapse(room, rounds, persistence):
                 state = room.descents[actor]
 
 
-async def dismiss(room, player, caster, cast_id, operations):
-    cast = next((c for c in caster.timedCasts if c.castId == cast_id), None)
-    if not cast:
-        raise ActionServiceError(409, "Check the current casting")
-    if cast.blocked:
-        raise ActionServiceError(409, "Cannot dismiss a spell while Incapacitated")
-    for key, roll in list(room.pending_rolls.items()):
-        if roll.id == cast_id and roll.sheetId == caster.id and roll.timedRounds:
-            del room.pending_rolls[key]
+def dismiss(room, player, caster, cast_id, operations):
     for actor, state in list(room.descents.items()):
         active = tuple(s for s in state.sources if (s.caster, s.castId) != (caster.id, cast_id))
         if active == state.sources:
@@ -316,5 +302,3 @@ async def dismiss(room, player, caster, cast_id, operations):
             room.impacts[actor] = state.impact()
             record_event(room, player, actor, "movement",
                          f"{target.name} · {state.remaining} ft remaining · confirm impact separately")
-    record_event(room, player, caster.id, "spell", f"{caster.name} · Dismissed {cast.name}")
-    await operations.broadcast_sheets(room)

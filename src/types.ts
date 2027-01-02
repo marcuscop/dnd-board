@@ -403,6 +403,7 @@ export type SpellCylinderArea = {
 export type SpellArea = SpellNoArea | SpellRadiusArea | SpellConeArea | SpellCubeArea | SpellLineArea | SpellCylinderArea;
 export type SpellSaveOutcome = "none" | "negates" | "halfDamage" | "partial" | "special";
 export type SpellTargeting = {
+  willingTouchesPerLevel?: number;
   reactionGroup?: { maximum: number; trigger: string; recipients: string; requirements: string };
   attackNote?: string;
   rangeType: SpellRangeType;
