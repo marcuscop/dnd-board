@@ -158,8 +158,10 @@
       },
       {
         "rule": "Grant the charmer Advantage on social checks with the subject",
-        "mode": "unsupported",
-        "status": "Missing"
+        "mode": "assisted",
+        "status": "Partial",
+        "notes": "Decision 149. Influence applies active concentration sources. Other sources and social checks remain open.",
+        "test": "tests/test_influence.py::test_charmer"
       }
     ]
   },

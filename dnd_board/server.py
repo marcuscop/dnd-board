@@ -55,7 +55,7 @@ from dnd_board.application.character_state_service import (
     valid_equipment_slots,
 )
 from dnd_board.rules.shared.check_senses import CheckSenses
-from dnd_board.application import hiding
+from dnd_board.application import hiding, influence
 from dnd_board.application.action_service import (
     consume_circumstance,
     ActionOperations,
@@ -408,7 +408,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in (take_hide, end_hide) or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_load, update_weather, update_thin_ice, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_voice, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (choose_descent_rate, dismiss_timed_cast, dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_patient_defense, take_step_wind, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in (take_hide, end_hide, take_influence) or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_load, update_weather, update_thin_ice, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_voice, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (choose_descent_rate, dismiss_timed_cast, dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_patient_defense, take_step_wind, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if execute is roll_sheet_ability_check and (
             room.rest_progress.stage or kwargs.get("requiresHearing") or kwargs.get("requiresSight") or kwargs.get("lightlyObscured") or room.weather or room.footwear
@@ -1149,6 +1149,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.footwear.pop(member.id, None)
     room.stowed_footwear.pop(member.id, None)
     room.hiding.pop(member.id, None)
+    room.failed_appeals = [a for a in room.failed_appeals if member.id not in (a.actor, a.target)]
     room.voice_blocked.pop(member.id, None)
     room.underwater.pop(member.id, None)
     room.damage_resistances.pop(member.id, None)
@@ -1822,6 +1823,15 @@ def first_aid_target(room, player, actor, target_id, confirmed):
     return target
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/influence")
+@gameplay_checkpoint
+async def take_influence(room_id: str, sheet_id: str, playerKey: str, request: influence.Appeal,
+                         turnId: str | None = None):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    return await action_service_response(influence.take(
+        room, player, sheet, request, visible_sheets(room, player), turnId, action_operations()))
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/hide")
 @gameplay_checkpoint
 async def take_hide(room_id: str, sheet_id: str, playerKey: str, request: hiding.Attempt | hiding.Search,
@@ -2272,6 +2282,7 @@ def elapse_time(room: Room, seconds: int, *, planned: rest_timing.RestProgress |
         if state.resting:
             elapsed = min(rest_timing.HOUR_SECONDS, state.restSeconds + seconds)
             room.knockouts[key] = replace(state, restSeconds=elapsed)
+    influence.expired(room)
     elapse_items(room, seconds)
     timed_spells.elapse(room, seconds // rest_timing.ROUND_SECONDS, character_state_persistence())
     if not room.encounter:
@@ -4286,7 +4297,7 @@ ACTION_KINDS = {
     roll_sheet_resource_action: Kind.FEATURE, roll_sheet_ability_action: Kind.FEATURE,
     cast_table_spell: Kind.TABLE, change_area: Kind.AREA, change_conjured_weapon: Kind.CONJURED, change_repeated_attack: Kind.REPEAT, cast_protection: Kind.PROTECTION,
     cast_volley: Kind.VOLLEY, update_mark: Kind.MARK, hold_spell: Kind.READY, ready_action: Kind.READY,
-    take_hide: Kind.HIDE,
+    take_hide: Kind.HIDE, take_influence: Kind.INFLUENCE,
     extinguish_self: Kind.EXTINGUISH, ride_mount: Kind.RIDE, give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, resolve_fall: Kind.MOVEMENT, travel: Kind.MOVEMENT, take_step_wind: Kind.MOVEMENT, take_patient_defense: Kind.MOVEMENT, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
     exchange_resource: Kind.EXCHANGE, unarmed_action: Kind.UNARMED,
 }
@@ -4357,7 +4368,7 @@ async def prepare_action(room, handler, kind, args, approved):
     group_request = args.get("triggerId") is not None or (handler is roll_sheet_spell_effect and args.get("confirmed"))
     if args.get("reviewSight") and not raw:
         raise HTTPException(400, "Choose an attack target for sight review")
-    if not group_request and args.get("flurryStrike") is None and not check_range and kind != Kind.REPEAT and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
+    if not group_request and args.get("flurryStrike") is None and not check_range and kind not in (Kind.REPEAT, Kind.INFLUENCE) and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
         return None, None
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
     declarations.check_cast(kind, actor, args)
@@ -4468,6 +4479,15 @@ async def prepare_action(room, handler, kind, args, approved):
         if args["bonus"]:
             label += " · Bonus Action"
         mode, attack, intent = declarations.TargetMode.NONE, False, ""
+    elif kind == Kind.INFLUENCE:
+        if not checkpoint_ready(room):
+            raise HTTPException(409, "Finish pending decisions first")
+        try:
+            target, appeal = influence.review(room, actor, args["request"], visible_sheets(room, player), args.get("turnId"))
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
+        label = f"Influence {target.name}"
+        mode, attack, intent = declarations.TargetMode.NONE, False, args["request"].approach
     elif kind == Kind.HIDE:
         try:
             label = hiding.describe(room, actor, args["request"], visible_sheets(room, player), args.get("turnId"))
@@ -4599,6 +4619,14 @@ async def prepare_action(room, handler, kind, args, approved):
     requires = declarations.needs_ruling(attack, visible.get(ids[0]) if ids else None, ruling)
     if sight_requested and (ruling.targetSight is None or ruling.defenderSeesAttacker is None):
         requires = True
+    if kind == Kind.INFLUENCE:
+        if approved:
+            if not ruling.influence or appeal != approved[0].influence:
+                raise HTTPException(409, "Confirm the NPC response and current approach")
+            args["request"] = args["request"].model_copy()
+            args["request"]._decision = ruling.influence
+        else:
+            requires = True
     current = declarations.turn(room)
     if approved:
         original = approved[0]
@@ -4613,7 +4641,8 @@ async def prepare_action(room, handler, kind, args, approved):
         if any(p.actor == actor.id for p in room.proposals.values()):
             raise HTTPException(409, "Withdraw your pending action before proposing another")
         proposal = declarations.Proposal(actor.id, player.player_key, current, handler, dict(args),
-                                         label, mode, ids, intent, attack, list(visible), ranges=ranges, maximum=maximum)
+                                         label, mode, ids, intent, attack, list(visible), ranges=ranges, maximum=maximum,
+                                         influence=appeal if kind == Kind.INFLUENCE else None)
         room.last_review.pop(proposal.owner, None)
         room.proposals[proposal.id] = proposal
         await broadcast_sheet_state(room)

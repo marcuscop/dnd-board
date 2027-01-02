@@ -189,6 +189,7 @@ async def delete_token(room: Room, player: Player, token_id: str, operations: Bo
     before = deepcopy({k: v for k, v in vars(room).items() if k != "players"})
     try:
         room.tokens.pop(token_id)
+        room.failed_appeals = [a for a in room.failed_appeals if token_id not in (a.actor, a.target)]
         operations.remove_pending_rolls(room, token_id)
         for state in (
             room.hit_points, room.temporary_hit_points, room.max_hit_point_increases,

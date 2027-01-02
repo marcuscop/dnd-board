@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt
 
 from dnd_board.application import arcane_hand
+from dnd_board.application.influence import Decision as InfluenceDecision
 from dnd_board.application.action_service import ActionServiceError, bound_weapon_selection, check_bonus_strike, find_attack, find_spell
 from dnd_board.application.campaign_state import ActionPolicy
 from dnd_board.character_sheet import CharacterSheet, RollPayload, SpellId, SpellAreaShape, SpellRangeType, attack_needs_distance, enum_key, enum_label, sanitize_identifier
@@ -47,6 +48,7 @@ class Kind(StrEnum):
     ACID = "Acid"
     FLASK = "Alchemist's Fire"
     EXTINGUISH = "Extinguish self"
+    INFLUENCE = "Influence"
     HIDE = "Hide or Search"
     DODGE = "Dodge"
     BOND = "Weapon bond"
@@ -67,6 +69,7 @@ TargetSight = Literal["seen", "unseen", "absent"]
 
 class Ruling(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    influence: InfluenceDecision | None = None
     targets: list[str] | None = None
     distanceFeet: StrictInt | None = None
     withinFiveFeet: StrictBool | None = None
@@ -89,11 +92,13 @@ class Proposal:
     eligible: list[str]
     ranges: tuple[int, int] | None = None
     maximum: int | None = None
+    influence: dict | None = None
     id: str = field(default_factory=lambda: uuid4().hex)
 
     def public(self):
         return dict(id=self.id, actor=self.actor, label=self.label, mode=self.mode,
                     targets=self.targets, eligible=self.eligible, intent=self.intent, attack=self.attack,
+                    **(dict(influence=self.influence) if self.influence else {}),
                     **(dict(reviewSight=True) if self.arguments.get("reviewSight") else {}),
                     **(dict(maximum=self.maximum) if self.maximum else {}),
                     **(dict(ranges=self.ranges, distanceFeet=self.arguments["distanceFeet"]) if self.ranges else {}))

@@ -77,8 +77,17 @@ class ThinIce:
 MAX_SHORT_REST_TARGET = 8
 
 
+@dataclass(frozen=True)
+class FailedAppeal:
+    actor: str
+    target: str
+    approach: str
+    until: int
+
+
 @dataclass(kw_only=True)
 class CampaignRuntime:
+    failed_appeals: list[FailedAppeal] = field(default_factory=list)
     ground_oil: dict[str, GroundPatch] = field(default_factory=dict)
     ground_hits: dict[str, str] = field(default_factory=dict)
     natural_sleep: dict[str, bool] = field(default_factory=dict)

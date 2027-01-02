@@ -1,3 +1,4 @@
+import { Influence } from "./Influence";
 import { Hiding } from "./Hiding";
 import { AttackSight, sightRuling } from "./AttackSight";
 import { StepWind } from "./StepWind";
@@ -1778,6 +1779,7 @@ function FullSheet({
         (Object.keys(thrownGear) as Gear[]).map(gear =>
           <Flask key={gear + sheet.id + markContext.turnId} gear={gear} {...markContext} sheet={sheet} review={markContext.targetedReview}
             disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />)}
+      {canRoll && <Influence key={"influence-" + sheet.id + markContext.turnId} {...markContext} sheet={sheet} />}
       {canRoll && <Hiding key={"hide-" + sheet.id + markContext.turnId} {...markContext} sheet={sheet} review={markContext.targetedReview} />}
       {canRoll && <Hiding search key={"search-" + sheet.id + markContext.turnId} {...markContext} sheet={sheet} review={markContext.targetedReview} />}
       {canRoll && <FirstAid key={`aid-${sheet.id}-${encounter?.turnId}`} {...markContext} sheet={sheet}

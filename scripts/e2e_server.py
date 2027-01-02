@@ -479,6 +479,7 @@ def main() -> None:
         seed_training_party(work, "dodge")
         seed_training_party(work, "movement")
         seed_training_party(work, "ready")
+        seed_training_party(work, "influence")
         seed_training_party(work, "hide")
         seed_training_party(work, "first-aid-action")
         seed_training_party(work, "knockout")

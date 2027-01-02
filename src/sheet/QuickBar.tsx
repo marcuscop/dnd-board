@@ -1,3 +1,4 @@
+import { Influence } from "./Influence";
 import { Hiding } from "./Hiding";
 import { useSightReview } from "./AttackSight";
 import { StepWind } from "./StepWind";
@@ -122,6 +123,8 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
       }
     }
   }
+  list.push({id:"influence", name:"Influence", terms:"persuade intimidate deceive amuse coax animal handling npc",
+    detail:"Action · Request a DM ruling"});
   list.push({id:"hide", name:sheet.hidden ? "End Hide" : "Hide", terms:"stealth invisible hiding noise discovery",
     detail:sheet.hidden ? "Discovery DC " + sheet.hidden.dc : "DC 15 Dexterity (Stealth)" + (sheet.bonusHide ? " · " + sheet.bonusHide : "")});
   list.push({id:"find-hidden", name:"Search for a hidden enemy", terms:"perception find hidden", detail:"Action · Wisdom (Perception)"});
@@ -555,6 +558,8 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       : selected?.gear
       ? <Flask {...props} gear={selected.gear} key={selected.gear + props.turnId} mentions={mentions} done={remember}
           review={playerKey !== "dm" && props.policy !== "automatic"} disabled={props.disabled || props.loadingTurn} />
+      : selected?.id === "influence"
+      ? <Influence key={selected.id + props.turnId} {...props} done={remember} />
       : selected?.id === "hide" || selected?.id === "find-hidden"
       ? <Hiding key={selected.id + props.turnId} {...props} search={selected.id === "find-hidden"}
           review={playerKey !== "dm" && props.policy !== "automatic"} done={remember} />

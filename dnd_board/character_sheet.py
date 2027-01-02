@@ -138,6 +138,7 @@ class D20DisadvantageSource(Enum):
     PRECIPITATION = "Heavy precipitation"
     LIGHTLY_OBSCURED = "Lightly Obscured"
     HEAT_ARMOR = "Armor in extreme heat"
+    HOSTILE = "Hostile"
     TRAVEL_PACE = "Travel pace"
     SURPRISE = "Surprise"
     UNTRAINED_ARMOR = "Untrained armor"
@@ -3261,7 +3262,7 @@ def build_ability_check_roll_payload(
     sheet: CharacterSheet, roller: str, ability: AbilityType, skill: SkillType | None = None,
     tool: ToolType | None = None, *, assisted: bool = False, vault: bool = False, footwear: bool = False,
     check_bonus: CheckBonus | None = None, pace_mode: CircumstanceMode | None = None,
-    senses: CheckSenses = CheckSenses(),
+    senses: CheckSenses = CheckSenses(), penalty: D20DisadvantageSource | None = None,
 ) -> RollPayload:
     ability_score = getattr(sheet.abilityScores, enum_key(ability))
     modifier_breakdown = [RollModifierBreakdown(source=enum_label(ability), value=ability_modifier(ability_score))]
@@ -3301,7 +3302,6 @@ def build_ability_check_roll_payload(
     from dnd_board.rules.equipment import check_advantages
 
     perception = ability == AbilityType.WISDOM and skill == SkillType.PERCEPTION
-    penalty = None
     if perception and sheet.weather and sheet.weather.perception_penalty:
         penalty = sheet.weather.perception_penalty
     elif perception and senses.light and not senses.in_range:

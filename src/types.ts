@@ -31,6 +31,7 @@ export enum D20DisadvantageSource {
   PRECIPITATION = "precipitation",
   LIGHTLY_OBSCURED = "lightlyObscured",
   HEAT_ARMOR = "heatArmor",
+  HOSTILE = "hostile",
   TRAVEL_PACE = "travelPace",
   SURPRISE = "surprise",
   HEAVY_WEAPON = "heavyWeapon",
@@ -1452,5 +1453,6 @@ export type Proposal = {
   intent: string;
   eligible: string[];
   attack: boolean;
+  influence?: {target: string; dc: number; waits: string[]};
   reviewSight?: boolean;
 };

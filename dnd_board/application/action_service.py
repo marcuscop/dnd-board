@@ -1089,7 +1089,7 @@ def validate_perception(sheet: CharacterSheet, skill: SkillType | None, senses=C
 
 
 def assisted_check(room, sheet, roller, ability, skill=None, tool=None, *, vault=False, check_bonus=None,
-                   senses=CheckSenses()):
+                   senses=CheckSenses(), penalty=None):
     validate_perception(sheet, skill, senses)
     if senses.blocked(sheet):
         # No roll to consume Help, footwear, a circumstance or a reroll.
@@ -1099,7 +1099,7 @@ def assisted_check(room, sheet, roller, ability, skill=None, tool=None, *, vault
     stage = room.rest_progress.stage
     return build_ability_check_roll_payload(sheet, roller, ability, skill, tool, assisted=assisted, vault=vault,
                                             pace_mode=stage.check(sheet.id, ability, skill) if stage else None,
-                                            footwear=footwear, check_bonus=check_bonus, senses=senses)
+                                            footwear=footwear, check_bonus=check_bonus, senses=senses, penalty=penalty)
 
 
 async def resolve_saving_throw(room, player, sheet, operations, dc, label, commit, *,

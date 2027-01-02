@@ -1,3 +1,4 @@
+import { InfluenceReview, influenceRuling } from "./Influence";
 import { AttackSight, sightRuling } from "./AttackSight";
 import { UnderwaterRange, rangeError } from "./UnderwaterRange";
 import { useState } from "react";
@@ -47,7 +48,7 @@ export function ActionReview({ settings, roomId, playerKey, isDm, sheets, lastRe
         {Object.entries(labels).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
       </select></label>
       <p>Applies to new player declarations, including sheet attacks and spells. All supported actions also includes checks and saves.
-        Prompted responses, free dice and DM actions stay direct. Declared group Reactions use targeted review. Distance and sight may still require a ruling.</p>
+        Prompted responses, free dice and DM actions stay direct. Declared group Reactions use targeted review. Influence always needs a ruling. Distance and sight may also require review.</p>
     </> : !isDm && <small>DM settings · {labels[policy]}</small>}
     {lastReview && <div role="status">Last review · {lastReview}</div>}
     {proposals.map(p => <Review key={p.id} proposal={p} sheets={sheets} dm={isDm} busy={busy}
@@ -77,10 +78,12 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
     {editable && <p>Proposed targets · {p.targets.map(id => find(id)?.name ?? id).join(", ") || "Choose later by dragging"}</p>}
     {dm ? <form onChange={e => ready(e.currentTarget.checkValidity())} onSubmit={e => {
       e.preventDefault();
-      decide("approve", {targets, distanceFeet: p.ranges ? Number(feet) : undefined,
-        withinFiveFeet: distance ? close === "Yes" : undefined, ...sightRuling(new FormData(e.currentTarget))});
+      const data = new FormData(e.currentTarget);
+      decide("approve", {targets, ...influenceRuling(data), distanceFeet: p.ranges ? Number(feet) : undefined,
+        withinFiveFeet: distance ? close === "Yes" : undefined, ...sightRuling(data)});
     }}><fieldset disabled={busy}>
       <legend>DM review</legend>
+      {p.influence && <InfluenceReview details={p.influence} actor={find(p.actor)} />}
       {editable && <small>Check range, clear path, required sight and cover at the table.
         {p.mode === "area" && " Confirm the origin and include everyone affected, even allies."}</small>}
       {p.maximum && <small>Recipients · {targets.length}/{p.maximum}. Approve only after confirming the trigger and selected recipients.</small>}

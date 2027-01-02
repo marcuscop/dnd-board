@@ -3211,38 +3211,44 @@
         {
           "rule": "Let the DM determine willingness with automatic acceptance or refusal and a check only for hesitation",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Hide and Influence · pp. 183–184"
+          "status": "Complete",
+          "notes": "SRD pp. 177, 182–184. Decision 149. Approval spends the action even on refusal. Only hesitation rolls.",
+          "test": "tests/test_influence.py::test_willingness"
         },
         {
           "rule": "Set the hesitant Influence DC to the greater of 15 or the target’s Intelligence score",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Hide and Influence · pp. 183–184"
+          "status": "Complete",
+          "notes": "SRD pp. 177, 182–184. Decision 149. Use the score and allow DM adjustment.",
+          "test": "tests/test_influence.py::test_dc"
         },
         {
           "rule": "Grant Advantage for Friendly, Disadvantage for Hostile and neither for Indifferent",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Hide and Influence · pp. 183–184"
+          "status": "Complete",
+          "notes": "SRD pp. 177, 182–184. Decision 149. Combine with shared modifiers. See test_charmer for cancellation.",
+          "test": "tests/test_influence.py::test_attitude"
         },
         {
           "rule": "Allow Deception or Persuasion when understood, Intimidation or Performance as appropriate",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Hide and Influence · pp. 183–184"
+          "status": "Complete",
+          "notes": "SRD pp. 177, 182–184. Decision 149. The DM confirms understanding and chooses the check.",
+          "test": "tests/test_influence.py::test_approach"
         },
         {
           "rule": "Allow Wisdom (Animal Handling) for Beasts and Monstrosities",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Hide and Influence · pp. 183–184"
+          "status": "Complete",
+          "notes": "SRD pp. 177, 182–184. Decision 149. Check recorded creature types or confirm an untyped NPC with the DM.",
+          "test": "tests/test_influence.py::test_approach"
         },
         {
           "rule": "On failure delay another identical approach for 24 hours or the DM’s chosen interval",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Hide and Influence · pp. 183–184"
+          "status": "Complete",
+          "notes": "SRD pp. 177, 182–184. Decision 149. Use campaign time. Confirm a distinct appeal with the DM. See test_kept and test_elapsed_checkpoint.",
+          "test": "tests/test_influence.py::test_retry"
         },
         {
           "rule": "Use Magic for action-time spells, magic items and features with matching activation",
