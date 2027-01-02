@@ -189,3 +189,10 @@ def test_contest(monkeypatch):
 
     checkpoint(monkeypatch, room(), contest)
     assert not grants()
+
+
+def test_hearing():
+    assert help_check().is_success and advance().is_success
+    assert condition("deafened", actor=2).is_success
+    assert check(requiresHearing=True).json()["roll"]["automaticCheckFailure"] and grants()
+    assert len(check().json()["roll"]["dice"]) == 2 and not grants()

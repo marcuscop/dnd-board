@@ -31,6 +31,10 @@ def log_outcome(room: Room, entry: RollLogEntry) -> None:
     summary = roll.label if roll.checkSkill or roll.checkTool or roll.usedCheckBonus else f"{roll.sourceLabel} · {roll.label}"
     if entry.resolution:
         summary += f" · {entry.resolution.targetName} · {entry.resolution.outcome}"
+    elif roll.automaticCheckFailure:
+        summary = roll.label
+        if roll.testDifficultyClass is not None:
+            summary += f" · DC {roll.testDifficultyClass}"
     elif roll.dice:
         summary += f" · {roll.total}"
         if roll.testSucceeded is not None:

@@ -56,6 +56,17 @@ export function Weather({sheet, roomId, playerKey, reload, disabled}: MarkContex
   </details>;
 }
 
+export function HearingCheck({sheet, checked, change}: {
+  sheet: CharacterSheet; checked: boolean; change: (checked: boolean) => void;
+}) {
+  return <label><input type="checkbox" checked={checked} onChange={e => change(e.target.checked)}
+    disabled={sheet.unaware && !checked} /> Requires hearing
+    {sheet.unaware ? " · Unaware of surroundings" : sheet.deafened
+      ? checked ? " · Deafened · Automatic failure without rolling" : " · Deafened"
+      : sheet.hearingPassive != null && " · Passive Perception by sound " + sheet.hearingPassive}
+  </label>;
+}
+
 export function SightCheck({sheet, checked, change}: {
   sheet: CharacterSheet; checked: boolean; change: (checked: boolean) => void;
 }) {

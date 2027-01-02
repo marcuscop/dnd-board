@@ -136,7 +136,7 @@ export function RollCard({
         window.requestAnimationFrame(() => element.classList.add("drag-source-hidden"));
       }}
     >
-      {!roll.voluntarySaveFailure && !roll.automaticMiss && !(roll.automaticSaveFailure && !roll.dice.length) && <DieTotal roll={roll} />}
+      {!roll.automaticCheckFailure && !roll.voluntarySaveFailure && !roll.automaticMiss && !(roll.automaticSaveFailure && !roll.dice.length) && <DieTotal roll={roll} />}
       <span className="roll-main">
         <strong><RollIcon kind={kind} />{roll.label}{kind === "Attack" && !/attack/i.test(roll.label) ? " · Attack" : ""}</strong>
         {roll.circumstance && <small>DM ruling · {rulingLabel(roll.circumstance)}</small>}
@@ -249,7 +249,7 @@ export function isTargetableRoll(roll: RollPayload | undefined) {
 }
 
 function rollMathText(roll: RollPayload, log = false) {
-  if (roll.voluntarySaveFailure || roll.automaticMiss || (roll.automaticSaveFailure && !roll.dice.length)) return "No dice rolled";
+  if (roll.automaticCheckFailure || roll.voluntarySaveFailure || roll.automaticMiss || (roll.automaticSaveFailure && !roll.dice.length)) return "No dice rolled";
   const advantageText = rollAdvantageText(roll);
   const dice = rollDieText(roll);
   const modifierParts = (roll.modifierBreakdown ?? []).filter((part) => part.value !== 0);

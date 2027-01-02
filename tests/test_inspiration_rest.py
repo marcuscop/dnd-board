@@ -258,3 +258,24 @@ def test_dead_with_positive_hp_cannot_rest_but_living_allies_can(party, rest):
     assert restored.resource_uses["player-1"]["secondWind"] == 0
     assert restored.resource_uses["player-1"][INSPIRATION] == 0
     assert restored.resource_uses["player-2"].get("secondWind", 1) > 0
+
+
+@pytest.mark.parametrize("state", ["suppressed", "immune", "unconscious"])
+def test_musician_hearing(party, state):
+    from dnd_board.character_sheet import ConditionType as C
+
+    client, room = party
+    musician = room.party.members[0].sheet
+    musician.feats = [general_feat_feature("musician")]
+    musician.proficiencies = [ToolType.LUTE.value]
+    key = "player-2"
+    room.condition_overrides[key] = [C.DEAFENED]
+    if state == "suppressed":
+        room.suppressed_conditions[key] = [C.DEAFENED]
+    elif state == "immune":
+        room.party.members[1].sheet.conditionImmunities = [C.DEAFENED]
+    else:
+        room.condition_overrides[key] = [C.UNCONSCIOUS]
+    server.save_room_to_disk(room)
+    prompt, = client.post(REST).json()["pendingRestPrompts"]
+    assert (key in {ally["sheetId"] for ally in prompt["targets"]}) == (state != "unconscious")

@@ -367,17 +367,19 @@ def awareness_changed(before, room):
             and before["suppressed_conditions"] == room.suppressed_conditions):
         return False
 
-    def unaware_ids(state):
+    def sensory_state(state):
         party = state["party"]
         conditions = dict(state["condition_overrides"])
         for index, member in enumerate(party.members if party else [], 1):
             if member.sheet and member.sheet.conditions:
                 key = normalize_party_member_id(member.id, f"player-{index}")
                 conditions.setdefault(key, member.sheet.conditions)
-        return {key for key, values in conditions.items()
-                if unaware_of_surroundings(values, state["suppressed_conditions"].get(key, []))}
+        return ({key for key, values in conditions.items()
+                 if unaware_of_surroundings(values, state["suppressed_conditions"].get(key, []))},
+                {key for key, values in conditions.items()
+                 if ConditionType.DEAFENED in values and ConditionType.DEAFENED not in state["suppressed_conditions"].get(key, [])})
 
-    return unaware_ids(before) != unaware_ids(vars(room))
+    return sensory_state(before) != sensory_state(vars(room))
 
 
 def gameplay_checkpoint(endpoint):
@@ -406,7 +408,7 @@ def gameplay_checkpoint(endpoint):
         starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_load, update_weather, update_thin_ice, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_voice, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (choose_descent_rate, dismiss_timed_cast, dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_patient_defense, take_step_wind, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if execute is roll_sheet_ability_check and (
-            room.rest_progress.stage or kwargs.get("lightlyObscured") or room.weather or room.footwear
+            room.rest_progress.stage or kwargs.get("requiresHearing") or kwargs.get("lightlyObscured") or room.weather or room.footwear
             or helping or kwargs.get("mapItem") or kwargs.get("crowbar") or kwargs.get("task") is not None
         ):
             starts_action = True
@@ -445,7 +447,7 @@ def gameplay_checkpoint(endpoint):
                 from dnd_board.rules.timed_spells import duration
                 status = enum_value(ConditionType, kwargs.get("condition"))
                 from dnd_board.rules.shared.condition_effects import breaks_concentration
-                if status in (ConditionType.PRONE, ConditionType.EXHAUSTION) or breaks_concentration([status]) or duration(status):
+                if status in (ConditionType.PRONE, ConditionType.EXHAUSTION, ConditionType.DEAFENED) or breaks_concentration([status]) or duration(status):
                     protected = True
             protected = protected or held_gear.tracked(room) or bool(room.natural_sleep)
             starts_action = execute in (roll_sheet_death_saving_throw, update_sheet_exhaustion,
@@ -1461,7 +1463,7 @@ async def roll_sheet_ability_check(
     difficultyClass: int | None = None, skill: list[str] | None = Query(None),
     tool: list[str] | None = Query(None), task: list[int] | None = Query(None), turnId: str | None = None, intent: str = "",
     detail: str | None = None, qualified: bool = False, mapItem: str | None = None, wayfinding: bool = False,
-    crowbar: str | None = None, leverage: bool = False, lightlyObscured: bool = False,
+    crowbar: str | None = None, leverage: bool = False, lightlyObscured: bool = False, requiresHearing: bool = False,
     wearer: str | None = None, item: str | None = None, subject: str | None = None, patch: str | None = None, revision: str | None = None,
     confirmed: bool = False, bonus: bool = False, travelTask: Literal["Forage", "Navigate", "Search"] | None = None,
 ) -> dict[str, Any]:
@@ -1471,17 +1473,18 @@ async def roll_sheet_ability_check(
         if not checkpoint_ready(room):
             raise HTTPException(409, "Finish the pending decision first")
         try:
-            use = utilize.plan(room, actor, task=task, tool=tool, skill=skill, ability=ability, difficultyClass=difficultyClass,
+            use = utilize.plan(room, actor, requiresHearing=requiresHearing, task=task, tool=tool, skill=skill, ability=ability, difficultyClass=difficultyClass,
                                detail=detail, qualified=qualified, wearer=wearer, item=item, subject=subject,
                                patch=patch, revision=revision, confirmed=confirmed, bonus=bonus, turnId=turnId)
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
         return await action_service_response(utilize.perform(
-            room, player, actor, use, turnId, action_operations(), check_bonus, lightly_obscured=lightlyObscured))
+            room, player, actor, use, turnId, action_operations(), check_bonus, lightly_obscured=lightlyObscured,
+            requires_hearing=requiresHearing))
     return await action_service_response(create_ability_score_action(
         room, player, actor, ability, action_operations(), skill_key=skill[0] if skill else None,
         tool_key=tool[0] if tool else None, turn_id=turnId, difficulty_class=difficultyClass, check_bonus=check_bonus,
-        lightly_obscured=lightlyObscured,
+        lightly_obscured=lightlyObscured, requires_hearing=requiresHearing,
         travel_label=f"{room.rest_progress.stage.terrain} · {travelTask}" if travelTask else None,
     ))
 
@@ -4309,7 +4312,7 @@ async def prepare_action(room, handler, kind, args, approved):
     declarations.check_cast(kind, actor, args)
     if handler is roll_sheet_ability_check and args.get("task") is None:
         try:
-            validate_perception(actor, selected_skill)
+            validate_perception(actor, selected_skill, args.get("requiresHearing"))
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
     if handler in (travel, take_movement_action, take_dodge):
@@ -4449,6 +4452,10 @@ async def prepare_action(room, handler, kind, args, approved):
     if handler is roll_sheet_ability_check:
         if args.get("travelTask"):
             label = f"{room.rest_progress.stage.terrain} · {args['travelTask']} · {label}"
+        if args.get("requiresHearing"):
+            label += " · Requires hearing"
+            if actor.deafened:
+                label += " · Deafened · Automatic failure"
         if args.get("lightlyObscured"):
             label += " · Sight into a Lightly Obscured space"
         if actor.weather and actor.weather.precipitation != Precipitation.CLEAR:

@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "speech144_checkpoint (independent speech review)",
+    "reviewer": "hearing145_checkpoint (independent hearing review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "7c7db01b0eca11ea47f54e2ee73cc493b14fd6754c8cb3f030a4a37fe2c403ee"
+    "digest": "558093869e94e3c4ba14a859a89986c4ff423fd50baf6025ec32661ee5c66273"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "speech144_checkpoint (independent speech review)",
+    "reviewer": "hearing145_checkpoint (independent hearing review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "1ed9782d17f14eb96c603c9d427eb1fd080849bbe443c9d627cb5c1a77eb282d"
+    "digest": "424248df31f58640cfd00628590402761d549221f0be2130642db4b294eacdd6"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "speech144_checkpoint (independent speech review)",
+    "reviewer": "hearing145_checkpoint (independent hearing review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "0f6089d33685ca956a10ac24954a53185fdd08038137afea77a6c5a1eda4a0de"
+    "digest": "d422963584e3fd8c94d1815448a2ea6f11e6e1b14541491cb1050ef0504cc243"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "speech144_checkpoint (independent speech review)",
+    "reviewer": "hearing145_checkpoint (independent hearing review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "7c1b20c8964fbdc6576231e98017e1d5cdfd7c2bb3320ee2dc1ba677639f686c"
+    "digest": "fd626147cfaf2a9fd37fc9eeda7629348e33f9345ccbc2e105eadb39d2827f96"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "speech144_checkpoint (independent speech review)",
+    "reviewer": "hearing145_checkpoint (independent hearing review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "c7d24558e526859bce417d41e1652e775932b16efac91f267445ac4ed3030d4f"
+    "digest": "acfbbf85ce2922dbb037fd838cbc7c0c1872f8568f2e5bfcc1066e831c937be1"
   }
 }

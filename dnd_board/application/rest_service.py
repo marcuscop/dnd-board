@@ -54,7 +54,7 @@ def prepare_rest(
                     if sheet.id != source.id
                     and sheet.kind == TokenKind.CHARACTER
                     and ConditionType.DEAD not in sheet.conditions
-                    and (not grant.requiresHearing or ConditionType.DEAFENED not in sheet.conditions)
+                    and (not grant.requiresHearing or not (sheet.deafened or sheet.unaware))
                     and resource_available(sheet, grant.resource)
                 )
                 if not targets:

@@ -173,7 +173,7 @@ export type EncounterState = {
   }[];
 };
 
-export type AbilityCheckRequest = { lightlyObscured?: boolean; skill?: string; mapItem?: string; wayfinding?: boolean; crowbar?: string; leverage?: boolean } & (
+export type AbilityCheckRequest = { requiresHearing?: boolean; lightlyObscured?: boolean; skill?: string; mapItem?: string; wayfinding?: boolean; crowbar?: string; leverage?: boolean } & (
   | { ability: string; difficultyClass?: number; tool?: string; task?: never }
   | { ability: AbilityType; difficultyClass: number; tool: string; task: number }
 );
@@ -1126,6 +1126,8 @@ export type CharacterSheet = {
     { mode: "carry" | "drag" | "lift" | "push"; size: string } | { mode?: undefined; size?: undefined }
   );
   weather?: { revision: string; strongWind: boolean; sandstorm: boolean; fog: boolean; aloft: boolean; precipitation: "clear" | "rain" | "snow"; precipitationLabel: string };
+  deafened: boolean;
+  hearingPassive?: number;
   obscuredPassive?: number;
   ice?: { revision: string; present: boolean; entered?: string | null };
   temperature?: { revision: string; minutes: number; fahrenheit?: number | null };
@@ -1222,6 +1224,7 @@ export type RollPayload = {
   checkTool?: string;
   toolAdvantage?: boolean;
   voluntarySaveFailure?: boolean;
+  automaticCheckFailure?: boolean;
   automaticSaveFailure?: boolean;
   testSucceeded?: boolean;
   id: string;

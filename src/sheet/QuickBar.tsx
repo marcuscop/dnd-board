@@ -2,7 +2,7 @@ import { StepWind } from "./StepWind";
 import { RemainingAttacks } from "./Charges";
 import { flurryKey, flurryLabel, strikeParams, StrikeCost, strikes, UnarmedActions } from "./UnarmedActions";
 import { LoadControl } from "./LoadControl";
-import { SightCheck } from "./Weather";
+import { HearingCheck, SightCheck } from "./Weather";
 import { useCheckEquipment } from "./CheckEquipment";
 import { Utilize } from "./Utilize";
 import { Tinderbox, hasTinderbox } from "./Tinderbox";
@@ -660,6 +660,7 @@ function composerRequest(entry: Action, payment: Payment | undefined, effect: nu
 function Composer(props: Props & { request: OpenRequest; entry: Action; mentions: string[]; done: () => void; close: () => void }) {
   const { sheet, sheets, entry, playerKey, turnId, encounter, disabled, mentions } = props;
   const { spell, attack } = entry;
+  const [hearing, setHearing] = useState(false);
   const [obscured, setObscured] = useState(false);
   const sight = entry.id === "skill/perception" || entry.id === "journey/Search";
   const equipment = useCheckEquipment(sheet, entry.id === "skill/survival" || entry.id === "journey/Navigate" ? "map" :
@@ -744,7 +745,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const review = !dismissing && entry.path !== "flurry/end" && playerKey !== "dm" && (props.policy === "approval" ||
     (props.policy === "adjudication" && (hasTargets || hand || entry.id.startsWith("escape/"))));
   const requiredConfirmation = group ? JSON.stringify([trigger, targets, turnId, cost]) : interpose ? "interpose" : targets[0];
-  const invalid = entry.reason ||
+  const invalid = entry.reason || (hearing && sheet.unaware && "Unaware of surroundings") ||
     (spell?.movementSpell && !components && "Confirm the spell components") ||
     (chooseDash && !rates.some(rate => rate.mode === dashMode) && "Choose an available speed") ||
     ((group || dismissing || spell?.movementSpell || entry.path === "movement") && props.loadingTurn && "Loading the current turn…") ||
@@ -773,7 +774,8 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     setError("");
     try {
       await postJson(`/api/rooms/${encode(props.roomId)}/sheet/${encode(sheet.id)}/${path}`, {
-        playerKey, turnId, ...timing, ...params, ...equipment.params, lightlyObscured: (sight && obscured) || undefined, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
+        playerKey, turnId, ...timing, ...params, ...equipment.params, requiresHearing: (entry.path === "rolls/ability-check" && hearing) || undefined,
+        lightlyObscured: (sight && obscured) || undefined, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
         ...(spell?.movementSpell ? { componentsConfirmed: components, dashMode: chooseDash ? dashMode : undefined } : {}),
         ...(movementDash ? {mode: dashMode} : {}),
         ...(group ? { triggerId: reaction ? trigger : undefined, confirmed: true } : {}),
@@ -825,6 +827,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
             {rates.map(rate => <option key={rate.mode} value={rate.mode}>{rate.mode} · {rate.feet} ft</option>)}
           </select>
         </label>}
+        {entry.path === "rolls/ability-check" && <HearingCheck sheet={sheet} checked={hearing} change={setHearing} />}
         {sight && !sheet.unaware && <SightCheck sheet={sheet} checked={obscured} change={setObscured} />}
         {entry.check && <label>Difficulty class (optional)
           <input type="number" inputMode="numeric" placeholder="No DC" value={dc} min={0}

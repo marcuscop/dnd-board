@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { postJson } from "../api/client";
-import { SightCheck } from "./Weather";
+import { HearingCheck, SightCheck } from "./Weather";
 import { useCheckEquipment } from "./CheckEquipment";
 import { useCardTargets } from "./Targets";
 import { TokenKind, type CharacterSheet, type EncounterState } from "../types";
@@ -12,6 +12,7 @@ type Props = MarkContext & {
   encounter?: EncounterState | null;
   tool: CharacterSheet["checkTools"][number];
   skill?: string;
+  sound?: {checked: boolean; change: (checked: boolean) => void};
   sight?: {checked: boolean; change: (checked: boolean) => void};
   sheetEquipment?: ReturnType<typeof useCheckEquipment>;
   review: boolean;
@@ -32,9 +33,11 @@ export function Utilize(props: Props) {
   return <TaskForm key={key} {...props} alchemy={alchemy} kit={kit?.id} />;
 }
 
-function TaskForm({sheet, sheets, encounter, tool, skill, sight, sheetEquipment, review, done, turnId, playerKey, roomId, reload, disabled, alchemy, kit}:
+function TaskForm({sheet, sheets, encounter, tool, skill, sight, sound, sheetEquipment, review, done, turnId, playerKey, roomId, reload, disabled, alchemy, kit}:
   Props & {alchemy:boolean; kit?:string}) {
   const [selectedSkill, chooseSkill] = useState("");
+  const [hearing, setHearing] = useState(false);
+  const requiresHearing = sound?.checked ?? hearing;
   const [obscured, setObscured] = useState(false);
   const [index, choose] = useState(0);
   const [target, select] = useState("");
@@ -103,11 +106,13 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sight, sheetEquipment,
       const result = await postJson<{proposal?:object}>(
         `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/rolls/ability-check`,
         {playerKey, turnId, ability:tool.ability, tool:tool.id, task, difficultyClass:tool.tasks[task].dc,
+          requiresHearing: requiresHearing || undefined,
           lightlyObscured: (perception && (sight?.checked ?? obscured)) || undefined,
           skill:taskSkill || undefined, bonus, confirmed, item:tool.requiresSample ? item : undefined,
           ...equipment.params, detail:work?.detail ? detail.trim() : participant, qualified:work?.requirement ? qualified : undefined,
           wearer, subject:tool.requiresSample && !patch ? subject.trim() : undefined, patch:patch?.id, revision:patch?.revision});
       show(result.proposal ? "Sent to the DM." : "");
+      (sound?.change ?? setHearing)(false);
       if (perception) (sight?.change ?? setObscured)(false);
       equipment.reset();
       resetConfirmation();
@@ -130,6 +135,7 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sight, sheetEquipment,
       <option value="">No skill</option>
       {sheet.skills.map(s => <option key={s.name} value={s.name} disabled={sheet.unaware && s.name === "perception"}>{cleanName(s.name)} · {cleanName(s.proficiency)}</option>)}
     </select></label>}
+    {!sound && <HearingCheck sheet={sheet} checked={hearing} change={setHearing} />}
     {perception && !sight && <SightCheck sheet={sheet} checked={obscured} change={setObscured} />}
     {sheet.fastHands && <label><input type="checkbox" checked={bonus} onChange={e => { fast(e.target.checked); if (thieves) resetConfirmation(); }} />
       Fast Hands · Bonus Action</label>}
@@ -187,7 +193,7 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sight, sheetEquipment,
     {quickEquipment.control}
     <div className="tool-task-buttons">
       {tool.tasks.map((t, i) => (!tool.requiresSample || index === i) && <button type="button" key={i}
-        disabled={!available || (sheet.unaware && taskSkill === "perception") || equipment.invalid || missingDetail || missingRequirement || (needsWearer && !wearer) || (work?.participant && !participant) || (tool.requiresSample && (!item || !confirmed || (!patch && !subject.trim())))}
+        disabled={!available || (sheet.unaware && (requiresHearing || taskSkill === "perception")) || equipment.invalid || missingDetail || missingRequirement || (needsWearer && !wearer) || (work?.participant && !participant) || (tool.requiresSample && (!item || !confirmed || (!patch && !subject.trim())))}
         onClick={() => submit(i)}>
         {review && "Send to DM · "}{t.description} · {cleanName(tool.ability)} DC {t.dc}
       </button>)}

@@ -53,16 +53,80 @@
     "audited": false,
     "requirements": [
       {
-        "rule": "Prevent hearing",
-        "mode": "automated",
-        "status": "Partial",
-        "test": "tests/test_inspiration_rest.py::test_musician_excludes_deafened_allies",
-        "notes": "Musician checks hearing. Other hearing-dependent actions need review."
+        "rule": "Automatically fail declared hearing-dependent ability checks without dice regardless of skill or DC",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_hearing.py::test_failure",
+        "notes": "Decision 145. SRD pp. 181, 186–187, 195. See hearing-source.md. The table determines when hearing is required."
       },
       {
-        "rule": "Automatically fail hearing-dependent checks",
-        "mode": "unsupported",
-        "status": "Missing"
+        "rule": "Withhold passive hearing while Deafened and preserve other Perception and saves through precipitation",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_hearing.py::test_passive",
+        "notes": "Decision 145. SRD pp. 181, 186–187, 195. See hearing-source.md. The table determines when hearing is required."
+      },
+      {
+        "rule": "Restore hearing-dependent checks and passive hearing under suppression or immunity",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_hearing.py::test_protection",
+        "notes": "Decision 145. SRD pp. 181, 186–187, 195. See hearing-source.md. The table determines when hearing is required."
+      },
+      {
+        "rule": "Show the hearing requirement at approval and reject a stale result before payment",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_hearing.py::test_review",
+        "notes": "Decision 145. SRD pp. 181, 186–187, 195. See hearing-source.md. The table determines when hearing is required."
+      },
+      {
+        "rule": "Apply hearing requirements to travel Search despite favorable pace and keep wind alone neutral",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_hearing.py::test_search",
+        "notes": "Decision 145. SRD pp. 181, 186–187, 195. See hearing-source.md. The table determines when hearing is required."
+      },
+      {
+        "rule": "Withhold hearing-dependent checks and passive hearing when unaware and restore on waking",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_hearing.py::test_unaware",
+        "notes": "Decision 145. SRD pp. 181, 186–187, 195. See hearing-source.md. The table determines when hearing is required."
+      },
+      {
+        "rule": "Spend the attempted tool action without granting success benefits when hearing is required",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_hearing.py::test_utilize",
+        "notes": "Decision 145. SRD pp. 181, 186–187, 195. See hearing-source.md. The table determines when hearing is required."
+      },
+      {
+        "rule": "Keep Help for a rolled check after automatic hearing failure",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_check_help.py::test_hearing",
+        "notes": "Decision 145. SRD pp. 181, 186–187, 195. See hearing-source.md. The table determines when hearing is required."
+      },
+      {
+        "rule": "Exclude Deafened Musician recipients and reject invalid selections",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_inspiration_rest.py::test_musician_excludes_deafened_allies",
+        "notes": "Decision 145. SRD pp. 181, 186–187, 195. See hearing-source.md. The table determines when hearing is required."
+      },
+      {
+        "rule": "Honor suppression and immunity for Musician recipients and exclude unaware allies",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_inspiration_rest.py::test_musician_hearing",
+        "notes": "Decision 145. SRD pp. 181, 186–187, 195. See hearing-source.md. The table determines when hearing is required."
+      },
+      {
+        "rule": "Prevent hearing across source-specific effects and communication",
+        "mode": "assisted",
+        "status": "Partial",
+        "notes": "Decision 145. The sheet warns the table. Verify individual grants, alternatives such as seeing the speaker, special communications and exceptions."
       }
     ]
   },
