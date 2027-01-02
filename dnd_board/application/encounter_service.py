@@ -54,6 +54,7 @@ class EncounterOperations:
     ice_save: Callable[[Room, CharacterSheet], Awaitable[dict[str, Any]]] | None = None
     burn: Callable[[Room, CharacterSheet], Awaitable[dict[str, Any]]] | None = None
     ground: Callable[[Room, CharacterSheet], Awaitable[dict[str, Any]]] | None = None
+    escape_save: Callable[[Room, Player, CharacterSheet, str], Awaitable[dict[str, Any]]] | None = None
     finish_breath: Callable[[Room, CharacterSheet], bool] | None = None
 
 
@@ -483,6 +484,8 @@ async def advance_turn(
     *,
     pending_order: tuple[EncounterParticipant, ...] | None = None,
     escape_route: EscapeRoute | None = None,
+    escape_cast: str | None = None,
+    escape_sight: bool | None = None,
 ) -> EncounterState:
     encounter = room.encounter
     if encounter is None:
@@ -505,6 +508,9 @@ async def advance_turn(
     # Removing the current combatant is a DM correction, not ordinary turn completion.
     if pending_order is None:
         confirm_escape(room, player, current, escape_route)
+        expected = current.escapeCast if current else None
+        if expected != escape_cast or (escape_sight is None) != (expected is None):
+            raise EncounterServiceError(409, "Check the current casting and confirm line of sight")
     missed_ritual = False
     for actor in ending:
         active = room.active_concentrations.get(actor)
@@ -526,6 +532,12 @@ async def advance_turn(
     if missed_ritual:
         await operations.broadcast_sheets(room)
     await operations.broadcast_room(room)
+    if escape_cast and escape_sight is False:
+        # Enter the transition before pausing so decisions resume at END_EFFECTS.
+        await operations.escape_save(room, player, current, escape_cast)
+        await operations.broadcast_sheets(room)
+        if operations.refresh:
+            sheets_by_id[current.id] = operations.refresh(room, current)
     return await resume_turn_transition(room, sheets_by_id.values(), operations)
 
 

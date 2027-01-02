@@ -1625,6 +1625,7 @@ class FeatureMechanics:
     bonusMovementActions: tuple[MovementAction, ...] = ()
     movementOnCast: MovementAction | None = None
     compulsoryDash: ConditionType | None = None
+    repeatSaveWithoutSight: AbilityType | None = None
     movementSummary: str | None = None
     surfaceTravel: SurfaceTravelRule | None = None
     fallReactionReduction: int = 0

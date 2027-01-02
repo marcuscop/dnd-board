@@ -2110,6 +2110,8 @@ class CharacterSheet:
     compulsoryDash: bool = False
     traveled: bool = False
     escapeSources: tuple[str, ...] = ()
+    escapeCast: str | None = None
+    escapeNeedsDm: bool = False
     passengerId: str | None = None
     travelingWith: str | None = None
     movementSpent: int = 0
@@ -3287,6 +3289,7 @@ def build_ability_check_roll_payload(
 def build_saving_throw_roll_payload(
     sheet: CharacterSheet, roller: str, ability: AbilityType, *,
     extra_advantage: bool = False, disadvantage_source: D20DisadvantageSource | None = None,
+    pending_conditions: list[ConditionType] | None = None,
 ) -> RollPayload:
     save = next((saving_throw for saving_throw in sheet.savingThrows if saving_throw.ability == ability), None)
     ability_score = getattr(sheet.abilityScores, enum_key(ability))
@@ -3303,7 +3306,7 @@ def build_saving_throw_roll_payload(
     modifier_breakdown.extend(cover_saving_throw_bonus_breakdown(active_cover_conditions(sheet), ability))
     modifier_breakdown.extend(active_roll_modifier_breakdown(sheet, RollModifierEffectTarget.SAVING_THROW, ability))
     modifier_breakdown.extend(exhaustion_d20_modifier_breakdown(sheet))
-    advantage_conditions = condition_saving_throw_advantage_conditions(sheet, ability)
+    advantage_conditions = condition_saving_throw_advantage_conditions(sheet, ability, pending_conditions)
     disadvantage_conditions = condition_saving_throw_disadvantage_conditions(sheet, ability)
     forced_failure_conditions = condition_saving_throw_forced_failure_conditions(sheet, ability)
     if forced_failure_conditions:

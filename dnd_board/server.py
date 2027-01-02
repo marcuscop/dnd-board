@@ -20,7 +20,7 @@ from PIL import Image, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, Field, StrictBool, StrictFloat, StrictInt
 
-from dnd_board.application import held_gear, initiative, sleep
+from dnd_board.application import escape_saves, held_gear, initiative, sleep
 from dnd_board.application import assistance, arcane_hand, repeated_attacks, conjured_weapons, defenses, dodge, falling, flurry, held, hit_restrictions, inventory_service, movement, opportunity, patient_defense, protections, ready, riding, step_wind, sustained_areas, timed_spells, unarmed, weapon_bonds
 from dnd_board.application.marks import MarkAction, change_mark
 from dnd_board.application import breathing, burning, ice, thin_ice, declarations, exposure, supplies, flask, ground_oil, lighting, check_equipment, scrap, tinderbox, underwater, utilize, volley
@@ -626,6 +626,7 @@ def encounter_operations() -> EncounterOperations:
         ground=lambda room, sheet: ground_oil.hit(room, sheet, action_operations()),
         ice_save=lambda room, sheet: ice.start(room, sheet, action_operations()),
         burn=lambda room, sheet: burning.damage(room, sheet, action_operations()),
+        escape_save=lambda room, player, sheet, key: escape_saves.resolve(room, player, sheet, key, action_operations()),
         finish_breath=lambda room, sheet: breathing.finish_turn(room, sheet, character_state_persistence()),
     )
 
@@ -935,7 +936,8 @@ async def edit_room_encounter(
 @app.post("/api/rooms/{room_id}/encounter/advance")
 @gameplay_checkpoint
 async def advance_room_encounter(room_id: str, playerKey: str, turnId: str,
-                                 moverSize: str = "", occupantSize: str = "", escapeRoute: EscapeRoute | None = None) -> dict[str, Any]:
+                                 moverSize: str = "", occupantSize: str = "", escapeRoute: EscapeRoute | None = None,
+                                 escapeCast: str | None = None, escapeSight: bool | None = None) -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
     player = Player("http-encounter-advance", "Encounter", normalize_player_key(playerKey, room.id), None, room.id)
     if moverSize or occupantSize:
@@ -951,13 +953,17 @@ async def advance_room_encounter(room_id: str, playerKey: str, turnId: str,
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
         await after_checkpoint(broadcast_sheet_state)(room)
+    if not is_dm(player) and room.encounter:
+        active = escape_saves.applicable(room, room.encounter.currentParticipantId)
+        if active and escapeRoute and not public_subject(room, active.casterSheetId):
+            raise HTTPException(403, "Ask the DM to confirm line of sight")
     try:
         encounter = await advance_encounter_turn(
             room,
             player,
             turnId,
             visible_sheets(room, Player("encounter-dm", "DM", "dm", None, room.id)),
-            encounter_operations(), escape_route=escapeRoute,
+            encounter_operations(), escape_route=escapeRoute, escape_cast=escapeCast, escape_sight=escapeSight,
         )
     except EncounterServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
@@ -4589,16 +4595,15 @@ def visible_sheets(room: Room, player: Player) -> list[CharacterSheet]:
             sheet.readied = ()
         elif active := room.active_concentrations.get(sheet.id):
             sheet.heldSpell = active.held
-    for target in sheets:
-        if target.compulsoryDash:
-            target.escapeSources = tuple(
-                caster.name for caster in sheets
-                if (active := room.active_concentrations.get(caster.id)) and active.movementSpell
-                and active.movementSpell.compelledCondition and any(
-                    src.targetSheetId == target.id and src.condition == active.movementSpell.compelledCondition
-                    for src in active.conditionSources
-                )
-            )
+    if room.encounter:
+        target = next((s for s in sheets if s.id == room.encounter.currentParticipantId), None)
+        if target and target.compulsoryDash and (active := escape_saves.applicable(room, target.id)):
+            caster = next((s for s in sheets if s.id == active.casterSheetId), None)
+            if caster and (is_dm(player) or public_subject(room, caster.id)):
+                target.escapeSources = (caster.name,)
+                target.escapeCast = active.movementSpell.castId
+            else:
+                target.escapeNeedsDm = True
     if room.descents or room.timed_conditions or any(r.timedRounds for r in room.pending_rolls.values()):
         from dnd_board.rules.timed_spells import cast_options
         names = {s.id: s.name for s in sheets}

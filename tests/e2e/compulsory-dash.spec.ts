@@ -29,11 +29,28 @@ test("Fear requires a paid Dash and separate movement or a DM route ruling", asy
     playerKey:"player-2", turnId:encounter.turnId, step:"move", feet:40, spent:0
   }})).ok()).toBeTruthy();
   await route.selectOption("fled");
+  const sight = page.getByLabel("Line of sight to Merlin");
+  await expect(end).toBeDisabled();
+  await sight.selectOption("false");
+  await expect(end).toBeEnabled();
+  expect((await request.post(base + "/sheet/player-2/travel", {params:{
+    playerKey:"player-2", turnId:encounter.turnId, step:"move", feet:5, spent:40
+  }})).ok()).toBeTruthy();
+  await expect(sight).toHaveValue("");
+  await expect(route).toHaveValue("");
+  await expect(end).toBeDisabled();
+  await route.selectOption("fled");
+  await sight.selectOption("true");
   await end.click();
   await expect(route).toHaveCount(0);
-  await page.goto("/compulsory-dash/player=dm/sheet");
-  await end.click();
-  await route.selectOption("blocked");
-  await end.click();
+  const dm = await page.context().newPage();
+  await dm.goto("/compulsory-dash/player=dm/sheet");
+  const dmEnd = dm.getByRole("button", {name:"End Turn"});
+  await dmEnd.click();
+  await dm.getByLabel("Escape route").selectOption("blocked");
+  await dm.getByLabel("Line of sight to Merlin").selectOption("false");
+  await dmEnd.click();
+  await page.getByRole("button", {name:"Fail without rolling"}).click();
+  await expect(page.getByRole("button", {name:"Fail without rolling"})).toHaveCount(0);
   await expect(route).toHaveCount(0);
 });

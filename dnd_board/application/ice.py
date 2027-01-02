@@ -1,9 +1,8 @@
 """Slippery Ice (SRD 5.2.1 p. 195). Geometry belongs to the table."""
 from uuid import uuid4
 
-from dnd_board.application.action_service import ActionServiceError, log_dice
+from dnd_board.application.action_service import ActionServiceError, log_dice, resolve_saving_throw
 from dnd_board.application.character_state_service import update_condition_state
-from dnd_board.application.exposure import environmental_save
 from dnd_board.application.history import record_event
 from dnd_board.application.room_state import Player
 from dnd_board.character_sheet import AbilityType, ConditionType, IceState, TokenKind, condition_immunity_blocks
@@ -29,7 +28,7 @@ async def resolve(room, player, sheet, label, operations, apply=None):
         await operations.broadcast_sheets(room)
         return await log_dice(room, roll, operations)
 
-    return await environmental_save(room, player, sheet, operations, 10, label, commit, ability=AbilityType.DEXTERITY)
+    return await resolve_saving_throw(room, player, sheet, operations, 10, label, commit, ability=AbilityType.DEXTERITY)
 
 
 async def start(room, sheet, operations):

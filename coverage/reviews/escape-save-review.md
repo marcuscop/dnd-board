@@ -1,0 +1,11 @@
+# Fear saves at turn end · 2027-01-01
+
+Compared the [independent inventory](escape-save-source.md), [decision 138](../../docs/decisions/138-escape-saves.md), [ledger](../core.json), [backend cases](../../tests/test_escape_saves.py) and [browser flow](../../tests/e2e/compulsory-dash.spec.ts).
+
+- fear138_source identified the final sight check independently of movement, the affected creature’s save and selective ending. Split the open repeat-save requirement into seven checks. Initial drops remain separate. Use the existing casting and timed concentration paths for initial saves and expiry.
+- The implementer ran 160 related backend cases and 17 dashboard cases. Verified sight and casting validation, repeated failure without resetting time, equality at the DC, remaining recipients, independent Frightened, overlap, voluntary failure and Heroic Inspiration. Reused the shared saving throw path for environmental effects and Fear.
+- Four focused Chromium flows passed. The first test switched the only connected tab from DM to player during a pending choice. Leaving the room empty unloaded the uncommitted decision under [002](../../docs/decisions/002-campaign-state.md). Keep both connected to verify the player receives the save after the DM confirms a blocked route without sight.
+- fear138_checkpoint verified 33 linked Phase 1 cases across 49 requirements, nine escape cases and 87 shared environmental cases. Nine independent probes covered failed writes, interrupted choices, a save followed by Heroic Inspiration, same-room retries and reload. Renewed the five affected signatures and rechecked the dashboard.
+- fear138_review cleared all seven checks after rereading the source and running 21 linked cases and four independent probes. Verified private caster authority, failed writes with a player choice followed by Inspiration, overlapping casters with prior fear and another recipient, and a natural 20 below DC 21. The reviewer flagged stale sight after further movement. Include movement spent in the confirmation key. The extended browser flow passed and the reviewer rechecked the change.
+
+Sight and special senses remain table decisions. Higher DC then newest, one save before other end effects and suspension with the condition are provisional. No general automation of every species, class or simultaneous effect is claimed.

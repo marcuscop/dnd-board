@@ -3,7 +3,7 @@ from dataclasses import replace
 from enum import StrEnum
 from uuid import uuid4
 
-from dnd_board.application.action_service import ActionServiceError, finish_test, log_dice, store_roll
+from dnd_board.application.action_service import ActionServiceError, finish_test, log_dice, resolve_saving_throw, store_roll
 from dnd_board.application.character_state_service import update_exhaustion_state
 from dnd_board.application.history import record_event
 from dnd_board.application.save_choice import SaveRequest, offer_save, voluntary_save
@@ -117,26 +117,7 @@ async def march_save(room, player, sheet, operations):
         room.rest_progress = replace(progress, revision=uuid4().hex, marchSaves=progress.marchSaves[1:])
         return await finish_exhaustion_save(room, sheet, roll, operations)
 
-    return await environmental_save(room, player, sheet, operations, dc, label, commit)
-
-
-async def environmental_save(room, player, sheet, operations, dc, label, commit, *,
-                             ability=AbilityType.CONSTITUTION, advantage=False, disadvantage_source=None):
-
-    async def decide(fail):
-        roll = (voluntary_save(sheet, ability, dc, label) if fail else
-                build_saving_throw_roll_payload(sheet, player.player_key, ability, extra_advantage=advantage,
-                                                disadvantage_source=disadvantage_source))
-        roll.roller = player.player_key
-        roll.label = f"{label} · DC {dc} · {roll.label}"
-        roll.testDifficultyClass = dc
-        if fail or roll.automaticSaveFailure:
-            return await commit(roll)
-        return await finish_test(room, sheet, roll, operations, continuation=commit)
-
-    if sheet.askBeforeSave and not condition_saving_throw_forced_failure_conditions(sheet, ability):
-        return offer_save(room, SaveRequest(sheet, ability, dc, label), decide)
-    return await decide(False)
+    return await resolve_saving_throw(room, player, sheet, operations, dc, label, commit)
 
 
 async def temperature(room, player, sheet, interval, operations):
@@ -150,5 +131,5 @@ async def temperature(room, player, sheet, interval, operations):
         room.temperatures[sheet.id] = interval.state
         return await finish_exhaustion_save(room, sheet, roll, operations)
 
-    return await environmental_save(room, player, sheet, operations, interval.dc, interval.label, commit,
+    return await resolve_saving_throw(room, player, sheet, operations, interval.dc, interval.label, commit,
                                    advantage=interval.advantage, disadvantage_source=interval.disadvantage)

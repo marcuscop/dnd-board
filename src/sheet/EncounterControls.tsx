@@ -69,9 +69,12 @@ export function EncounterControls({ dock, encounter, isDm, traveling, inspiratio
   };
   const tokensById = useMemo(() => new Map(tokens.map((token) => [token.id, token])), [tokens]);
   const currentSheet = encounter ? sheetsById.get(encounter.currentParticipantId) : undefined;
-  const [escape, setEscape] = useState({key:"", route:""});
-  const escapeKey = JSON.stringify([encounter?.turnId, currentSheet?.escapeSources, currentSheet?.traveled, currentSheet?.dashes.length]);
+  const [escape, setEscape] = useState({key:"", route:"", sight:""});
+  const escapeKey = JSON.stringify([encounter?.turnId, currentSheet?.escapeCast, currentSheet?.escapeSources, currentSheet?.traveled, currentSheet?.movementSpent, currentSheet?.dashes.length]);
   const escapeRoute = currentSheet?.compulsoryDash && escape.key === escapeKey ? escape.route : "";
+  const sight = currentSheet?.escapeCast && escape.key === escapeKey ? escape.sight : "";
+  const escapeIncomplete = currentSheet?.compulsoryDash &&
+    (!escapeRoute || currentSheet.escapeNeedsDm || (!!currentSheet.escapeCast && !sight));
   const setupLabel = encounter ? "Edit Encounter" : "Encounter";
   const canEndTurn = encounter && (isDm || currentSheet?.owner === playerKey);
 
@@ -286,13 +289,17 @@ export function EncounterControls({ dock, encounter, isDm, traveling, inspiratio
 
   const advance = async (space?: URLSearchParams) => {
     if (!encounter) return;
-    if (currentSheet?.compulsoryDash && !escapeRoute) {
-      setError("Confirm the escape route before ending the turn.");
+    if (escapeIncomplete) {
+      setError("Confirm the escape route and line of sight before ending the turn.");
       return;
     }
     if (escapeRoute) {
       space = new URLSearchParams(space);
       space.set("escapeRoute", escapeRoute);
+      if (currentSheet?.escapeCast) {
+        space.set("escapeCast", currentSheet.escapeCast);
+        space.set("escapeSight", sight);
+      }
     }
     setPending("advance");
     setError(null);
@@ -374,18 +381,24 @@ export function EncounterControls({ dock, encounter, isDm, traveling, inspiratio
       {canEndTurn && currentSheet?.compulsoryDash && <div className="escape-route" role="region" aria-label="Compulsory movement">
         <strong>Dash and flee by the safest route</strong>
         <span>Move away from {currentSheet.escapeSources.join(", ") || "the source"}. Check Opportunity Attacks before leaving reach.</span>
-        <span>Without line of sight at turn end, resolve the Wisdom save at the table, even if trapped.</span>
+        {currentSheet.escapeNeedsDm && <strong>Ask the DM to confirm sight and end this turn.</strong>}
         <label>Escape route <select value={escapeRoute} disabled={busy}
-          onChange={e => setEscape({key: escapeKey, route:e.target.value})}>
+          onChange={e => setEscape({key: escapeKey, route:e.target.value, sight})}>
           <option value="">Confirm before End Turn</option>
           <option value="fled" disabled={!currentSheet.dashes.length || !currentSheet.traveled}>Dashed and fled by the safest route</option>
           {isDm && <option value="blocked">Nowhere to move</option>}
           {isDm && <option value="adjudicated">DM resolved conflicting or prevented movement</option>}
         </select></label>
+        {currentSheet.escapeCast && <label>Line of sight to {currentSheet.escapeSources[0]} <select value={sight} disabled={busy}
+          onChange={e => setEscape({key:escapeKey, route:escapeRoute, sight:e.target.value})}>
+          <option value="">Check from the final space</option>
+          <option value="true">Yes · No save</option>
+          <option value="false">No · Wisdom save</option>
+        </select></label>}
         {!isDm && <small>Ask the DM to resolve blocked or conflicting routes.</small>}
       </div>}
       {canEndTurn && <button className="encounter-end-turn" aria-label="End Turn" aria-busy={advancing}
-        disabled={busy || encounter.status !== "active" || (currentSheet?.compulsoryDash && !escapeRoute)} onClick={() => advance()}>
+        disabled={busy || encounter.status !== "active" || escapeIncomplete} onClick={() => advance()}>
         {advancing ? (
           <span className="turn-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>
         ) : "End Turn"}

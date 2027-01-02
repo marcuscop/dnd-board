@@ -1086,6 +1086,27 @@ def assisted_check(room, sheet, roller, ability, skill=None, tool=None, *, vault
                                             footwear=footwear, check_bonus=check_bonus, lightly_obscured=lightly_obscured)
 
 
+async def resolve_saving_throw(room, player, sheet, operations, dc, label, commit, *,
+                             ability=AbilityType.CONSTITUTION, advantage=False, disadvantage_source=None,
+                             pending_conditions=None):
+
+    async def decide(fail):
+        roll = (voluntary_save(sheet, ability, dc, label) if fail else
+                build_saving_throw_roll_payload(sheet, player.player_key, ability, extra_advantage=advantage,
+                                                disadvantage_source=disadvantage_source,
+                                                pending_conditions=pending_conditions))
+        roll.roller = player.player_key
+        roll.label = f"{label} · DC {dc} · {roll.label}"
+        roll.testDifficultyClass = dc
+        if fail or roll.automaticSaveFailure:
+            return await commit(roll)
+        return await finish_test(room, sheet, roll, operations, continuation=commit)
+
+    if sheet.askBeforeSave and not condition_saving_throw_forced_failure_conditions(sheet, ability):
+        return offer_save(room, SaveRequest(sheet, ability, dc, label), decide)
+    return await decide(False)
+
+
 async def finish_test(room: Room, sheet: CharacterSheet, payload: RollPayload, operations: ActionOperations,
                       *, continuation: Resume | None = None):
     consume_circumstance(room, sheet, payload)

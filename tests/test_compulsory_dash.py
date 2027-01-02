@@ -31,6 +31,10 @@ def cast(actor=B, targets=(A,)):
 
 
 def finish(route, owner=A, **params):
+    if sheet(1).compulsoryDash:
+        from dnd_board.application.escape_saves import applicable
+        params.setdefault("escapeCast", applicable(room(), A).movementSpell.castId)
+        params.setdefault("escapeSight", True)
     return client.post(ENCOUNTER + "/advance", params=dict(
         playerKey=owner, turnId=turn(), escapeRoute=route) | params)
 

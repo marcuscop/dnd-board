@@ -2895,10 +2895,53 @@
           "notes": "Decision 137. SRD pp. 129–130, 174, 229. See compulsory-dash-source.md and dash-source.md."
         },
         {
-          "rule": "Resolve sight-dependent Fear saves at turn end and remove only that recipient and casting, including overlapping potency",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "Decision 137. SRD pp. 129–130, 174, 229. See compulsory-dash-source.md and dash-source.md."
+          "rule": "Require current casting and final sight confirmation and skip the save with sight",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 138. SRD pp. 7, 106, 130, 179. See escape-save-source.md.",
+          "test": "tests/test_escape_saves.py::test_sight"
+        },
+        {
+          "rule": "Repeat the Wisdom save without sight even when trapped and retain the duration on failure",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 138. SRD pp. 7, 106, 130, 179. See escape-save-source.md.",
+          "test": "tests/test_escape_saves.py::test_failure"
+        },
+        {
+          "rule": "Release only the successful recipient at the original save DC including equality",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 138. SRD pp. 7, 106, 130, 179. See escape-save-source.md.",
+          "test": "tests/test_escape_saves.py::test_recipient"
+        },
+        {
+          "rule": "Apply higher DC then newest once at turn end and preserve overlapping Fear",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 138. SRD pp. 7, 106, 130, 179. See escape-save-source.md.",
+          "test": "tests/test_escape_saves.py::test_potency"
+        },
+        {
+          "rule": "Keep unrelated Frightened on successful release of the final recipient",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 138. SRD pp. 7, 106, 130, 179. See escape-save-source.md.",
+          "test": "tests/test_escape_saves.py::test_prior"
+        },
+        {
+          "rule": "Pause for the recipient to roll or voluntarily fail and resume once",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 138. SRD pp. 7, 106, 130, 179. See escape-save-source.md.",
+          "test": "tests/test_escape_saves.py::test_choice"
+        },
+        {
+          "rule": "Allow Heroic Inspiration before committing the end-turn save",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 138. SRD pp. 7, 106, 130, 179. See escape-save-source.md.",
+          "test": "tests/test_escape_saves.py::test_inspiration"
         },
         {
           "rule": "Apply Eyebite Panicked targeting, shortest safe route and escape at 60 feet without sight",

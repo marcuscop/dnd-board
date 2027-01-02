@@ -858,6 +858,8 @@ export type CharacterSheet = {
   specialSpeeds: MovementRate[];
   compulsoryDash: boolean;
   escapeSources: string[];
+  escapeCast?: string;
+  escapeNeedsDm?: boolean;
   traveled: boolean;
   dashes: MovementRate[];
   creatureSize?: string;

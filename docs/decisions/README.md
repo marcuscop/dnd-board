@@ -140,3 +140,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [135 · Timed spells and willing touch recipients](135-timed-jump.md) — Phase 2, provisional
 - [136 · Movement actions from Concentration spells](136-spell-movement.md) — Phase 2, provisional
 - [137 · Compulsory Dash and route confirmation](137-compulsory-dash.md) — Phase 2, provisional
+- [138 · Fear saves at turn end](138-escape-saves.md) — Phase 2, provisional
