@@ -2259,6 +2259,7 @@ class RollPayload:
     resolvedDamageIndices: list[int] | None = None
     criticalMinimum: int = 20
     defenderSeesAttacker: bool | None = None
+    targetSight: str | None = None
     withinFiveFeet: bool = False
     criticalOnHit: bool = False
     d20TestType: D20TestType | None = None
@@ -4351,11 +4352,18 @@ def attack_roll_with_target_condition_modifiers(
         (label, modifier)
         for _owner, label, modifier in passive_entries_with_owner
     ]
-    if ConditionType.SEE_INVISIBILITY in target.conditions:
-        advantage_conditions = [condition for condition in advantage_conditions if condition != ConditionType.INVISIBLE]
-    if (roll.attackKind == AttackKind.OPPORTUNITY
-            or roll.sourceConditions and ConditionType.SEE_INVISIBILITY in roll.sourceConditions):
-        disadvantage_conditions = [condition for condition in disadvantage_conditions if condition != ConditionType.INVISIBLE]
+    # A positive ruling includes senses that penetrate fog. See Invisibility
+    # alone removes only Invisible, never the independent Blinded modifiers.
+    sight = roll.defenderSeesAttacker
+    concealment = {ConditionType.INVISIBLE, ConditionType.HEAVILY_OBSCURED}
+    if sight is True:
+        advantage_conditions = [c for c in advantage_conditions if c not in concealment]
+    elif ConditionType.SEE_INVISIBILITY in target.conditions and ConditionType.SEE_INVISIBILITY not in target.suppressedConditions:
+        advantage_conditions = [c for c in advantage_conditions if c != ConditionType.INVISIBLE]
+    if roll.targetSight == "seen" or roll.attackKind == AttackKind.OPPORTUNITY:
+        disadvantage_conditions = [c for c in disadvantage_conditions if c not in concealment]
+    elif roll.sourceConditions and ConditionType.SEE_INVISIBILITY in roll.sourceConditions:
+        disadvantage_conditions = [c for c in disadvantage_conditions if c != ConditionType.INVISIBLE]
     modifier_breakdown = [
         *roll.modifierBreakdown,
         *target_incoming_attack_modifier_breakdown(target, roll, source),
@@ -4374,14 +4382,14 @@ def attack_roll_with_target_condition_modifiers(
     # This ruling belongs only to the current attack against this defender.
     if roll.attackHelp and not any(m.source == "Help" for m in modifier_breakdown):
         modifier_breakdown.append(RollModifierBreakdown("Help", 0, "Advantage"))
-    sight = roll.defenderSeesAttacker if target.dodging else None
-    if sight is not None:
-        if sight:
-            # Invisible has a sight exception. Blinded independently grants Advantage.
-            advantage_conditions = [c for c in advantage_conditions if c != ConditionType.INVISIBLE]
-        modifier_breakdown.append(RollModifierBreakdown(
-            "Dodge" if sight else "Unseen attacker", 0, "Disadvantage" if sight else "Advantage",
-        ))
+    dodge = target.dodging and sight is True
+    unseen_target = roll.targetSight in ("unseen", "absent")
+    if dodge:
+        modifier_breakdown.append(RollModifierBreakdown("Dodge", 0, "Disadvantage"))
+    elif sight is False:
+        modifier_breakdown.append(RollModifierBreakdown("Unseen attacker", 0, "Advantage"))
+    if unseen_target:
+        modifier_breakdown.append(RollModifierBreakdown("Unseen target", 0, "Disadvantage"))
     ongoing_advantage = any(
         modifier.operation == ModifierOperation.ADVANTAGE
         for _label, modifier in applicable_ongoing_entries
@@ -4415,7 +4423,7 @@ def attack_roll_with_target_condition_modifiers(
     positive, negative = d20_sources(
         roll.attackHelp or sight is False or bool(advantage_conditions or retained_advantage) or ongoing_advantage or passive_advantage,
         bool(disadvantage_conditions or roll.disadvantageSources or retained_disadvantage)
-        or ongoing_disadvantage or passive_disadvantage or sight is True,
+        or ongoing_disadvantage or passive_disadvantage or dodge or unseen_target,
         roll.circumstance,
     )
     dice, die_roll, die = resolve_d20_dice(positive, negative, roll.dice)

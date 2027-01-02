@@ -1,3 +1,4 @@
+import { AttackSight, sightRuling } from "./AttackSight";
 import { StrikeDC, strikeSize } from "./UnarmedActions";
 import { UnderwaterRange } from "./UnderwaterRange";
 import { useCardTargets } from "./Targets";
@@ -166,7 +167,7 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
       target: target.id, attackId: weapon?.id, control, weaponOption: data.get("weaponOption"),
       confirmed: data.has("confirmed"), distanceFeet: bounds ? Number(feet) : undefined,
       withinFiveFeet: bounds ? Number(feet) <= 5 : !checkDistance || data.get("close") === "yes",
-      defenderSeesAttacker: data.has("sight") ? data.get("sight") === "yes" : undefined,
+      ...sightRuling(data),
       sizeAllowed: data.has("size"), dcAbility: control ? data.get("dcAbility") : undefined,
     } }, form);
   }}>
@@ -195,9 +196,7 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
             {!bounds && checkDistance && <label>Within 5 feet? <select required name="close" defaultValue="">
               <option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option>
             </select></label>}
-            {weapon && target.dodging && <label>Can {target.name} see the attacker? <select name="sight" required defaultValue="">
-              <option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option>
-            </select></label>}
+            {weapon && playerKey === "dm" && <AttackSight target={target.name} dodge={!!target.dodging} />}
             <small>Check cover, charm, ammunition and equipment. Ask the DM to apply modifiers for sight, long range or nearby enemies.
               {encounter.currentParticipantId === sheet.id ? " Use regular attacks for any Extra Attack on your turn." : " One attack off turn."}</small>
             <label><input type="checkbox" required name="confirmed" /> Target is eligible and within reach or range.</label>

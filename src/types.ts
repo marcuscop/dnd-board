@@ -1448,4 +1448,5 @@ export type Proposal = {
   intent: string;
   eligible: string[];
   attack: boolean;
+  reviewSight?: boolean;
 };

@@ -787,7 +787,9 @@ def _interaction_predicates_match(
     target: CharacterSheet | None,
     roll_outcome: RollOutcome | None,
 ) -> bool:
-    context = CharacterEffectExecutionContext(roll, target or owner, source, owner=owner)
+    # Honor the defender's sight at the hit, even after attacking ended concealment.
+    sight = roll.defenderSeesAttacker if (target and target.id == owner.id and source and source.id == roll.sheetId) else None
+    context = CharacterEffectExecutionContext(roll, target or owner, source, owner=owner, attacker_visible=sight)
     context.lastRollOutcome = roll_outcome
     return context.evaluate_predicates(EffectNodeId(()), interaction.predicates)
 

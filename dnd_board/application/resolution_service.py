@@ -706,6 +706,9 @@ def continue_effect_resolution(
                 current_target,
                 advanced.effectNodeId,
                 advanced.pendingEffect.attack, room=room,
+                target_sight=(pending.roll.targetSight
+                              if current_source.id == pending.roll.sheetId and current_target.id == pending.targetSheetId
+                              else None),
                 defender_sees_attacker=(pending.roll.defenderSeesAttacker
                                         if current_source.id == pending.roll.sheetId and current_target.id == pending.targetSheetId
                                         else None),
@@ -1108,6 +1111,7 @@ def runtime_attack_roll_for_effect(
     node_id: EffectNodeId,
     attack: AttackRoll,
     *, room: Room | None = None, within_five_feet: bool = False, defender_sees_attacker: bool | None = None,
+    target_sight: str | None = None,
 ) -> RollPayload:
     ability = attack.ability
     if ability is None and attack.attackType == AttackRollType.SPELL:
@@ -1130,7 +1134,7 @@ def runtime_attack_roll_for_effect(
         sourceLabel=parent_roll.sourceLabel,
         attackRange=attack.attackRange if attack.attackType == AttackRollType.SPELL else attack_roll.attackRange,
         label="Spell Attack" if attack.attackType == AttackRollType.SPELL else "Attack Roll",
-        withinFiveFeet=within_five_feet, defenderSeesAttacker=defender_sees_attacker,
+        withinFiveFeet=within_five_feet, defenderSeesAttacker=defender_sees_attacker, targetSight=target_sight,
         criticalMinimum=20 if attack.attackType == AttackRollType.SPELL else attack_roll.criticalMinimum,
     )
     if room is not None:

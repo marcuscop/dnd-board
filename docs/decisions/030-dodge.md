@@ -9,3 +9,5 @@ Under [decision 001](001-geography.md) the DM judges the defender’s sight at a
 Apply Dexterity save Advantage independently of sight. Losing sight leaves Dodge active. Incapacitated or effective Speed 0 removes both benefits. Provisionally require a new Dodge after recovery because p. 181 specifies loss without a restoration trigger. Spending movement does not change Speed. Taking Dodge at Speed 0 still costs the action.
 
 Keep readied, compelled, controlled mount, summon and class-specific permissions in their own reviews. Revisit control changes on a mount and the timing and means of satisfying a curse when those rules are implemented.
+
+[147](147-attack-visibility.md) extends the ruling to both observers, including outside Dodge, and distinguishes an unseen target from an empty location.

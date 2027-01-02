@@ -266,3 +266,10 @@ def test_recheck_exit():
     assert not remaining()
     assert next(r.current for r in participant_state(room().encounter, "player-3").resources
                 if r.resource == ResourceId.REACTION) == 1
+
+
+def test_visibility():
+    start()
+    assert react(targetSight="unseen").status_code == 409 and remaining()
+    roll = react(defenderSeesAttacker=False).json()["resolution"]["roll"]
+    assert roll["d20Advantage"] and not remaining()

@@ -1,3 +1,4 @@
+import { AttackSight, sightRuling } from "./AttackSight";
 import { UnderwaterRange, rangeError } from "./UnderwaterRange";
 import { useState } from "react";
 import { postJson } from "../api/client";
@@ -61,12 +62,12 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
 }) {
   const [targets, select] = useState(p.targets);
   const [close, setClose] = useState("");
-  const [sees, setSees] = useState("");
+  const [sightReady, ready] = useState(false);
   const find = (id: string) => sheets.find(s => s.id === id);
   const target = find(targets[0]);
   const [feet, setFeet] = useState(String(p.distanceFeet ?? ""));
   const distance = !p.ranges && p.attack && target?.attackNeedsDistance;
-  const sight = p.attack && target?.dodging;
+  const sight = p.attack && target;
   const multi = p.mode === "area" || p.mode === "group";
   const editable = p.mode === "single" || multi;
   return <article aria-label="Pending action">
@@ -74,7 +75,11 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
     {p.ranges && <p>Underwater · proposed distance {p.distanceFeet} ft</p>}
     {p.intent && <p>{p.intent}</p>}
     {editable && <p>Proposed targets · {p.targets.map(id => find(id)?.name ?? id).join(", ") || "Choose later by dragging"}</p>}
-    {dm ? <fieldset disabled={busy}>
+    {dm ? <form onChange={e => ready(e.currentTarget.checkValidity())} onSubmit={e => {
+      e.preventDefault();
+      decide("approve", {targets, distanceFeet: p.ranges ? Number(feet) : undefined,
+        withinFiveFeet: distance ? close === "Yes" : undefined, ...sightRuling(new FormData(e.currentTarget))});
+    }}><fieldset disabled={busy}>
       <legend>DM review</legend>
       {editable && <small>Check range, clear path, required sight and cover at the table.
         {p.mode === "area" && " Confirm the origin and include everyone affected, even allies."}</small>}
@@ -83,7 +88,7 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
         disabled={!!p.maximum && targets.length >= p.maximum && !targets.includes(s.id)}
         onClick={() => {
           select(targets.includes(s.id) ? targets.filter(t => t !== s.id) : multi ? [...targets, s.id] : [s.id]);
-          setClose(""); setSees(""); setFeet("");
+          setClose(""); ready(false); setFeet("");
         }}>{s.name}</button>)}</div>}
       {p.ranges && <UnderwaterRange bounds={p.ranges} value={feet} change={setFeet} />}
       {distance && <small>Measure from the attacker, including the caster of a remote spell.
@@ -91,13 +96,10 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
       {distance && <label>Within five feet? <select value={close} onChange={e => setClose(e.target.value)}>
         <option value="">Choose</option><option>Yes</option><option>No</option>
       </select></label>}
-      {sight && <label>Defender sees attacker? <select value={sees} onChange={e => setSees(e.target.value)}>
-        <option value="">Choose</option><option>Yes</option><option>No</option>
-      </select></label>}
-      <button disabled={!!((p.ranges && rangeError(p.ranges, feet)) || (p.targets.length && !targets.length) || (distance && !close) || (sight && !sees))}
-        onClick={() => decide("approve", { targets, distanceFeet: p.ranges ? Number(feet) : undefined, withinFiveFeet: distance ? close === "Yes" : undefined,
-          defenderSeesAttacker: sight ? sees === "Yes" : undefined })}>Approve</button>
-      <button onClick={() => decide("decline")}>Decline</button>
-    </fieldset> : <div>Awaiting DM review <button disabled={busy} onClick={() => decide("withdraw")}>Withdraw</button></div>}
+      {sight && <AttackSight key={target.id} dodge={!!target.dodging} required={p.reviewSight} />}
+      <button type="submit" disabled={!!((p.ranges && rangeError(p.ranges, feet)) || (p.targets.length && !targets.length)
+        || (distance && !close) || (sight && (target.dodging || p.reviewSight) && !sightReady))}>Approve</button>
+      <button type="button" onClick={() => decide("decline")}>Decline</button>
+    </fieldset></form> : <div>Awaiting DM review <button disabled={busy} onClick={() => decide("withdraw")}>Withdraw</button></div>}
   </article>;
 }

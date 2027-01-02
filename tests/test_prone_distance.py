@@ -65,7 +65,7 @@ def test_spell_interactions(monkeypatch, effect, near, far):
     roll = build_spell_attack_roll_payload(caster, caster.owner, wizard_spell_entry(SpellId.FIRE_BOLT))
     for close, expected in ((True, near), (False, far)):
         result = attack_roll_with_target_condition_modifiers(
-            replace(roll, withinFiveFeet=close, defenderSeesAttacker=effect == "dodge"), target, caster)
+            replace(roll, withinFiveFeet=close, defenderSeesAttacker=(effect == "dodge") if target.dodging else None), target, caster)
         assert result.die == expected
         assert result.criticalOnHit == (close and (effect == "paralyzed" or "unconscious" in effect))
 

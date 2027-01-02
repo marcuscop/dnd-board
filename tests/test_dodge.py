@@ -173,7 +173,8 @@ def test_checkpoint(monkeypatch, path):
         assert not room().grapples and sheet().speed > 0
 
 
-def test_nested_spell():
+@pytest.mark.parametrize("view", ["seen", "absent"])
+def test_nested_spell(view, monkeypatch):
     from dataclasses import replace
     from dnd_board.character_sheet import AbilityType, RollResolutionMode, build_attack_roll_payload
     from dnd_board.rules.shared.effects import AttackRoll, AttackRollEffect, AttackRollType
@@ -189,7 +190,9 @@ def test_nested_spell():
     room().pending_rolls[server.roll_queue_key(trigger)] = trigger
     url = BASE + "/rolls/" + trigger.id + "/resolve?targetSheetId=player-1&playerKey=dm"
     assert client.post(url).status_code == 409
-    attack_roll, = client.post(url + "&defenderSeesAttacker=true").json()["resolution"]["responseRolls"]
+    monkeypatch.setattr("random.randint", lambda a, b: b)
+    attack_roll, = client.post(url + "&defenderSeesAttacker=true&targetSight=" + view).json()["resolution"]["responseRolls"]
+    assert attack_roll["attackHit"] == (view == "seen")
     assert attack_roll["d20Disadvantage"] and len(attack_roll["dice"]) == 2
 
 

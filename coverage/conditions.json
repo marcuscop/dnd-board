@@ -74,10 +74,10 @@
         "notes": "Decision 146. See sight-source.md. The table confirms visual dependence, special senses and geometry."
       },
       {
-        "rule": "Resolve visibility across attacks, feature-specific sight requirements and grants",
+        "rule": "Apply individual sight requirements and special sense grants",
         "mode": "assisted",
         "status": "Partial",
-        "notes": "Decision 146 covers ability checks. Review attack visibility and individual exceptions separately."
+        "notes": "Decisions 146 and 147. The DM confirms effective sight. Feature eligibility and sense grants require separate review."
       },
       {
         "rule": "Grant Advantage to attackers",
@@ -90,6 +90,55 @@
         "mode": "automated",
         "status": "Complete",
         "test": "tests/test_condition_inventory.py::test_outgoing_attack_disadvantage"
+      },
+      {
+        "rule": "Retain independent Blinded attack modifiers when a special sense supplies sight",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_attack_visibility.py::test_special_senses",
+        "notes": "Decision 147. SRD pp. 14–15, 177, 181, 184. See attack-visibility-source.md."
+      },
+      {
+        "rule": "Require both sight rulings on request and resolve against the approved target once",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_attack_visibility.py::test_review",
+        "notes": "Decision 147. SRD pp. 14–15, 177, 181, 184. See attack-visibility-source.md."
+      },
+      {
+        "rule": "Carry pair-specific rulings through nested spell attacks and Dodge",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_dodge.py::test_nested_spell",
+        "notes": "Decision 147. SRD pp. 14–15, 177, 181, 184. See attack-visibility-source.md."
+      },
+      {
+        "rule": "Apply visibility to held attack spells and restrict rulings to the DM",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_attack_visibility.py::test_held",
+        "notes": "Decision 147. SRD pp. 14–15, 177, 181, 184. See attack-visibility-source.md."
+      },
+      {
+        "rule": "Apply DM sight rulings on readied attacks and retry Reaction payment once",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_ready_attack.py::test_visibility",
+        "notes": "Decision 147. SRD pp. 14–15, 177, 181, 184. See attack-visibility-source.md."
+      },
+      {
+        "rule": "Require a visible mover while evaluating the mover’s own view separately",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_opportunity.py::test_visibility",
+        "notes": "Decision 147. SRD pp. 14–15, 177, 181, 184. See attack-visibility-source.md."
+      },
+      {
+        "rule": "Honor the defender’s sight ruling at a hit when offering Uncanny Dodge on the same attack",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_attack_visibility.py::test_uncanny",
+        "notes": "Decision 147. SRD p. 63. Covers the sight dependency of a bound attack. Separate damage cards have no prior pair ruling."
       }
     ]
   },
@@ -513,10 +562,10 @@
       },
       {
         "rule": "Give outgoing Advantage and incoming Disadvantage except against observers who see the subject",
-        "mode": "automated",
-        "status": "Partial",
-        "test": "tests/test_character_sheet.py::test_conditions_modify_attack_roll_advantage_and_target_resolution",
-        "notes": "Review Blindsight, Truesight and observer range."
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_attack_visibility.py::test_special_senses",
+        "notes": "Decision 147. The DM confirms sight in each direction, taking special senses, range and Total Cover into account. Source-specific exceptions remain separate."
       },
       {
         "rule": "Apply distinct ending triggers for hiding and other sources",

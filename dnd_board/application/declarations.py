@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 from enum import StrEnum
 import json
-from typing import Any, Awaitable, Callable
+from typing import Any, Awaitable, Callable, Literal
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -61,12 +61,16 @@ class TargetMode(StrEnum):
     GROUP = "group"
 
 
+TargetSight = Literal["seen", "unseen", "absent"]
+
+
 class Ruling(BaseModel):
     model_config = ConfigDict(extra="forbid")
     targets: list[str] | None = None
     distanceFeet: StrictInt | None = None
     withinFiveFeet: StrictBool | None = None
     defenderSeesAttacker: StrictBool | None = None
+    targetSight: TargetSight | None = None
 
 
 @dataclass
@@ -89,6 +93,7 @@ class Proposal:
     def public(self):
         return dict(id=self.id, actor=self.actor, label=self.label, mode=self.mode,
                     targets=self.targets, eligible=self.eligible, intent=self.intent, attack=self.attack,
+                    **(dict(reviewSight=True) if self.arguments.get("reviewSight") else {}),
                     **(dict(maximum=self.maximum) if self.maximum else {}),
                     **(dict(ranges=self.ranges, distanceFeet=self.arguments["distanceFeet"]) if self.ranges else {}))
 
@@ -99,6 +104,7 @@ class Selection:
     remaining: list[str]
     close: bool
     sees: bool | None
+    targetSight: TargetSight | None = None
     roll_id: str | None = None
     distanceFeet: int | None = None
     # A readied volley binds one independent roll to each preselected recipient.

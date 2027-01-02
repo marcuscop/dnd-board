@@ -1489,12 +1489,17 @@ def resolved_d20(roll: RollPayload) -> int:
 
 def attack_scores_critical(roll: RollPayload, *, hit: bool = False) -> bool:
     """Use the retained face, including changes made by reactions or rerolls."""
+    if getattr(roll, "targetSight", None) == "absent":
+        return False
     natural = resolved_d20(roll)
     return natural == 20 or (natural > 1 and (natural >= roll.criticalMinimum or (hit and roll.criticalOnHit)))
 
 
 def attack_hits(roll: RollPayload, armor_class: int) -> bool:
-    return not roll.automaticMiss and (attack_scores_critical(roll) or (resolved_d20(roll) != 1 and roll.total >= armor_class))
+    # A wrong guess still makes an attack roll. Even a 20 misses the empty location.
+    if roll.automaticMiss or getattr(roll, "targetSight", None) == "absent":
+        return False
+    return attack_scores_critical(roll) or (resolved_d20(roll) != 1 and roll.total >= armor_class)
 
 
 def direct_damage_effect_at(mechanics: FeatureMechanics, effect_index: int) -> DamageEffect | None:

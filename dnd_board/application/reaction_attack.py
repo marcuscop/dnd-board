@@ -8,6 +8,7 @@ from dnd_board.application.action_service import (
     ActionServiceError, assert_activation_allowed, clear_conditions_after_outgoing_roll,
     consume_action_resources, consume_circumstance,
 )
+from dnd_board.application.declarations import TargetSight
 from dnd_board.application.history import public_subject
 from dnd_board.application.inspiration import offer_outgoing_inspiration
 from dnd_board.application.resolution_service import ResolutionOperations, resolve_pending_roll
@@ -26,6 +27,7 @@ class Strike(BaseModel):
     distanceFeet: StrictInt | None = None
     withinFiveFeet: StrictBool
     defenderSeesAttacker: StrictBool | None = None
+    targetSight: TargetSight | None = None
     attackId: str | None = None
     weaponOption: str | None = None
     control: unarmed.Action | None = None
@@ -62,6 +64,11 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
         raise ActionServiceError(409, "Choose two different public encounter participants")
     if kind == AttackKind.OPPORTUNITY and actor.opportunityBlocked:
         raise ActionServiceError(409, "No Opportunity Attacks until the start of your next turn")
+    if request.defenderSeesAttacker is not None or request.targetSight is not None:
+        if player.player_key != "dm" or request.control:
+            raise ActionServiceError(409, "Only the DM can rule on sight for an attack roll")
+        if kind == AttackKind.OPPORTUNITY and request.targetSight in ("unseen", "absent"):
+            raise ActionServiceError(409, "Opportunity Attacks require a visible mover")
     if not request.confirmed:
         raise ActionServiceError(409, "Confirm this attack and target")
     label = "Readied Attack" if kind == AttackKind.READIED else "Opportunity Attack"
@@ -112,7 +119,7 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
     payload = replace(payload, source=replace(payload.source, actionId=enum_key(kind)),
                       attackKind=kind, sourceLabel=f"{label} · {attack.name}",
                       withinFiveFeet=request.withinFiveFeet,
-                      defenderSeesAttacker=request.defenderSeesAttacker if target.dodging else None)
+                      defenderSeesAttacker=request.defenderSeesAttacker, targetSight=request.targetSight)
     await consume_action_resources(room, actor, player, attack.resourceCosts, payload, actions,
                                    activation=TimeEconomy.REACTION, category=ActionCategory.ATTACK, turn_id=turn)
     consume_circumstance(room, actor, payload)

@@ -1160,7 +1160,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/attack")
 @gameplay_checkpoint
-async def roll_sheet_attack(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "", distanceFeet: int | None = None, bonus: bool = False, flurryStrike: str | None = None) -> dict[str, Any]:
+async def roll_sheet_attack(room_id: str, sheet_id: str, playerKey: str, attackId: str = "main-hand", weaponOption: str | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "", distanceFeet: int | None = None, bonus: bool = False, flurryStrike: str | None = None, reviewSight: bool = False) -> dict[str, Any]:
     return await create_attack_roll(room_id, sheet_id, playerKey, attackId, weaponOption, turnId, bonus, flurryStrike)
 
 
@@ -1175,7 +1175,7 @@ async def roll_sheet_damage(room_id: str, sheet_id: str, playerKey: str, attackI
 async def change_conjured_weapon(room_id: str, sheet_id: str, playerKey: str, action: conjured_weapons.Action,
                                  castKey: str | None = None, spellSlotLevel: int | None = None,
                                  confirmed: bool = False, startedAt: int | None = None, revision: int | None = None,
-                                 turnId: str | None = None, targets: str | None = None, intent: str = ""):
+                                 turnId: str | None = None, targets: str | None = None, intent: str = "", reviewSight: bool = False):
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
     if not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision first")
@@ -1253,7 +1253,7 @@ async def change_repeated_attack(room_id: str, sheet_id: str, playerKey: str, ac
                                  castKey: str | None = None, spellSlotLevel: int | None = None,
                                  confirmed: bool = False, startedAt: int | None = None, revision: int | None = None,
                                  turnId: str | None = None, targets: str | None = None, intent: str = "",
-                                 hand: arcane_hand.Mode | None = None):
+                                 hand: arcane_hand.Mode | None = None, reviewSight: bool = False):
     room, player, sheet = roll_context(room_id, sheet_id, playerKey)
     if not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision first")
@@ -1422,19 +1422,19 @@ async def update_mark(
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/attack")
 @gameplay_checkpoint
-async def roll_sheet_spell_attack(room_id: str, sheet_id: str, spell_id: str, playerKey: str, spellSlotLevel: int | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "") -> dict[str, Any]:
+async def roll_sheet_spell_attack(room_id: str, sheet_id: str, spell_id: str, playerKey: str, spellSlotLevel: int | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "", reviewSight: bool = False) -> dict[str, Any]:
     return await create_spell_attack_roll(room_id, sheet_id, playerKey, spell_id, spellSlotLevel, turnId)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/weapon-attack")
 @gameplay_checkpoint
-async def roll_sheet_bound_weapon_attack(room_id: str, sheet_id: str, spell_id: str, playerKey: str, equipmentInstanceId: str, effectIndex: int = 0, choiceIndex: int | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "", distanceFeet: int | None = None) -> dict[str, Any]:
+async def roll_sheet_bound_weapon_attack(room_id: str, sheet_id: str, spell_id: str, playerKey: str, equipmentInstanceId: str, effectIndex: int = 0, choiceIndex: int | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "", distanceFeet: int | None = None, reviewSight: bool = False) -> dict[str, Any]:
     return await create_bound_weapon_spell_roll(room_id, sheet_id, playerKey, spell_id, effectIndex, equipmentInstanceId, choiceIndex, turnId)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/damage")
 @gameplay_checkpoint
-async def roll_sheet_spell_damage(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, instanceIndex: int | None = None, damageSaveSucceeded: bool | None = None, choiceIndex: int | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "") -> dict[str, Any]:
+async def roll_sheet_spell_damage(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, instanceIndex: int | None = None, damageSaveSucceeded: bool | None = None, choiceIndex: int | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "", reviewSight: bool = False) -> dict[str, Any]:
     return await create_spell_damage_roll(room_id, sheet_id, playerKey, spell_id, effectIndex, spellSlotLevel, instanceIndex, damageSaveSucceeded, choiceIndex, turnId)
 
 
@@ -1453,7 +1453,7 @@ async def roll_sheet_spell_temporary_hit_points(room_id: str, sheet_id: str, spe
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/effect")
 @gameplay_checkpoint
 async def roll_sheet_spell_effect(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, choiceIndex: int | None = None, equipmentInstanceId: str | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "", triggerId: str | None = None, confirmed: bool = False,
-                                  dashMode: movement.SpeedMode | None = None, componentsConfirmed: bool = False) -> dict[str, Any]:
+                                  dashMode: movement.SpeedMode | None = None, componentsConfirmed: bool = False, reviewSight: bool = False) -> dict[str, Any]:
     return await create_spell_condition_roll(room_id, sheet_id, playerKey, spell_id, effectIndex, spellSlotLevel,
                                              choiceIndex, equipmentInstanceId, turnId, dashMode, componentsConfirmed)
 
@@ -1974,7 +1974,7 @@ async def roll_sheet_resource_action(room_id: str, sheet_id: str, resource_id: s
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/abilities/{ability_id}/rolls/{action_id}")
 @gameplay_checkpoint
-async def roll_sheet_ability_action(room_id: str, sheet_id: str, ability_id: str, action_id: str, playerKey: str, turnId: str | None = None, intent: str = "", targets: str | None = None, distanceFeet: int | None = None, weaponOption: str | None = None) -> dict[str, Any]:
+async def roll_sheet_ability_action(room_id: str, sheet_id: str, ability_id: str, action_id: str, playerKey: str, turnId: str | None = None, intent: str = "", targets: str | None = None, distanceFeet: int | None = None, weaponOption: str | None = None, reviewSight: bool = False) -> dict[str, Any]:
     return await create_ability_roll(room_id, sheet_id, playerKey, ability_id, action_id, turnId, weaponOption)
 
 
@@ -3653,7 +3653,7 @@ async def update_sheet_damage_defense(room_id: str, sheet_id: str, defense: str,
 @gameplay_checkpoint
 async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId: str,
                        preserveRoll: bool = False, withinFiveFeet: bool | None = None,
-                       defenderSeesAttacker: bool | None = None) -> dict[str, Any]:
+                       defenderSeesAttacker: bool | None = None, targetSight: declarations.TargetSight | None = None) -> dict[str, Any]:
     sanitized_room_id = sanitize_room_id(room_id)
     room = get_or_create_room(sanitized_room_id)
     player = Player(id="http-roll-resolve", name="DM", player_key=normalize_player_key(playerKey, room.id), websocket=None, room_id=room.id)
@@ -3676,6 +3676,8 @@ async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId
             raise HTTPException(409, "Choose a new creature for the current strike after pending decisions")
         targets.add(target.id)
 
+    if not roll.containsAttack and (targetSight is not None or defenderSeesAttacker is not None):
+        raise HTTPException(400, "Sight rulings require an attack roll")
     if roll.containsAttack:
         from dnd_board.character_sheet import prone_for_attacks
 
@@ -3685,7 +3687,7 @@ async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId
         if target.dodging and defenderSeesAttacker is None:
             raise HTTPException(409, "Confirm whether the dodging defender can see the attacker")
         roll = replace(roll, withinFiveFeet=bool(withinFiveFeet),
-                       defenderSeesAttacker=defenderSeesAttacker if target.dodging else None)
+                       defenderSeesAttacker=defenderSeesAttacker, targetSight=targetSight)
     try:
         return await resolve_pending_roll(room, roll, target, preserveRoll, resolution_operations())
     except ResolutionServiceError as error:
@@ -4326,6 +4328,8 @@ async def prepare_action(room, handler, kind, args, approved):
     check_range = weapon_attack and (room.underwater.get(sanitize_identifier(args["sheet_id"])) or args.get("distanceFeet") is not None)
     # Keep untargeted draggable rolls available. A declared trigger always binds recipients.
     group_request = args.get("triggerId") is not None or (handler is roll_sheet_spell_effect and args.get("confirmed"))
+    if args.get("reviewSight") and not raw:
+        raise HTTPException(400, "Choose an attack target for sight review")
     if not group_request and args.get("flurryStrike") is None and not check_range and kind != Kind.REPEAT and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
         return None, None
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
@@ -4555,7 +4559,13 @@ async def prepare_action(room, handler, kind, args, approved):
             raise HTTPException(409, str(error)) from error
         if ranges:
             ruling.withinFiveFeet = feet <= 5
+    sight_requested = args.get("reviewSight")
+    if sight_requested or ruling.targetSight is not None or ruling.defenderSeesAttacker is not None:
+        if not attack or len(ids) != 1:
+            raise HTTPException(400, "Choose one attack target for sight review")
     requires = declarations.needs_ruling(attack, visible.get(ids[0]) if ids else None, ruling)
+    if sight_requested and (ruling.targetSight is None or ruling.defenderSeesAttacker is None):
+        requires = True
     current = declarations.turn(room)
     if approved:
         original = approved[0]
@@ -4578,7 +4588,7 @@ async def prepare_action(room, handler, kind, args, approved):
     if ids and not checkpoint_ready(room):
         raise HTTPException(409, "Finish the current decision first")
     selection = declarations.Selection(actor.id, list(ids), bool(ruling.withinFiveFeet),
-                                         ruling.defenderSeesAttacker, distanceFeet=feet) if ids else None
+                                         ruling.defenderSeesAttacker, targetSight=ruling.targetSight, distanceFeet=feet) if ids else None
     return None, selection
 
 
@@ -4615,7 +4625,7 @@ async def resolve_selection(room):
             raise HTTPException(409, "A selected target is no longer available")
         if roll.containsAttack:
             roll = replace(roll, withinFiveFeet=selection.close,
-                           defenderSeesAttacker=selection.sees if target.dodging else None)
+                           defenderSeesAttacker=selection.sees, targetSight=selection.targetSight)
         try:
             await resolve_pending_roll(room, roll, target, bool(selection.remaining), resolution_operations())
         except ResolutionServiceError as error:

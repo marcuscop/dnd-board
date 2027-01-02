@@ -1,3 +1,4 @@
+import { useSightReview } from "./AttackSight";
 import { useState } from "react";
 import { postJson } from "../api/client";
 import type { CharacterSheet } from "../types";
@@ -37,6 +38,7 @@ export function ArcaneHand({ roomId, playerKey, sheet, creatures, turnId, disabl
   const [mode, select] = useState<HandMode>(later ? "fist" : "crush");
   const [ids, pick] = useState<string[]>([]);
   const [confirmed, confirm] = useState(false);
+  const visibility = useSightReview();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [hp, setHp] = useState(String(hand.current));
@@ -54,8 +56,10 @@ export function ArcaneHand({ roomId, playerKey, sheet, creatures, turnId, disabl
       await postJson(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/${path}`, {
         playerKey, turnId, startedAt: state.startedAt, revision: state.revision, confirmed, ...edit,
         hand: action === "strike" ? mode : undefined,
+        reviewSight: (action === "strike" && mode === "fist" && visibility.requested) || undefined,
         targets: action === "strike" && mode !== "interpose" ? JSON.stringify(recipients) : undefined
       });
+      visibility.reset();
       done?.();
     } catch {
       setError("Check your turn, target, hand and available actions.");
@@ -85,12 +89,13 @@ export function ArcaneHand({ roomId, playerKey, sheet, creatures, turnId, disabl
     {!prepared && <p>Restore the original preparation to command the hand.</p>}
     {canCommand ? <>
       <HandChoice mode={mode} select={m => { select(m); pick([]); confirm(false); }} holding={!!victim} later={later} />
+      {mode === "fist" && visibility.control}
       {needsTarget && <Targets creatures={eligible} multi={false} mentions={[]} ids={ids} pick={v => { pick(v); confirm(false); }} />}
       <label><input type="checkbox" checked={confirmed} onChange={e => confirm(e.target.checked)} />
         {mode === "crush" ? "Crush the held creature." : "I confirm movement up to 60 feet before the effect, reach and any size limit."}
       </label>
       <button type="button" disabled={!confirmed || (needsTarget && !eligible.some(c => c.id === ids[0]))}
-        onClick={() => send("strike")}>{review ? "Send to DM" : "Use Bonus Action"}</button>
+        onClick={() => send("strike")}>{review || (mode === "fist" && visibility.requested) ? "Send to DM" : "Use Bonus Action"}</button>
     </> : prepared && <p>Command the hand as a Bonus Action on a later turn.</p>}
     <button type="button" onClick={() => send("end")}>End Concentration</button>
     {error && <small role="alert">{error}</small>}

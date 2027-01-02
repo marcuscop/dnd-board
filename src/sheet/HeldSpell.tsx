@@ -1,3 +1,4 @@
+import { AttackSight, sightRuling } from "./AttackSight";
 import { useCardTargets, useCardAssignments } from "./Targets";
 import { useState } from "react";
 import { postJson } from "../api/client";
@@ -129,7 +130,7 @@ function ProjectileRelease(props: Context & { held: NonNullable<CharacterSheet["
       const data = new FormData(event.currentTarget);
       const ruling = (name: string) => data.has(name) ? data.get(name) === "yes" : undefined;
       void submit("release", { id: held.id, confirmed, invalid: choices.filter(c => c === "@invalid").length,
-        targets: choices.filter(c => c !== "@invalid"), withinFiveFeet: ruling("close"), defenderSeesAttacker: ruling("sight") });
+        targets: choices.filter(c => c !== "@invalid"), withinFiveFeet: ruling("close"), ...sightRuling(data) });
     }}>
       <fieldset disabled={!canReact}>
         {choices.map((id, i) => <label key={i}>{held.darts ? "Dart " + (i + 1) : "Attack target"}
@@ -146,10 +147,7 @@ function ProjectileRelease(props: Context & { held: NonNullable<CharacterSheet["
             <select key={target.id + "-close"} name="close" required defaultValue="" onChange={() => confirm(false)}>
               <option value="" disabled>Choose</option><option value="yes">Yes</option><option value="no">No</option>
             </select></label>}
-          {target && target.dodging && <label>Can the defender see the attacker?
-            <select key={target.id + "-sight"} name="sight" required defaultValue="" onChange={() => confirm(false)}>
-              <option value="" disabled>Choose</option><option value="yes">Yes</option><option value="no">No</option>
-            </select></label>}
+          {target && props.playerKey === "dm" && <AttackSight key={target.id} target="the defender" dodge={!!target.dodging} change={() => confirm(false)} />}
           <label><input type="checkbox" required checked={confirmed} onChange={e => confirm(e.target.checked)} />
             The trigger just finished. Each eligible target is {held.darts && "visible and "}within {held.melee ? "reach" : `${held.rangeFeet} feet`} with a clear path.</label>
           <button disabled={!confirmed || !choices.every(Boolean)}>Release {sheet.activeConcentration?.spellName} · Reaction</button>

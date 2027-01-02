@@ -1,3 +1,4 @@
+import { useSightReview } from "./AttackSight";
 import { useState } from "react";
 import { postJson } from "../api/client";
 import { TokenKind, type CharacterSheet } from "../types";
@@ -33,6 +34,7 @@ export function ConjuredWeapon({ roomId, playerKey, sheet, sheets, turnId, reloa
   });
   const [hand, confirm] = useState(false);
   const [close, reach] = useState(false);
+  const visibility = useSightReview();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const rule = spell?.conjuredWeapon;
@@ -44,11 +46,13 @@ export function ConjuredWeapon({ roomId, playerKey, sheet, sheets, turnId, reloa
       const params = action === "cast" ? { castKey, spellSlotLevel: slot, confirmed: hand }
         : { startedAt: active?.startedAt, revision: active?.revision,
             confirmed: action === "strike" ? close : hand,
+            reviewSight: (action === "strike" && visibility.requested) || undefined,
             targets: action === "strike" ? JSON.stringify(ids) : undefined };
       await postJson(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/conjured/${action}`,
         { playerKey, turnId, ...params });
       confirm(false);
       reach(false);
+      visibility.reset();
       done?.();
     } catch (e) {
       let text = "Check turn, hand and available actions.";
@@ -70,12 +74,13 @@ export function ConjuredWeapon({ roomId, playerKey, sheet, sheets, turnId, reloa
       {active.present && <>
         {rule && <>
           <p>{rule.light} Make one melee spell attack.</p>
+          {visibility.control}
           <Targets multi={false} creatures={creatures} ids={ids} mentions={mentions ?? []}
             pick={values => { pick(values); reach(false); }} />
           <label><input type="checkbox" checked={close} onChange={e => reach(e.target.checked)} />
             Target within reach (normally 5 feet). Check visibility and cover with the DM.</label>
           <button type="button" disabled={!close || !creatures.some(c => c.id === ids[0])} onClick={() => submit("strike")}>
-            {review ? "Send strike to DM" : "Strike"} · Magic action</button>
+            {review || visibility.requested ? "Send strike to DM" : "Strike"} · Magic action</button>
         </>}
         <button type="button" onClick={() => submit("release")}>Let go</button>
       </>}

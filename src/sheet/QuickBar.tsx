@@ -1,3 +1,4 @@
+import { useSightReview } from "./AttackSight";
 import { StepWind } from "./StepWind";
 import { RemainingAttacks } from "./Charges";
 import { flurryKey, flurryLabel, strikeParams, StrikeCost, strikes, UnarmedActions } from "./UnarmedActions";
@@ -705,6 +706,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const spellAttack = !!button?.attackRange || button?.kind === "attack" || button?.kind === "boundWeaponAttack";
+  const visibility = useSightReview();
   const reaction = spell?.targeting.reactionGroup;
   const group = spell?.targeting.willingTouchesPerLevel ? {
     maximum: 1 + spell.targeting.willingTouchesPerLevel * ((payment?.slotLevel ?? spell.level) - spell.level),
@@ -742,7 +744,10 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const movementDash = entry.id === "spell-move/dash" || entry.id.startsWith("flee/");
   const chooseDash = spell?.movementSpell?.openingDash || movementDash;
   const rates = [{mode:"speed", feet:sheet.speed}, ...sheet.specialSpeeds];
-  const review = !dismissing && entry.path !== "flurry/end" && playerKey !== "dm" && (props.policy === "approval" ||
+  const canReviewSight = !!targets.length && !group && !volley && (!!attack || spellAttack || (hand && mode === "fist"))
+    && (!hand || mode === "fist");
+  const reviewSight = canReviewSight && visibility.requested;
+  const review = reviewSight || !dismissing && entry.path !== "flurry/end" && playerKey !== "dm" && (props.policy === "approval" ||
     (props.policy === "adjudication" && (hasTargets || hand || entry.id.startsWith("escape/"))));
   const requiredConfirmation = group ? JSON.stringify([trigger, targets, turnId, cost]) : interpose ? "interpose" : targets[0];
   const invalid = entry.reason || sight.invalid || (hearing && sheet.unaware && "Unaware of surroundings") ||
@@ -779,7 +784,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
         ...(spell?.movementSpell ? { componentsConfirmed: components, dashMode: chooseDash ? dashMode : undefined } : {}),
         ...(movementDash ? {mode: dashMode} : {}),
         ...(group ? { triggerId: reaction ? trigger : undefined, confirmed: true } : {}),
-        targets: targets.length ? JSON.stringify(targets) : undefined, intent: intent.trim() || undefined
+        reviewSight: reviewSight || undefined, targets: targets.length ? JSON.stringify(targets) : undefined, intent: intent.trim() || undefined
       });
     } catch (reason) {
       let message = "Could not declare that action. Check your turn and available resources.";
@@ -893,6 +898,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
           : "You can include yourself."}</small>}
         {!group && !volley && hasTargets && <small>Check range, clear path, required sight and cover at the table.
           {multi && " Describe the origin and include everyone affected, even allies."}</small>}
+        {canReviewSight && visibility.control}
         {remote && props.loadingTurn && <small role="status">Loading the current turn…</small>}
         {!volley && hasTargets && !(remote && props.loadingTurn) && <Targets multi={multi} creatures={creatures} ids={targets} pick={ids => { pick(ids); confirmTarget(""); setFeet(""); }} mentions={mentions} />}
         {group && <label><input type="checkbox" disabled={props.loadingTurn || (!!reaction && !trigger) || !targets.length || targets.length > group.maximum}

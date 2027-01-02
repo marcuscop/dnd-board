@@ -10,7 +10,7 @@ from dnd_board.application.action_service import (
     clear_conditions_after_event, consume_circumstance,
     assert_spell_cast_allowed, find_spell, replace_concentration, validate_spell_slot_level,
 )
-from dnd_board.application.declarations import Selection
+from dnd_board.application.declarations import Selection, TargetSight
 from dnd_board.application.volley import bind_darts
 from dnd_board.application.encounter_service import commit_action_authorization
 from dnd_board.application.history import public_subject, record_event
@@ -46,6 +46,7 @@ class Release(BaseModel):
     invalid: int = Field(default=0, ge=0)
     withinFiveFeet: StrictBool | None = None
     defenderSeesAttacker: StrictBool | None = None
+    targetSight: TargetSight | None = None
 
 
 def can_hold(spell: SpellEntry) -> bool:
@@ -192,6 +193,9 @@ def bind_projectiles(sheet, player, spell, plan, request, recipients):
             or not (blocker or spell.mechanics.readyRangedAttack or plan.melee)
             or plan.limit != _spell_effect_instance_count(sheet, spell, 0, plan.level or None, None)):
         raise ActionServiceError(409, "Restore the original spell effect")
+    if request.defenderSeesAttacker is not None or request.targetSight is not None:
+        if player.player_key != "dm" or plan.darts:
+            raise ActionServiceError(409, "Only the DM can rule on sight for an attack roll")
     if plan.darts:
         return bind_darts(sheet, player, spell, plan.level, recipients)
     target = recipients[0]
@@ -203,7 +207,8 @@ def bind_projectiles(sheet, player, spell, plan, request, recipients):
     roll = build_spell_damage_roll_payload(sheet, player.player_key, spell, 0, plan.level or None)
     roll.source = replace(roll.source, actionId="release-" + uuid4().hex)
     roll.withinFiveFeet = bool(close) if needs_close else False
-    roll.defenderSeesAttacker = sees if target.dodging else None
+    roll.defenderSeesAttacker = sees
+    roll.targetSight = request.targetSight
     return [(target.id, roll)]
 
 

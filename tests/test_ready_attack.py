@@ -372,3 +372,11 @@ def test_followup_checkpoint(monkeypatch, path):
         retry(monkeypatch, normal_attack if path == "weapon" else advance)
     assert not participant_state(room().encounter, ACTOR).activeActions
     assert normal_attack().status_code == 409
+
+
+def test_visibility(monkeypatch):
+    plan = prepare()
+    assert strike(plan, targetSight="seen").status_code == 409
+    monkeypatch.setattr("random.randint", lambda a, b: b)
+    retry(monkeypatch, lambda: strike(plan, key="dm", targetSight="absent", defenderSeesAttacker=False))
+    assert room().hit_points.get(TARGET, 30) == 30 and not left(ResourceId.REACTION)

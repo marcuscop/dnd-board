@@ -1,3 +1,4 @@
+import { useSightReview } from "./AttackSight";
 import { ArcaneHand } from "./ArcaneHand";
 import { useState } from "react";
 import { postJson } from "../api/client";
@@ -28,6 +29,7 @@ export function RepeatedAttack({ sheet, sheets, playerKey, roomId, turnId, encou
   });
   const [move, setMove] = useState(false);
   const [confirmed, confirm] = useState(false);
+  const visibility = useSightReview();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function setSight(targetSheetId: string, visible: boolean, expire = false) {
@@ -50,10 +52,12 @@ export function RepeatedAttack({ sheet, sheets, playerKey, roomId, turnId, encou
     try {
       const params = placement ? { castKey: placement.castKey, spellSlotLevel: placement.slot }
         : { startedAt: state?.startedAt, revision: state?.revision,
+            reviewSight: (action === "strike" && visibility.requested) || undefined,
             targets: action === "strike" ? JSON.stringify(ids) : undefined };
       await postJson(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/repeat/${action}`,
         { playerKey, turnId, confirmed, ...params });
       confirm(false);
+      visibility.reset();
       done?.();
     } catch (e) {
       let message = "Check the turn, preparation and current spell.";
@@ -98,6 +102,7 @@ export function RepeatedAttack({ sheet, sheets, playerKey, roomId, turnId, encou
           onChange={e => { setMove(e.target.checked); confirm(false); pick([]); }} /> Move without attacking</label>}
       </>}
     {(placement || (prepared && !later)) && <>
+      {action === "strike" && visibility.control}
       {action === "strike" && <Targets multi={false} creatures={creatures} ids={ids} mentions={mentions}
         pick={values => { pick(values); confirm(false); }} />}
       <label><input type="checkbox" checked={confirmed} onChange={e => confirm(e.target.checked)} />
@@ -107,7 +112,7 @@ export function RepeatedAttack({ sheet, sheets, playerKey, roomId, turnId, encou
       </label>
       <button type="button" disabled={!confirmed || (action === "strike" && !creatures.some(c => c.id === ids[0]))}
         onClick={() => submit(action)}>
-        {review ? "Send to DM" : placement ? "Place " + placement.spell.nameLabel : move ? "Move force" : "Repeat attack"}
+        {review || (action === "strike" && visibility.requested) ? "Send to DM" : placement ? "Place " + placement.spell.nameLabel : move ? "Move force" : "Repeat attack"}
       </button>
     </>}
     {!placement && <button type="button" onClick={() => submit("end")}>End Concentration</button>}

@@ -149,3 +149,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [144 · Speech and Verbal components](144-incapacitated-speech.md) — Phase 2, provisional
 - [145 · Hearing and Deafened](145-hearing.md) — Phase 2, provisional
 - [146 · Sight-dependent checks](146-sight.md) — Phase 2, provisional
+- [147 · Attack visibility](147-attack-visibility.md) — Phase 2, provisional

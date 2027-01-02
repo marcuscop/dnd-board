@@ -1,3 +1,4 @@
+import { AttackSight, sightRuling } from "./AttackSight";
 import { StrikeDC, strikeSize } from "./UnarmedActions";
 import { useState } from "react";
 import { postJson } from "../api/client";
@@ -42,7 +43,7 @@ export function OpportunityAttack({ path, playerKey, turnId, facts, actors, move
           visible: facts.visible === "true", leaves: facts.leaves === "true",
           confirmed: data.has("confirmed"), withinFiveFeet: !reach || data.get("close") === "yes",
           sizeAllowed: data.has("size"), dcAbility: control ? data.get("dcAbility") : undefined,
-          defenderSeesAttacker: data.has("sight") ? data.get("sight") === "yes" : undefined
+          ...sightRuling(data)
         });
         finish();
       } catch (e) {
@@ -83,9 +84,7 @@ export function OpportunityAttack({ path, playerKey, turnId, facts, actors, move
           {reach && <label> Within 5 feet? <select required name="close" defaultValue="">
             <option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option>
           </select></label>}
-          {weapon && mover.dodging && <label> Can {mover.name} see the attacker? <select name="sight" required defaultValue="">
-            <option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option>
-          </select></label>}
+          {weapon && <AttackSight target={mover.name} dodge={!!mover.dodging} opportunity />}
           <p><label><input name="confirmed" type="checkbox" required /> {actor?.name} chooses to react and sees {mover.name} leaving this attack’s reach.
             Check cover, Charmed and any special restrictions.</label></p>
           <button type="submit" disabled={!actor || (!!control && size.blocked)}>Spend Reaction and attack</button>

@@ -17,3 +17,5 @@
 .action-review button[aria-pressed=true]::before { content: "✓ "; }
 .action-review select { max-width: 100%; }
 .action-review [role=alert] { color: #ffbca1; }
+.attack-distance form label { display: block; margin-block: .7rem; }
+.attack-distance form select { display: block; max-width: 100%; }

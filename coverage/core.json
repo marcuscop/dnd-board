@@ -6081,20 +6081,23 @@
         {
           "rule": "Apply Disadvantage when attacking an unseen target",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 14–15. Decision 147. The DM rules per pair using sight review or the attack drop setting. See attack-visibility-source.md.",
+          "test": "tests/test_attack_visibility.py::test_directions"
         },
         {
           "rule": "Automatically miss if the target is absent from the guessed location",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 14–15. Decision 147. The DM rules per pair using sight review or the attack drop setting. See attack-visibility-source.md.",
+          "test": "tests/test_attack_visibility.py::test_absent"
         },
         {
           "rule": "Grant Advantage when the target cannot see the attacker",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+          "status": "Complete",
+          "notes": "SRD 5.2.1 pp. 14–15. Decision 147. The DM rules per pair using sight review or the attack drop setting. See attack-visibility-source.md.",
+          "test": "tests/test_attack_visibility.py::test_directions"
         },
         {
           "rule": "Reveal the hidden attacker’s location on hit or miss",
