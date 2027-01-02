@@ -1,0 +1,8 @@
+# Sight-dependent checks · 2027-01-01
+
+Compared the [source inventory](sight-source.md), [decision 146](../../docs/decisions/146-sight.md), [condition ledger](../conditions.json), [backend cases](../../tests/test_sight.py), [Help](../../tests/test_check_help.py) and [browser flow](../../tests/e2e/precipitation.spec.ts).
+
+- sight146_source distinguished an observer’s condition from the subject’s obscuration. The table determines necessary cues, availability of special senses, location and cover. The ten new checks cover visual ability checks. Keep attacks, locating hidden objects, feature-specific sight requirements and sense grants open.
+- The implementer ran 176 focused cases, TypeScript and five Chromium flows. An open player check updated when the DM applied Blinded. Missing Blindsight geometry blocked submission. Total Cover showed automatic failure. Removing it allowed the roll at the range limit. A fresh check required a new declaration. A sheet tool proposal preserved both required senses.
+- sight146_checkpoint cleared 33 signed cases, 16 sight cases, 45 related cases and six independent probes. Reviewed failed checkpoints and same-room retry for a resumed Inspiration choice and a reviewed tool task, payment, event visibility and private history after reload. Renewed five signatures. All 17 dashboard tests passed.
+- sight146_review cleared all 23 cases linked from Blinded, 53 overlapping sight, Help and dashboard cases and 36 hearing, precipitation and travel regressions. Verified failed writes on applying and removing Blinded, direct attempts, approval and tool payment through retry and reload. No blockers. Keep Blinded unaudited pending broader visibility work.

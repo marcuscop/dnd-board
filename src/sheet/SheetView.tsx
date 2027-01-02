@@ -10,7 +10,7 @@ import { Burning } from "./Burning";
 import { DailySupplies } from "./DailySupplies";
 import { ThinIceSettings } from "./ThinIceSettings";
 import { LoadControl } from "./LoadControl";
-import { Weather, HearingCheck, SightCheck } from "./Weather";
+import { Weather, HearingCheck, SightCheck, useSight } from "./Weather";
 import { IcePosition } from "./IcePosition";
 import { Temperature } from "./Temperature";
 import { WaterExposure } from "./WaterExposure";
@@ -1663,7 +1663,7 @@ function FullSheet({
   const inspiration = sheet.resources.find((resource) => resource.resource === "heroicInspiration");
   const proactiveResources = sheet.resources.filter((resource) => resource !== inspiration && resource.proactiveReroll);
   const [hearing, setHearing] = useState(false);
-  const [obscured, setObscured] = useState(false);
+  const sight = useSight(sheet);
   const [checkSkill, setCheckSkill] = useState("");
   const map = useCheckEquipment(sheet, checkSkill === "survival" ? "map" : undefined, "Wayfinding");
   const bar = useCheckEquipment(sheet, "crowbar", "Leverage");
@@ -1815,7 +1815,7 @@ function FullSheet({
         {sheet.footwear && <Footwear key={sheet.footwear.revision} {...markContext} sheet={sheet} pair={sheet.footwear} />}
         <label className="proactive-dc-input">
           Skill for checks
-          <select value={checkSkill} onChange={(event) => { map.reset(); bar.reset(); setObscured(false); setHearing(false); setCheckSkill(event.target.value); }}>
+          <select value={checkSkill} onChange={(event) => { map.reset(); bar.reset(); sight.reset(); setHearing(false); setCheckSkill(event.target.value); }}>
             <option value="">No skill</option>
             {sheet.skills.map((skill) => (
               <option key={skill.name} value={skill.name} disabled={sheet.unaware && skill.name === "perception"}>
@@ -1825,7 +1825,7 @@ function FullSheet({
           </select>
         </label>
         <HearingCheck sheet={sheet} checked={hearing} change={setHearing} />
-        {checkSkill === "perception" && <SightCheck sheet={sheet} checked={obscured} change={setObscured} />}
+        <SightCheck sheet={sheet} sight={sight} perception={checkSkill === "perception"} />
         <label className="proactive-dc-input">
           Tool for checks
           <select value={checkTool} onChange={(event) => { map.reset(); bar.reset(); setCheckTool(event.target.value); }}>
@@ -1841,7 +1841,7 @@ function FullSheet({
         {bar.control}
         {selectedTool && selectedTool.tasks.length > 0 &&
           <Utilize {...markContext} sheet={sheet} tool={selectedTool} skill={checkSkill}
-            sound={{checked: hearing, change: setHearing}} sight={{checked: obscured, change: setObscured}} sheetEquipment={equipmentFor(selectedTool.ability)}
+            sound={{checked: hearing, change: setHearing}} sight={sight} sheetEquipment={equipmentFor(selectedTool.ability)}
             review={selectedTool.requiresSample ? markContext.targetedReview : markContext.readyReview}
             disabled={!canRoll || markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />}
         <label className="proactive-dc-input">
@@ -1865,16 +1865,16 @@ function FullSheet({
             <strong>{score}</strong>
             <small>{formatSigned(Math.floor((score - 10) / 2))}</small>
             <div className="ability-roll-actions">
-              <button disabled={!canRoll || invalidDc || (sheet.unaware && (hearing || checkSkill === "perception")) || equipmentFor(ability)?.invalid} onClick={() => {
+              <button disabled={!canRoll || invalidDc || !!sight.invalid || (sheet.unaware && (hearing || checkSkill === "perception")) || equipmentFor(ability)?.invalid} onClick={() => {
                 onRollAbilityCheck(sheet, {
                   requiresHearing: hearing || undefined,
-                  lightlyObscured: (ability === "wisdom" && checkSkill === "perception" && obscured) || undefined,
+                  ...sight.params(ability === "wisdom" && checkSkill === "perception"),
                   ability, difficultyClass: testDc || undefined, skill: checkSkill || undefined,
                   tool: selectedTool?.id, ...equipmentFor(ability)?.params,
                 });
-                map.reset(); bar.reset(); setObscured(false); setHearing(false);
+                map.reset(); bar.reset(); sight.reset(); setHearing(false);
               }}>
-                {hearing && sheet.deafened ? "Record failure" : "Roll Check"}
+                {sight.blocked || (hearing && sheet.deafened) ? "Record failure" : "Roll Check"}
               </button>
             </div>
             <InlineRolls
@@ -2001,6 +2001,7 @@ function FullSheet({
 
         <section className="sheet-panel">
           <h2>Passive</h2>
+          {sheet.blinded && !sheet.unaware && <p>Blinded · Ordinary sight is unavailable. Check Blindsight for a specific subject. Other cues can still reveal activity.</p>}
           {sheet.deafened && !sheet.unaware && <p>Deafened · Cannot hear. Passive Perception still applies to other cues.</p>}
           {sheet.unaware && <p>Unaware of surroundings. Passive Perception is unavailable. Sight, hearing and other senses cannot reveal nearby activity.</p>}
           <div className="compact-list">

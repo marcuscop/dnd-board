@@ -9,6 +9,7 @@ from time import time_ns
 from types import MappingProxyType, SimpleNamespace, UnionType
 from typing import TYPE_CHECKING, Any, Iterable, Union, get_args, get_origin, get_type_hints
 
+from dnd_board.rules.shared.check_senses import CheckSenses
 from dnd_board.rules.dying import DeathSaves, DyingResult, Knockout
 from dnd_board.rules.proficiency import ProficiencyAdjustment, adjusted_proficiency
 from dnd_board.rules.shared.tool_types import SELECTABLE_TOOL_TYPES, ToolType
@@ -2141,6 +2142,12 @@ class CharacterSheet:
     hearingPassive: int | None = None
 
     @api_field
+    def blinded(self) -> bool:
+        return (ConditionType.BLINDED in self.conditions
+                and ConditionType.BLINDED not in self.suppressedConditions
+                and ConditionType.BLINDED not in self.conditionImmunities)
+
+    @api_field
     def deafened(self) -> bool:
         return (ConditionType.DEAFENED in self.conditions
                 and ConditionType.DEAFENED not in self.suppressedConditions
@@ -3229,7 +3236,7 @@ def build_ability_check_roll_payload(
     sheet: CharacterSheet, roller: str, ability: AbilityType, skill: SkillType | None = None,
     tool: ToolType | None = None, *, assisted: bool = False, vault: bool = False, footwear: bool = False,
     check_bonus: CheckBonus | None = None, pace_mode: CircumstanceMode | None = None,
-    lightly_obscured: bool = False, requires_hearing: bool = False,
+    senses: CheckSenses = CheckSenses(),
 ) -> RollPayload:
     ability_score = getattr(sheet.abilityScores, enum_key(ability))
     modifier_breakdown = [RollModifierBreakdown(source=enum_label(ability), value=ability_modifier(ability_score))]
@@ -3241,18 +3248,17 @@ def build_ability_check_roll_payload(
         if check_bonus.value:
             modifier_breakdown.append(RollModifierBreakdown(check_bonus.source, check_bonus.value, check_bonus.description))
         label += f" · {check_bonus.label}"
-    if requires_hearing:
-        label += " · Requires hearing"
-        if sheet.deafened:
-            created = time_ns()
-            return RollPayload(
-                id=f"roll-{created}", sheetId=sheet.id, tokenId=sheet.tokenId, roller=roller,
-                source=RollSource(SheetSectionType.ABILITY_SCORES, enum_key(ability), enum_key(AbilityRollType.CHECK)),
-                sourceLabel=label, label=f"{label} · Deafened · Automatic failure",
-                resolution=RollResolutionMode.NONE, iconUrl=None, dice=[], diceType=DiceType.D20,
-                die="d20", modifier=0, modifierBreakdown=[], total=0, createdAt=created,
-                d20TestType=D20TestType.ABILITY_CHECK, automaticCheckFailure=True, checkSkill=skill, checkTool=tool,
-            )
+    label += senses.label(sheet)
+    if senses.blocked(sheet):
+        created = time_ns()
+        return RollPayload(
+            id=f"roll-{created}", sheetId=sheet.id, tokenId=sheet.tokenId, roller=roller,
+            source=RollSource(SheetSectionType.ABILITY_SCORES, enum_key(ability), enum_key(AbilityRollType.CHECK)),
+            sourceLabel=label, label=label,
+            resolution=RollResolutionMode.NONE, iconUrl=None, dice=[], diceType=DiceType.D20,
+            die="d20", modifier=0, modifierBreakdown=[], total=0, createdAt=created,
+            d20TestType=D20TestType.ABILITY_CHECK, automaticCheckFailure=True, checkSkill=skill, checkTool=tool,
+        )
     # Use only the selected ability. A second proficiency grants advantage,
     # while expertise still supplies the single largest proficiency bonus.
     training = ProficiencyLevel.NONE
@@ -3273,7 +3279,7 @@ def build_ability_check_roll_payload(
     penalty = None
     if perception and sheet.weather and sheet.weather.perception_penalty:
         penalty = sheet.weather.perception_penalty
-    elif perception and lightly_obscured:
+    elif perception and senses.light and not senses.in_range:
         penalty = D20DisadvantageSource.LIGHTLY_OBSCURED
     gear = check_advantages(sheet, ability, skill)
     advantage_conditions = condition_ability_check_advantage_conditions(sheet, ability)
@@ -3293,7 +3299,7 @@ def build_ability_check_roll_payload(
         disadvantage_source=penalty,
         extra_advantage=combined or assisted or vault or footwear or bool(gear) or bool(check_bonus and check_bonus.advantage),
     )
-    if penalty:
+    if penalty and penalty != D20DisadvantageSource.LIGHTLY_OBSCURED:
         roll.label += " · " + enum_label(penalty)
     if pace_mode:
         roll.label += " · Travel pace " + enum_label(pace_mode)
@@ -4892,7 +4898,7 @@ def refresh_passive_perception(sheet: CharacterSheet, pace_mode: CircumstanceMod
     advantage |= pace_mode == CircumstanceMode.ADVANTAGE
     disadvantage |= pace_mode == CircumstanceMode.DISADVANTAGE
     disadvantage |= bool(sheet.weather and sheet.weather.perception_penalty)
-    sheet.obscuredPassive = 10 + perception.modifier - (0 if advantage else 5)
+    sheet.obscuredPassive = None if sheet.blinded else 10 + perception.modifier - (0 if advantage else 5)
     perception.passive = 10 + perception.modifier + 5 * (int(advantage) - int(disadvantage))
     sheet.hearingPassive = None if sheet.deafened else perception.passive
     sheet.passiveChecks[key] = perception.passive

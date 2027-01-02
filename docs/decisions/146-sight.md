@@ -1,0 +1,11 @@
+# 146 · Sight-dependent checks
+
+Provisional · 2027-01-01 · [SRD 5.2.1 inventory](../../coverage/reviews/sight-source.md) · [Cases](../../tests/test_sight.py)
+
+A task can require sight, [hearing](145-hearing.md), both or neither. The table determines which cues are indispensable. Finding a bell by sound may still work while Blinded. Reading its inscription requires sight. Apply this choice to all ability checks in Quick Search and the sheet, including tool tasks and travel. Keep existing [035](035-action-declarations.md) review and targeting. The subject can be scenery. No extra card selection is required. Show the facts and predicted failure for approval and reject a stale declaration. While [unaware](141-unconscious-awareness.md), decline checks requiring sight even with special senses.
+
+Effective Blinded or a Heavily Obscured subject prevents ordinary sight. Fail a sight-dependent check without dice and withhold its visual passive score. Preserve other cues, Help, Inspiration and one-use roll adjustments. As in 145, an attempted tool task spends its action. Treat opacity as an independent obstacle even when a personal condition is suppressed or the observer is immune. Determine the subject’s effective obscuration after lighting and any applicable senses. An observer standing in fog does not determine the subject’s visibility. The [Lightly Obscured](109-precipitation.md) option implies sight and penalizes only Wisdom (Perception).
+
+Under [001](001-geography.md), the table confirms an available Blindsight grant, distance in feet and Total Cover for this attempt. Range includes its endpoint. Total Cover or excess distance removes that route. Assess ordinary sight separately, declaring opaque obstructions as Heavily Obscured. Provisionally allow applicable Blindsight to bypass light and heavy obscuration, retaining independent weather, pace and condition modifiers. It provides no automatic success. The DM judges fine details and the vicinity of hidden objects. A declared range never grants a permanent sense.
+
+Revisit with automated sense grants, precise visual detail, other senses or attack visibility. Keep [Dodge](030-dodge.md), spell targeting, hiding, and source-specific exceptions separate.

@@ -50,6 +50,25 @@ test("DM precipitation changes passive and active Perception, with a separate si
   await quick.getByLabel(/Looking into a Lightly Obscured space/).check();
   expect((await roll()).disadvantageSources).toEqual(["lightlyObscured"]);
 
+  await open();
+  await quick.getByLabel(/Requires sight/).check();
+  const blind = "/api/rooms/rain/sheet/player-1/conditions/blinded?playerKey=dm&active=";
+  expect((await request.post(blind + "true")).ok()).toBeTruthy();
+  await expect(quick).toContainText("No visual Passive Perception");
+  await quick.getByLabel("Check Blindsight", {exact:true}).check();
+  await expect(quick.locator(".quick-submit")).toBeDisabled();
+  await quick.getByLabel("Blindsight range (ft)").fill("10");
+  await quick.getByLabel("Distance to subject (ft)").fill("10");
+  await quick.getByLabel("Cover from observer").selectOption("total");
+  await expect(quick).toContainText("Automatic failure without rolling");
+  await quick.getByLabel("Cover from observer").selectOption("clear");
+  await expect(quick).toContainText("Passive Perception by sight 10");
+  expect((await roll()).dice).toHaveLength(1);
+  await open();
+  await quick.getByLabel(/Requires sight/).check();
+  expect((await roll()).automaticCheckFailure).toBe(true);
+  expect((await request.post(blind + "false")).ok()).toBeTruthy();
+
   const base = "/api/rooms/rain";
   expect((await request.post(base + "/sheet/player-1/inventory?playerKey=dm",
     {data: {action: "grant", item: "navigatorsTools"}})).ok()).toBeTruthy();

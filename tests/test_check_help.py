@@ -196,3 +196,11 @@ def test_hearing():
     assert condition("deafened", actor=2).is_success
     assert check(requiresHearing=True).json()["roll"]["automaticCheckFailure"] and grants()
     assert len(check().json()["roll"]["dice"]) == 2 and not grants()
+
+
+def test_sight():
+    assert help_check().is_success and advance().is_success
+    assert condition("blinded", actor=2).is_success
+    assert check(requiresSight=True).json()["roll"]["automaticCheckFailure"] and grants()
+    assert len(check(requiresSight=True, blindsightFeet=5, sightDistance=5, totalCover=False).json()["roll"]["dice"]) == 2
+    assert not grants()

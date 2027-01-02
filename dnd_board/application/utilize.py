@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from enum import IntEnum
 from uuid import uuid4
 
+from dnd_board.rules.shared.check_senses import CheckSenses
 from dnd_board.application.action_service import (
     ActionServiceError, assert_activation_allowed, assisted_check, validate_perception, consume_action_resources, finish_test,
 )
@@ -93,7 +94,7 @@ def supplies(item, tool):
 
 
 def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subject, patch, revision,
-         confirmed, bonus, turnId, wearer=None, detail=None, qualified=False, requiresHearing=False, **_):
+         confirmed, bonus, turnId, wearer=None, detail=None, qualified=False, senses=CheckSenses(), **_):
     if not tool or len(tool) != 1 or len(task) != 1 or skill and len(skill) != 1:
         raise ActionServiceError(400, "Choose one tool, one task and at most one skill")
     selected = enum_value(ToolType, tool[0])
@@ -102,7 +103,7 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
     index = task[0]
     if not 0 <= index < len(tasks) or skill and not training:
         raise ActionServiceError(400, "Check the tool task and skill")
-    validate_perception(actor, training, requiresHearing)
+    validate_perception(actor, training, senses)
     entry = tasks[index]
     stat = tool_definition(selected).ability
     if enum_value(AbilityType, ability) != stat or difficultyClass not in (None, entry.dc):
@@ -198,11 +199,11 @@ def proposal(plan):
     return f"{plan.tool.value} · {plan.label} · {enum_label(plan.ability)}{skill} DC {plan.dc}"
 
 
-async def perform(room, player, actor, use, turn, operations, check_bonus=None, *, lightly_obscured=False, requires_hearing=False):
+async def perform(room, player, actor, use, turn, operations, check_bonus=None, *, senses=CheckSenses()):
     await assert_activation_allowed(room, actor, player, use.cost, use.tool.value, use.label, operations,
                                     category=ActionCategory.ITEM, turn_id=turn)
     roll = assisted_check(room, actor, player.player_key, use.ability, use.skill, use.tool,
-                          check_bonus=check_bonus, lightly_obscured=lightly_obscured, requires_hearing=requires_hearing)
+                          check_bonus=check_bonus, senses=senses)
     roll.label = f"{use.label} · {roll.label}"
     roll.testDifficultyClass = use.dc
     roll.utilizeTask = True

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { postJson } from "../api/client";
-import { HearingCheck, SightCheck } from "./Weather";
+import { HearingCheck, SightCheck, useSight } from "./Weather";
 import { useCheckEquipment } from "./CheckEquipment";
 import { useCardTargets } from "./Targets";
 import { TokenKind, type CharacterSheet, type EncounterState } from "../types";
@@ -13,7 +13,7 @@ type Props = MarkContext & {
   tool: CharacterSheet["checkTools"][number];
   skill?: string;
   sound?: {checked: boolean; change: (checked: boolean) => void};
-  sight?: {checked: boolean; change: (checked: boolean) => void};
+  sight?: ReturnType<typeof useSight>;
   sheetEquipment?: ReturnType<typeof useCheckEquipment>;
   review: boolean;
   done?: () => void;
@@ -38,7 +38,8 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sight, sound, sheetEqu
   const [selectedSkill, chooseSkill] = useState("");
   const [hearing, setHearing] = useState(false);
   const requiresHearing = sound?.checked ?? hearing;
-  const [obscured, setObscured] = useState(false);
+  const localSight = useSight(sheet);
+  const vision = sight ?? localSight;
   const [index, choose] = useState(0);
   const [target, select] = useState("");
   const [subject, name] = useState("");
@@ -107,13 +108,13 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sight, sound, sheetEqu
         `/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/rolls/ability-check`,
         {playerKey, turnId, ability:tool.ability, tool:tool.id, task, difficultyClass:tool.tasks[task].dc,
           requiresHearing: requiresHearing || undefined,
-          lightlyObscured: (perception && (sight?.checked ?? obscured)) || undefined,
+          ...vision.params(perception),
           skill:taskSkill || undefined, bonus, confirmed, item:tool.requiresSample ? item : undefined,
           ...equipment.params, detail:work?.detail ? detail.trim() : participant, qualified:work?.requirement ? qualified : undefined,
           wearer, subject:tool.requiresSample && !patch ? subject.trim() : undefined, patch:patch?.id, revision:patch?.revision});
       show(result.proposal ? "Sent to the DM." : "");
       (sound?.change ?? setHearing)(false);
-      if (perception) (sight?.change ?? setObscured)(false);
+      vision.reset();
       equipment.reset();
       resetConfirmation();
       done?.();
@@ -131,12 +132,12 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sight, sound, sheetEqu
     <small>Confirm with the DM that the tool is available, applies to the task and meets any special requirements.</small>
     {fixedSkill && <small>This task uses Sleight of Hand regardless of the ordinary check selection.</small>}
     {!fixedSkill && skill === undefined && <label>Applicable skill <select value={selectedSkill}
-      onChange={e => { chooseSkill(e.target.value); setObscured(false); quickEquipment.reset(); resetConfirmation(); }}>
+      onChange={e => { chooseSkill(e.target.value); vision.reset(); quickEquipment.reset(); resetConfirmation(); }}>
       <option value="">No skill</option>
       {sheet.skills.map(s => <option key={s.name} value={s.name} disabled={sheet.unaware && s.name === "perception"}>{cleanName(s.name)} · {cleanName(s.proficiency)}</option>)}
     </select></label>}
     {!sound && <HearingCheck sheet={sheet} checked={hearing} change={setHearing} />}
-    {perception && !sight && <SightCheck sheet={sheet} checked={obscured} change={setObscured} />}
+    {!sight && <SightCheck sheet={sheet} sight={vision} perception={perception} />}
     {sheet.fastHands && <label><input type="checkbox" checked={bonus} onChange={e => { fast(e.target.checked); if (thieves) resetConfirmation(); }} />
       Fast Hands · Bonus Action</label>}
     {thieves && bonus && <small>{taskSkill === "sleightOfHand" ? "Fast Hands · Sleight of Hand" :
@@ -193,7 +194,7 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sight, sound, sheetEqu
     {quickEquipment.control}
     <div className="tool-task-buttons">
       {tool.tasks.map((t, i) => (!tool.requiresSample || index === i) && <button type="button" key={i}
-        disabled={!available || (sheet.unaware && (requiresHearing || taskSkill === "perception")) || equipment.invalid || missingDetail || missingRequirement || (needsWearer && !wearer) || (work?.participant && !participant) || (tool.requiresSample && (!item || !confirmed || (!patch && !subject.trim())))}
+        disabled={!available || !!vision.invalid || (sheet.unaware && (requiresHearing || taskSkill === "perception")) || equipment.invalid || missingDetail || missingRequirement || (needsWearer && !wearer) || (work?.participant && !participant) || (tool.requiresSample && (!item || !confirmed || (!patch && !subject.trim())))}
         onClick={() => submit(i)}>
         {review && "Send to DM · "}{t.description} · {cleanName(tool.ability)} DC {t.dc}
       </button>)}

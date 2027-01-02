@@ -173,7 +173,15 @@ export type EncounterState = {
   }[];
 };
 
-export type AbilityCheckRequest = { requiresHearing?: boolean; lightlyObscured?: boolean; skill?: string; mapItem?: string; wayfinding?: boolean; crowbar?: string; leverage?: boolean } & (
+export type SightDeclaration = {
+  requiresSight?: boolean;
+  heavilyObscured?: boolean;
+  blindsightFeet?: number;
+  sightDistance?: number;
+  totalCover?: boolean;
+};
+
+export type AbilityCheckRequest = SightDeclaration & { requiresHearing?: boolean; lightlyObscured?: boolean; skill?: string; mapItem?: string; wayfinding?: boolean; crowbar?: string; leverage?: boolean } & (
   | { ability: string; difficultyClass?: number; tool?: string; task?: never }
   | { ability: AbilityType; difficultyClass: number; tool: string; task: number }
 );
@@ -1126,6 +1134,7 @@ export type CharacterSheet = {
     { mode: "carry" | "drag" | "lift" | "push"; size: string } | { mode?: undefined; size?: undefined }
   );
   weather?: { revision: string; strongWind: boolean; sandstorm: boolean; fog: boolean; aloft: boolean; precipitation: "clear" | "rain" | "snow"; precipitationLabel: string };
+  blinded: boolean;
   deafened: boolean;
   hearingPassive?: number;
   obscuredPassive?: number;

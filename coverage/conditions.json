@@ -1,17 +1,83 @@
 {
   "BLINDED": {
-    "reference": "SRD 5.2.1 · p. 177",
+    "reference": "SRD 5.2.1 · pp. 11, 177, 179, 182, 184, 186",
     "audited": false,
     "requirements": [
       {
-        "rule": "Prevent seeing and account for Blindsight range and Total Cover",
-        "mode": "unsupported",
-        "status": "Unverified"
+        "rule": "Fail any declared visual ability check without dice while Blinded and retain passive and active alternatives",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_sight.py::test_blind",
+        "notes": "Decision 146. See sight-source.md. The table confirms visual dependence, special senses and geometry."
       },
       {
-        "rule": "Automatically fail sight-dependent checks",
-        "mode": "unsupported",
-        "status": "Missing"
+        "rule": "Use Blindsight through the range limit unless behind Total Cover, including Heavily Obscured subjects",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_sight.py::test_range",
+        "notes": "Decision 146. See sight-source.md. The table confirms visual dependence, special senses and geometry."
+      },
+      {
+        "rule": "Require consistent obscuration and explicit range, distance and cover for Blindsight",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_sight.py::test_invalid",
+        "notes": "Decision 146. See sight-source.md. The table confirms visual dependence, special senses and geometry."
+      },
+      {
+        "rule": "Resolve Lightly Obscured visual Perception separately from weather and required hearing",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_sight.py::test_light",
+        "notes": "Decision 146. See sight-source.md. The table confirms visual dependence, special senses and geometry."
+      },
+      {
+        "rule": "Respect immunity and suppression while preserving independent opacity",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_sight.py::test_protection",
+        "notes": "Decision 146. See sight-source.md. The table confirms visual dependence, special senses and geometry."
+      },
+      {
+        "rule": "Decline sight-dependent checks while unaware even with Blindsight",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_sight.py::test_unaware",
+        "notes": "Decision 146. See sight-source.md. The table confirms visual dependence, special senses and geometry."
+      },
+      {
+        "rule": "Carry sight through travel Search and pace modifiers",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_sight.py::test_search",
+        "notes": "Decision 146. See sight-source.md. The table confirms visual dependence, special senses and geometry."
+      },
+      {
+        "rule": "Show sight facts and failure on review and reject stale approvals",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_sight.py::test_review",
+        "notes": "Decision 146. See sight-source.md. The table confirms visual dependence, special senses and geometry."
+      },
+      {
+        "rule": "Spend an attempted tool action once on visual failure, including after checkpoint retry",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_sight.py::test_tool",
+        "notes": "Decision 146. See sight-source.md. The table confirms visual dependence, special senses and geometry."
+      },
+      {
+        "rule": "Preserve Help through automatic failure until the next qualifying roll",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_check_help.py::test_sight",
+        "notes": "Decision 146. See sight-source.md. The table confirms visual dependence, special senses and geometry."
+      },
+      {
+        "rule": "Resolve visibility across attacks, feature-specific sight requirements and grants",
+        "mode": "assisted",
+        "status": "Partial",
+        "notes": "Decision 146 covers ability checks. Review attack visibility and individual exceptions separately."
       },
       {
         "rule": "Grant Advantage to attackers",

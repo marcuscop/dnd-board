@@ -7,6 +7,7 @@ from enum import StrEnum
 from time import time_ns
 from typing import Any, TYPE_CHECKING
 
+from dnd_board.rules.shared.check_senses import CheckSenses
 from dnd_board.application import flurry
 from dnd_board.rules.martial_arts import FLURRY, bonus_strike
 from dnd_board.application.save_choice import SaveRequest, offer_save, voluntary_save
@@ -974,7 +975,7 @@ async def create_ability_score_action(
     saving_throw: bool = False,
     skill_key: str | None = None,
     tool_key: str | None = None,
-    lightly_obscured: bool = False, requires_hearing: bool = False,
+    senses: CheckSenses = CheckSenses(),
     check_bonus: CheckBonus | None = None,
     turn_id: str | None = None,
     difficulty_class: int | None = None,
@@ -995,7 +996,7 @@ async def create_ability_score_action(
             return offer_save(room, SaveRequest(sheet, ability, difficulty_class, "Saving throw"), decide)
         return await decide(False)
     payload = assisted_check(room, sheet, player.player_key, ability, skill, tool, check_bonus=check_bonus,
-                             lightly_obscured=lightly_obscured, requires_hearing=requires_hearing)
+                             senses=senses)
     if travel_label:
         payload.label = f"{travel_label} · {payload.label}"
     payload.testDifficultyClass = difficulty_class
@@ -1078,26 +1079,27 @@ def consume_footwear(room, sheet, ability, skill):
     return False
 
 
-def validate_perception(sheet: CharacterSheet, skill: SkillType | None, requires_hearing=False) -> None:
-    if requires_hearing and sheet.unaware:
+def validate_perception(sheet: CharacterSheet, skill: SkillType | None, senses=CheckSenses()) -> None:
+    if senses.sight and sheet.unaware:
+        raise ActionServiceError(409, "Unaware of surroundings. Sight is unavailable until awareness returns.")
+    if senses.hearing and sheet.unaware:
         raise ActionServiceError(409, "Unaware of surroundings. Hearing is unavailable until awareness returns.")
     if skill == SkillType.PERCEPTION and sheet.unaware:
         raise ActionServiceError(409, "Unaware of surroundings. Perception is unavailable until awareness returns.")
 
 
 def assisted_check(room, sheet, roller, ability, skill=None, tool=None, *, vault=False, check_bonus=None,
-                   lightly_obscured=False, requires_hearing=False):
-    validate_perception(sheet, skill, requires_hearing)
-    if requires_hearing and sheet.deafened:
+                   senses=CheckSenses()):
+    validate_perception(sheet, skill, senses)
+    if senses.blocked(sheet):
         # No roll to consume Help, footwear, a circumstance or a reroll.
-        return build_ability_check_roll_payload(sheet, roller, ability, skill, tool, requires_hearing=True)
+        return build_ability_check_roll_payload(sheet, roller, ability, skill, tool, senses=senses)
     assisted = consume_check_help(room, sheet, skill, tool)
     footwear = consume_footwear(room, sheet, ability, skill)
     stage = room.rest_progress.stage
     return build_ability_check_roll_payload(sheet, roller, ability, skill, tool, assisted=assisted, vault=vault,
                                             pace_mode=stage.check(sheet.id, ability, skill) if stage else None,
-                                            footwear=footwear, check_bonus=check_bonus, lightly_obscured=lightly_obscured,
-                                            requires_hearing=requires_hearing)
+                                            footwear=footwear, check_bonus=check_bonus, senses=senses)
 
 
 async def resolve_saving_throw(room, player, sheet, operations, dc, label, commit, *,
