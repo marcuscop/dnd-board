@@ -5134,7 +5134,7 @@
           "rule": "Automate weapon handling, ammunition, Loading and improvised readied attacks",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 8–11. Equipment and ammunition remain table checks."
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 8–11. Decision 154 adds improvised readied attacks in test_improvised.py::test_ready. Equipment, ammunition and Loading remain table checks."
         },
         {
           "rule": "Reconcile remaining readied Attack counts, class features, mastery and Light exceptions",
@@ -6141,20 +6141,23 @@
         {
           "rule": "Treat misused weapons as improvised and allow the DM to substitute equivalent weapons",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+          "status": "Complete",
+          "notes": "Decision 154. SRD pp. 7, 15–16, 90–91, 183. DM confirms misuse, availability, damage or equivalence. See test_authority, test_critical_and_training and test_submerged in test_improvised.py.",
+          "test": "tests/test_improvised.py::test_equivalent"
         },
         {
           "rule": "Use 1d4 of DM-selected damage type and no proficiency by default with improvised weapons",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+          "status": "Complete",
+          "notes": "Decision 154. SRD pp. 7, 15–16, 90–91, 183. DM confirms misuse, availability, damage or equivalence. See test_authority, test_critical_and_training and test_submerged in test_improvised.py.",
+          "test": "tests/test_improvised.py::test_default"
         },
         {
           "rule": "Use thrown range 20/60 for improvised weapons",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+          "status": "Complete",
+          "notes": "Decision 154. SRD pp. 7, 15–16, 90–91, 183. DM confirms misuse, availability, damage or equivalence. See test_authority, test_critical_and_training and test_submerged in test_improvised.py.",
+          "test": "tests/test_improvised.py::test_throw"
         },
         {
           "rule": "Require sight of a creature about to leave reach",

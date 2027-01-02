@@ -4,7 +4,7 @@ from time import time_ns
 from dnd_board.application.action_service import ActionServiceError
 from dnd_board.character_sheet import (
     AttackActionType, AttackRangeType, DiceType, RollPayload, RollResolutionMode,
-    RollSource, SheetSectionType, attack_equipment_item, effective_attack_action, enum_key, melee_reach,
+    RollSource, SheetSectionType, WeaponCategory, attack_equipment_item, effective_attack_action, enum_key, melee_reach,
 )
 from dnd_board.rules.equipment import equipment_definition
 
@@ -29,6 +29,8 @@ def check_reach(limit, feet, close):
 
 
 def limits(sheet, attack, option=None):
+    if attack.weaponCategory == WeaponCategory.IMPROVISED:
+        return (20, 60) if attack.attackRange == AttackRangeType.RANGED else None
     item = attack_equipment_item(sheet, attack)
     definition = equipment_definition(item.definitionId) if item and item.definitionId else None
     if not definition or not definition.normalRangeFeet or not definition.longRangeFeet:

@@ -1,3 +1,4 @@
+import { ObjectRuling, objectStrike } from "./Improvised";
 import { AttackSight, sightRuling } from "./AttackSight";
 import { StrikeDC, strikeSize } from "./UnarmedActions";
 import { useState } from "react";
@@ -28,6 +29,7 @@ export function OpportunityAttack({ path, playerKey, turnId, facts, actors, move
     ?.resources.find(r => r.resource === "reaction")?.current;
   const controls = ["grapple", "prone", "push"];
   const size = strikeSize(actor, mover);
+  const object = choice === "improvised";
   const control = controls.includes(choice) ? choice : undefined;
   const reach = (weapon?.reachFeet ?? 5) > 5;
   if (mover.kind !== TokenKind.CHARACTER && mover.tradeOpen == null) return <p>Resolve private creatures at the table.</p>;
@@ -43,7 +45,7 @@ export function OpportunityAttack({ path, playerKey, turnId, facts, actors, move
           visible: facts.visible === "true", leaves: facts.leaves === "true",
           confirmed: data.has("confirmed"), withinFiveFeet: !reach || data.get("close") === "yes",
           sizeAllowed: data.has("size"), dcAbility: control ? data.get("dcAbility") : undefined,
-          ...sightRuling(data)
+          ...sightRuling(data), ...objectStrike(data)
         });
         finish();
       } catch (e) {
@@ -71,11 +73,12 @@ export function OpportunityAttack({ path, playerKey, turnId, facts, actors, move
         {actor && <label> Attack <select required value={choice} onChange={e => { setChoice(e.target.value); setError(""); }}>
           <option value="">Choose one</option>
           {attacks.map(a => <option key={a.id} value={"attack-" + a.id}>{a.name} · {a.reachFeet ?? 5} ft</option>)}
+          {playerKey === "dm" && <option value="improvised">Improvised weapon</option>}
           <option value="grapple">Grapple · free hand · 5 ft</option>
           <option value="prone">Shove Prone · 5 ft</option>
           <option value="push">Shove away · 5 ft</option>
         </select></label>}
-        {(weapon || control) && <div key={id + choice}>
+        {(weapon || control || object) && <div key={id + choice}>
           {weapon?.opportunityOptions?.length ? <label> Melee option <select name="weaponOption">
             {weapon.opportunityOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
           </select></label> : null}
@@ -84,7 +87,8 @@ export function OpportunityAttack({ path, playerKey, turnId, facts, actors, move
           {reach && <label> Within 5 feet? <select required name="close" defaultValue="">
             <option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option>
           </select></label>}
-          {weapon && <AttackSight target={mover.name} dodge={!!mover.dodging} opportunity />}
+          {object && <ObjectRuling opportunity underwater={!!actor?.underwater} />}
+          {(weapon || object) && <AttackSight target={mover.name} dodge={!!mover.dodging} opportunity />}
           <p><label><input name="confirmed" type="checkbox" required /> {actor?.name} chooses to react and sees {mover.name} leaving this attack’s reach.
             Check cover, Charmed and any special restrictions.</label></p>
           <button type="submit" disabled={!actor || (!!control && size.blocked)}>Spend Reaction and attack</button>

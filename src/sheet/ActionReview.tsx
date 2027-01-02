@@ -1,3 +1,4 @@
+import { ObjectRuling } from "./Improvised";
 import { InfluenceReview, influenceRuling } from "./Influence";
 import { AttackSight, CoverChoice, CoverGuide, sightRuling } from "./AttackSight";
 import { MeleeReach, WeaponRange, rangeError } from "./WeaponRange";
@@ -48,7 +49,7 @@ export function ActionReview({ settings, roomId, playerKey, isDm, sheets, lastRe
         {Object.entries(labels).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
       </select></label>
       <p>Applies to new player declarations, including sheet attacks and spells. All supported actions also includes checks and saves.
-        Prompted responses, free dice and DM actions stay direct. Declared group Reactions use targeted review. Influence always needs a ruling. Distance and sight may also require review.</p>
+        Prompted responses, free dice and DM actions stay direct. Declared group Reactions use targeted review. Influence and improvised weapons always need a ruling. Distance and sight may also require review.</p>
     </> : !isDm && <small>DM settings · {labels[policy]}</small>}
     {lastReview && <div role="status">Last review · {lastReview}</div>}
     {proposals.map(p => <Review key={p.id} proposal={p} sheets={sheets} dm={isDm} busy={busy}
@@ -67,7 +68,7 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
   const find = (id: string) => sheets.find(s => s.id === id);
   const target = find(targets[0]);
   const [feet, setFeet] = useState(String(p.distanceFeet ?? ""));
-  const distance = !p.ranges && !feet && p.attack && target?.attackNeedsDistance;
+  const distance = !p.improvised && !p.ranges && !feet && p.attack && target?.attackNeedsDistance;
   const sight = p.attack && target;
   const multi = p.mode === "area" || p.mode === "group";
   const editable = p.mode === "single" || multi;
@@ -83,7 +84,8 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
         const degree = data.get(sight ? "cover" : "cover-" + id);
         return degree ? [[id, degree]] : [];
       }));
-      decide("approve", {targets, ...influenceRuling(data), distanceFeet: p.ranges || feet ? Number(feet) : undefined,
+      decide("approve", {targets, ...influenceRuling(data), distanceFeet: p.improvised ? Number(data.get("objectFeet")) : p.ranges || feet ? Number(feet) : undefined,
+        improvised: data.get("objectRuling") ?? undefined,
         withinFiveFeet: distance ? close === "Yes" : undefined, ...sightRuling(data), cover});
     }}><fieldset disabled={busy}>
       <legend>DM review</legend>
@@ -91,7 +93,7 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
       {editable && <small>Check range, clear path, required sight and cover at the table.
         {p.mode === "area" && " For an unseen point behind a barrier, use the near side as origin. Include allies. Exclude locations if Total Cover blocks every straight line from the origin."}</small>}
       {p.maximum && <small>Recipients · {targets.length}/{p.maximum}. Approve only after confirming the trigger and selected recipients.</small>}
-      {editable && <div>{sheets.filter(s => p.eligible.includes(s.id)).map(s => <button type="button" key={s.id} aria-pressed={targets.includes(s.id)}
+      {editable && <div>{sheets.filter(s => p.eligible.includes(s.id) && (!p.improvised || s.id !== p.actor)).map(s => <button type="button" key={s.id} aria-pressed={targets.includes(s.id)}
         disabled={!!p.maximum && targets.length >= p.maximum && !targets.includes(s.id)}
         onClick={() => {
           select(targets.includes(s.id) ? targets.filter(t => t !== s.id) : multi ? [...targets, s.id] : [s.id]);
@@ -101,6 +103,7 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
         <CoverGuide />
         {targets.map(id => <CoverChoice key={id} name={"cover-" + id} target={find(id)?.name ?? id} />)}
       </>}
+      {p.improvised && target && <ObjectRuling key={"object-" + target.id} proposed={p.improvised.mode} underwater={!!p.underwater} />}
       {p.reachFeet && target && <MeleeReach limit={p.reachFeet} value={feet} change={value => { setFeet(value); setClose(""); }} />}
       {p.ranges && <WeaponRange underwater={!!p.underwater} bounds={p.ranges} value={feet} change={setFeet} />}
       {distance && <small>Measure from the attacker, including the caster of a remote spell.
@@ -111,7 +114,7 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
       {sight && <AttackSight key={target.id} enemies={sheets.filter(s => s.id !== p.actor)} dodge={!!target.dodging} required={p.reviewSight} />}
       <button type="submit" disabled={!!((p.ranges && rangeError(p.ranges, feet)) || (p.targets.length && !targets.length)
         || (p.reachFeet && ((p.distanceFeet != null && !feet) || (feet && rangeError([p.reachFeet, p.reachFeet], feet))))
-        || (distance && !close) || (sight && (target.dodging || p.reviewSight) && !sightReady))}>Approve</button>
+        || (p.improvised && !sightReady) || (distance && !close) || (sight && (target.dodging || p.reviewSight) && !sightReady))}>Approve</button>
       <button type="button" onClick={() => decide("decline")}>Decline</button>
     </fieldset></form> : <div>Awaiting DM review <button disabled={busy} onClick={() => decide("withdraw")}>Withdraw</button></div>}
   </article>;

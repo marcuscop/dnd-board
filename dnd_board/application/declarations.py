@@ -18,6 +18,7 @@ from dnd_board.rules.shared.character_effects import first_attack_roll_effect
 
 class Kind(StrEnum):
     ATTACK = "Attack"
+    IMPROVISED = "Improvised weapon"
     DAMAGE = "Damage"
     VOLLEY = "Cast darts"
     SPELL = "Cast"
@@ -71,6 +72,7 @@ class Ruling(BaseModel):
     model_config = ConfigDict(extra="forbid")
     cover: dict[str, Cover] = Field(default_factory=dict)
     influence: InfluenceDecision | None = None
+    improvised: str | None = None
     targets: list[str] | None = None
     distanceFeet: StrictInt | None = None
     withinFiveFeet: StrictBool | None = None
@@ -97,11 +99,13 @@ class Proposal:
     reachFeet: int | None = None
     maximum: int | None = None
     influence: dict | None = None
+    improvised: dict | None = None
     id: str = field(default_factory=lambda: uuid4().hex)
 
     def public(self):
         return dict(id=self.id, actor=self.actor, label=self.label, mode=self.mode,
                     targets=self.targets, eligible=self.eligible, intent=self.intent, attack=self.attack,
+                    **(dict(improvised=self.improvised, underwater=self.underwater) if self.improvised else {}),
                     **(dict(influence=self.influence) if self.influence else {}),
                     **(dict(reviewSight=True) if self.arguments.get("reviewSight") else {}),
                     **(dict(maximum=self.maximum) if self.maximum else {}),

@@ -365,7 +365,7 @@ export type RestType = "none" | "shortRest" | "longRest";
 export type ProficiencyLevel = "none" | "proficient" | "expertise";
 export type WeaponProperty = "ammunition" | "finesse" | "heavy" | "light" | "reach" | "thrown" | "twoHanded" | "versatile";
 export type AttackRangeType = "melee" | "ranged";
-export type WeaponCategory = "melee" | "ranged";
+export type WeaponCategory = "melee" | "ranged" | "improvised";
 export type AttackDamageAbilityModifierMode = "included" | "excluded";
 export type AttackKind = "standard" | "twoWeaponFighting" | "opportunity" | "readied";
 export type AttackActionType = "standard" | "unarmedStrike" | "thrownWeapon" | "torch";
@@ -1445,6 +1445,7 @@ export type ServerMessage =
 
 export type ActionPolicy = "automatic" | "approval" | "adjudication";
 export type Proposal = {
+  improvised?: { mode: "melee" | "throw" | "shoot" };
   ranges?: [number, number];
   reachFeet?: number;
   underwater?: boolean;

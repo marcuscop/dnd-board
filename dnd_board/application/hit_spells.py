@@ -57,7 +57,7 @@ def hit_spell_prompt(
 ) -> ResolutionInterceptorPrompt | None:
     if not attack.boundAttackId and attack.source.section != SheetSectionType.ATTACKS:
         return None
-    weapon = next((a for a in owner.attacks if a.id == (attack.boundAttackId or attack.source.sourceId)), None)
+    weapon = attack.improvisedAttack or next((a for a in owner.attacks if a.id == (attack.boundAttackId or attack.source.sourceId)), None)
     benefit = weapon_hit_benefit(owner, target, attack, encounter) if offer_benefit else None
     can_cast = offer_spell and weapon and (weapon.attackType == AttackActionType.UNARMED_STRIKE
                                             or weapon.weaponCategory == WeaponCategory.MELEE)

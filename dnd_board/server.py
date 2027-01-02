@@ -55,7 +55,7 @@ from dnd_board.application.character_state_service import (
     valid_equipment_slots,
 )
 from dnd_board.rules.shared.check_senses import CheckSenses
-from dnd_board.application import hiding, influence, nearby
+from dnd_board.application import hiding, improvised, influence, nearby
 from dnd_board.application.action_service import (
     consume_circumstance,
     ActionOperations,
@@ -1822,6 +1822,19 @@ def first_aid_target(room, player, actor, target_id, confirmed):
     if target.deathSaves and target.deathSaves.stable:
         raise HTTPException(409, "This character is already Stable")
     return target
+
+
+@app.get("/api/improvised-options")
+async def improvised_options():
+    return improvised.choices()
+
+
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/improvised")
+@gameplay_checkpoint
+async def improvise(room_id: str, sheet_id: str, playerKey: str, request: improvised.Use,
+                    targets: str, turnId: str | None = None, intent: str = ""):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    return await action_service_response(improvised.take(room, player, sheet, request, turnId, action_operations()))
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/influence")
@@ -4323,7 +4336,7 @@ ACTION_KINDS = {
     roll_sheet_resource_action: Kind.FEATURE, roll_sheet_ability_action: Kind.FEATURE,
     cast_table_spell: Kind.TABLE, change_area: Kind.AREA, change_conjured_weapon: Kind.CONJURED, change_repeated_attack: Kind.REPEAT, cast_protection: Kind.PROTECTION,
     cast_volley: Kind.VOLLEY, update_mark: Kind.MARK, hold_spell: Kind.READY, ready_action: Kind.READY,
-    take_hide: Kind.HIDE, take_influence: Kind.INFLUENCE,
+    improvise: Kind.IMPROVISED, take_hide: Kind.HIDE, take_influence: Kind.INFLUENCE,
     extinguish_self: Kind.EXTINGUISH, ride_mount: Kind.RIDE, give_first_aid: Kind.FIRST_AID, take_help: Kind.HELP, resolve_fall: Kind.MOVEMENT, travel: Kind.MOVEMENT, take_step_wind: Kind.MOVEMENT, take_patient_defense: Kind.MOVEMENT, take_movement_action: Kind.MOVEMENT, take_dodge: Kind.DODGE, change_weapon_bond: Kind.BOND,
     exchange_resource: Kind.EXCHANGE, unarmed_action: Kind.UNARMED,
 }
@@ -4393,7 +4406,7 @@ async def prepare_action(room, handler, kind, args, approved):
     group_request = args.get("triggerId") is not None or (handler is roll_sheet_spell_effect and args.get("confirmed"))
     if args.get("reviewSight") and not raw:
         raise HTTPException(400, "Choose an attack target for sight review")
-    if not group_request and args.get("flurryStrike") is None and args.get("distanceFeet") is None and kind not in (Kind.REPEAT, Kind.INFLUENCE) and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
+    if not group_request and args.get("flurryStrike") is None and args.get("distanceFeet") is None and kind not in (Kind.REPEAT, Kind.INFLUENCE, Kind.IMPROVISED) and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
         return None, None
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
     declarations.check_cast(kind, actor, args)
@@ -4505,6 +4518,10 @@ async def prepare_action(room, handler, kind, args, approved):
         if args["bonus"]:
             label += " · Bonus Action"
         mode, attack, intent = declarations.TargetMode.NONE, False, ""
+    elif kind == Kind.IMPROVISED:
+        use = args["request"]
+        label = f"Improvised {use.mode} · {use.objectName}"
+        mode, attack, intent = declarations.TargetMode.SINGLE, True, args["intent"].strip()
     elif kind == Kind.INFLUENCE:
         if not checkpoint_ready(room):
             raise HTTPException(409, "Finish pending decisions first")
@@ -4613,11 +4630,13 @@ async def prepare_action(room, handler, kind, args, approved):
             raise HTTPException(error.status_code, error.detail) from error
     ability_weapon = handler is roll_sheet_ability_action and attack and declarations.find_attack(actor, args["action_id"])
     declarations.validate_targets(mode, ids, actor.id, visible)
+    if kind == Kind.IMPROVISED and (len(ids) != 1 or ids[0] == actor.id):
+        raise HTTPException(400, "Choose another target for the object")
     if ruling.cover.keys() - set(ids):
         raise HTTPException(400, "Rule on cover only for selected targets")
     blocked = any(cover_blocks(visible[key], actor.id, ruling.cover.get(key),
                                area=mode == declarations.TargetMode.AREA) for key in ids)
-    if blocked and (approved or (not args.get("reviewSight") and (is_dm(player)
+    if blocked and (approved or (kind != Kind.IMPROVISED and not args.get("reviewSight") and (is_dm(player)
                     or not declarations.needs_review(room.action_policy, kind, mode)))):
         raise HTTPException(409, "Total Cover blocks this target. Check the origin or remove the target.")
     if kind == Kind.REPEAT and args.get("hand"):
@@ -4630,6 +4649,23 @@ async def prepare_action(room, handler, kind, args, approved):
     if kind == Kind.UNARMED and args["request"].action in unarmed.STRIKES:
         try:
             weapon_range.check_reach(5, ruling.distanceFeet, ruling.withinFiveFeet)
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
+    if kind == Kind.IMPROVISED and approved:
+        if actor.underwater != approved[0].underwater:
+            raise HTTPException(409, "Submersion changed. Declare again")
+        try:
+            transient, weapon = improvised.prepare(actor, use, ruling.improvised)
+            ranges = weapon_range.limits(transient, weapon)
+            reach = weapon_range.reach(transient, weapon)
+            feet = ruling.distanceFeet
+            if reach:
+                ruling.withinFiveFeet = weapon_range.check_reach(reach, feet, ruling.withinFiveFeet)
+            else:
+                weapon_range.check(ranges, feet, ids, ruling.withinFiveFeet)
+                ruling.withinFiveFeet = feet <= 5
+            args["request"] = use.model_copy()
+            args["request"]._ruling = ruling.improvised
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
     if weapon_attack and (handler is not roll_sheet_ability_action or ability_weapon):
@@ -4671,6 +4707,8 @@ async def prepare_action(room, handler, kind, args, approved):
         requires = True
     if sight_requested and (ruling.targetSight is None or ruling.defenderSeesAttacker is None):
         requires = True
+    if kind == Kind.IMPROVISED and not approved:
+        requires = True
     if kind == Kind.INFLUENCE:
         if approved:
             if not ruling.influence or appeal != approved[0].influence:
@@ -4695,6 +4733,7 @@ async def prepare_action(room, handler, kind, args, approved):
         proposal = declarations.Proposal(actor.id, player.player_key, current, handler, dict(args),
                                          label, mode, ids, intent, attack, list(visible), ranges=ranges, underwater=actor.underwater,
                                          reachFeet=reach, maximum=maximum,
+                                         improvised=dict(mode=use.mode) if kind == Kind.IMPROVISED else None,
                                          influence=appeal if kind == Kind.INFLUENCE else None)
         room.last_review.pop(proposal.owner, None)
         room.proposals[proposal.id] = proposal

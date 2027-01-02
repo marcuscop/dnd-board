@@ -1,3 +1,4 @@
+import { ObjectRuling, objectStrike } from "./Improvised";
 import { AttackSight, sightRuling } from "./AttackSight";
 import { StrikeDC, strikeSize } from "./UnarmedActions";
 import { WeaponRange } from "./WeaponRange";
@@ -153,6 +154,7 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
   const [feet, setFeet] = useState("");
   const bounds = weapon?.weaponRanges?.[option || weapon?.readyOptions?.[0]?.id || ""];
   const size = strikeSize(sheet, target);
+  const object = choice === "improvised";
   const control = ["grapple", "prone", "push"].includes(choice) ? choice : undefined;
   const needsDm = playerKey !== "dm" && weapon && (target?.dodging || target?.attackNeedsDistance);
   const checkDistance = weapon && (weapon.attackRange === "ranged" || weapon.attackType === "thrownWeapon" ||
@@ -160,14 +162,14 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
 
   return <form onReset={() => { setTarget(""); setChoice(""); setOption(""); setFeet(""); ignore(); }} onSubmit={event => {
     event.preventDefault();
-    if (!target || (!weapon && !control) || needsDm) return;
+    if (!target || (!weapon && !control && !object) || needsDm) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     void submit({ id: plan.id, finished: data.has("finished"), attack: {
       target: target.id, attackId: weapon?.id, control, weaponOption: data.get("weaponOption"),
       confirmed: data.has("confirmed"), distanceFeet: bounds ? Number(feet) : undefined,
       withinFiveFeet: bounds ? Number(feet) <= 5 : !checkDistance || data.get("close") === "yes",
-      ...sightRuling(data),
+      ...sightRuling(data), ...objectStrike(data),
       sizeAllowed: data.has("size"), dcAbility: control ? data.get("dcAbility") : undefined,
     } }, form);
   }}>
@@ -177,15 +179,16 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
         <option value="">Choose a creature</option>
         {targets.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select></label>
-      <label>Attack <select required value={weapon || control ? choice : ""} onChange={e => { setChoice(e.target.value); setOption(""); setFeet(""); }}>
+      <label>Attack <select required value={weapon || control || object ? choice : ""} onChange={e => { setChoice(e.target.value); setOption(""); setFeet(""); }}>
         <option value="">Choose an attack</option>
         {attacks.map(a => <option key={a.id} value={"attack-" + a.id}>{a.name} · {a.attackRangeLabel}</option>)}
-        <option value="grapple">Grapple · free hand · 5 ft</option>
+        {playerKey === "dm" && <option value="improvised">Improvised weapon</option>}
+          <option value="grapple">Grapple · free hand · 5 ft</option>
         <option value="prone">Shove prone · 5 ft</option>
         <option value="push">Shove away · 5 ft</option>
       </select></label>
       {needsDm ? <p>Ask the DM to resolve this attack from your sheet and confirm distance or sight.</p>
-        : target && (weapon || control) && <div key={[target.id, choice, target.dodging, target.attackNeedsDistance].join("/")}>
+        : target && (weapon || control || object) && <div key={[target.id, choice, target.dodging, target.attackNeedsDistance].join("/")}>
           {weapon?.readyOptions?.length ? <label>Weapon option <select name="weaponOption" onChange={e => { setOption(e.target.value); setFeet(""); }}>
             {weapon.readyOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select></label> : null}
@@ -197,8 +200,9 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
             {!bounds && checkDistance && <label>Within 5 feet? <select required name="close" defaultValue="">
               <option value="">Choose</option><option value="yes">Yes</option><option value="no" disabled={weapon?.reachFeet === 5}>No</option>
             </select></label>}
-            {weapon && playerKey === "dm" && <AttackSight target={target.name} dodge={!!target.dodging}
-              enemies={weapon.attackRange === "ranged" || weapon.attackType === "thrownWeapon" || weapon.properties?.includes("thrown")
+            {object && <ObjectRuling underwater={sheet.underwater} />}
+            {(weapon || object) && playerKey === "dm" && <AttackSight target={target.name} dodge={!!target.dodging}
+              enemies={object || weapon?.attackRange === "ranged" || weapon?.attackType === "thrownWeapon" || weapon?.properties?.includes("thrown")
                 ? sheets.filter(s => s.id !== sheet.id) : undefined} />}
             <small>Check cover, charm, ammunition and equipment. Ask the DM to apply modifiers for sight, long range or nearby enemies.
               {encounter.currentParticipantId === sheet.id ? " Use regular attacks for any Extra Attack on your turn." : " One attack off turn."}</small>

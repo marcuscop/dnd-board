@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "reach153_checkpoint (independent melee reach review)",
+    "reviewer": "obj154_checkpoint (independent improvised weapons review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "201261212fcb47e3bc7c066f7c8fcd61d10ceccf9eedb1570192d1d0cdf74dc8"
+    "digest": "9188114a406f60a0f339b731453c131b53f69866e24fe1bd7ae62c1644ffb227"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "reach153_checkpoint (independent melee reach review)",
+    "reviewer": "obj154_checkpoint (independent improvised weapons review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "62ed87a657b0e9f37195932a28561b4b7c857342fc3ed46f894e17ba9e181456"
+    "digest": "de454f4a8a1886c1ae6cd11344f02e17014d50b6905afb3cd87701fea55cc207"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "reach153_checkpoint (independent melee reach review)",
+    "reviewer": "obj154_checkpoint (independent improvised weapons review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "f2917b42b7501204420293815e99b7d6ca3d4e8c863ab9bb9985b926f91b9512"
+    "digest": "08964f8b4a969b75144088dae6d946819a2f14cd17d99080cfbc725b63771854"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "reach153_checkpoint (independent melee reach review)",
+    "reviewer": "obj154_checkpoint (independent improvised weapons review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "7e2167e64dac213d880b4b18bc3299add4c8f78eefad5147f55e964b46bae131"
+    "digest": "8997a4d50d4050055f7706c993f514b940598c3e862548d4ffa82d48707acf60"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "reach153_checkpoint (independent melee reach review)",
+    "reviewer": "obj154_checkpoint (independent improvised weapons review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "fd13c12defb17650afe0cee6f4623015d7a9a8c307313479194c46bc892cca80"
+    "digest": "4a4b746a007fdd2cbe420ae0cef2c2fc2ccc68e72541981ca8b0b3fbb7e6a660"
   }
 }

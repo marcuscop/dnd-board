@@ -2116,6 +2116,8 @@ function FullSheet({
 
       <section className="attack-list sheet-panel">
         <h2>Attacks</h2>
+        {canRoll && <button type="button" onClick={() => openQuickAction({sheetId:sheet.id, abilityKey:"improvised"})}>
+          Improvised weapon…</button>}
         {unarmedActions}
         {sheet.attacks.map((attack) => {
           const weaponOption = attack.weaponAttackOptions?.find(o => o.id === selectedWeaponOptions[attack.id])?.id

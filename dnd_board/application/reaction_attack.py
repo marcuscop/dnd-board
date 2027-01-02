@@ -3,7 +3,7 @@ from dataclasses import replace
 
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import nearby, unarmed, weapon_range
+from dnd_board.application import improvised as objects, nearby, unarmed, weapon_range
 from dnd_board.application.action_service import (
     ActionServiceError, assert_activation_allowed, clear_conditions_after_outgoing_roll,
     consume_action_resources, consume_circumstance,
@@ -32,6 +32,7 @@ class Strike(BaseModel):
     cover: Cover | None = None
     nearbyEnemy: str | None = None
     attackId: str | None = None
+    improvised: objects.Reaction | None = None
     weaponOption: str | None = None
     control: unarmed.Action | None = None
     sizeAllowed: StrictBool = False
@@ -88,7 +89,7 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
         raise ActionServiceError(409, "A Charmed creature cannot attack its charmer")
     actions = operations.action_operations
     if request.control:
-        if (request.attackId is not None or request.weaponOption is not None or not request.withinFiveFeet
+        if (request.improvised or request.attackId is not None or request.weaponOption is not None or not request.withinFiveFeet
                 or request.control not in (unarmed.Action.GRAPPLE, unarmed.Action.PRONE, unarmed.Action.PUSH)):
             raise ActionServiceError(400, "Choose one Grapple or Shove within 5 feet")
         weapon_range.check_reach(5, request.distanceFeet, request.withinFiveFeet)
@@ -102,7 +103,12 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
 
     if request.dcAbility is not None:
         raise ActionServiceError(400, "Only Grapple and Shove choose a DC")
-    attack = next((a for a in actor.attacks if a.id == request.attackId), None)
+    if request.improvised:
+        if player.player_key != "dm" or request.attackId or request.weaponOption or request.control:
+            raise ActionServiceError(409, "Only the DM can confirm a single improvised attack")
+        actor, attack = objects.prepare(actor, request.improvised, request.improvised.ruling)
+    else:
+        attack = next((a for a in actor.attacks if a.id == request.attackId), None)
     if not attack or not eligible(actor, attack, kind):
         raise ActionServiceError(409, "Choose an eligible wielded weapon or Unarmed Strike")
     if request.weaponOption is not None and not any(
@@ -125,6 +131,8 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
                    else build_combined_attack_roll_payload(actor, player.player_key, attack, request.weaponOption, long_range=long_range))
     except ValueError as error:
         raise ActionServiceError(400, str(error)) from error
+    if request.improvised:
+        payload.improvisedAttack = replace(attack, mechanics=None)
     # Keep the bound response independent of an existing draggable attack card.
     payload = replace(payload, source=replace(payload.source, actionId=enum_key(kind)),
                       attackKind=kind, sourceLabel=f"{label} · {attack.name}",

@@ -1124,7 +1124,7 @@ class CharacterEffectExecutionContext:
         if self.source is None:
             return None
         attack_id = self.roll.boundAttackId or self.roll.source.sourceId
-        attack = next((attack for attack in self.source.attacks if attack.id == attack_id), None)
+        attack = self.roll.improvisedAttack or next((attack for attack in self.source.attacks if attack.id == attack_id), None)
         if attack is None or self.roll.attackAbility is None:
             return attack
         return replace(

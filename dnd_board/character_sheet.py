@@ -1016,6 +1016,7 @@ class AttackRangeType(Enum):
 
 
 class WeaponCategory(Enum):
+    IMPROVISED = auto()
     MELEE = auto()
     RANGED = auto()
 
@@ -2294,6 +2295,7 @@ class RollPayload:
     criticalMinimum: int = 20
     defenderSeesAttacker: bool | None = None
     targetSight: str | None = None
+    improvisedAttack: AttackAction | None = None
     reachFeet: int | None = None
     nearbyEnemy: bool = False
     cover: Cover | None = None
@@ -2724,7 +2726,7 @@ def impeded_underwater(sheet: CharacterSheet, action: AttackAction) -> bool:
         return False
     item = attack_equipment_item(sheet, action)
     definition = equipment_definition(item.definitionId) if item and item.definitionId else None
-    if action.attackType != AttackActionType.TORCH and (
+    if action.weaponCategory != WeaponCategory.IMPROVISED and action.attackType != AttackActionType.TORCH and (
         not definition or definition.weaponTraining not in (WeaponTrainingCategory.SIMPLE, WeaponTrainingCategory.MARTIAL)
     ):
         return False

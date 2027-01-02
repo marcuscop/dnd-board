@@ -514,6 +514,7 @@ async def _create_attack_action_for(
     damage_only: bool = False,
     bonus: bool = False,
     sequence_key: ActivationKey | None = None,
+    improvised: bool = False,
     weapon_option: str | None = None,
     turn_id: str | None = None,
 ) -> dict[str, Any]:
@@ -552,6 +553,8 @@ async def _create_attack_action_for(
             payload = build_damage_roll_payload(sheet, player.player_key, attack, weapon_option)
         else:
             payload = build_combined_attack_roll_payload(sheet, player.player_key, attack, weapon_option, long_range=long_range)
+        if improvised:
+            payload.improvisedAttack = replace(attack, mechanics=None)
         if bonus or sequence_key:
             prefix = flurry.label(sheet) if sequence_key else "Bonus Action"
             payload = replace(payload, attackActivation=activation, sourceLabel=f"{prefix} · {payload.sourceLabel}")
