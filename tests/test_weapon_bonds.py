@@ -361,6 +361,7 @@ def test_magic_weapon_custom_ability(monkeypatch):
     assert client.post(PATH + "/equipment/shortbow/slot?playerKey=player-1&slot=twoHands").is_success
     bow = next(a for a in sheet().attacks if a.id == "shortbow")
     bow.ability = AbilityType.INTELLIGENCE
+    config().equipment.append(equipment_item(EquipmentId.ARROWS))
     config().attacks = [bow]
     roll = attack(client, "shortbow", "bond-attack-intelligence-radiant")
     assert roll["damageType"] == "radiant"

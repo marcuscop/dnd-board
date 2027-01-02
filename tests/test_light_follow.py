@@ -181,6 +181,8 @@ def test_missing_modifier(monkeypatch, weapon, option, style, total):
     item = equipment_item(weapon)
     item.inventoryManaged, item.slot = True, Slot.OFF_HAND
     actor.equipment[-1] = item
+    if weapon == Id.HAND_CROSSBOW:
+        actor.equipment.append(equipment_item(Id.BOLTS))
     server.save_room_to_disk(room())
     damage, = follow(option, key=item.id, targets='["player-2"]', distanceFeet=10).json()["roll"]["damageComponents"]
     assert damage["total"] == total

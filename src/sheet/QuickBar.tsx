@@ -23,6 +23,7 @@ import { RepeatedAttack } from "./RepeatedAttack";
 import { createPortal } from "react-dom";
 import { compact, Targets } from "./Targets";
 import { ConjuredWeapon, missingPreparation } from "./ConjuredWeapon";
+import { RecoverAmmunition } from "./Ammunition";
 import { ItemActivation, activation } from "./ItemActivation";
 import { FirstAid } from "./FirstAid";
 import { HelpControl } from "./HelpControl";
@@ -81,11 +82,14 @@ type Action = {
 const encode = encodeURIComponent;
 const slotKey = (p: Pick<Payment, "slotLevel" | "pactSlot">) => (p.pactSlot ? "pact-" : "") + p.slotLevel;
 
-function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterState | null): Action[] {
+function actions(sheet: CharacterSheet, dm: boolean, turnId?: string, encounter?: EncounterState | null): Action[] {
   const slowFall = sheet.features.some(f => f.mechanics?.fallReactionReduction);
   const list: Action[] = [{ id: "fall", name: sheet.delayedImpact ? "Resolve fall · Delayed impact" : descentLabel(sheet) ? "Resolve fall · Protected descent" : slowFall ? "Resolve fall · Slow Fall" : "Resolve fall",
     terms: "falling flight flying landing water hover" + (slowFall ? " slow fall" : "") + (descentLabel(sheet) ? " feather fall " + descentLabel(sheet) : ""),
     detail: descentLabel(sheet) || (sheet.flightLoss ? sheet.flightLoss + " · check hover if flying" : "Distance and landing damage") }];
+  if (dm && !encounter && sheet.ammunitionFight) list.push({
+    id: "recover-ammunition", name: "Recover ammunition", terms: "arrows bolts", detail: "1 minute after combat"
+  });
   const f = sheet.flurry;
   const sequence = f && { flurryStrike: flurryKey(sheet), detail: flurryLabel(f),
     reason: f.strike === 1 && !f.focus ? "No Focus Points left" : undefined };
@@ -441,7 +445,7 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
   const [cursor, setCursor] = useState(0);
   const [active, choose] = useState(request.attackId ? "attack/" + request.attackId
     : request.castKey ? "spell/" + request.castKey : request.abilityKey ?? "");
-  const catalog = useMemo(() => actions(sheet, props.turnId, props.encounter), [sheet, props.turnId, props.encounter]);
+  const catalog = useMemo(() => actions(sheet, playerKey === "dm", props.turnId, props.encounter), [sheet, playerKey, props.turnId, props.encounter]);
   const [text, ...mentions] = query.split("@");
   const term = compact(text);
   const bonusStrike = request.bonusStrike || term.startsWith("bonus");
@@ -542,6 +546,8 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       : selected?.id === "fall"
       ? <FallControl key={selected.id + props.turnId} {...props} review={playerKey !== "dm" && props.policy === "approval"}
           disabled={props.disabled || props.loadingTurn} done={remember} />
+      : selected?.id === "recover-ammunition"
+      ? <RecoverAmmunition key={sheet.ammunitionFight} {...props} done={remember} />
       : selected?.item
       ? <ItemActivation key={selected.id + props.turnId} {...props} item={selected.item} mentions={mentions} done={remember}
           review={playerKey !== "dm" && props.policy !== "automatic"} disabled={props.disabled || props.loadingTurn} />
@@ -736,6 +742,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const hand = spell?.id === "bigbySHand";
   const interpose = hand && mode === "interpose";
   const boundId = button?.kind === "boundWeaponAttack" ? button.attackId : undefined;
+  const ammunition = attack?.ammunition ?? sheet.attacks.find(a => a.id === boundId)?.ammunition;
   const bounds = attack?.weaponRanges?.[weapon ?? ""] ??
     (boundId ? sheet.attacks.find(a => a.id === boundId)?.weaponRanges?.[""] : undefined);
   const reach = !bounds && (attack?.reachFeet ?? sheet.attacks.find(a => a.id === boundId)?.reachFeet);
@@ -772,7 +779,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const invalid = entry.reason || sight.invalid || (hearing && sheet.unaware && "Unaware of surroundings") ||
     (spell?.movementSpell && !components && "Confirm the spell components") ||
     (chooseDash && !rates.some(rate => rate.mode === dashMode) && "Choose an available speed") ||
-    ((group || dismissing || spell?.movementSpell || entry.path === "movement") && props.loadingTurn && "Loading the current turn…") ||
+    ((attack || boundId || group || dismissing || spell?.movementSpell || entry.path === "movement") && props.loadingTurn && "Loading the current turn…") ||
     (reaction && encounter && !participant?.resources.some(r => r.resource === "reaction" && r.current > 0) && "No Reaction available") ||
     (reaction && !creatures.some(s => s.id === trigger) && "Choose the triggering creature") ||
     (group && (!targets.length || targets.length > group.maximum) && `Choose 1 to ${group.maximum} ${group.recipients}`) ||
@@ -929,6 +936,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
             : "I confirm the components, willingness, touch and a clear path to each recipient."}
         </label>}
         {!!reach && targets.length > 0 && <MeleeReach limit={reach} value={feet} change={setFeet} />}
+        {ammunition && <small>{ammunition}</small>}
         {bounds && <WeaponRange underwater={sheet.underwater} bounds={bounds} value={feet} change={setFeet} />}
         {remote && <label><input type="checkbox" disabled={!requiredConfirmation}
           checked={!!confirmedTarget && confirmedTarget === requiredConfirmation}

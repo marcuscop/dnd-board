@@ -101,17 +101,23 @@ def test_copies_and_bonus():
     weapon = equipment_item(Id.HAND_CROSSBOW)
     room().party.members[0].sheet.equipment = [
         replace(weapon, id=key, slot=slot, inventoryManaged=True)
-        for key, slot in (("first", Slot.MAIN_HAND), ("second", Slot.OFF_HAND))]
+        for key, slot in (("first", Slot.MAIN_HAND), ("second", Slot.CARRIED))]
+    room().party.members[0].sheet.equipment.append(equipment_item(Id.BOLTS, quantity=3))
     server.save_room_to_disk(room())
     start()
     assert shot("first").is_success
     blocked(shot("first"))
+    assert client.post(FIRST + "/equipment/first/slot?playerKey=player-1&slot=carried").is_success
+    assert client.post(FIRST + "/equipment/second/slot?playerKey=player-1&slot=offHand").is_success
     assert follow(None, "second", targets='["player-2"]', distanceFeet=10).is_success
     assert shot("second").is_success and not remaining()
 
 
 @pytest.mark.parametrize("ready", [True, False])
 def test_equivalent(monkeypatch, ready):
+    room().party.members[0].sheet.equipment.extend([
+        equipment_item(Id.BOLTS, quantity=2), equipment_item(Id.ARROWS)])
+    server.save_room_to_disk(room())
     choice = "lightCrossbow-dexterity-two"
     if ready:
         plan = prepare(own_turn=True)

@@ -23,6 +23,7 @@ class Operation(str, Enum):
     GRANT = "grant"
     GIVE = "give"
     ELAPSE = "elapse"
+    RECOVER = "recover"
     USE = "use"
 
 
@@ -34,11 +35,13 @@ class Command(BaseModel):
     target: str = ""
     objectName: str = ""
     revision: str = ""
+    recovered: dict[str, StrictInt] | None = None
+    minute: StrictBool = False
     merchant: str = ""
     turnId: str | None = None
 
 
-DM_ONLY = {Operation.SET, Operation.GRANT, Operation.ELAPSE}
+DM_ONLY = {Operation.SET, Operation.GRANT, Operation.ELAPSE, Operation.RECOVER}
 
 
 def can_act(sheet):
@@ -77,6 +80,11 @@ def apply(room, cmd, source, target, members, participants):
         return member.sheet
 
     owner = config(source)
+    if action == Operation.RECOVER:
+        from dnd_board.application.ammunition import recover
+        if room.encounter or not can_act(source):
+            raise ValueError("Finish combat and choose a character able to search")
+        return f"{source.name} · {recover(owner, cmd)}"
     if action == Operation.SET:
         owner.purse = change(count)
         return f"DM set {source.name}’s purse to {count} CP"
@@ -92,8 +100,8 @@ def apply(room, cmd, source, target, members, participants):
             owner.purse = change(balance(source.purse) - cost)
         item = acquire(owner, key, count)
         if action == Operation.GRANT:
-            return f"DM granted {source.name} {count} × {item.name}"
-        return f"{source.name} bought {count} × {item.name} from {merchant.name} for {cost} CP"
+            return f"DM granted {source.name} {item.quantity} × {item.name}"
+        return f"{source.name} bought {item.quantity} × {item.name} from {merchant.name} for {cost} CP"
     if action in (Operation.PAY, Operation.GIVE):
         recipient = config(target)
         if target.id == source.id:

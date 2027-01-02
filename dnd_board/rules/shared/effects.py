@@ -1642,6 +1642,7 @@ class FeatureMechanics:
     initiativeSwap: bool = False
     firstRoundTurnPenalty: int | None = None
     ignoresLoading: tuple[EquipmentId, ...] = ()
+    loadsWithoutFreeHand: tuple[EquipmentId, ...] = ()
 
 
 class GrantedActionId(Enum):

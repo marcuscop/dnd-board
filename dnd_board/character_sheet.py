@@ -1715,6 +1715,8 @@ class PartyMemberSheet:
     damageImmunities: list[DamageType] | None = None
     attacks: list[AttackAction] | None = None
     equipment: list[EquipmentItem] | None = None
+    ammunitionSpent: dict[str, int] = field(default_factory=dict)
+    ammunitionFight: str | None = None
     purse: Purse | None = None
     askBeforeSave: bool = False
 
@@ -2109,6 +2111,8 @@ class CharacterSheet:
     damageImmunities: list[DamageType]
     attacks: list[AttackAction]
     equipment: list[EquipmentItem]
+    ammunitionSpent: dict[str, int] = field(default_factory=dict)
+    ammunitionFight: str | None = None
     creatureSize: CreatureSize | None = None
     conditionImmunities: list[ConditionType] = field(default_factory=list)
     dodging: bool = False
@@ -2699,6 +2703,8 @@ def build_character_sheet(
         damageImmunities=sheet_config.damageImmunities if sheet_config and sheet_config.damageImmunities else [],
         attacks=attacks,
         equipment=equipment,
+        ammunitionSpent=dict(sheet_config.ammunitionSpent) if sheet_config else {},
+        ammunitionFight=sheet_config.ammunitionFight if sheet_config else None,
         spellDamageTraits=spell_damage_traits_from_grants(sheet_config.progressionGrants if sheet_config else None, classes),
         purse=purse,
         askBeforeSave=sheet_config.askBeforeSave if sheet_config else False,

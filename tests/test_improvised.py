@@ -59,6 +59,10 @@ def test_default(monkeypatch, mode, name, damage, ability, bonus):
     ("shoot", "shortbow-dexterity-two", 80, 3, "1d6"),
 ])
 def test_equivalent(monkeypatch, mode, choice, feet, bonus, die):
+    if mode == "shoot":
+        from dnd_board.rules.equipment import EquipmentId, equipment_item
+        room().party.members[0].sheet.equipment.append(equipment_item(EquipmentId.ARROWS))
+        server.save_room_to_disk(room())
     url = proposal(mode, "Table leg")
     monkeypatch.setattr("random.randint", lambda *_: 1)
     result = approve(url, choice, feet)

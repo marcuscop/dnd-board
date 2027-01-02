@@ -2126,6 +2126,7 @@ function FullSheet({
           return <div className="attack-actions" key={attack.id}>
             <span>
               {attack.name} · {(attack.weaponAttackOptions?.length ?? 0) < 2 && `${attack.abilityLabel} · `}{damageDie} {attack.damageTypeLabel}
+              {attack.ammunition && <small> · {attack.ammunition}</small>}
               {attack.reachFeet && !attack.weaponRanges?.[weaponOption ?? ""] && <small> · Reach {attack.reachFeet} ft</small>}
               {canRoll && <button type="button" onClick={() => openQuickAction({
                 sheetId: sheet.id, attackId: attack.id, weaponOption

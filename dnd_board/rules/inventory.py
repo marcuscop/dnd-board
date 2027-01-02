@@ -29,6 +29,8 @@ class Stock:
 
 STOCK = {
     EquipmentId.DAGGER: Stock(),
+    EquipmentId.ARROWS: Stock(),
+    EquipmentId.BOLTS: Stock(),
     EquipmentId.ACID: Stock(),
     EquipmentId.OIL: Stock(),
     EquipmentId.LAMP: Stock(),
@@ -63,7 +65,7 @@ def change(value):
 
 
 def catalog():
-    return [dict(id=enum_key(key), name=d.name, price=d.costLabel if d.cost.money else None, use=stock.use, charges=stock.charges)
+    return [dict(id=enum_key(key), name=f"{d.name} × {d.packSize}" if d.packSize > 1 else d.name, price=d.costLabel if d.cost.money else None, use=stock.use, charges=stock.charges)
             for key, stock in STOCK.items() if (d := equipment_definition(key))]
 
 
@@ -78,6 +80,11 @@ def acquire(sheet, key, count):
     stock = STOCK[key]
     if count != 1 and stock.use != Use.CONSUME:
         raise ValueError("Acquire individual equipment one at a time")
+    return add_pieces(sheet, key, count * equipment_definition(key).packSize)
+
+
+def add_pieces(sheet, key, count):
+    stock = STOCK[key]
     item = equipment_item(key, quantity=count)
     item.id = "item-" + uuid4().hex
     item.inventoryManaged = True

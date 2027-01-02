@@ -5145,10 +5145,32 @@
           "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 6–8. Public creature targeting only."
         },
         {
+          "rule": "Spend one matching piece for each party Shortbow or crossbow shot including misses",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 89, 91, 94, 96. Decision 156. See ammunition-source.md. Last piece, stacked supply, Extra Attack, Light, Loading, True Strike and reaction paths have separate probes. Explicit tracker costs retain their payment scope.",
+          "test": "tests/test_ammunition.py::test_supply"
+        },
+        {
+          "rule": "Require a free hand to load a wielded Hand Crossbow unless a feature waives that requirement",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 89, 91. Decision 156. See also test_light_follow.py::test_missing_modifier. Actual improvised grip remains a DM confirmation.",
+          "test": "tests/test_ammunition.py::test_free_hand"
+        },
+        {
+          "rule": "Recover up to half the ordinary inventory shots once after a fight and a minute spent searching",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD p. 89. Decision 156. The DM confirms elapsed time and allocation across types. See test_mixed_recovery. Outside initiative the table tracks fight boundaries.",
+          "test": "tests/test_ammunition.py::test_recovery"
+        },
+        {
           "rule": "Automate weapon handling, ammunition, Loading and improvised readied attacks",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 8–11. Decision 154 adds improvised readied attacks in test_improvised.py::test_ready. Decision 155 adds Loading. Equipment handling and ammunition remain table checks."
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 8–11. Decision 154 adds improvised readied attacks in test_improvised.py::test_ready. Decision 155 adds Loading. Decision 156 applies ordinary ammunition at the trigger. Swaps and thrown inventory remain table checks.",
+          "test": "tests/test_ammunition.py::test_reaction"
         },
         {
           "rule": "Reconcile remaining readied Attack counts, class features, mastery and Light exceptions",
@@ -6426,7 +6448,7 @@
           "rule": "Track all eligible opening Light attacks, weapon swaps, ammunition, free hands and Loading",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "Decisions 120 and 155. Independent Bonus Action and Loading checks with one opener. Multiple openers, swaps, ammunition and free hands remain open.",
+          "notes": "Decisions 120 and 155. Independent Bonus Action and Loading checks with one opener. Decision 156 checks ammunition and the loading hand. Multiple openers and swaps remain open.",
           "test": "tests/test_loading.py::test_copies_and_bonus"
         },
         {

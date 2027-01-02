@@ -38,8 +38,11 @@ def wind(mode="strong", actor=A):
 
 
 def equip(key):
-    slot = EquipmentSlot.MAIN_HAND if key == EquipmentId.DAGGER else EquipmentSlot.TWO_HANDS
+    slot = EquipmentSlot.MAIN_HAND if key in (EquipmentId.DAGGER, EquipmentId.HAND_CROSSBOW) else EquipmentSlot.TWO_HANDS
     room().party.members[0].sheet.equipment = [replace(equipment_item(key), slot=slot, inventoryManaged=True)]
+    if key != EquipmentId.DAGGER:
+        ammo = EquipmentId.ARROWS if key == EquipmentId.SHORTBOW else EquipmentId.BOLTS
+        room().party.members[0].sheet.equipment.append(equipment_item(ammo, quantity=10))
     server.save_room_to_disk(room())
 
 
@@ -193,6 +196,7 @@ def test_bound_weapon(monkeypatch, feet):
     config = game.party.members[0].sheet
     config.classes = [CharacterClassLevel(ClassType.FIGHTER, 1), CharacterClassLevel(ClassType.WIZARD, 3)]
     config.equipment = [replace(equipment_item(EquipmentId.SHORTBOW), slot=EquipmentSlot.TWO_HANDS, inventoryManaged=True)]
+    config.equipment.append(equipment_item(EquipmentId.ARROWS))
     start_turns(caster)
     assert caster.post(PATH + "/weather?playerKey=dm&revision=initial&wind=strong").is_success
     args = dict(playerKey=A, equipmentInstanceId="shortbow", choiceIndex=0, turnId=live()[0].encounter.turnId,

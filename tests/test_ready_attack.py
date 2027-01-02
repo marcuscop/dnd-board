@@ -298,7 +298,7 @@ def test_reach_and_ranged(monkeypatch, weapon):
     item = equipment_item(weapon)
     item.slot = EquipmentSlot.TWO_HANDS
     item.inventoryManaged = True
-    room().party.members[0].sheet.equipment = [item]
+    room().party.members[0].sheet.equipment = [item, equipment_item(EquipmentId.ARROWS)]
     server.save_room_to_disk(room())
     server.rooms.clear()
     attacks = client.get(FIRST + "?playerKey=" + ACTOR).json()["sheet"]["attacks"]

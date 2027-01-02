@@ -19,6 +19,8 @@ def setup(weapon=EquipmentId.DAGGER):
     config = room().party.members[0].sheet
     slot = EquipmentSlot.MAIN_HAND if weapon == EquipmentId.DAGGER else EquipmentSlot.TWO_HANDS
     config.equipment = [replace(equipment_item(weapon), slot=slot, inventoryManaged=True)]
+    if weapon == EquipmentId.SHORTBOW:
+        config.equipment.append(equipment_item(EquipmentId.ARROWS, quantity=4))
     config.specialSpeeds = [MovementRate(SpeedMode.SWIM, 30)]
     server.save_room_to_disk(room())
     assert water(target=FIRST).is_success
@@ -168,6 +170,7 @@ def test_true_strike(monkeypatch, feet):
     config = game.party.members[0].sheet
     config.classes = [CharacterClassLevel(ClassType.FIGHTER, 1), CharacterClassLevel(ClassType.WIZARD, 3)]
     config.equipment = [replace(equipment_item(EquipmentId.SHORTBOW), slot=EquipmentSlot.TWO_HANDS, inventoryManaged=True)]
+    config.equipment.append(equipment_item(EquipmentId.ARROWS))
     start_turns(caster)
     assert caster.post(PATH + "/underwater?playerKey=dm&active=true").is_success
     path = PATH + "/spells/trueStrike/rolls/weapon-attack"
@@ -189,11 +192,12 @@ def test_true_strike(monkeypatch, feet):
 def test_light(monkeypatch, feet):
     setup()
     bow = replace(equipment_item(EquipmentId.HAND_CROSSBOW), slot=EquipmentSlot.OFF_HAND, inventoryManaged=True)
-    room().party.members[0].sheet.equipment.append(bow)
+    room().party.members[0].sheet.equipment.extend([bow, equipment_item(EquipmentId.BOLTS)])
     server.save_room_to_disk(room())
     start()
     monkeypatch.setattr("random.randint", lambda *_: 1)
     assert attack(21).is_success
+    assert client.post(FIRST + "/equipment/dagger/slot?playerKey=player-1&slot=carried").is_success
     assert any(a.id == "lightWeaponAttack" for a in sheet(1).abilities)
     url = FIRST + "/abilities/lightWeaponAttack/rolls/" + bow.id
     args = dict(playerKey=ACTOR, turnId=turn())

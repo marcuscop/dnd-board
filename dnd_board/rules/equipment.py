@@ -410,6 +410,8 @@ class EquipmentDefinition:
     wornDescent: WornDescent | None = None
     wornJump: WornJump | None = None
     heldAdvantage: HeldAdvantage | None = None
+    ammunition: EquipmentId | None = None
+    packSize: int = 1
 
     @property
     def wornBenefit(self):
@@ -531,7 +533,7 @@ def equipment_item(value: str | EquipmentId, *, quantity: int = 1, name: str | N
         name=name or definition.name,
         definitionId=definition.equipmentId,
         quantity=quantity,
-        weight=float(definition.weightLb * quantity),
+        weight=float(definition.weightLb * quantity / definition.packSize),
         notes=notes or definition.notes,
         itemType=definition.itemType,
         slot=EquipmentSlot.CARRIED,
@@ -574,6 +576,7 @@ def weapon_definition(
     cost: EquipmentCost,
     normal_range: int | None = None,
     long_range: int | None = None,
+    ammunition: EquipmentId | None = None,
 ) -> EquipmentDefinition:
     return EquipmentDefinition(
         equipmentId=equipment_id,
@@ -590,12 +593,13 @@ def weapon_definition(
         properties=properties,
         normalRangeFeet=normal_range,
         longRangeFeet=long_range,
+        ammunition=ammunition,
         mastery=mastery,
     )
 
 
-def gear_definition(equipment_id: EquipmentId, weight: float, cost: EquipmentCost, notes: str = "", category: EquipmentCategory = EquipmentCategory.ADVENTURING_GEAR) -> EquipmentDefinition:
-    return EquipmentDefinition(equipment_id, equipment_id.value, category, cost, weight, notes=notes)
+def gear_definition(equipment_id: EquipmentId, weight: float, cost: EquipmentCost, notes: str = "", category: EquipmentCategory = EquipmentCategory.ADVENTURING_GEAR, *, pack_size: int = 1) -> EquipmentDefinition:
+    return EquipmentDefinition(equipment_id, equipment_id.value, category, cost, weight, notes=notes, packSize=pack_size)
 
 
 EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
@@ -683,21 +687,21 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.CLUB: weapon_definition(EquipmentId.CLUB, WeaponTrainingCategory.SIMPLE, WeaponCategory.MELEE, 1, DiceType.D4, DamageType.BLUDGEONING, (WeaponProperty.LIGHT,), WeaponMastery.SLOW, 2, cost_sp(1)),
     EquipmentId.GREATCLUB: weapon_definition(EquipmentId.GREATCLUB, WeaponTrainingCategory.SIMPLE, WeaponCategory.MELEE, 1, DiceType.D8, DamageType.BLUDGEONING, (WeaponProperty.TWO_HANDED,), WeaponMastery.PUSH, 10, cost_sp(2)),
     EquipmentId.JAVELIN: weapon_definition(EquipmentId.JAVELIN, WeaponTrainingCategory.SIMPLE, WeaponCategory.MELEE, 1, DiceType.D6, DamageType.PIERCING, (WeaponProperty.THROWN,), WeaponMastery.SLOW, 2, cost_sp(5), 30, 120),
-    EquipmentId.LIGHT_CROSSBOW: weapon_definition(EquipmentId.LIGHT_CROSSBOW, WeaponTrainingCategory.SIMPLE, WeaponCategory.RANGED, 1, DiceType.D8, DamageType.PIERCING, (WeaponProperty.AMMUNITION, WeaponProperty.LOADING, WeaponProperty.TWO_HANDED), WeaponMastery.SLOW, 5, cost_gp(25), 80, 320),
+    EquipmentId.LIGHT_CROSSBOW: weapon_definition(EquipmentId.LIGHT_CROSSBOW, WeaponTrainingCategory.SIMPLE, WeaponCategory.RANGED, 1, DiceType.D8, DamageType.PIERCING, (WeaponProperty.AMMUNITION, WeaponProperty.LOADING, WeaponProperty.TWO_HANDED), WeaponMastery.SLOW, 5, cost_gp(25), 80, 320, EquipmentId.BOLTS),
     EquipmentId.LIGHT_HAMMER: weapon_definition(EquipmentId.LIGHT_HAMMER, WeaponTrainingCategory.SIMPLE, WeaponCategory.MELEE, 1, DiceType.D4, DamageType.BLUDGEONING, (WeaponProperty.LIGHT, WeaponProperty.THROWN), WeaponMastery.NICK, 2, cost_gp(2), 20, 60),
     EquipmentId.MACE: weapon_definition(EquipmentId.MACE, WeaponTrainingCategory.SIMPLE, WeaponCategory.MELEE, 1, DiceType.D6, DamageType.BLUDGEONING, (), WeaponMastery.SAP, 4, cost_gp(5)),
     EquipmentId.QUARTERSTAFF: weapon_definition(EquipmentId.QUARTERSTAFF, WeaponTrainingCategory.SIMPLE, WeaponCategory.MELEE, 1, DiceType.D6, DamageType.BLUDGEONING, (WeaponProperty.VERSATILE,), WeaponMastery.TOPPLE, 4, cost_sp(2)),
-    EquipmentId.SHORTBOW: weapon_definition(EquipmentId.SHORTBOW, WeaponTrainingCategory.SIMPLE, WeaponCategory.RANGED, 1, DiceType.D6, DamageType.PIERCING, (WeaponProperty.AMMUNITION, WeaponProperty.TWO_HANDED), WeaponMastery.VEX, 2, cost_gp(25), 80, 320),
+    EquipmentId.SHORTBOW: weapon_definition(EquipmentId.SHORTBOW, WeaponTrainingCategory.SIMPLE, WeaponCategory.RANGED, 1, DiceType.D6, DamageType.PIERCING, (WeaponProperty.AMMUNITION, WeaponProperty.TWO_HANDED), WeaponMastery.VEX, 2, cost_gp(25), 80, 320, EquipmentId.ARROWS),
     EquipmentId.SICKLE: weapon_definition(EquipmentId.SICKLE, WeaponTrainingCategory.SIMPLE, WeaponCategory.MELEE, 1, DiceType.D4, DamageType.SLASHING, (WeaponProperty.LIGHT,), WeaponMastery.NICK, 2, cost_gp(1)),
     EquipmentId.SPEAR: weapon_definition(EquipmentId.SPEAR, WeaponTrainingCategory.SIMPLE, WeaponCategory.MELEE, 1, DiceType.D6, DamageType.PIERCING, (WeaponProperty.THROWN, WeaponProperty.VERSATILE), WeaponMastery.SAP, 3, cost_gp(1), 20, 60),
     EquipmentId.GLAIVE: weapon_definition(EquipmentId.GLAIVE, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE, 1, DiceType.D10, DamageType.SLASHING, (WeaponProperty.HEAVY, WeaponProperty.REACH, WeaponProperty.TWO_HANDED), WeaponMastery.GRAZE, 6, cost_gp(20)),
     EquipmentId.HALBERD: weapon_definition(EquipmentId.HALBERD, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE, 1, DiceType.D10, DamageType.SLASHING, (WeaponProperty.HEAVY, WeaponProperty.REACH, WeaponProperty.TWO_HANDED), WeaponMastery.CLEAVE, 6, cost_gp(20)),
-    EquipmentId.HAND_CROSSBOW: weapon_definition(EquipmentId.HAND_CROSSBOW, WeaponTrainingCategory.MARTIAL, WeaponCategory.RANGED, 1, DiceType.D6, DamageType.PIERCING, (WeaponProperty.AMMUNITION, WeaponProperty.LIGHT, WeaponProperty.LOADING), WeaponMastery.VEX, 3, cost_gp(75), 30, 120),
-    EquipmentId.HEAVY_CROSSBOW: weapon_definition(EquipmentId.HEAVY_CROSSBOW, WeaponTrainingCategory.MARTIAL, WeaponCategory.RANGED, 1, DiceType.D10, DamageType.PIERCING, (WeaponProperty.AMMUNITION, WeaponProperty.HEAVY, WeaponProperty.LOADING, WeaponProperty.TWO_HANDED), WeaponMastery.PUSH, 18, cost_gp(50), 100, 400),
+    EquipmentId.HAND_CROSSBOW: weapon_definition(EquipmentId.HAND_CROSSBOW, WeaponTrainingCategory.MARTIAL, WeaponCategory.RANGED, 1, DiceType.D6, DamageType.PIERCING, (WeaponProperty.AMMUNITION, WeaponProperty.LIGHT, WeaponProperty.LOADING), WeaponMastery.VEX, 3, cost_gp(75), 30, 120, EquipmentId.BOLTS),
+    EquipmentId.HEAVY_CROSSBOW: weapon_definition(EquipmentId.HEAVY_CROSSBOW, WeaponTrainingCategory.MARTIAL, WeaponCategory.RANGED, 1, DiceType.D10, DamageType.PIERCING, (WeaponProperty.AMMUNITION, WeaponProperty.HEAVY, WeaponProperty.LOADING, WeaponProperty.TWO_HANDED), WeaponMastery.PUSH, 18, cost_gp(50), 100, 400, EquipmentId.BOLTS),
     EquipmentId.PIKE: weapon_definition(EquipmentId.PIKE, WeaponTrainingCategory.MARTIAL, WeaponCategory.MELEE, 1, DiceType.D10, DamageType.PIERCING, (WeaponProperty.HEAVY, WeaponProperty.REACH, WeaponProperty.TWO_HANDED), WeaponMastery.PUSH, 18, cost_gp(5)),
     EquipmentId.ARCANE_FOCUS: gear_definition(EquipmentId.ARCANE_FOCUS, 0, VARIABLE_COST, category=EquipmentCategory.FOCUS),
-    EquipmentId.ARROWS: gear_definition(EquipmentId.ARROWS, 1, cost_gp(1), "Ammunition for bows.", EquipmentCategory.AMMUNITION),
-    EquipmentId.BOLTS: gear_definition(EquipmentId.BOLTS, 1.5, cost_gp(1), "Ammunition for crossbows.", EquipmentCategory.AMMUNITION),
+    EquipmentId.ARROWS: gear_definition(EquipmentId.ARROWS, 1, cost_gp(1), "Ammunition for bows.", EquipmentCategory.AMMUNITION, pack_size=20),
+    EquipmentId.BOLTS: gear_definition(EquipmentId.BOLTS, 1.5, cost_gp(1), "Ammunition for crossbows.", EquipmentCategory.AMMUNITION, pack_size=20),
     EquipmentId.BOOK: gear_definition(EquipmentId.BOOK, 5, cost_gp(25)),
     EquipmentId.HELM_OF_COMPREHENDING_LANGUAGES: EquipmentDefinition(
         EquipmentId.HELM_OF_COMPREHENDING_LANGUAGES, "Helm of Comprehending Languages",

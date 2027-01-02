@@ -620,6 +620,7 @@ export type ResourceCost = {
 
 export type AttackAction = {
   reachFeet?: number;
+  ammunition?: string;
   weaponRanges?: Record<string, [number, number]>;
   id: string;
   name: string;
@@ -866,6 +867,8 @@ export type MovementAction = "dash" | "disengage";
 export type MovementRate = { mode: "speed" | "burrow" | "climb" | "fly" | "swim"; feet: number };
 
 export type CharacterSheet = {
+  ammunitionFight?: string;
+  ammunitionSpent?: Record<string, number>;
   specialSpeeds: MovementRate[];
   compulsoryDash: boolean;
   escapeSources: string[];

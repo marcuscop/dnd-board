@@ -164,13 +164,14 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
-    if campaign == "loading":
+    if campaign in ("loading", "ammunition"):
         from dnd_board.character_sheet import EquipmentSlot
         from dnd_board.rules.equipment import EquipmentId, equipment_item
-        bow = equipment_item(EquipmentId.LIGHT_CROSSBOW)
+        bow = equipment_item(EquipmentId.LIGHT_CROSSBOW if campaign == "loading" else EquipmentId.SHORTBOW)
         bow.slot, bow.inventoryManaged = EquipmentSlot.TWO_HANDS, True
         party.members[0].sheet.classes = [CharacterClassLevel(ClassType.FIGHTER, 5)]
-        party.members[0].sheet.equipment = [bow]
+        ammo = EquipmentId.BOLTS if campaign == "loading" else EquipmentId.ARROWS
+        party.members[0].sheet.equipment = [bow, equipment_item(ammo, quantity=2)]
     if campaign == "natural-sleep":
         from dnd_board.character_sheet import EquipmentSlot
         from dnd_board.rules.equipment import EquipmentId, equipment_item
@@ -224,7 +225,8 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             caster.classes = [CharacterClassLevel(ClassType.FIGHTER, 1), CharacterClassLevel(ClassType.WIZARD, 3)]
             caster.spells = [wizard_spell_entry(SpellId.TRUE_STRIKE)]
             caster.equipment = [
-                replace(equipment_item(EquipmentId.SHORTBOW), slot=EquipmentSlot.TWO_HANDS, inventoryManaged=True)
+                replace(equipment_item(EquipmentId.SHORTBOW), slot=EquipmentSlot.TWO_HANDS, inventoryManaged=True),
+                equipment_item(EquipmentId.ARROWS, quantity=2),
             ]
     if campaign in ("timed-hits", "spell-knockout", "declare", "descent-manual", "descent-sources", "fall-reaction", "timed-jump", "spell-movement", "compulsory-dash", "review", "projectiles", "volley", "volley-review"):
         from copy import deepcopy
@@ -339,7 +341,7 @@ def seed_hit_party(work: Path, campaign: str) -> None:
         config.invocations = [Invocation.PACT_OF_THE_BLADE]
         bow = equipment_item(EquipmentId.SHORTBOW)
         bow.magicWeapon = True
-        config.equipment = [bow]
+        config.equipment = [bow, equipment_item(EquipmentId.ARROWS, quantity=2)]
     if campaign == "eldritch":
         from dnd_board.character_sheet import EquipmentItem, EquipmentSlot, EquipmentType, Invocation, CreatureSize
         config = party.members[0].sheet
@@ -457,6 +459,7 @@ def main() -> None:
         seed_hit_party(work, "blade")
         seed_hit_party(work, "improvised")
         seed_hit_party(work, "loading")
+        seed_hit_party(work, "ammunition")
         seed_hit_party(work, "object-ready")
         seed_hit_party(work, "object-exit")
         seed_hit_party(work, "eldritch")

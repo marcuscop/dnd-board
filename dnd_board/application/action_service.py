@@ -9,7 +9,7 @@ from typing import Any, TYPE_CHECKING
 
 from dnd_board.rules.shared.check_senses import CheckSenses
 from dnd_board.rules.loading import fired_weapon
-from dnd_board.application import flurry
+from dnd_board.application import ammunition, flurry
 from dnd_board.rules.martial_arts import FLURRY, bonus_strike
 from dnd_board.application.save_choice import SaveRequest, offer_save, voluntary_save
 from dnd_board.application.history import log_outcome
@@ -534,6 +534,7 @@ async def _create_attack_action_for(
     if bonus or sequence_key:
         activation = TimeEconomy.BONUS_ACTION
     attack_activation_key = sequence_key if bonus or sequence_key else ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
+    ammo = None if damage_only else ammunition.prepare(sheet, attack, weapon_option, improvised=improvised)
     loading = None if damage_only else fired_weapon(sheet, attack, weapon_option, improvised=improvised)
     part = sheet.flurry.strike - 1 if sequence_key else None
     await assert_activation_allowed(
@@ -562,13 +563,18 @@ async def _create_attack_action_for(
             payload = replace(payload, attackActivation=activation, sourceLabel=f"{prefix} · {payload.sourceLabel}")
     except ValueError as error:
         raise ActionServiceError(400, str(error)) from error
+    costs = FLURRY.costs if sequence_key else attack.resourceCosts
+    if damage_only:
+        shot_costs = ammunition.tracker_costs(attack)
+        costs = tuple(c for c in costs if c not in shot_costs)
     await consume_action_resources(
         room,
         sheet,
         player,
-        FLURRY.costs if sequence_key else attack.resourceCosts,
+        costs,
         payload,
         operations,
+        ammo=ammo,
         activation=activation,
         category=ActionCategory.ATTACK,
         turn_id=turn_id,
@@ -621,6 +627,7 @@ async def create_bound_weapon_ability_action(
         enum_key(o.id) == weapon_option for o in attack.weaponAttackOptions or ()
     ):
         raise ActionServiceError(400, "Invalid weapon attack option")
+    ammo = ammunition.prepare(sheet, bond or attack, None if bond else weapon_option)
     loading = fired_weapon(sheet, bond or attack, None if bond else weapon_option)
     await assert_activation_allowed(
         room,
@@ -666,7 +673,7 @@ async def create_bound_weapon_ability_action(
         resource_costs,
         payload,
         operations,
-        activation=entry.activation,
+        activation=entry.activation, ammo=ammo,
         category=ActionCategory.ATTACK,
         turn_id=turn_id,
         activation_instances=character_allocation_value(
@@ -746,6 +753,7 @@ async def create_bound_weapon_spell_action(
 
     missed, long_range = None, False
     weapon = next((a for a in sheet.attacks if a.id == equipment_instance_id), None)
+    ammo = ammunition.prepare(sheet, weapon) if weapon else None
     if weapon:
         missed, long_range = weapon_range.selected(room, sheet, player, weapon, None)
     try:
@@ -769,7 +777,10 @@ async def create_bound_weapon_spell_action(
             operations,
         )
         raise ActionServiceError(400, str(error)) from error
-    return await _declare_spell(room, sheet, player, spell, payload, None, operations, turn_id)
+    return await _declare_spell(
+        room, sheet, player, spell, payload, None, operations, turn_id,
+        ammo=ammo, shot_costs=ammunition.tracker_costs(weapon) if weapon else (),
+    )
 
 
 async def create_spell_damage_action(
@@ -1544,6 +1555,7 @@ async def consume_action_resources(
     activation_key: ActivationKey | None = None,
     part_id: int | None = None,
     loading: str | None = None,
+    ammo=None,
 ) -> list[ResourceUpdate]:
     authorization = authorize_action(
         room,
@@ -1599,6 +1611,9 @@ async def consume_action_resources(
         activation_key,
         part_id,
     )
+    if ammo:
+        ammunition.spend(room, sheet, operations.inventory(room, sheet.id), ammo)
+        await operations.broadcast_sheets(room)
     activation_resource = authorization.resource
     if encounter_before != room.encounter and activation_resource is not None and room.encounter is not None:
         participant = next(
@@ -2140,6 +2155,8 @@ async def _declare_spell(
     turn_id: str | None = None,
     *,
     continuation: bool = False,
+    ammo=None,
+    shot_costs: tuple[ResourceCost, ...] = (),
     after_cast: Callable[[bool], Awaitable[dict[str, Any]]] | None = None,
     activation_instances: int = 1,
     activation_key: ActivationKey | None = None,
@@ -2155,7 +2172,7 @@ async def _declare_spell(
             payload.label = f"Quickened Spell · {payload.label}"
         costs = resolved_resource_costs(costs, level)
         try:
-            validate_resource_payment(sheet, costs)
+            validate_resource_payment(sheet, costs + shot_costs)
         except InsufficientResourceError as error:
             await log_blocked_roll(room, sheet, player, payload.sourceLabel, payload.label, str(error), operations)
             raise ActionServiceError(409, str(error)) from error
@@ -2169,13 +2186,14 @@ async def _declare_spell(
                 return {"roomId": room.id, "awaitingReaction": True}
 
         room.pending_cast = None
-        payable = costs if not interrupted else tuple(
+        payable = costs + shot_costs if not interrupted else tuple(
             cost for cost in costs
             if cost.resource != ResourceId.SPELL_SLOT and cost.resource not in CASTING_SLOT_IDS
         )
         await consume_action_resources(
             room, sheet, player, payable, payload, operations, level,
             casting_spell=True, activation=spell.castingTime, category=ActionCategory.MAGIC,
+            ammo=None if interrupted else ammo,
             turn_id=turn_id, activation_instances=1 if interrupted else activation_instances,
             activation_key=activation_key, part_id=part_id,
         )

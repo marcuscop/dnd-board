@@ -8,4 +8,4 @@ Keep each unfinished Attack action separate, including [Ready](039-readied-attac
 
 Use stable equipment IDs, or the attack ID for an authored weapon. For [improvised equivalents](154-improvised.md), provisionally use the DM-approved object name ignoring case and repeated whitespace. Use distinct names for distinct objects. The DM checks identity across renamed objects, stacks and switches between inventory and improvised use. Existing saves without shot history start with no recorded shots. The table tracks actions outside encounters.
 
-Apply a feature’s Loading waiver only to the listed weapon definitions. Preserve the existing Crossbow Expert description for catalog crossbows. Separate feat audit, ammunition, hands, swaps, recovery, missing catalog entries, Haste and Nick remain open.
+Apply a feature’s Loading waiver only to the listed weapon definitions. Preserve the existing Crossbow Expert description for catalog crossbows. See [156](156-ammunition.md) for ordinary ammunition, hands and recovery. Separate feat audit, swaps, missing catalog entries, Haste and Nick remain open.

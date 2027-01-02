@@ -195,6 +195,7 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
           <div key={option} className="roll-action-buttons">
             {control && sheet && <><small>{size.hint}</small><StrikeDC sheet={sheet} /></>}
             {control && !size.blocked && <label><input type="checkbox" name="size" required /> Target is at most one size larger.</label>}
+            {weapon?.ammunition && <small>{weapon.ammunition}</small>}
             {bounds && <WeaponRange underwater={sheet.underwater} bounds={bounds} value={feet} change={setFeet} />}
             {!bounds && weapon?.reachFeet && <small>Reach {weapon.reachFeet} ft</small>}
             {!bounds && checkDistance && <label>Within 5 feet? <select required name="close" defaultValue="">

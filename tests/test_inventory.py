@@ -30,6 +30,8 @@ def test_stock_and_change():
         with pytest.raises(ValueError, match="DM grant"):
             price(key, 1)
     assert {k.name: price(k, 1) for k in STOCK if k not in grants} == {
+        "ARROWS": 100,
+        "BOLTS": 100,
         "ACID": 2500,
         "ALCHEMISTS_FIRE": 5000,
         "ALCHEMISTS_SUPPLIES": 5000,

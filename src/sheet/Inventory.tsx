@@ -1,3 +1,4 @@
+import { RecoverAmmunition } from "./Ammunition";
 import { ItemActivation, activation } from "./ItemActivation";
 import { useState } from "react";
 import type { CharacterSheet } from "../types";
@@ -61,6 +62,7 @@ export function Inventory({ sheet, party, roomId, playerKey, isDm, turnId, revie
       <span>{sheet.purse.gold} GP</span><span>{sheet.purse.silver} SP</span><span>{sheet.purse.copper} CP</span>
     </div>
     <fieldset disabled={busy}>
+      {isDm && trading && <RecoverAmmunition key={sheet.ammunitionFight} {...{roomId, sheet, playerKey, reload}} />}
       {turnId && <small>Trading resumes after the encounter.</small>}
       {isDm && product && <details><summary>DM · Grant equipment</summary><div>
         <select aria-label="Equipment to grant" value={product.id} onChange={e => setStockId(e.target.value)}>

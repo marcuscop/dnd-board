@@ -4,7 +4,7 @@ from dataclasses import replace
 from pydantic import BaseModel, StrictBool, StrictInt
 
 from dnd_board.rules.loading import fired_weapon
-from dnd_board.application import improvised as objects, nearby, unarmed, weapon_range
+from dnd_board.application import ammunition, improvised as objects, nearby, unarmed, weapon_range
 from dnd_board.application.action_service import (
     ActionServiceError, assert_activation_allowed, clear_conditions_after_outgoing_roll,
     consume_action_resources, consume_circumstance,
@@ -125,6 +125,7 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
                                         request.distanceFeet, target, request.withinFiveFeet)
     if target.dodging and request.defenderSeesAttacker is None:
         raise ActionServiceError(409, "Confirm whether the dodging defender sees the attacker")
+    ammo = ammunition.prepare(actor, effective, improvised=bool(request.improvised))
     await assert_activation_allowed(room, actor, player, TimeEconomy.REACTION, attack.name, label,
                                     actions, ActionCategory.ATTACK, turn)
     try:
@@ -140,7 +141,7 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
                       withinFiveFeet=request.withinFiveFeet, nearbyEnemy=request.nearbyEnemy is not None,
                       defenderSeesAttacker=request.defenderSeesAttacker, targetSight=request.targetSight, cover=request.cover)
     await consume_action_resources(room, actor, player, attack.resourceCosts, payload, actions,
-                                   activation=TimeEconomy.REACTION, category=ActionCategory.ATTACK, turn_id=turn)
+                                   activation=TimeEconomy.REACTION, category=ActionCategory.ATTACK, turn_id=turn, ammo=ammo)
     consume_circumstance(room, actor, payload)
 
     async def resolve(roll: RollPayload):
