@@ -8,4 +8,4 @@ Follow [031](031-movement.md) for payment. The spell grants no extra action. Off
 
 Under [001](001-geography.md) the table determines direction, available routes, distance and sight. Before ordinary End Turn the controller confirms Dash and travel by the safest route. Only the DM can confirm nowhere to move or adjudicate conflicting or prevented actions. Record this with the turn transition. A DM roster correction or ending combat remains available. The table handles off-queue movement and controlled mounts. This is an assisted turn check. The engine cannot prove direction or reserve the last action for a future Dash.
 
-Resolve held-item drops at the table. See [138](138-escape-saves.md) for sight, overlapping potency and selective release. Keep Eyebite, Wind Walk and the Mace of Terror separate.
+See [139](139-forced-drop.md) for held-item drops. See [138](138-escape-saves.md) for sight, overlapping potency and selective release. Keep Eyebite, Wind Walk and the Mace of Terror separate.

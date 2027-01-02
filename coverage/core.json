@@ -2889,10 +2889,67 @@
           "test": "tests/test_compulsory_dash.py::test_suppression"
         },
         {
-          "rule": "Resolve held-item drops on a failed Fear save independently of Frightened immunity",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "Decision 137. SRD pp. 129–130, 174, 229. See compulsory-dash-source.md and dash-source.md."
+          "rule": "Release held weapons and nonweapons on initial Fear failure even with Frightened immunity and retain attunement",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 139. SRD pp. 92, 130, 132, 183. See forced-drop-source.md. DM handles location and retrieval.",
+          "test": "tests/test_forced_drop.py::test_hands"
+        },
+        {
+          "rule": "Preserve grip on a successful initial save",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 139. SRD pp. 92, 130, 132, 183. See forced-drop-source.md. DM handles location and retrieval.",
+          "test": "tests/test_forced_drop.py::test_success"
+        },
+        {
+          "rule": "Keep stowed gear and strapped shields in place and leave released gear unequipped when Fear ends",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 139. SRD pp. 92, 130, 132, 183. See forced-drop-source.md. DM handles location and retrieval.",
+          "test": "tests/test_forced_drop.py::test_shield"
+        },
+        {
+          "rule": "Release a two-handed weapon and avoid another drop after recovery on a failed repeat save",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 139. SRD pp. 92, 130, 132, 183. See forced-drop-source.md. DM handles location and retrieval.",
+          "test": "tests/test_forced_drop.py::test_repeat"
+        },
+        {
+          "rule": "Resolve each creature separately and release on voluntary failure",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 139. SRD pp. 92, 130, 132, 183. See forced-drop-source.md. DM handles location and retrieval.",
+          "test": "tests/test_forced_drop.py::test_choice"
+        },
+        {
+          "rule": "Use the final save after Heroic Inspiration before releasing gear",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 139. SRD pp. 92, 130, 132, 183. See forced-drop-source.md. DM handles location and retrieval.",
+          "test": "tests/test_forced_drop.py::test_inspiration"
+        },
+        {
+          "rule": "Release a manifested weapon without ending its Concentration",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 139. SRD pp. 92, 130, 132, 183. See forced-drop-source.md. DM handles location and retrieval.",
+          "test": "tests/test_forced_drop.py::test_manifestation"
+        },
+        {
+          "rule": "Apply the release on authorized delayed DM resolution",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 139. SRD pp. 92, 130, 132, 183. See forced-drop-source.md. DM handles location and retrieval.",
+          "test": "tests/test_forced_drop.py::test_assignment"
+        },
+        {
+          "rule": "Release actual hand slots including equipment overrides without consuming items",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 139. SRD pp. 92, 130, 132, 183. See forced-drop-source.md. DM handles location and retrieval.",
+          "test": "tests/test_forced_drop.py::test_generic_release"
         },
         {
           "rule": "Require current casting and final sight confirmation and skip the save with sight",

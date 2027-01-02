@@ -1,9 +1,23 @@
-"""Release held benefits at the same checkpoint as loss of consciousness or death."""
+"""Resolve loss of grip and end equipment benefits at the triggering checkpoint."""
 from dataclasses import replace
 
 from dnd_board.character_sheet import ConditionType, EquipmentSlot, EquipmentType
 from dnd_board.rules.equipment import EQUIPMENT_DEFINITIONS
 from dnd_board.rules.shared.condition_effects import suppressed_conditions
+
+
+def drop_held(room, sheet):
+    """Carried represents loss of grip. The table handles item locations and strapped shields."""
+    from dnd_board.application.character_state_service import set_equipment_slot
+    hands = {EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND, EquipmentSlot.TWO_HANDS}
+    for item in sheet.equipment:
+        if item.slot in hands and item.itemType != EquipmentType.SHIELD:
+            set_equipment_slot(room, sheet, item.id, EquipmentSlot.CARRIED)
+    active = room.active_concentrations.get(sheet.id)
+    weapon = active.conjuredWeapon if active else None
+    if weapon and weapon.present:
+        weapon.present = False
+        weapon.revision += 1
 
 
 def tracked(room):

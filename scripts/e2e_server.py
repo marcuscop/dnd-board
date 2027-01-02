@@ -215,7 +215,12 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             caster.sheet.spells.append(wizard_spell_entry(SpellId.FEATHER_FALL))
         if campaign == "compulsory-dash":
             caster.sheet.spells.append(wizard_spell_entry(SpellId.FEAR))
+            from dnd_board.character_sheet import EquipmentSlot
+            from dnd_board.rules.equipment import EquipmentId, equipment_item
             guard.sheet.askBeforeSave = True
+            club = equipment_item(EquipmentId.CLUB)
+            club.slot = EquipmentSlot.MAIN_HAND
+            guard.sheet.equipment = [club]
         if campaign == "spell-movement":
             from dnd_board.character_sheet import MovementRate, SpeedMode
             caster.sheet.specialSpeeds = [MovementRate(SpeedMode.FLY, 50)]

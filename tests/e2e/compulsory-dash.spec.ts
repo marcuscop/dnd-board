@@ -9,6 +9,12 @@ test("Fear requires a paid Dash and separate movement or a DM route ruling", asy
   await page.goto("/compulsory-dash/player=player-2/sheet");
   await page.getByRole("button", {name:"Fail without rolling"}).click();
   await expect(page.getByRole("button", {name:"Fail without rolling"})).toHaveCount(0);
+  await page.getByRole("button", {name:"Open Grunt 1"}).click();
+  const club = page.locator(".equipment-row").filter({hasText:"Club"}).locator("select");
+  await expect(club).toHaveValue("carried");
+  await club.selectOption("mainHand");
+  await expect(club).toHaveValue("mainHand");
+  await page.getByRole("button", {name:"Back to sheets"}).click();
   const start = await request.post(base + "/encounter?playerKey=dm", {data: [
     {participantId:"player-2", initiative:20}, {participantId:"player-1", initiative:10}
   ]});
@@ -53,4 +59,6 @@ test("Fear requires a paid Dash and separate movement or a DM route ruling", asy
   await page.getByRole("button", {name:"Fail without rolling"}).click();
   await expect(page.getByRole("button", {name:"Fail without rolling"})).toHaveCount(0);
   await expect(route).toHaveCount(0);
+  await page.getByRole("button", {name:"Open Grunt 1"}).click();
+  await expect(club).toHaveValue("mainHand");
 });

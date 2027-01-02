@@ -433,7 +433,7 @@ export type AmountScaling = {
   additionalFixedAmount: number;
 };
 export type AppliedEffect = {
-  kind: "damage" | "healing" | "temporaryHitPoints" | "conditionChange" | "maximumHitPoints" | "damageDefense" | "rest" | "movement";
+  kind: "damage" | "healing" | "temporaryHitPoints" | "conditionChange" | "maximumHitPoints" | "damageDefense" | "rest" | "movement" | "dropHeld";
   amount?: EffectAmount;
   damageType?: DamageType;
   defense?: "resistance" | "vulnerability" | "immunity";

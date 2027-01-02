@@ -52,6 +52,7 @@ from dnd_board.rules.shared.effects import (
     ChoiceEffect,
     ConditionalEffect,
     ConditionChangeEffect,
+    DropHeldEffect,
     ConditionOperation,
     CollectionOperation,
     CalculatedAmount,
@@ -682,6 +683,9 @@ class CharacterEffectExecutionContext:
             return AppliedEffectResult(effect=effect, amount=amount, effectNodeId=node_id)
         if isinstance(effect, RestEffect):
             self.outcomes.append(f"gains the benefits of a {enum_label(effect.rest)}")
+            return AppliedEffectResult(effect=effect, effectNodeId=node_id)
+        if isinstance(effect, DropHeldEffect):
+            self.outcomes.append("drops held items · DM adjudicates location and retrieval")
             return AppliedEffectResult(effect=effect, effectNodeId=node_id)
         if isinstance(effect, ConditionChangeEffect):
             label = enum_label(effect.condition)

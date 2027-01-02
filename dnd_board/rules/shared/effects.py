@@ -226,6 +226,7 @@ class AppliedEffectKind(Enum):
     REST = auto()
     MOVEMENT = auto()
     ACTION_ALLOWANCE = auto()
+    DROP_HELD = auto()
 
 
 @dataclass(frozen=True)
@@ -257,6 +258,12 @@ class TemporaryHitPointsEffect:
     target: EffectTarget = EffectTarget.TARGET
     scaling: list[AmountScaling] = field(default_factory=list)
     kind: AppliedEffectKind = field(init=False, default=AppliedEffectKind.TEMPORARY_HIT_POINTS)
+
+
+@dataclass(frozen=True)
+class DropHeldEffect:
+    target: EffectTarget = EffectTarget.TARGET
+    kind: AppliedEffectKind = field(init=False, default=AppliedEffectKind.DROP_HELD)
 
 
 @dataclass(frozen=True)
@@ -322,6 +329,7 @@ AppliedEffect: TypeAlias = (
     DamageEffect
     | HealingEffect
     | TemporaryHitPointsEffect
+    | DropHeldEffect
     | ConditionChangeEffect
     | MaximumHitPointsEffect
     | DamageDefenseEffect
@@ -2469,6 +2477,7 @@ def effect_model_types() -> list[type[object]]:
         CollectionOperation,
         ConditionalEffect,
         ConditionChangeEffect,
+        DropHeldEffect,
         ConditionOperation,
         DamageDefenseEffect,
         DamageDefenseType,

@@ -97,6 +97,7 @@ from dnd_board.rules.shared.character_effects import (
     start_character_effect_execution,
 )
 from dnd_board.rules.shared.effects import (
+    DropHeldEffect,
     AbilityCheck,
     AmountCalculation,
     ApplyEffect,
@@ -274,6 +275,14 @@ async def resolve_pending_roll(
     )
 
 
+async def _publish_result(room, resolution, message, operations):
+    await operations.broadcast(room, message)
+    # Slot overrides and conjured weapon revisions need fresh sheet projections.
+    if any(isinstance(result.effect, DropHeldEffect)
+           for update in resolution.sheetUpdates or [] for result in update.appliedEffects or []):
+        await operations.action_operations.broadcast_sheets(room)
+
+
 async def _publish_resolution(
     room: Room,
     roll: RollPayload,
@@ -300,7 +309,7 @@ async def _publish_resolution(
         operations,
         preserve_roll=preserve_roll,
     )
-    await operations.broadcast(room, message)
+    await _publish_result(room, resolution_or_prompt, message, operations)
     return response
 
 
@@ -1809,7 +1818,7 @@ async def _publish_prompt_result(
     )
     if answered_prompt.interceptorType not in (ResolutionInterceptorType.HIT_SPELL, ResolutionInterceptorType.HIT_DEFENSE):
         await operations.broadcast(room, {"type": "resolution_prompt_resolved", "promptId": answered_prompt.id})
-    await operations.broadcast(room, message)
+    await _publish_result(room, resolution_or_prompt, message, operations)
     return response
 
 

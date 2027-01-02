@@ -1,0 +1,10 @@
+# Forced release on a failed save · 2027-01-01
+
+Compared the [source inventory](forced-drop-source.md), [decision 139](../../docs/decisions/139-forced-drop.md), [ledger](../core.json), [backend cases](../../tests/test_forced_drop.py) and [browser flow](../../tests/e2e/compulsory-dash.spec.ts).
+
+- drop139_source identified release as an independent initial consequence. Split the open Fear requirement into nine checks. Attach release beside the condition on the failure branch. Success, including a reroll, skips both. Keep later saves separate. The inventory distinguishes whole-spell immunity, special item castings, Command, Heat Metal and Unconscious. Leave those outside this check. The Unconscious row remains open in conditions.json.
+- The implementer ran 191 related backend cases, 17 dashboard cases and four Chromium flows. A failed reload comparison exposed the missing effect type registration. Registered the new type and checked saved campaign equality after retry. Checked the equipment slot after a voluntary initial failure, re-equipped the club, then verified a later failed save left it equipped.
+- drop139_checkpoint ran the first eight release cases and eight independent probes. Covered failed writes on delayed DM resolution, approval, rolled saves, voluntary failure and Heroic Inspiration. Verified rollback before reload, same-room retries, persisted results and rejection of duplicate assignment after consuming the roll. No Phase 1 fingerprints changed.
+- drop139_review cleared all ten linked cases and five independent disposable-campaign probes. Verified multi-target approval, overlapping Fear, equipment changes during a save, reversing success to failure with Inspiration and loss of Shillelagh on a bonded club while retaining the bond. Failed writes rolled back and retries survived reload.
+
+Carried records loss of grip. Ground position, pickup timing, objects outside equipment slots and shield exceptions remain table decisions. No automatic inventory transfer or weight adjustment is claimed.

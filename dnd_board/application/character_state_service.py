@@ -62,6 +62,7 @@ from dnd_board.rules.shared.character_effects import (
 from dnd_board.rules.shared.effects import (
     ActionAllowanceEffect,
     ConditionChangeEffect,
+    DropHeldEffect,
     ConditionOperation,
     EffectDurationType,
     EndingConditionType,
@@ -486,6 +487,11 @@ def _apply_effect_sheet_updates(
             persistent_effect_changed = True
         for applied in update.appliedEffects or []:
             effect = applied.effect
+            if isinstance(effect, DropHeldEffect):
+                from dnd_board.application.held_gear import drop_held
+                drop_held(room, sheets_by_id[update.sheetId])
+                persistent_effect_changed = True
+                continue
             if isinstance(effect, ActionAllowanceEffect):
                 if room.encounter is not None:
                     room.encounter = grant_action_allowance(
