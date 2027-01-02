@@ -130,6 +130,8 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
         projected["initiativeRefills"] = refills
     if projected.pop("knockout", None) is not None:
         projected["knockoutResting"] = sheet.knockoutResting
+        if sheet.knockoutResting:
+            projected["knockoutRestSeconds"] = sheet.knockout.restSeconds
     projected["attackNeedsDistance"] = attack_needs_distance(sheet)
     projected["criticalOnCloseHit"] = critical_on_close_hit(sheet.conditions, sheet.suppressedConditions)
     projected["attacks"] = [

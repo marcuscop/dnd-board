@@ -1891,7 +1891,7 @@ function FullSheet({
         ? <NaturalSleep key={sheet.id} sheet={sheet} {...markContext} />
         : sheet.naturalSleep && <p>Natural sleep · The DM records waking.</p>}
       {sheet.knockoutResting != null && sheet.hp.current > 0 && (
-        <p>Knocked out · {sheet.knockoutResting ? "Short Rest underway · confirm one hour of downtime" :
+        <p>Knocked out · {sheet.knockoutResting ? `Short Rest underway · ${Math.floor((sheet.knockoutRestSeconds ?? 0) / 60)} min recorded · DM confirms downtime in Short Rest` :
           "Short Rest interrupted"} · Healing or first aid ends the knockout.</p>
       )}
       {sheet.challengeRating && <small>Challenge rating {sheet.challengeRating}</small>}

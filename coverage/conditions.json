@@ -887,14 +887,95 @@
         "test": "tests/test_ordered_hp.py::test_independent_unconscious_changes_while_dying"
       },
       {
-        "rule": "Apply the distinct rest and waking rules for melee knockout at 1 HP",
-        "mode": "unsupported",
-        "status": "Unverified"
+        "rule": "Offer the attacker a melee knockout at 1 HP with Unconscious, Prone and a Short Rest",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 142. SRD pp. 17–18, 179, 184–185, 187, 191. See sleep-knockout-source.md.",
+        "test": "tests/test_knockout.py::test_choice"
       },
       {
-        "rule": "Apply during ordinary sleep",
-        "mode": "unsupported",
-        "status": "Unverified"
+        "rule": "End knockout on completed rest or successful first aid and interrupt on rolled Initiative including table rolls",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 142. SRD pp. 17–18, 179, 184–185, 187, 191. See sleep-knockout-source.md.",
+        "test": "tests/test_knockout.py::test_exits"
+      },
+      {
+        "rule": "Distinguish healing from temporary HP and interrupt on damage absorbed by temporary HP",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 142. SRD pp. 17–18, 179, 184–185, 187, 191. See sleep-knockout-source.md.",
+        "test": "tests/test_knockout.py::test_recovery"
+      },
+      {
+        "rule": "Confirm recorded knockout downtime once and advance only the remaining seconds",
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "Decision 142. SRD pp. 17–18, 179, 184–185, 187, 191. See sleep-knockout-source.md.",
+        "test": "tests/test_sleep_knockout.py::test_balance"
+      },
+      {
+        "rule": "Advance Oil durations by the remaining rounds when completing a knockout rest",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 142. SRD pp. 17–18, 179, 184–185, 187, 191. See sleep-knockout-source.md.",
+        "test": "tests/test_sleep_knockout.py::test_last_round"
+      },
+      {
+        "rule": "Keep knockout active through a grant of rest benefits alone",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 142. SRD pp. 17–18, 179, 184–185, 187, 191. See sleep-knockout-source.md.",
+        "test": "tests/test_sleep_knockout.py::test_benefits"
+      },
+      {
+        "rule": "Reject prior time after a reported spell interruption and preserve knockout through later Short Rest alone",
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "Decision 142. SRD pp. 17–18, 179, 184–185, 187, 191. See sleep-knockout-source.md.",
+        "test": "tests/test_sleep_knockout.py::test_stopped"
+      },
+      {
+        "rule": "Preserve ordinary sleep after the knockout hour and Prone after waking",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 142. SRD pp. 17–18, 179, 184–185, 187, 191. See sleep-knockout-source.md.",
+        "test": "tests/test_sleep_knockout.py::test_overlap"
+      },
+      {
+        "rule": "Preserve knockout when waking from ordinary sleep first",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 142. SRD pp. 17–18, 179, 184–185, 187, 191. See sleep-knockout-source.md.",
+        "test": "tests/test_sleep.py::test_knockout_overlap"
+      },
+      {
+        "rule": "Apply Unconscious during ordinary sleep and retain Prone until standing",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 142. SRD pp. 17–18, 179, 184–185, 187, 191. See sleep-knockout-source.md.",
+        "test": "tests/test_sleep.py::test_sleep_and_stand"
+      },
+      {
+        "rule": "Restrict sleep corrections to the DM and preserve a separate manual cause on waking",
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "Decision 142. SRD pp. 17–18, 179, 184–185, 187, 191. See sleep-knockout-source.md.",
+        "test": "tests/test_sleep.py::test_authority"
+      },
+      {
+        "rule": "Keep sleep and zero HP recovery independent",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 142. SRD pp. 17–18, 179, 184–185, 187, 191. See sleep-knockout-source.md.",
+        "test": "tests/test_sleep.py::test_dying_overlap"
+      },
+      {
+        "rule": "Keep ordinary sleep until the DM confirms waking after Long Rest",
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "Decision 142. SRD pp. 17–18, 179, 184–185, 187, 191. See sleep-knockout-source.md.",
+        "test": "tests/test_sleep.py::test_sleep_and_rest"
       }
     ]
   }

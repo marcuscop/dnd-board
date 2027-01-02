@@ -20,6 +20,7 @@ export type RestReport = {
   hitDice: RestHitDieSelection[];
   sequential: boolean;
   mountsRested?: boolean;
+  knockoutSeconds?: number;
   meditate?: boolean;
   lightMinutes?: Record<string, number>;
   cause?: string;
@@ -31,6 +32,11 @@ export type RestReport = {
 function duration(minutes: number) {
   const hours = Math.floor(minutes / 60);
   return [hours && hours + " h", minutes % 60 && minutes % 60 + " min"].filter(Boolean).join(" ") || "0 min";
+}
+
+function recorded(seconds: number) {
+  const remainder = seconds % 60;
+  return duration(Math.floor(seconds / 60)) + (remainder ? " " + remainder + " s" : "");
 }
 
 type RestControlsProps = {
@@ -49,6 +55,7 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
 
   const [light, setLight] = useState<Record<string, string>>({});
   const [useMeditation, setUseMeditation] = useState(false);
+  const [confirmation, setConfirmation] = useState("");
   const [mountsRested, setMountsRested] = useState(false);
   const [cause, setCause] = useState("");
   const [hoursSince, setHoursSince] = useState("16");
@@ -67,7 +74,12 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
     && Number(minutesSince) < 60 && since <= 960;
   const eligible = correcting ? sheets : sheets.filter(sheet => sheet.hp.current > 0 && !sheet.conditions.includes("dead") &&
     (!continuing || timing.participants.includes(sheet.id)));
-  const participants = eligible.filter(s => !excluded.includes(s.id)).map(s => s.id);
+  const selected = eligible.filter(s => !excluded.includes(s.id));
+  const participants = selected.map(s => s.id);
+  const balances = selected.map(s => s.knockoutResting ? s.knockoutRestSeconds ?? 0 : 0);
+  const credit = mode === "short" && !cause && balances.length ? Math.min(...balances) : 0;
+  const confirmationKey = JSON.stringify([timing?.revision, participants, credit]);
+  const stale = !!confirmation && confirmation !== confirmationKey;
   const waiting = mode === "long" && !continuing && !correcting && participants.some(id => timing?.waitSeconds[id]);
   const track = mode === "long" && !abandoning && !correcting;
   const option = timing?.meditationOptions[participants[0]];
@@ -91,6 +103,7 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
   const invalidActivity = ordinary && participants.some(id => !activity(id).ok);
   function open(next: "short" | "long") {
     setMode(mode === next ? null : next);
+    setConfirmation("");
     setCause("");
     setMountsRested(false);
     setLight({});
@@ -112,7 +125,7 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
   };
 
   const submit = async () => {
-    if (!mode || submitting || !timing) return;
+    if (!mode || submitting || !timing || stale) return;
     setSubmitting(true);
     try {
       if (await onRest(mode, correcting ? {
@@ -121,6 +134,7 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
         revision: timing.revision, participants: abandoning ? [] : participants, abandon: abandoning,
         cause: interrupted ? cause : undefined, minutes: interrupted ? elapsed : undefined,
         resume: interrupted && resume,
+        knockoutSeconds: confirmation ? credit : undefined,
         mountsRested: !cause && mountsRested,
         meditate,
         lightMinutes: ordinary ? Object.fromEntries(participants.map(id => [id, activity(id).value])) : undefined,
@@ -191,6 +205,7 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
               if (e.target.value === "interval") {
                 setExcluded(sheets.filter(s => !participants.includes(s.id)).map(s => s.id));
               }
+              setConfirmation("");
               setCause(e.target.value);
               setSelections([]);
               setResume(false);
@@ -229,6 +244,12 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
           </>}
           {!abandoning && <>
           {!correcting && <small>Select the participants. Each must have started with at least 1 HP. The DM tracks time.</small>}
+          {stale && <button type="button" onClick={() => setConfirmation("")}>Time changed · review rest</button>}
+          {credit > 0 && !stale && <label><input type="checkbox" disabled={mountsRested}
+            checked={!!confirmation} onChange={e => setConfirmation(e.target.checked ? confirmationKey : "")} />
+            Count {recorded(credit)} of uninterrupted knockout rest · advance {recorded(3600 - credit)}</label>}
+          {mode === "short" && !cause && !credit && balances.some(Boolean) &&
+            <small>Select only characters with recorded knockout time to count it toward this hour.</small>}
           {shortBenefits && <label><input type="checkbox" checked={sequential}
             onChange={e => setSequential(e.target.checked)} /> Choose one Hit Die at a time</label>}
           {shortBenefits && sequential && <small>Each player or the DM can roll or stop after seeing each result.</small>}
@@ -239,6 +260,7 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
                   <label><input type="checkbox" checked={participants.includes(sheet.id)}
                     onChange={e => {
                       setUseMeditation(false);
+                      setConfirmation("");
                       setExcluded(e.target.checked ? excluded.filter(id => id !== sheet.id) : [...excluded, sheet.id]);
                     }} /> {characterLabel(sheet, sheets)}</label>
                   <span>{sheet.hp.current}/{sheet.hp.max} HP</span>
@@ -266,9 +288,9 @@ export function RestControls({ rests, isDm, sheets, disabled, onRest }: RestCont
           </>}
           <div className="rest-panel-actions">
             <button type="button" onClick={() => setMode(null)}>Cancel</button>
-            {!cause && timing && timing.mountMinutes < 60 && <label><input type="checkbox" checked={mountsRested}
+            {!cause && timing && timing.mountMinutes < 60 && <label><input type="checkbox" disabled={!!confirmation} checked={mountsRested}
               onChange={e => setMountsRested(e.target.checked)} /> Mounts also completed this rest</label>}
-            <button type="button" disabled={submitting || disabled || !timing || invalidActivity || waiting || (correcting && !validSince) || (!abandoning && !participants.length) || (interrupted && !valid)}
+            <button type="button" disabled={stale || submitting || disabled || !timing || invalidActivity || waiting || (correcting && !validSince) || (!abandoning && !participants.length) || (interrupted && !valid)}
               onClick={submit}>{submitting ? "Saving…" : correcting ? "Save timing" : abandoning ? "End Long Rest" : interrupted ? "Record interruption" : "Complete Rest"}</button>
           </div>
         </div>

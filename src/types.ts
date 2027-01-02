@@ -921,6 +921,7 @@ export type CharacterSheet = {
   opportunityBlocked?: boolean;
   naturalSleep: boolean;
   knockoutResting?: boolean | null;
+  knockoutRestSeconds?: number;
   deathSaves?: { successes: number; failures: number; stable: boolean; lastTurn?: string };
   hp: {
     current: number;

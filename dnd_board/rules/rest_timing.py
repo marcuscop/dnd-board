@@ -78,10 +78,12 @@ class RestPlan:
 
 def plan(current: RestProgress, kind: RestType, revision: str, participants: tuple[str, ...],
          cause: Interruption | None, minutes: int | None, resume: bool, abandon: bool,
-         *, meditation: int | None = None, light: dict[str, int] | None = None) -> RestPlan:
+         *, knockout_seconds: int = 0, meditation: int | None = None, light: dict[str, int] | None = None) -> RestPlan:
     if current.stage:
         raise ValueError("Finish or cancel travel before resting")
     long = kind == RestType.LONG_REST
+    if knockout_seconds and (long or cause or abandon or not 0 < knockout_seconds <= HOUR_SECONDS):
+        raise ValueError("Count knockout time only for a completed Short Rest")
     if (not long or abandon) and (light is not None or meditation):
         raise ValueError("Sleep and light activity require a Long Rest stretch")
     if current.interruptions and not long:
@@ -103,7 +105,11 @@ def plan(current: RestProgress, kind: RestType, revision: str, participants: tup
     if not cause:
         if minutes is not None or resume:
             raise ValueError("Select the interruption")
-        reset = reset.advance(remaining * MINUTE_SECONDS, revision)
+        added = remaining * MINUTE_SECONDS - knockout_seconds
+        reset = reset.advance(added, revision)
+        if knockout_seconds:
+            note = f"Knockout Short Rest · {knockout_seconds} s previously recorded · {added} s added"
+            return RestPlan(kind, remaining, reset, note)
         if long:
             reset = reset.set_interval(participants, 0, revision)
         result = RestPlan(kind, remaining, reset)

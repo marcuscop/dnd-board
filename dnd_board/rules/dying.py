@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 class Knockout:
     addedUnconscious: bool
     resting: bool = True
+    restSeconds: int = 0
 
 
 @dataclass(frozen=True)

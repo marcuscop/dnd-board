@@ -30,4 +30,26 @@ test("the attacker decides a lethal hit and can select the knocked-out patient i
   await expect(dialog.getByRole("combobox", { name: "Patient" })).toHaveValue("player-2");
   await dialog.getByLabel(/reach this patient/).check();
   await expect(dialog.getByRole("button", { name: "Spend action and roll Medicine" })).toBeEnabled();
+
+  const state = async () => (await request.get(base + "/sheet?playerKey=dm")).json();
+  const { restTiming } = await state();
+  expect((await request.post(base + "/time?playerKey=dm", {
+    data: { minutes: 35, revision: restTiming.revision }
+  })).ok()).toBeTruthy();
+  await page.goto("/knockout/player=dm/sheet");
+  await page.getByRole("button", { name: "Short Rest", exact: true }).click();
+  const rest = page.getByRole("dialog", { name: "Short Rest" });
+  await expect(rest).toContainText("Select only characters");
+  const others = rest.locator(".rest-panel-character-heading").filter({ hasNotText: "Marina" });
+  for (const other of await others.all()) await other.getByRole("checkbox").uncheck();
+  const credit = rest.getByLabel("Count 35 min of uninterrupted knockout rest · advance 25 min");
+  await expect(credit).not.toBeChecked();
+  await credit.check();
+  await rest.getByRole("button", { name: "Complete Rest" }).click();
+  await expect(rest).toHaveCount(0);
+  const after = await state();
+  expect(after.restTiming.trackedSeconds).toBe(restTiming.trackedSeconds + 3600);
+  const patient = after.sheets.find((s: { id: string }) => s.id === "player-2");
+  expect(patient.knockoutResting).toBeUndefined();
+  expect(patient.conditions).toContain("prone");
 });

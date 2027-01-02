@@ -516,7 +516,7 @@ def _apply_effect_sheet_updates(
                 effect_sheet = sheets_by_id.get(update.sheetId)
                 if effect_sheet is None:
                     continue
-                reset_character_for_rest(room, effect_sheet, effect.rest, persistence)
+                reset_character_for_rest(room, effect_sheet, effect.rest, persistence, completed=False)
                 rested_conditions = list(
                     room.condition_overrides.get(update.tokenId, effect_sheet.conditions)
                 )
@@ -621,6 +621,7 @@ def reset_character_for_rest(
     sheet: CharacterSheet,
     rest_type: RestType,
     persistence: CharacterStatePersistence,
+    *, completed: bool = True,
 ) -> list[ResourceUpdate]:
     recovered = reset_sheet_resources(room, sheet, rest_type)
     active = room.active_concentrations.get(sheet.id)
@@ -636,7 +637,7 @@ def reset_character_for_rest(
     else:
         room.ongoing_effects.pop(sheet.tokenId, None)
     reset_sheet_conditions(room, sheet, rest_type, persistence)
-    if sheet.knockoutResting:
+    if completed and sheet.knockoutResting:
         conditions = room.condition_overrides.get(sheet.id, sheet.conditions)
         room.condition_overrides[sheet.id] = knockout.recover(room, sheet.id, conditions)
         persistence.persist_conditions(room.id, sheet.id, room.condition_overrides[sheet.id])

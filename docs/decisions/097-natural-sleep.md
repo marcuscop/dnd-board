@@ -8,4 +8,4 @@ Apply Unconscious during natural sleep. End Concentration and apply existing gri
 
 Extend [050](050-prone-distance.md) and [051](051-prone-movement.md). Record Prone when Unconscious takes effect, including during ordered damage followed by healing. Respect immunities and suppression. Preserve Prone on recovery until the creature stands or the DM corrects posture. Reconcile older saves and authored conditions on load. Preserve current conditions, durations, removal triggers and zero HP while dying across class level changes.
 
-Keep timed rests and interruptions, Trance, magical sleep triggers, full overlapping spell sources, and exceptional standing rules open. See [141](141-unconscious-awareness.md) for awareness. See [140](140-unconscious-grip.md) for dropped equipment. Do not infer hours slept from the marker.
+See [142](142-sleep-knockout.md) for recovery and [098](098-rest-timing.md) for rest interruptions. Keep magical sleep triggers, full overlapping spell sources, and exceptional standing rules open. See [141](141-unconscious-awareness.md) for awareness. See [140](140-unconscious-grip.md) for dropped equipment. Do not infer hours slept from the marker.

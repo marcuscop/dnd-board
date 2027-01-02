@@ -2209,6 +2209,7 @@ class RestReport(BaseModel):
     sequential: StrictBool = False
     meditate: StrictBool = False
     mountsRested: StrictBool = False
+    knockoutSeconds: StrictInt | None = Field(default=None, ge=1, le=rest_timing.HOUR_SECONDS)
     lightMinutes: dict[str, StrictInt] | None = None
     hitDice: list[RestHitDieRequest] = []
 
@@ -2218,13 +2219,24 @@ def elapse_time(room: Room, seconds: int, *, planned: rest_timing.RestProgress |
     room.rest_progress = planned or room.rest_progress.advance(seconds, uuid4().hex)
     if not seconds:
         return
+    for key, state in room.knockouts.items():
+        if state.resting:
+            elapsed = min(rest_timing.HOUR_SECONDS, state.restSeconds + seconds)
+            room.knockouts[key] = replace(state, restSeconds=elapsed)
     elapse_items(room, seconds)
     timed_spells.elapse(room, seconds // rest_timing.ROUND_SECONDS, character_state_persistence())
     if not room.encounter:
-        # Outside initiative only whole minutes are recorded.
+        # A knockout rest can finish with less than a minute left on the clock.
+        rounds = seconds // rest_timing.ROUND_SECONDS
         room.ground_hits.clear()
-        room.ground_oil = {key: patch for key, patch in room.ground_oil.items() if not patch.lit}
-        room.coatings.clear()
+        for key, patch in list(room.ground_oil.items()):
+            if patch.lit:
+                patch.remaining -= rounds
+                patch.revision = uuid4().hex
+                if patch.remaining <= 0:
+                    del room.ground_oil[key]
+        room.coatings = {key: replace(coating, turns=coating.turns - rounds)
+                         for key, coating in room.coatings.items() if coating.turns > rounds}
         room.active_casts.clear()
     for caster, active in list(room.active_concentrations.items()):
         if active.markHours:
@@ -2242,7 +2254,7 @@ def elapse_time(room: Room, seconds: int, *, planned: rest_timing.RestProgress |
 def commit_rest_time(room, player, timing):
     if timing.note:
         record_event(room, player, "", "restTiming", timing.note)
-    elapse_time(room, timing.elapsed * rest_timing.MINUTE_SECONDS, planned=timing.progress)
+    elapse_time(room, timing.progress.trackedSeconds - room.rest_progress.trackedSeconds, planned=timing.progress)
 
 
 class VoyageRequest(BaseModel):
@@ -2488,11 +2500,19 @@ async def rest_room_sheets(
         if report.abandon or len(durations) != 1 or None in durations:
             raise HTTPException(400, "Select characters with the same meditation duration")
         meditation = durations.pop()
+    credit = 0
+    if report and report.knockoutSeconds is not None:
+        if report.mountsRested or report.abandon:
+            raise HTTPException(400, "Count knockout time only for the selected characters")
+        credit = min(s.knockout.restSeconds if s.knockoutResting else 0 for s in sheets)
+        if credit != report.knockoutSeconds:
+            raise HTTPException(409, "Check uninterrupted knockout time for all selected characters")
     try:
         timing = rest_timing.plan(progress, rest_type, uuid4().hex, resting,
                                   report.cause if report else None, report.minutes if report else None,
                                   report.resume if report else False, report.abandon if report else False,
-                                  meditation=meditation, light=report.lightMinutes if report else None)
+                                  knockout_seconds=credit, meditation=meditation,
+                                  light=report.lightMinutes if report else None)
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
     if report and report.mountsRested:
