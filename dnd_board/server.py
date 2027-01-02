@@ -403,7 +403,7 @@ def gameplay_checkpoint(endpoint):
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
-        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_load, update_weather, update_thin_ice, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (choose_descent_rate, dismiss_timed_cast, dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_patient_defense, take_step_wind, take_movement_action, travel, opportunity_attack, ready_action)
+        starts_action = casting or execute in GEAR_THROWS or execute in (activate_inventory, set_fey_sight, adjust_hand, update_sheet_level, pour_oil, manage_oil, change_light, use_tinderbox, dry_coating, update_burning, report_intake, update_load, update_weather, update_thin_ice, update_ice, update_temperature, update_exposure, update_breathing, update_sleep, update_voice, update_submersion, change_footwear, resolve_fall, ride_mount) or execute in (choose_descent_rate, dismiss_timed_cast, dismiss_defense, set_action_policy, stabilize_character, give_first_aid, take_help, dismiss_help, correct_allies, change_weapon_bond, extinguish_self, take_dodge, take_patient_defense, take_step_wind, take_movement_action, travel, opportunity_attack, ready_action)
         helping = assistance.active(room.encounter)
         if execute is roll_sheet_ability_check and (
             room.rest_progress.stage or kwargs.get("lightlyObscured") or room.weather or room.footwear
@@ -1143,6 +1143,7 @@ async def create_room_character(room_id: str, playerKey: str, payload: dict[str,
     room.breathing.pop(member.id, None)
     room.footwear.pop(member.id, None)
     room.stowed_footwear.pop(member.id, None)
+    room.voice_blocked.pop(member.id, None)
     room.underwater.pop(member.id, None)
     room.damage_resistances.pop(member.id, None)
     room.damage_vulnerabilities.pop(member.id, None)
@@ -3511,6 +3512,27 @@ async def update_sleep(room_id: str, sheet_id: str, playerKey: str, active: bool
     return {"roomId": room.id, "sheet": project_sheet(get_visible_sheet(room, player, sheet.id))}
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/voice-blocked")
+@gameplay_checkpoint
+async def update_voice(room_id: str, sheet_id: str, playerKey: str, active: bool):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    if not is_dm(player):
+        raise HTTPException(403, "Only the DM can confirm a voice restriction")
+    if not checkpoint_ready(room):
+        raise HTTPException(409, "Finish the pending decision first")
+    if active == sheet.voiceBlocked:
+        raise HTTPException(409, "Voice restriction already changed. Refresh the sheet")
+    if active:
+        room.voice_blocked[sheet.tokenId] = True
+    else:
+        room.voice_blocked.pop(sheet.tokenId, None)
+    label = "Voice blocked · no Verbal components" if active else "Voice restriction removed"
+    record_event(room, player, sheet.id, "environment", f"{sheet.name} · {label}")
+    save_room_to_disk(room)
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"roomId": room.id, "voiceBlocked": active}
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/underwater")
 @gameplay_checkpoint
 async def update_submersion(room_id: str, sheet_id: str, playerKey: str, active: bool):
@@ -4284,6 +4306,7 @@ async def prepare_action(room, handler, kind, args, approved):
     if not group_request and args.get("flurryStrike") is None and not check_range and kind != Kind.REPEAT and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
         return None, None
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
+    declarations.check_cast(kind, actor, args)
     if handler is roll_sheet_ability_check and args.get("task") is None:
         try:
             validate_perception(actor, selected_skill)
@@ -4790,6 +4813,7 @@ def token_to_sheet(
         sheet.stowedFootwear = [dict(revision=revision, name=name)
                                 for revision, name in room.stowed_footwear.get(token.id, {}).items()]
         sheet.naturalSleep = room.natural_sleep.get(token.id, False)
+        sheet.voiceBlocked = room.voice_blocked.get(token.id, False)
         sheet.underwater = room.underwater.get(token.id, False)
         sheet.tradeOpen = token.tradeOpen
         sheet.deathSaves = room.death_saves.get(token.id)

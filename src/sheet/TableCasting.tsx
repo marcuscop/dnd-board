@@ -10,6 +10,7 @@ export function TableCasting({ roomId, playerKey, sheet, turnId, reload, disable
   const [message, show] = useState("");
   const active = sheet.activeConcentration;
   const options = sheet.tableCasts ?? [];
+  const ritualBlock = active?.ritualActionsLeft && options.find(o => o.key === "ritual-" + active.spellId)?.castBlock;
   const [selected, select] = useState("");
   const option = options.find(o => o.key === selected) ?? options[0];
 
@@ -35,7 +36,8 @@ export function TableCasting({ roomId, playerKey, sheet, turnId, reload, disable
     {active?.ritualActionsLeft && <>
       <strong>{active.spellName} · Ritual in progress</strong>
       <small>Maintain concentration. {active.ritualActionsLeft} Magic actions left. Missing a turn ends the ritual.</small>
-      <button disabled={!!turnId && active.ritualTurn === turnId} onClick={() => submit("continue")}>
+      {ritualBlock && <small>{ritualBlock}</small>}
+      <button disabled={!!ritualBlock || (!!turnId && active.ritualTurn === turnId)} onClick={() => submit("continue")}>
         {turnId ? "Continue ritual" : "Finish after remaining time has elapsed"}
       </button>
       <button onClick={() => submit("stop")}>Stop ritual</button>
@@ -46,7 +48,8 @@ export function TableCasting({ roomId, playerKey, sheet, turnId, reload, disable
       </select>
       <small>{option.requirement}</small>
       <small>{option.effect}</small>
-      <button disabled={quickened || (slotUsed && !!option.slot)}
+      {option.castBlock && <small>{option.castBlock}</small>}
+      <button disabled={!!option.castBlock || quickened || (slotUsed && !!option.slot)}
         onClick={() => submit(option.key, option.slot ?? undefined)}>Cast · {option.label}</button>
     </>}
     {message && <small role="status">{message}</small>}

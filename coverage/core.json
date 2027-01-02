@@ -1514,8 +1514,9 @@
         {
           "rule": "Block actions, Bonus Actions, Reactions, speech and Concentration while Incapacitated",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Turn structure · pp. 9–10, 13–14, 177, 186–188"
+          "status": "Complete",
+          "test": "tests/test_incapacitated_speech.py::test_inherited",
+          "notes": "SRD pp. 13, 179, 184. See decisions 143–144 and conditions.json. Action evidence in test_condition_inventory.py::test_incapacitation_and_initiative and Concentration in test_incapacitation_focus.py::test_manual. The table handles ordinary speech."
         },
         {
           "rule": "Spend an action to declare a perceivable trigger and a response",

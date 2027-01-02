@@ -128,6 +128,9 @@ async def cast(room: Room, player: Player, sheet: CharacterSheet, key: str, turn
     await assert_activation_allowed(room, sheet, player, spell.castingTime, label, "Cast",
                                     operations, ActionCategory.MAGIC, turn)
     if continuing:
+        from dnd_board.rules.shared.condition_effects import casting_restriction
+        if reason := casting_restriction(sheet, spell):
+            raise ActionServiceError(409, reason)
         if room.encounter:
             if active.ritualTurn == room.encounter.turnId:
                 raise ActionServiceError(409, "Continue on your next turn")

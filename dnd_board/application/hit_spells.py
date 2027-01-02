@@ -14,7 +14,7 @@ from dnd_board.rules.encounter import (
 from dnd_board.rules.shared.character_effects import (
     direct_target_creature_types, first_damage_effect, scaled_dice_amount,
 )
-from dnd_board.rules.shared.condition_effects import activation_blocking_condition
+from dnd_board.rules.shared.condition_effects import activation_blocking_condition, casting_restriction
 from dnd_board.rules.shared.effects import ApplyEffect, DiceAmount
 from dnd_board.rules.shared.resources import ResourceCost, ResourceId, allows_slot_instead
 
@@ -22,6 +22,8 @@ from dnd_board.rules.shared.resources import ResourceCost, ResourceId, allows_sl
 def hit_spell_choices(owner: CharacterSheet, encounter: EncounterState | None, *, defense: bool = False):
     for spell in owner.spells:
         if not spell.mechanics or not (spell.mechanics.hitDefense if defense else spell.mechanics.meleeHitSpell):
+            continue
+        if casting_restriction(owner, spell):
             continue
         if not authorize_activation(encounter, owner.id, spell.castingTime, ActionCategory.MAGIC).allowed:
             continue

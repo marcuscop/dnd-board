@@ -538,6 +538,20 @@ def activation_blocking_condition(
     return None
 
 
+def speechless_condition(sheet):
+    """SRD pp. 184, 186, 189, 191. Separate speech from hearing and action costs."""
+    blocked = set(sheet.suppressedConditions).union(sheet.conditionImmunities)
+    return next((c for c in sheet.conditions if c in incapacitating_conditions and c not in blocked), None)
+
+
+def casting_restriction(sheet, spell) -> str | None:
+    if speechless_condition(sheet):
+        return "Incapacitated · cannot speak or take actions, Bonus Actions or Reactions"
+    if sheet.voiceBlocked and SpellComponent.VERBAL in spell.components:
+        return "Verbal component requires a normal speaking voice"
+    return None
+
+
 def breaks_concentration(conditions, suppressed=(), immunities=()) -> bool:
     """SRD pp. 179, 184. Action restrictions alone do not imply Incapacitated."""
     if ConditionType.DEAD in conditions:

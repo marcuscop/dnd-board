@@ -1,0 +1,10 @@
+# Speech and Verbal components · 2027-01-01
+
+Compared the [independent inventory](incapacitated-speech-source.md), [decision 144](../../docs/decisions/144-incapacitated-speech.md), [conditions](../conditions.json), [turn structure](../core.json), [backend cases](../../tests/test_incapacitated_speech.py) and [Quick Search](../../tests/e2e/quick-bar.spec.ts).
+
+- speech144_source separated the inability to speak from loss of actions, hearing and special forms of communication. The five condition entries now link the shared rule and representative interactions. The turn structure entry also draws on action and Concentration evidence under 143.
+- The implementer ran 267 related cases, TypeScript and six Chromium flows. Restored the existing action denial status for Feather Fall. Verified that blocking a voice during Quick Search removes the confirmation control and explains why, survives reload and clears on the open sheet. The browser waits for the committed DM checkbox update.
+- speech144_checkpoint cleared 33 signed cases and 28 speech cases. Independent temporary campaigns verified older saves, private event filtering, pending rest denial, ownership, failed writes in both directions, retries with one event, duplicate rejection and approval with one payment after recovery. Renewed five signatures and checked 17 dashboard cases.
+- speech144_review identified that the blocked casting entry hid the controls for an active Flame Blade. Exempted the existing blade from the entry restriction and extended the [browser flow](../../tests/e2e/flame-blade.spec.ts) to strike with voice blocked. The reviewer cleared the fix after 146 related checks and seven independent probes including approval, reaction payment, waivers and previously paid projectiles.
+
+The DM records and clears the voice restriction and adjudicates ordinary speech. A voice restriction alone imposes no hearing or Concentration penalty. No automation claimed for individual silence areas, special communications, noncasting verbal orders, command word alternatives or additional component waivers.

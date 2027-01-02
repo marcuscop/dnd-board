@@ -110,6 +110,7 @@ class CampaignRuntime:
     footwear: dict[str, dict[str, str]] = field(default_factory=dict)
     # Holder -> revision -> public pair name. Only worn pairs affect checks.
     stowed_footwear: dict[str, dict[str, str]] = field(default_factory=dict)
+    voice_blocked: dict[str, bool] = field(default_factory=dict)
     underwater: dict[str, bool] = field(default_factory=dict)
     damage_resistances: dict[str, list[DamageType]] = field(default_factory=dict)
     damage_vulnerabilities: dict[str, list[DamageType]] = field(default_factory=dict)

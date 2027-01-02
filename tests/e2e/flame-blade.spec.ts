@@ -55,6 +55,8 @@ test("evoke on Self and choose a melee target only for the Magic action", async 
   // The socket can render the edited sheet before the HTTP intercept finishes.
   await page.unrouteAll({ behavior: "wait" });
   edited = false;
+  // The existing blade requires no new Verbal component to strike.
+  expect((await request.post(base + "/sheet/player-1/voice-blocked?playerKey=dm&active=true")).ok()).toBeTruthy();
   await page.reload();
   await select();
   await expect(dialog).toContainText("Level 3 · In hand");

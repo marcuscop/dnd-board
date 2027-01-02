@@ -209,9 +209,12 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
          "temporary": rule.extendUntilLongRest}
         for key, label, rule, _ in choices(sheet)
     ]
+    from dnd_board.rules.shared.condition_effects import casting_restriction, speechless_condition
+    projected["speechless"] = bool(speechless_condition(sheet))
     projected["tableCasts"] = [
         {"key": option.key, "label": option.label, "effect": option.spell.tableEffect.summary,
-         "requirement": option.requirement, "slot": option.slot}
+         "requirement": option.requirement, "slot": option.slot,
+         **({"castBlock": reason} if (reason := casting_restriction(sheet, option.spell)) else {})}
         for option in casting_options(sheet)
     ]
     projected["spells"] = [
@@ -219,6 +222,7 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
             **serialized,
             "castKey": spell_cast_key(sheet, spell),
             "canHold": can_hold(spell),
+            **({"castBlock": reason} if (reason := casting_restriction(sheet, spell)) else {}),
             **({"movementSpell": {"openingDash": spell.mechanics.movementOnCast is not None,
                                  "summary": spell.mechanics.movementSummary}}
                if spell.mechanics and spell.mechanics.bonusMovementActions else {}),

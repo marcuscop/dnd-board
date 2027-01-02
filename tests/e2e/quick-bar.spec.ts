@@ -111,3 +111,27 @@ test("slash badge opens search from the card and the expanded sheet", async ({ p
     await active.press("Escape");
   }
 });
+
+test("the DM can block voice while a player has a verbal spell open", async ({ page, context }) => {
+  const dm = await context.newPage();
+  await dm.goto("/declare/player=dm/sheet");
+  await dm.getByRole("button", { name: "Open Merlin" }).click();
+  const voice = dm.getByRole("checkbox", { name: "Voice blocked" });
+  await page.goto("/declare/player=player-1/sheet");
+  await page.getByLabel("Search actions for Merlin").fill("fireball");
+  const dialog = page.getByRole("dialog", { name: "Quick action for Merlin" });
+  await dialog.getByRole("option").first().click();
+  await expect(dialog.getByLabel("Casting cost")).toBeVisible();
+  await voice.click();
+  await expect(voice).toBeChecked();
+  await expect(dialog).toContainText("Verbal component requires a normal speaking voice");
+  await expect(dialog.getByRole("button", { name: "Confirm action" })).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Open Merlin" }).click();
+  await expect(page.getByRole("checkbox", { name: "Voice blocked" })).toHaveCount(0);
+  const row = page.locator(".spell-row").filter({ hasText: "Fireball" });
+  await expect(row).toContainText("Verbal component requires a normal speaking voice");
+  await voice.click();
+  await expect(voice).not.toBeChecked();
+  await expect(row).not.toContainText("Verbal component requires a normal speaking voice");
+});

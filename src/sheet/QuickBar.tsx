@@ -225,12 +225,13 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
   for (const spell of sheet.spells) {
     const source = sheet.resources.find(r => r.resource === spell.resourceId);
     const hasSlots = spell.controls.castOptions.length > 0;
+    const block = sheet.spellParts.some(p => p.castKey === spell.castKey) && !sheet.speechless ? undefined : spell.castBlock;
     if (turnId && spell.canHold) list.push({
-      id: "ready/" + spell.castKey, name: "Ready " + spell.nameLabel, ready: spell,
+      id: "ready/" + spell.castKey, name: "Ready " + spell.nameLabel, ready: spell, reason: spell.castBlock,
       detail: spell.sourceLabel + " · Cast now, choose targets on release", terms: "hold spell"
     });
     if (spell.repeatedAttack?.optionalOpening) list.push({ id: "place/" + spell.castKey, spell,
-      name: "Place " + spell.nameLabel, terms: "cast skip attack", detail: spell.castingTimeLabel + " · No attack · " + spell.sourceLabel });
+      name: "Place " + spell.nameLabel, reason: spell.castBlock, terms: "cast skip attack", detail: spell.castingTimeLabel + " · No attack · " + spell.sourceLabel });
     const weapon = sheet.activeConcentration?.conjuredWeapon;
     const wielding = weapon?.castKey === spell.castKey;
     const live = spell.conjuredWeapon || spell.controls.actions.length || spell.controls.castOptions.some(o => o.actions.length);
@@ -239,8 +240,8 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
         : [spell.level ? "Level " + spell.level : "Cantrip", spell.sourceLabel, spell.castingTimeLabel].filter(Boolean).join(" · "),
       terms: (spell.id === "bigbySHand" ? "Arcane Hand clenched fist forceful grasping interposing " : spell.id === "mordenkainenSSword" ? "Arcane Sword " : "") + "spell cast " + spell.nameLabel + " " + spell.schoolLabel
         + (wielding ? " strike release let go evoke end concentration" : spell.conjuredWeapon ? " evoke" : ""),
-      reason: spell.conjuredWeapon ? undefined : !live ? "Use sheet" : spell.controls.requiresSpellSlot && !hasSlots ? "No slots"
-        : source && !source.currentUses && !(hasSlots && spell.controls.allowsFreeCast) ? "No uses left" : undefined });
+      reason: wielding ? undefined : block || (spell.conjuredWeapon ? undefined : !live ? "Use sheet" : spell.controls.requiresSpellSlot && !hasSlots ? "No slots"
+        : source && !source.currentUses && !(hasSlots && spell.controls.allowsFreeCast) ? "No uses left" : undefined) });
   }
   for (const a of sheet.abilities) {
     const pool = sheet.resources.find(r => r.resource === a.resourceId);
@@ -506,7 +507,9 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       <strong>{sheet.name}</strong>
       <button type="button" aria-label="Close quick actions" onClick={close}>✕</button>
     </header>}
-    {selected?.id === "step-wind" && props.encounter
+    {selected?.reason && (selected.spell?.castBlock === selected.reason || selected.ready?.castBlock === selected.reason)
+      ? <p role="status">{selected.name} · {selected.reason}</p>
+      : selected?.id === "step-wind" && props.encounter
       ? <StepWind {...props} key={sheet.id + props.turnId} encounter={props.encounter} done={remember}
           review={playerKey !== "dm" && props.policy === "approval"}
           targetedReview={playerKey !== "dm" && props.policy !== "automatic"} disabled={props.disabled || props.loadingTurn} />

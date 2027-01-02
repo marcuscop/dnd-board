@@ -930,6 +930,7 @@ function SheetCard({
           <span className="condition-pill" key={i.id}>{i.name} · {i.scrap?.seconds}s left</span>)}
         {sheet.footwear && <span className="condition-pill">{sheet.footwear.name} · Acrobatics Advantage</span>}
         {sheet.naturalSleep && <span className="condition-pill">Natural sleep</span>}
+        {sheet.voiceBlocked && <span className="condition-pill">Voice blocked</span>}
         {sheet.underwater && <span className="condition-pill">Underwater · Fire resistance</span>}
         {sheet.jumpMultiplier > 1 && <span className="condition-pill">Jump ×{sheet.jumpMultiplier}</span>}
         {sheet.disengaged && <span className="condition-pill">Disengaged</span>}
@@ -1105,26 +1106,29 @@ function NaturalSleep({ sheet, roomId, playerKey, reload, disabled }: MarkContex
   </div>;
 }
 
-function Submersion({ sheet, roomId, playerKey, reload, disabled }: MarkContext & { sheet: CharacterSheet }) {
+function EnvironmentToggle({ sheet, roomId, playerKey, reload, disabled, voice }: MarkContext & { sheet: CharacterSheet; voice?: boolean }) {
+  const active = voice ? sheet.voiceBlocked : sheet.underwater;
+  const path = voice ? "voice-blocked" : "underwater";
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   async function update() {
     setSaving(true);
     setError("");
     try {
-      const params = new URLSearchParams({ playerKey, active: String(!sheet.underwater) });
-      const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/underwater?${params}`, { method: "POST" });
+      const params = new URLSearchParams({ playerKey, active: String(!active) });
+      const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(sheet.id)}/${path}?${params}`, { method: "POST" });
       if (!response.ok) setError((await response.json()).detail);
       await reload();
     } catch {
-      setError("Could not confirm submersion. Refresh the sheet.");
+      setError("Could not update the environment. Refresh the sheet.");
     } finally {
       setSaving(false);
     }
   }
   return <div>
-    <label><input type="checkbox" disabled={disabled || saving} checked={sheet.underwater} onChange={update} /> Underwater</label>
-    {sheet.underwater && <span className="condition-pill">Fire resistance</span>}
+    <label><input type="checkbox" disabled={disabled || saving} checked={active} onChange={update} /> {voice ? "Voice blocked" : "Underwater"}</label>
+    {voice && <small> Use for a gag or magical silence. Blocks Verbal components until cleared.</small>}
+    {!voice && active && <span className="condition-pill">Fire resistance</span>}
     {error && <p role="alert">{error}</p>}
   </div>;
 }
@@ -1703,8 +1707,14 @@ function FullSheet({
       </div>
       <SheetCharges sheet={sheet} participant={encounterParticipant} />
       {circumstance}
-      {isDm ? <Submersion key={"Submersion-" + sheet.id} sheet={sheet} {...markContext} /> :
-        sheet.underwater && <p>Underwater · Fire resistance</p>}
+      {isDm ? <>
+        <EnvironmentToggle key={"water-" + sheet.id} sheet={sheet} {...markContext} />
+        <EnvironmentToggle voice key={"voice-" + sheet.id} sheet={sheet} {...markContext} />
+      </> : <>
+        {sheet.underwater && <p>Underwater · Fire resistance</p>}
+        {sheet.voiceBlocked && <p>Voice blocked · Cannot supply Verbal components.</p>}
+      </>}
+      {sheet.speechless && <p>Incapacitated · Cannot speak or take actions, Bonus Actions or Reactions.</p>}
       {sheet.kind === TokenKind.CHARACTER &&
         <Burning key={sheet.id + sheet.burning + markContext.turnId} {...markContext} sheet={sheet}
           canAct={canRoll && (!encounter || canAct)} review={markContext.readyReview}
@@ -2318,7 +2328,7 @@ function SheetSpellList({
             setQuickened(undefined);
             return castingKey;
           };
-          const spellCanRoll = canRoll && !needsPayment && !(slotCastUsed && paysSlot) && !(usedQuickened && spell.level > 0)
+          const spellCanRoll = canRoll && !spell.castBlock && !needsPayment && !(slotCastUsed && paysSlot) && !(usedQuickened && spell.level > 0)
             && (!spell.controls.requiresSpellSlot || selectedSlotLevel !== undefined)
             && (freeCast
               ? selectedSlotLevel !== undefined || (resource?.currentUses ?? 0) > 0
@@ -2340,6 +2350,7 @@ function SheetSpellList({
                   sheetId: sheet.id, castKey: spell.castKey, cost: payment, quicken: selected
                 })}>Quick action…</button>}
                 <span>{tags.join(" · ")}</span>
+                {spell.castBlock && !paidParts.length && <small>{spell.castBlock}</small>}
                 <small>
                   {spell.castingTimeLabel} · {spell.targeting.summary} · {spell.duration.summary} · {spell.componentsLabel.join(", ")}
                   {spell.reset !== "none" ? ` · ${spell.resetLabel}` : ""}

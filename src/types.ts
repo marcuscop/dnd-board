@@ -888,7 +888,7 @@ export type CharacterSheet = {
     distance: number; minutes: number; forms: { key: string; name: string }[];
   };
   exchanges?: {key: string; label: string; activation: string; temporary: boolean}[];
-  tableCasts?: {key: string; label: string; requirement: string; effect: string; slot?: number | null}[];
+  tableCasts?: {castBlock?: string; key: string; label: string; requirement: string; effect: string; slot?: number | null}[];
   circumstance?: Circumstance;
   id: string;
   tokenId: string;
@@ -970,6 +970,8 @@ export type CharacterSheet = {
     }[];
   }[];
   unaware: boolean;
+  speechless: boolean;
+  voiceBlocked: boolean;
   passiveChecks: Record<string, number>;
   pendingChoices: ProgressionChoice[];
   spellDamageTraits: {
@@ -1048,6 +1050,7 @@ export type CharacterSheet = {
   spells: {
     id: string;
     castKey: string;
+    castBlock?: string;
     movementSpell?: { openingDash: boolean; summary: string };
     repeatedAttack?: { moveFeet: number; laterTurnsOnly: boolean; optionalOpening: boolean; opening: string };
     conjuredWeapon?: { requirement: string; light: string };

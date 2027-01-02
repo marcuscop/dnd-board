@@ -2149,6 +2149,7 @@ class CharacterSheet:
     footwear: dict[str, str] | None = None
     stowedFootwear: list[dict[str, str]] = field(default_factory=list)
     naturalSleep: bool = False
+    voiceBlocked: bool = False
     underwater: bool = False
     tradeOpen: bool | None = None
     challengeRating: str | None = None

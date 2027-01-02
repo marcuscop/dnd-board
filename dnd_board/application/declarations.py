@@ -314,3 +314,48 @@ def needs_review(policy, kind, mode):
             or kind in (Kind.INVENTORY, Kind.SAMPLE, Kind.ALCHEMY, Kind.TINDERBOX, Kind.POUR, Kind.OIL, Kind.HOLY_WATER, Kind.ACID, Kind.FLASK, Kind.REPEAT, Kind.VOLLEY, Kind.PROTECTION, Kind.MARK, Kind.AREA, Kind.FIRST_AID, Kind.RIDE, Kind.TRANSPORT, Kind.HELP, Kind.UNARMED)
         )
     )
+
+
+def check_cast(kind, actor, args):
+    """Check current speech before queuing or approving a new casting."""
+    from dnd_board.application.action_service import PACT_PREFIX
+    from dnd_board.character_sheet import spell_cast_key
+    from dnd_board.rules.metamagic import QUICKENED_KEY_PREFIX
+    from dnd_board.rules.shared.condition_effects import casting_restriction, speechless_condition
+
+    if kind not in (Kind.TABLE, Kind.SPELL, Kind.SPELL_ATTACK, Kind.READY, Kind.VOLLEY,
+                    Kind.PROTECTION, Kind.AREA, Kind.CONJURED, Kind.MARK, Kind.REPEAT):
+        return
+    if not actor.voiceBlocked and not speechless_condition(actor):
+        return
+    if kind == Kind.TABLE:
+        from dnd_board.application.table_spells import casting_options
+        key = args["key"]
+        if key == "continue" and actor.activeConcentration:
+            key = "ritual-" + enum_key(actor.activeConcentration.spellId)
+        spell = next((o.spell for o in casting_options(actor) if o.key == key), None)
+    else:
+        if kind in (Kind.SPELL, Kind.SPELL_ATTACK):
+            raw = args["spell_id"]
+        elif kind in (Kind.READY, Kind.VOLLEY):
+            raw = getattr(args["request"], "castKey", None)
+        elif kind == Kind.PROTECTION or (kind in (Kind.AREA, Kind.CONJURED, Kind.MARK, Kind.REPEAT)
+                                         and args["action"] in ("cast", "open", "place")):
+            raw = args.get("castKey")
+        else:
+            return
+        if not raw:
+            return
+        method = raw.strip().lower()
+        key = method.removeprefix(PACT_PREFIX).removeprefix(QUICKENED_KEY_PREFIX)
+        spell = next((s for s in actor.spells if spell_cast_key(actor, s).lower() == key), None)
+        if spell and kind == Kind.SPELL and not speechless_condition(actor) and any(
+            part.castKey.lower() == key and part.effectIndex == args.get("effectIndex", 0)
+            and part.choiceIndex == (args.get("choiceIndex") or 0)
+            and part.pactSlot == method.startswith(PACT_PREFIX)
+            and part.slotLevel == (args.get("spellSlotLevel") or (spell.level if not spell.resourceId else 0))
+            and (args.get("instanceIndex") or 0) in part.remaining for part in actor.spellParts
+        ):
+            return
+    if spell and (reason := casting_restriction(actor, spell)):
+        raise HTTPException(400 if speechless_condition(actor) else 409, reason)

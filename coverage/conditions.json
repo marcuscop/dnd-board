@@ -276,9 +276,88 @@
         "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
       },
       {
-        "rule": "Prevent speech including verbal spell components",
-        "mode": "unsupported",
-        "status": "Unverified"
+        "rule": "Indicate loss of speech during Incapacitated and prevent verbal reaction casting",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_incapacitated_speech.py::test_inherited",
+        "notes": "Decision 144. SRD pp. 13, 105, 184, 186, 189, 191, 206. See incapacitated-speech-source.md. The table handles ordinary communication."
+      },
+      {
+        "rule": "Respect immunity and suppression of direct and inherited speech restrictions",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitated_speech.py::test_protection",
+        "notes": "Decision 144. SRD pp. 13, 105, 184, 186, 189, 191, 206. See incapacitated-speech-source.md. The table handles ordinary communication."
+      },
+      {
+        "rule": "Allow speech despite Deafened, Grappled, Restrained or Prone alone",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitated_speech.py::test_distinct",
+        "notes": "Decision 144. SRD pp. 13, 105, 184, 186, 189, 191, 206. See incapacitated-speech-source.md. The table handles ordinary communication."
+      },
+      {
+        "rule": "Maintain the DM voice restriction separately from overlapping incapacitation causes",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_incapacitated_speech.py::test_overlapping",
+        "notes": "Decision 144. SRD pp. 13, 105, 184, 186, 189, 191, 206. See incapacitated-speech-source.md. The table handles ordinary communication."
+      },
+      {
+        "rule": "Recheck verbal casting at declaration and approval before payment",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitated_speech.py::test_approval",
+        "notes": "Decision 144. SRD pp. 13, 105, 184, 186, 189, 191, 206. See incapacitated-speech-source.md. The table handles ordinary communication."
+      },
+      {
+        "rule": "Distinguish component-free item casting from action availability",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitated_speech.py::test_item",
+        "notes": "Decision 144. SRD pp. 13, 105, 184, 186, 189, 191, 206. See incapacitated-speech-source.md. The table handles ordinary communication."
+      },
+      {
+        "rule": "Require voice to continue a verbal ritual and allow abandonment",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitated_speech.py::test_ritual",
+        "notes": "Decision 144. SRD pp. 13, 105, 184, 186, 189, 191, 206. See incapacitated-speech-source.md. The table handles ordinary communication."
+      },
+      {
+        "rule": "Block verbal Hunter’s Mark casting while preserving active Concentration and dismissal",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitated_speech.py::test_mark",
+        "notes": "Decision 144. SRD pp. 13, 105, 184, 186, 189, 191, 206. See incapacitated-speech-source.md. The table handles ordinary communication."
+      },
+      {
+        "rule": "Withhold Shield and Divine Smite offers when Verbal components are unavailable",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitated_speech.py::test_trigger",
+        "notes": "Decision 144. SRD pp. 13, 105, 184, 186, 189, 191, 206. See incapacitated-speech-source.md. The table handles ordinary communication."
+      },
+      {
+        "rule": "Check voice at Ready casting and allow subsequent release without recasting",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitated_speech.py::test_ready",
+        "notes": "Decision 144. SRD pp. 13, 105, 184, 186, 189, 191, 206. See incapacitated-speech-source.md. The table handles ordinary communication."
+      },
+      {
+        "rule": "Offer a somatic-only Counterspell despite a blocked voice",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitated_speech.py::test_somatic",
+        "notes": "Decision 144. SRD pp. 13, 105, 184, 186, 189, 191, 206. See incapacitated-speech-source.md. The table handles ordinary communication."
+      },
+      {
+        "rule": "Allow already paid Magic Missile darts while blocking a new verbal cast",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitated_speech.py::test_paid",
+        "notes": "Decision 144. SRD pp. 13, 105, 184, 186, 189, 191, 206. See incapacitated-speech-source.md. The table handles ordinary communication."
       }
     ]
   },
@@ -365,9 +444,11 @@
         "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
       },
       {
-        "rule": "Prevent speech including verbal spell components",
-        "mode": "unsupported",
-        "status": "Unverified"
+        "rule": "Indicate loss of speech during Paralyzed and prevent verbal reaction casting",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_incapacitated_speech.py::test_inherited",
+        "notes": "Decision 144. SRD pp. 13, 105, 184, 186, 189, 191, 206. See incapacitated-speech-source.md. The table handles ordinary communication."
       },
       {
         "rule": "Lock Speed at zero despite bonuses",
@@ -420,9 +501,11 @@
         "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
       },
       {
-        "rule": "Prevent speech including verbal spell components",
-        "mode": "unsupported",
-        "status": "Unverified"
+        "rule": "Indicate loss of speech during Petrified and prevent verbal reaction casting",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_incapacitated_speech.py::test_inherited",
+        "notes": "Decision 144. SRD pp. 13, 105, 184, 186, 189, 191, 206. See incapacitated-speech-source.md. The table handles ordinary communication."
       },
       {
         "rule": "Lock Speed at zero despite bonuses",
@@ -714,9 +797,11 @@
         "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
       },
       {
-        "rule": "Prevent speech including verbal spell components",
-        "mode": "unsupported",
-        "status": "Unverified"
+        "rule": "Indicate loss of speech during Stunned and prevent verbal reaction casting",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_incapacitated_speech.py::test_inherited",
+        "notes": "Decision 144. SRD pp. 13, 105, 184, 186, 189, 191, 206. See incapacitated-speech-source.md. The table handles ordinary communication."
       },
       {
         "rule": "Preserve Speed and bonuses unless another effect restricts movement",
@@ -768,9 +853,11 @@
         "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
       },
       {
-        "rule": "Prevent speech including verbal spell components",
-        "mode": "unsupported",
-        "status": "Unverified"
+        "rule": "Indicate loss of speech during Unconscious and prevent verbal reaction casting",
+        "mode": "assisted",
+        "status": "Complete",
+        "test": "tests/test_incapacitated_speech.py::test_inherited",
+        "notes": "Decision 144. SRD pp. 13, 105, 184, 186, 189, 191, 206. See incapacitated-speech-source.md. The table handles ordinary communication."
       },
       {
         "rule": "Lock Speed at zero despite bonuses",

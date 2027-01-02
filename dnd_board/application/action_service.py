@@ -93,7 +93,7 @@ from dnd_board.rules.shared.character_effects import (
     scaled_instance_count,
 )
 from dnd_board.rules.shared.condition_effects import (
-    action_failure_chance,
+    action_failure_chance, casting_restriction,
     activation_blocking_condition,
     conditions_ending_on_event,
 )
@@ -1652,6 +1652,8 @@ async def assert_spell_cast_allowed(
     operations: ActionOperations,
     slot_level: int | None,
 ) -> None:
+    if reason := casting_restriction(sheet, spell):
+        raise ActionServiceError(409, reason)
     blocker = spell_timing_blocker(room.encounter, sheet.id, spell.level, spell.quickeningCost is not None)
     if blocker:
         raise ActionServiceError(409, blocker)

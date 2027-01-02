@@ -194,7 +194,7 @@ async def delete_token(room: Room, player: Player, token_id: str, operations: Bo
             room.hit_points, room.temporary_hit_points, room.max_hit_point_increases,
             room.max_hit_point_reductions, room.exhaustion_levels, room.condition_overrides,
             room.suppressed_conditions, room.condition_durations, room.condition_removals,
-            room.impacts, room.timed_conditions, room.descents, room.natural_sleep, room.coatings, room.burning, room.exposures, room.breathing, room.footwear, room.stowed_footwear, room.underwater, room.damage_resistances, room.damage_vulnerabilities, room.damage_immunities,
+            room.impacts, room.timed_conditions, room.descents, room.natural_sleep, room.coatings, room.burning, room.exposures, room.breathing, room.footwear, room.stowed_footwear, room.underwater, room.voice_blocked, room.damage_resistances, room.damage_vulnerabilities, room.damage_immunities,
             room.ongoing_effects, room.scheduled_effects, room.equipment_slots, room.resource_uses, room.long_rest_capacity,
         ):
             state.pop(token_id, None)
