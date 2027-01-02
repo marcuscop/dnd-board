@@ -8,7 +8,14 @@ test("DM records natural sleep and waking leaves the player Prone", async ({ pag
   const sleep = page.getByRole("checkbox", { name: "Natural sleep" });
   const club = (view: typeof page) => view.locator(".equipment-row").filter({hasText:"Club"}).locator("select");
   await expect(club(page)).toHaveValue("mainHand");
+  await player.getByLabel("Search actions for Rose").fill("perception");
+  const quick = player.getByRole("dialog", {name:"Quick action for Rose"});
+  await quick.getByRole("option", {name:/^Perception/}).click();
+  await expect(quick.locator(".quick-submit")).toBeEnabled();
   await sleep.click();
+  await expect(quick.locator(".quick-submit")).toBeDisabled();
+  await expect(quick.getByRole("alert")).toContainText("Unaware of surroundings");
+  await player.keyboard.press("Escape");
   await expect(club(page)).toHaveValue("carried");
   const card = player.locator('[data-roll-drop-sheet-id="player-1"]');
   await expect(card).toContainText("Natural sleep");
@@ -17,6 +24,8 @@ test("DM records natural sleep and waking leaves the player Prone", async ({ pag
   await player.getByRole("button", { name: "Open Rose" }).click();
   await expect(player.getByRole("button", { name: "Unconscious", exact: true })).toBeDisabled();
   await expect(player.getByRole("checkbox", { name: "Natural sleep" })).toHaveCount(0);
+  await expect(player.getByText(/Passive Perception is unavailable/)).toBeVisible();
+  await expect(player.getByLabel("Skill for checks").locator("option[value=perception]")).toHaveJSProperty("disabled", true);
   await expect(club(player)).toHaveValue("carried");
   await expect(club(player).locator("option[value=mainHand]")).toHaveJSProperty("disabled", true);
   await expect(player.getByText(/Confirm retrieval with the DM/)).toBeVisible();
@@ -26,6 +35,8 @@ test("DM records natural sleep and waking leaves the player Prone", async ({ pag
   await expect(sleep).toBeChecked();
   await sleep.click();
   await expect(card).not.toContainText("Natural sleep");
+  await expect(page.locator(".compact-list span").filter({hasText:/^Perception \d+$/})).toBeVisible();
+  await expect(page.getByLabel("Skill for checks").locator("option[value=perception]")).toHaveJSProperty("disabled", false);
   await expect(club(page)).toHaveValue("carried");
   await expect(club(page).locator("option[value=mainHand]")).toHaveJSProperty("disabled", false);
   await expect(card).not.toContainText("Unconscious");

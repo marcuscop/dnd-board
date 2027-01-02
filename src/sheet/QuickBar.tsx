@@ -281,12 +281,14 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
       const skill = task === "Search" ? "perception" : "survival";
       const terms = task === "Navigate" ? "navigation map wayfinding" : task === "Forage" ? "foraging food" : "hidden";
       list.push({ id: "journey/" + task, name: task + " · " + terrain,
+        reason: sheet.unaware && skill === "perception" ? "Unaware of surroundings" : undefined,
         detail: "Wisdom (" + cleanName(skill) + ") · DC " + dc, terms: "travel " + terms + " " + skill,
         path: "rolls/ability-check", params: {ability:"wisdom", skill, travelTask:task, revision} });
     }
   }
   for (const skill of sheet.skills) {
     list.push({ id: "skill/" + skill.name, name: cleanName(skill.name), check: true,
+      reason: sheet.unaware && skill.name === "perception" ? "Unaware of surroundings" : undefined,
       detail: shortAbilityName(skill.ability) + " · Skill check " + formatSigned(skill.modifier),
       terms: skill.name === "survival" ? "wisdom map wayfinding" : skill.ability, path: "rolls/ability-check", params: { skill: skill.name, ability: skill.ability } });
   }
@@ -820,7 +822,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
             {rates.map(rate => <option key={rate.mode} value={rate.mode}>{rate.mode} · {rate.feet} ft</option>)}
           </select>
         </label>}
-        {sight && <SightCheck sheet={sheet} checked={obscured} change={setObscured} />}
+        {sight && !sheet.unaware && <SightCheck sheet={sheet} checked={obscured} change={setObscured} />}
         {entry.check && <label>Difficulty class (optional)
           <input type="number" inputMode="numeric" placeholder="No DC" value={dc} min={0}
             data-initial onChange={e => setDc(e.target.value)} />

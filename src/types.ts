@@ -953,7 +953,7 @@ export type CharacterSheet = {
     ability: AbilityType;
     proficiency: ProficiencyLevel;
     modifier: number;
-    passive: number;
+    passive?: number | null;
   }[];
   checkTools: {
     id: string;
@@ -968,6 +968,7 @@ export type CharacterSheet = {
       work?: {subject: string; detail?: string; choices: string[]; requirement?: string; guidance?: string; sharedSet?: boolean; participant?: boolean; sleightChoices?: string[]};
     }[];
   }[];
+  unaware: boolean;
   passiveChecks: Record<string, number>;
   pendingChoices: ProgressionChoice[];
   spellDamageTraits: {

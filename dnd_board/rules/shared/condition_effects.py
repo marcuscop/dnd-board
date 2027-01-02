@@ -53,6 +53,7 @@ class ConditionDefinition:
     criticalOnCloseHit: bool = False
     descent: SafeDescent | None = None
     fixedJump: FixedJump | None = None
+    unaware: bool = False
 
 
 def modifier(
@@ -144,8 +145,9 @@ def define(
     critical_on_close_hit: bool = False,
     descent: SafeDescent | None = None,
     fixed_jump: FixedJump | None = None,
+    unaware: bool = False,
 ) -> None:
-    CONDITION_DEFINITIONS[condition] = ConditionDefinition(condition, effect, replaces, critical_on_close_hit, descent, fixed_jump)
+    CONDITION_DEFINITIONS[condition] = ConditionDefinition(condition, effect, replaces, critical_on_close_hit, descent, fixed_jump, unaware)
 
 
 define(ConditionType.JUMP, ongoing(), fixed_jump=FixedJump(ResourceId.JUMP_SPELL, 30, 10))
@@ -302,7 +304,8 @@ for condition in (*incapacitating_conditions, ConditionType.BANISHED, ConditionT
         interactions=(*(current.ongoingEffect.interactions if current else []), block_action()),
         defenses=tuple(current.ongoingEffect.damageDefenses if current else []),
         suppressions=tuple(current.ongoingEffect.suppressedConditions if current else []),
-    ), critical_on_close_hit=condition in (ConditionType.PARALYZED, ConditionType.UNCONSCIOUS))
+    ), critical_on_close_hit=condition in (ConditionType.PARALYZED, ConditionType.UNCONSCIOUS),
+       unaware=condition == ConditionType.UNCONSCIOUS)
 
 current_dead = CONDITION_DEFINITIONS[ConditionType.DEAD].ongoingEffect
 define(ConditionType.DEAD, ongoing(
@@ -372,6 +375,10 @@ def condition_ongoing_effects(
         if condition not in suppressed
         and (definition := condition_definition(condition)) is not None
     ]
+
+
+def unaware_of_surroundings(conditions, suppressed) -> bool:
+    return any(CONDITION_DEFINITIONS[c].unaware for c, _ in condition_ongoing_effects(conditions, suppressed))
 
 
 def critical_on_close_hit(conditions: list[ConditionType], suppressed: list[ConditionType]) -> bool:

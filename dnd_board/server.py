@@ -60,7 +60,7 @@ from dnd_board.application.action_service import (
     ActionServiceError,
     SpellRollType,
     can_stabilize, create_first_aid_action, stabilize_sheet,
-    create_ability_score_action, validate_ability_roll,
+    create_ability_score_action, validate_ability_roll, validate_perception,
     create_death_saving_throw_action,
     create_ad_hoc_dice_action,
     check_bonus_strike, create_attack_action,
@@ -359,6 +359,27 @@ def correcting_pending_reaction(room: Room, args: dict) -> bool:
     )
 
 
+def awareness_changed(before, room):
+    """An empty override from a routine hit need not refresh every sheet."""
+    from dnd_board.rules.shared.condition_effects import unaware_of_surroundings
+
+    if (before["condition_overrides"] == room.condition_overrides
+            and before["suppressed_conditions"] == room.suppressed_conditions):
+        return False
+
+    def unaware_ids(state):
+        party = state["party"]
+        conditions = dict(state["condition_overrides"])
+        for index, member in enumerate(party.members if party else [], 1):
+            if member.sheet and member.sheet.conditions:
+                key = normalize_party_member_id(member.id, f"player-{index}")
+                conditions.setdefault(key, member.sheet.conditions)
+        return {key for key, values in conditions.items()
+                if unaware_of_surroundings(values, state["suppressed_conditions"].get(key, []))}
+
+    return unaware_ids(before) != unaware_ids(vars(room))
+
+
 def gameplay_checkpoint(endpoint):
     """Commit the action or resumed decision before publishing its outcome."""
     @wraps(endpoint)
@@ -484,7 +505,9 @@ def gameplay_checkpoint(endpoint):
                         del room.active_concentrations[key]
             if helping != assistance.active(room.encounter):
                 await after_checkpoint(broadcast_room_state)(room)
-            if (before["equipment_slots"] != room.equipment_slots
+            # Resolved roll messages carry conditions but omit derived passive scores.
+            if (awareness_changed(before, room)
+                    or before["equipment_slots"] != room.equipment_slots
                     or held_before - {key for key, active in room.active_concentrations.items() if active.held}
                     or hit_restrictions.active(before["encounter"]) != hit_restrictions.active(room.encounter)
                     or defenses.actors(before["encounter"]) - defenses.actors(room.encounter)
@@ -4190,8 +4213,9 @@ async def prepare_action(room, handler, kind, args, approved):
         if len(skills) > 1 or len(tools) > 1:
             raise HTTPException(400, "Choose at most one skill and one tool")
         try:
-            validate_ability_roll(args["ability"], skills[0] if skills else None,
-                                  tools[0] if tools else None, args.get("difficultyClass"))
+            _, selected_skill, _ = validate_ability_roll(
+                args["ability"], skills[0] if skills else None, tools[0] if tools else None, args.get("difficultyClass"),
+            )
         except ActionServiceError as error:
             raise HTTPException(error.status_code, error.detail) from error
         if (args.get("bonus") or args.get("confirmed") or args.get("qualified")
@@ -4206,6 +4230,11 @@ async def prepare_action(room, handler, kind, args, approved):
     if not group_request and args.get("flurryStrike") is None and not check_range and kind != Kind.REPEAT and not approved and not raw and (args["playerKey"] == "dm" or room.action_policy == ActionPolicy.AUTOMATIC):
         return None, None
     _, player, actor = roll_context(room.id, args["sheet_id"], args["playerKey"])
+    if handler is roll_sheet_ability_check and args.get("task") is None:
+        try:
+            validate_perception(actor, selected_skill)
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
     if handler in (travel, take_movement_action, take_dodge):
         actor = directed_sheet(room, player, actor, args["directMount"], args["turnId"], args.get("bonus"))
     if handler is roll_sheet_ability_check and args.get("task") is not None:

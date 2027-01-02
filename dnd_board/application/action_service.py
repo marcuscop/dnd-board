@@ -1077,7 +1077,13 @@ def consume_footwear(room, sheet, ability, skill):
     return False
 
 
+def validate_perception(sheet: CharacterSheet, skill: SkillType | None) -> None:
+    if skill == SkillType.PERCEPTION and sheet.unaware:
+        raise ActionServiceError(409, "Unaware of surroundings. Perception is unavailable until awareness returns.")
+
+
 def assisted_check(room, sheet, roller, ability, skill=None, tool=None, *, vault=False, check_bonus=None, lightly_obscured=False):
+    validate_perception(sheet, skill)
     assisted = consume_check_help(room, sheet, skill, tool)
     footwear = consume_footwear(room, sheet, ability, skill)
     stage = room.rest_progress.stage

@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "grip140_checkpoint (independent unconscious grip review)",
+    "reviewer": "awareness141_checkpoint (independent awareness review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "90a08a63f7ece4f2f20fefa43c8891a698a945bff2257f7729505fef45a9c0d1"
+    "digest": "95b50ad9e77c17f6e713032267031c5ff5ef4c2582c239f5675f1be9e7aa8367"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "grip140_checkpoint (independent unconscious grip review)",
+    "reviewer": "awareness141_checkpoint (independent awareness review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "49daa2e05c9e4b3f46b8526956d334e757c4facbc723d54ad3b09a14c09b3871"
+    "digest": "c554b1f7e54af0f6cb6dd5670c4412124d6168e7da5c6aefbaaf1382c8aa9be4"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "grip140_checkpoint (independent unconscious grip review)",
+    "reviewer": "awareness141_checkpoint (independent awareness review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "8984d9fe74d33b5ddaeeb9ce32409398b410e877aaf4cc24a751512cf1a70d7c"
+    "digest": "c227c3f943eaf3a64e2fe434dc33c4dc001d9b5de5c0bcff95b716ae9fd535d9"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "grip140_checkpoint (independent unconscious grip review)",
+    "reviewer": "awareness141_checkpoint (independent awareness review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "109ac6928c146555cc967ce59197fa20dc4d4fd6ed656d5fe2f2dec039d3ffac"
+    "digest": "029c3f569d116981eba2e46a76ae025eea48fbd64f80243b014ac5919783bb7a"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "grip140_checkpoint (independent unconscious grip review)",
+    "reviewer": "awareness141_checkpoint (independent awareness review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "9f1b3ad5e398013642e4c875b0bb6ff87c01b8254f39f7653e81d5385da23422"
+    "digest": "1f393dfae10e96c93e0cc9b5f299018c4262a988057942bda215348f7cc6317b"
   }
 }

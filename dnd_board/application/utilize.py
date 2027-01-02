@@ -4,7 +4,7 @@ from enum import IntEnum
 from uuid import uuid4
 
 from dnd_board.application.action_service import (
-    ActionServiceError, assert_activation_allowed, assisted_check, consume_action_resources, finish_test,
+    ActionServiceError, assert_activation_allowed, assisted_check, validate_perception, consume_action_resources, finish_test,
 )
 from dnd_board.application.history import public_subject
 from dnd_board.application.unarmed import free_hands
@@ -102,6 +102,7 @@ def plan(room, actor, *, task, tool, skill, ability, difficultyClass, item, subj
     index = task[0]
     if not 0 <= index < len(tasks) or skill and not training:
         raise ActionServiceError(400, "Check the tool task and skill")
+    validate_perception(actor, training)
     entry = tasks[index]
     stat = tool_definition(selected).ability
     if enum_value(AbilityType, ability) != stat or difficultyClass not in (None, entry.dc):

@@ -128,7 +128,7 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sight, sheetEquipment,
     {!fixedSkill && skill === undefined && <label>Applicable skill <select value={selectedSkill}
       onChange={e => { chooseSkill(e.target.value); setObscured(false); quickEquipment.reset(); resetConfirmation(); }}>
       <option value="">No skill</option>
-      {sheet.skills.map(s => <option key={s.name} value={s.name}>{cleanName(s.name)} · {cleanName(s.proficiency)}</option>)}
+      {sheet.skills.map(s => <option key={s.name} value={s.name} disabled={sheet.unaware && s.name === "perception"}>{cleanName(s.name)} · {cleanName(s.proficiency)}</option>)}
     </select></label>}
     {perception && !sight && <SightCheck sheet={sheet} checked={obscured} change={setObscured} />}
     {sheet.fastHands && <label><input type="checkbox" checked={bonus} onChange={e => { fast(e.target.checked); if (thieves) resetConfirmation(); }} />
@@ -187,7 +187,7 @@ function TaskForm({sheet, sheets, encounter, tool, skill, sight, sheetEquipment,
     {quickEquipment.control}
     <div className="tool-task-buttons">
       {tool.tasks.map((t, i) => (!tool.requiresSample || index === i) && <button type="button" key={i}
-        disabled={!available || equipment.invalid || missingDetail || missingRequirement || (needsWearer && !wearer) || (work?.participant && !participant) || (tool.requiresSample && (!item || !confirmed || (!patch && !subject.trim())))}
+        disabled={!available || (sheet.unaware && taskSkill === "perception") || equipment.invalid || missingDetail || missingRequirement || (needsWearer && !wearer) || (work?.participant && !participant) || (tool.requiresSample && (!item || !confirmed || (!patch && !subject.trim())))}
         onClick={() => submit(i)}>
         {review && "Send to DM · "}{t.description} · {cleanName(tool.ability)} DC {t.dc}
       </button>)}

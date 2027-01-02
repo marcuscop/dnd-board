@@ -59,6 +59,7 @@ export function Weather({sheet, roomId, playerKey, reload, disabled}: MarkContex
 export function SightCheck({sheet, checked, change}: {
   sheet: CharacterSheet; checked: boolean; change: (checked: boolean) => void;
 }) {
+  if (sheet.unaware) return <small>Unaware of surroundings. Perception is unavailable.</small>;
   if (sheet.weather?.sandstorm) return <small>Sandstorm · Disadvantage on Wisdom (Perception)</small>;
   if (sheet.weather && sheet.weather.precipitation !== "clear") {
     return <small>{sheet.weather.precipitationLabel} · Disadvantage on Wisdom (Perception)</small>;

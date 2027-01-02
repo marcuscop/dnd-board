@@ -100,7 +100,7 @@ def test_grip(monkeypatch):
     checkpoint(monkeypatch, room(), lambda: condition("unconscious"))
     rod, shield = sheet(1).equipment
     assert rod.slot == EquipmentSlot.CARRIED and rod.attunedTo == A and shield.slot == OFF
-    assert score() == 5 and sheet(1).passiveChecks["perception"] == 10
+    assert score() == 5 and "perception" not in sheet(1).passiveChecks
     assert equip(rod.id, "mainHand").status_code == 409
     assert condition("unconscious", False).is_success
     server.rooms.clear()

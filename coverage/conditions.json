@@ -819,9 +819,66 @@
         "test": "tests/test_unconscious_grip.py::test_damage_card"
       },
       {
-        "rule": "Prevent awareness of surroundings",
-        "mode": "unsupported",
-        "status": "Unverified"
+        "rule": "Withhold normal and obscured passive Perception during sleep and recalculate on waking",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 141. SRD pp. 17, 184–187, 191. See unconscious-awareness-source.md.",
+        "test": "tests/test_unconscious_awareness.py::test_sleep"
+      },
+      {
+        "rule": "Block active Perception for players and DM before rolling or consuming a circumstance ruling",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 141. SRD pp. 17, 184–187, 191. See unconscious-awareness-source.md.",
+        "test": "tests/test_unconscious_awareness.py::test_block"
+      },
+      {
+        "rule": "Recheck awareness at approval and allow retry after recovery",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 141. SRD pp. 17, 184–187, 191. See unconscious-awareness-source.md.",
+        "test": "tests/test_unconscious_awareness.py::test_review"
+      },
+      {
+        "rule": "Prevent travel Search while unaware despite pace benefits",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 141. SRD pp. 17, 184–187, 191. See unconscious-awareness-source.md.",
+        "test": "tests/test_unconscious_awareness.py::test_travel"
+      },
+      {
+        "rule": "Reject Perception combined with a tool task before approval or payment",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 141. SRD pp. 17, 184–187, 191. See unconscious-awareness-source.md.",
+        "test": "tests/test_unconscious_awareness.py::test_tool"
+      },
+      {
+        "rule": "Keep loss of awareness distinct from Incapacitated, Prone and impaired senses",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 141. SRD pp. 17, 184–187, 191. See unconscious-awareness-source.md.",
+        "test": "tests/test_unconscious_awareness.py::test_distinct"
+      },
+      {
+        "rule": "Allow Perception when Unconscious is suppressed or blocked by immunity",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 141. SRD pp. 17, 184–187, 191. See unconscious-awareness-source.md.",
+        "test": "tests/test_unconscious_awareness.py::test_protection"
+      },
+      {
+        "rule": "Block noticing at zero HP while preserving Wisdom saves and restore after recovery",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 141. SRD pp. 17, 184–187, 191. See unconscious-awareness-source.md.",
+        "test": "tests/test_unconscious_awareness.py::test_zero"
+      },
+      {
+        "rule": "Apply the awareness limit to other sensory tasks and special senses",
+        "mode": "assisted",
+        "status": "Partial",
+        "notes": "Decision 141. SRD pp. 177, 180–181, 190–191. The sheet warns the table. Checks outside Perception lack a sensory requirement field."
       },
       {
         "rule": "Wake after actual HP recovery from dying while preserving independent causes",

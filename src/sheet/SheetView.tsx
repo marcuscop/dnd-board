@@ -1807,7 +1807,7 @@ function FullSheet({
           <select value={checkSkill} onChange={(event) => { map.reset(); bar.reset(); setObscured(false); setCheckSkill(event.target.value); }}>
             <option value="">No skill</option>
             {sheet.skills.map((skill) => (
-              <option key={skill.name} value={skill.name}>
+              <option key={skill.name} value={skill.name} disabled={sheet.unaware && skill.name === "perception"}>
                 {cleanName(skill.name)} ({shortAbilityName(skill.ability)}){skill.proficiency === "none" ? "" : " · " + cleanName(skill.proficiency)}
               </option>
             ))}
@@ -1853,7 +1853,7 @@ function FullSheet({
             <strong>{score}</strong>
             <small>{formatSigned(Math.floor((score - 10) / 2))}</small>
             <div className="ability-roll-actions">
-              <button disabled={!canRoll || invalidDc || equipmentFor(ability)?.invalid} onClick={() => {
+              <button disabled={!canRoll || invalidDc || (sheet.unaware && checkSkill === "perception") || equipmentFor(ability)?.invalid} onClick={() => {
                 onRollAbilityCheck(sheet, {
                   lightlyObscured: (ability === "wisdom" && checkSkill === "perception" && obscured) || undefined,
                   ability, difficultyClass: testDc || undefined, skill: checkSkill || undefined,
@@ -1988,6 +1988,7 @@ function FullSheet({
 
         <section className="sheet-panel">
           <h2>Passive</h2>
+          {sheet.unaware && <p>Unaware of surroundings. Passive Perception is unavailable. Sight, hearing and other senses cannot reveal nearby activity.</p>}
           <div className="compact-list">
             {Object.entries(sheet.passiveChecks).map(([name, value]) => (
               <span key={name}>

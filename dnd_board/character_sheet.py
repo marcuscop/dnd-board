@@ -1478,7 +1478,7 @@ class SkillBonus:
     ability: AbilityType
     proficiency: ProficiencyLevel
     modifier: int
-    passive: int
+    passive: int | None
 
 
 @dataclass
@@ -2136,6 +2136,7 @@ class CharacterSheet:
     weather: WeatherState | None = None
     load: LoadState | None = None
     travelChecks: dict | None = None
+    unaware: bool = False
     obscuredPassive: int | None = None
     ice: IceState | None = None
     temperature: TemperatureExposure | None = None
@@ -4853,6 +4854,13 @@ def refresh_passive_perception(sheet: CharacterSheet, pace_mode: CircumstanceMod
     key = enum_key(SkillType.PERCEPTION)
     perception = next(skill for skill in sheet.skills if skill.name == key)
     from dnd_board.rules.equipment import check_advantages
+    from dnd_board.rules.shared.condition_effects import unaware_of_surroundings
+
+    sheet.unaware = unaware_of_surroundings(sheet.conditions, [*sheet.suppressedConditions, *sheet.conditionImmunities])
+    if sheet.unaware:
+        perception.passive = sheet.obscuredPassive = None
+        sheet.passiveChecks.pop(key, None)
+        return
 
     advantage = bool(condition_ability_check_advantage_conditions(sheet, AbilityType.WISDOM)
                      or check_advantages(sheet, AbilityType.WISDOM, SkillType.PERCEPTION))
