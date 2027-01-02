@@ -1081,7 +1081,9 @@ def charger_mechanics() -> FeatureMechanics:
 
 
 def crossbow_expert_mechanics() -> FeatureMechanics:
-    return FeatureMechanics(passiveModifiers=[Modifier(
+    return FeatureMechanics(ignoresLoading=(
+        EquipmentId.HAND_CROSSBOW, EquipmentId.LIGHT_CROSSBOW, EquipmentId.HEAVY_CROSSBOW,
+    ), passiveModifiers=[Modifier(
         CalculationType.DAMAGE_ROLL,
         ModifierOperation.ADD,
         predicates=[

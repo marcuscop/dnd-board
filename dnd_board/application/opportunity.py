@@ -19,4 +19,5 @@ async def react(room: Room, player: Player, actor: CharacterSheet, mover: Charac
                 turn: str, request: Request, operations: ResolutionOperations):
     if not movement.departure_provokes(mover, request.departure, request.visible, request.leaves):
         raise ActionServiceError(409, "Confirm an eligible attack before the creature leaves reach")
-    return await reaction_attack.strike(room, player, actor, mover, turn, request, AttackKind.OPPORTUNITY, operations)
+    result, _ = await reaction_attack.strike(room, player, actor, mover, turn, request, AttackKind.OPPORTUNITY, operations)
+    return result

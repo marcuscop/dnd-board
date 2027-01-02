@@ -164,6 +164,13 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
+    if campaign == "loading":
+        from dnd_board.character_sheet import EquipmentSlot
+        from dnd_board.rules.equipment import EquipmentId, equipment_item
+        bow = equipment_item(EquipmentId.LIGHT_CROSSBOW)
+        bow.slot, bow.inventoryManaged = EquipmentSlot.TWO_HANDS, True
+        party.members[0].sheet.classes = [CharacterClassLevel(ClassType.FIGHTER, 5)]
+        party.members[0].sheet.equipment = [bow]
     if campaign == "natural-sleep":
         from dnd_board.character_sheet import EquipmentSlot
         from dnd_board.rules.equipment import EquipmentId, equipment_item
@@ -449,6 +456,7 @@ def main() -> None:
         seed_hit_party(work, "repeat-weapon")
         seed_hit_party(work, "blade")
         seed_hit_party(work, "improvised")
+        seed_hit_party(work, "loading")
         seed_hit_party(work, "object-ready")
         seed_hit_party(work, "object-exit")
         seed_hit_party(work, "eldritch")

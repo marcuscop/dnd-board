@@ -735,6 +735,7 @@ def authorize_action(
     timing: ActivationTiming = ActivationTiming.UNRESTRICTED,
     activation_key: ActivationKey | None = None,
     part_id: int | None = None,
+    fired_weapon: str | None = None,
     resolution_response: bool = False,
     sheet: CharacterSheet | None = None,
     participant_sheets: Iterable[CharacterSheet] = (),
@@ -769,6 +770,7 @@ def authorize_action(
         timing=timing,
         activation_key=activation_key,
         part_id=part_id,
+        fired_weapon=fired_weapon,
         resolution_response=resolution_response,
     )
 

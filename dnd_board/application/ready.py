@@ -122,14 +122,14 @@ async def respond_attack(room: Room, player: Player, sheet: CharacterSheet, turn
     count = character_allocation_value(
         sheet, CalculationType.ATTACKS_PER_ACTION, participant_sheets=sheets,
     ) if own_turn else 1
-    result = await reaction_attack.strike(room, player, sheet, target, turn, attack, AttackKind.READIED, resolution)
-    finish_attack(room, player, sheet, plan, count)
+    result, loading = await reaction_attack.strike(room, player, sheet, target, turn, attack, AttackKind.READIED, resolution)
+    finish_attack(room, player, sheet, plan, count, loading)
     await resolution.broadcast_room(room)
     await resolution.action_operations.broadcast_sheets(room)
     return {**result, "outcome": "Reaction · Readied Attack"}
 
 
-def finish_attack(room, player, sheet, plan, count):
+def finish_attack(room, player, sheet, plan, count, loading=None):
     # Keep the declaration on a denied attack. A successful response may already
     # have changed the participant's Reaction, even if a later decision is pending.
     state = participant_state(room.encounter, sheet.id)
@@ -138,8 +138,8 @@ def finish_attack(room, player, sheet, plan, count):
         # Ordinary attacks and unarmed replacements consume this same entitlement.
         # Preserve any unfinished attacks from a separate Action Surge activation.
         key = ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
-        prior = sum(a.remainingParts for a in state.activeActions if a.key == key)
-        remaining = ActiveActionActivation(key, ActionCategory.ATTACK, tuple(range(1, count + prior)))
-        state = replace(state, activeActions=(*(a for a in state.activeActions if a.key != key), remaining))
+        remaining = ActiveActionActivation(key, ActionCategory.ATTACK, tuple(range(1, count)),
+                                           firedWeapons=(loading,) if loading else ())
+        state = replace(state, activeActions=(*state.activeActions, remaining))
     room.encounter = replace_participant_state(room.encounter, state)
     record_event(room, player, sheet.id, "ready", f"{sheet.name} · Reaction · Readied Attack")

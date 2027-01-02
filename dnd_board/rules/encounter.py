@@ -123,6 +123,7 @@ class ActiveActionActivation:
     key: ActivationKey
     category: ActionCategory
     remainingPartIds: tuple[int, ...]
+    firedWeapons: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.remainingPartIds:
@@ -275,6 +276,7 @@ class ActivationAuthorization:
     activeAction: ActiveActionActivation | None = None
     category: ActionCategory | None = None
     partId: int | None = None
+    firedWeapon: str | None = None
 
 
 def action_resource(activation: TimeEconomy | None) -> ResourceId | None:
@@ -324,6 +326,7 @@ def authorize_activation(
     timing: ActivationTiming = ActivationTiming.UNRESTRICTED,
     activation_key: ActivationKey | None = None,
     part_id: int | None = None,
+    fired_weapon: str | None = None,
     resolution_response: bool = False,
 ) -> ActivationAuthorization:
     resource_id = action_resource(activation)
@@ -352,6 +355,7 @@ def authorize_activation(
             if (
                 activation_key is not None
                 and entry.key == activation_key
+                and fired_weapon not in entry.firedWeapons
                 and (part_id is None or part_id in entry.remainingPartIds)
             )
         ),
@@ -365,7 +369,7 @@ def authorize_activation(
             True,
             activeAction=active_action,
             category=category,
-            partId=part_id,
+            partId=part_id, firedWeapon=fired_weapon,
         )
     state = next((entry for entry in participant.resources if entry.resource == resource_id), None)
     # Spend the narrowest compatible turn allowance first so an unrestricted
@@ -385,9 +389,13 @@ def authorize_activation(
     if state is not None and state.current > 0 and (
         allowance is None or allowance.expires != AllowanceExpiration.TURN_END
     ):
-        return ActivationAuthorization(True, resource=resource_id, category=category)
+        return ActivationAuthorization(True, resource=resource_id, category=category, firedWeapon=fired_weapon)
     if allowance is not None:
-        return ActivationAuthorization(True, resource=resource_id, allowance=allowance, category=category)
+        return ActivationAuthorization(True, resource=resource_id, allowance=allowance, category=category, firedWeapon=fired_weapon)
+    if resource_id == ResourceId.ACTION and any(
+        a.key == activation_key and fired_weapon in a.firedWeapons for a in participant.activeActions
+    ):
+        return ActivationAuthorization(False, "Loading · already fired this weapon in this action. Choose another attack.")
     return ActivationAuthorization(False, f"No {resource_id.value} remains")
 
 
@@ -402,6 +410,7 @@ def spend_activation(
     if not authorization.allowed:
         return encounter
     participant = participant_state(encounter, participant_id)
+    fired = (authorization.firedWeapon,) if authorization.firedWeapon else ()
     active_actions = participant.activeActions
     if authorization.activeAction is not None:
         consumed_part = (
@@ -409,16 +418,12 @@ def spend_activation(
             if authorization.partId is not None
             else authorization.activeAction.remainingPartIds[0]
         )
-        active_actions = tuple(
-            replace(
-                entry,
-                remainingPartIds=tuple(
-                    value for value in entry.remainingPartIds if value != consumed_part
-                ),
-            )
-            for entry in active_actions
-            if entry == authorization.activeAction and entry.remainingParts > 1
-        ) + tuple(entry for entry in active_actions if entry != authorization.activeAction)
+        # Overlapping Attack actions can be structurally identical. Consume just one.
+        current = authorization.activeAction
+        index = active_actions.index(current)
+        parts = tuple(value for value in current.remainingPartIds if value != consumed_part)
+        continuation = (replace(current, remainingPartIds=parts, firedWeapons=current.firedWeapons + fired),) if parts else ()
+        active_actions = active_actions[:index] + continuation + active_actions[index + 1:]
         return replace_participant_state(encounter, replace(participant, activeActions=active_actions))
     if authorization.resource is None:
         return encounter
@@ -455,6 +460,7 @@ def spend_activation(
             activeActions=(*updated.activeActions, ActiveActionActivation(
                 key=activation_key,
                 category=authorization.category or ActionCategory.OTHER,
+                firedWeapons=fired,
                 remainingPartIds=tuple(
                     index
                     for index in range(activation_instances)

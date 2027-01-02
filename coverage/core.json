@@ -1476,7 +1476,21 @@
           "notes": "Action Surge interactions · pp. 48, 139"
         },
         {
-          "rule": "Apply Loading per Attack action and preserve Nick and Sneak Attack turn limits across Action Surge",
+          "rule": "Count one shot per Loading weapon per Attack action across Extra Attack and Action Surge",
+          "mode": "automated",
+          "status": "Complete",
+          "notes": "SRD pp. 48, 90–91. Decision 155. See loading-source.md. Includes independent continuations, misses and reload. Additional tests cover four attacks, limited feature waivers and distinct copies.",
+          "test": "tests/test_loading.py::test_surge"
+        },
+        {
+          "rule": "Track Loading on readied and improvised shots within each activation",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "SRD pp. 90, 186–187. Decision 155. The DM confirms object identity and legal handling. See also test_overlap and test_readied_first.",
+          "test": "tests/test_loading.py::test_equivalent"
+        },
+        {
+          "rule": "Preserve Nick and Sneak Attack turn limits across Action Surge",
           "mode": "assisted",
           "status": "Unverified",
           "notes": "Action Surge interactions · pp. 48, 61–62, 90"
@@ -5134,7 +5148,7 @@
           "rule": "Automate weapon handling, ammunition, Loading and improvised readied attacks",
           "mode": "assisted",
           "status": "Partial",
-          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 8–11. Decision 154 adds improvised readied attacks in test_improvised.py::test_ready. Equipment, ammunition and Loading remain table checks."
+          "notes": "SRD 5.2.1. Decision 039. See ready-attack-source.md 8–11. Decision 154 adds improvised readied attacks in test_improvised.py::test_ready. Decision 155 adds Loading. Equipment handling and ammunition remain table checks."
         },
         {
           "rule": "Reconcile remaining readied Attack counts, class features, mastery and Light exceptions",
@@ -6410,9 +6424,10 @@
         },
         {
           "rule": "Track all eligible opening Light attacks, weapon swaps, ammunition, free hands and Loading",
-          "mode": "unsupported",
-          "status": "Missing",
-          "notes": "Decision 120. Current evidence covers one opener and currently wielded weapon instances."
+          "mode": "assisted",
+          "status": "Partial",
+          "notes": "Decisions 120 and 155. Independent Bonus Action and Loading checks with one opener. Multiple openers, swaps, ammunition and free hands remain open.",
+          "test": "tests/test_loading.py::test_copies_and_bonus"
         },
         {
           "rule": "Resolve Martial Arts substitutions for other bound attacks and competing spell effects",

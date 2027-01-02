@@ -3,6 +3,7 @@ from dataclasses import replace
 
 from pydantic import BaseModel, StrictBool, StrictInt
 
+from dnd_board.rules.loading import fired_weapon
 from dnd_board.application import improvised as objects, nearby, unarmed, weapon_range
 from dnd_board.application.action_service import (
     ActionServiceError, assert_activation_allowed, clear_conditions_after_outgoing_roll,
@@ -99,7 +100,7 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
                                        dc_ability=request.dcAbility)
         if not room.pending_save and not room.pending_inspiration:
             await actions.broadcast_sheets(room)
-        return result
+        return result, None
 
     if request.dcAbility is not None:
         raise ActionServiceError(400, "Only Grapple and Shove choose a DC")
@@ -149,6 +150,7 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
         await actions.broadcast_sheets(room)
         return result
 
+    loading = fired_weapon(actor, effective, improvised=bool(request.improvised))
     if payload.automaticMiss:
-        return await resolve(payload)
-    return await offer_outgoing_inspiration(room, actor, payload, resolve)
+        return await resolve(payload), loading
+    return await offer_outgoing_inspiration(room, actor, payload, resolve), loading

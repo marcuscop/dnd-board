@@ -8,6 +8,7 @@ from time import time_ns
 from typing import Any, TYPE_CHECKING
 
 from dnd_board.rules.shared.check_senses import CheckSenses
+from dnd_board.rules.loading import fired_weapon
 from dnd_board.application import flurry
 from dnd_board.rules.martial_arts import FLURRY, bonus_strike
 from dnd_board.application.save_choice import SaveRequest, offer_save, voluntary_save
@@ -533,6 +534,7 @@ async def _create_attack_action_for(
     if bonus or sequence_key:
         activation = TimeEconomy.BONUS_ACTION
     attack_activation_key = sequence_key if bonus or sequence_key else ActivationKey(ActivationKind.ATTACK_ACTION, "attack")
+    loading = None if damage_only else fired_weapon(sheet, attack, weapon_option, improvised=improvised)
     part = sheet.flurry.strike - 1 if sequence_key else None
     await assert_activation_allowed(
         room,
@@ -544,7 +546,7 @@ async def _create_attack_action_for(
         operations,
         ActionCategory.ATTACK,
         turn_id,
-        activation_key=attack_activation_key, part_id=part,
+        activation_key=attack_activation_key, part_id=part, loading=loading,
     )
     try:
         if missed:
@@ -575,7 +577,7 @@ async def _create_attack_action_for(
             CalculationType.ATTACKS_PER_ACTION,
             participant_sheets=operations.all_sheets(room),
         ),
-        activation_key=attack_activation_key, part_id=part,
+        activation_key=attack_activation_key, part_id=part, loading=loading,
     )
     return await store_outgoing_roll(room, sheet, payload, operations)
 
@@ -619,6 +621,7 @@ async def create_bound_weapon_ability_action(
         enum_key(o.id) == weapon_option for o in attack.weaponAttackOptions or ()
     ):
         raise ActionServiceError(400, "Invalid weapon attack option")
+    loading = fired_weapon(sheet, bond or attack, None if bond else weapon_option)
     await assert_activation_allowed(
         room,
         sheet,
@@ -629,6 +632,7 @@ async def create_bound_weapon_ability_action(
         operations,
         ActionCategory.ATTACK,
         turn_id,
+        loading=loading,
         activation_key=ActivationKey(ActivationKind.ATTACK_ACTION, "attack"),
     )
     from dnd_board.application import weapon_range
@@ -670,6 +674,7 @@ async def create_bound_weapon_ability_action(
             CalculationType.ATTACKS_PER_ACTION,
             participant_sheets=operations.all_sheets(room),
         ),
+        loading=loading,
         activation_key=ActivationKey(ActivationKind.ATTACK_ACTION, "attack"),
     )
     return await store_outgoing_roll(room, sheet, payload, operations)
@@ -1538,6 +1543,7 @@ async def consume_action_resources(
     timing: ActivationTiming = ActivationTiming.UNRESTRICTED,
     activation_key: ActivationKey | None = None,
     part_id: int | None = None,
+    loading: str | None = None,
 ) -> list[ResourceUpdate]:
     authorization = authorize_action(
         room,
@@ -1547,7 +1553,7 @@ async def consume_action_resources(
         turn_id,
         timing=timing,
         activation_key=activation_key,
-        part_id=part_id,
+        part_id=part_id, fired_weapon=loading,
         sheet=sheet,
         participant_sheets=operations.all_sheets(room),
     )
@@ -1623,6 +1629,7 @@ async def assert_activation_allowed(
     timing: ActivationTiming = ActivationTiming.UNRESTRICTED,
     activation_key: ActivationKey | None = None,
     part_id: int | None = None,
+    loading: str | None = None,
 ) -> ActivationAuthorization:
     authorization = authorize_action(
         room,
@@ -1632,7 +1639,7 @@ async def assert_activation_allowed(
         turn_id,
         timing=timing,
         activation_key=activation_key,
-        part_id=part_id,
+        part_id=part_id, fired_weapon=loading,
         sheet=sheet,
         participant_sheets=operations.all_sheets(room),
     )

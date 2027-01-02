@@ -157,3 +157,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [152 · Weapon range](152-weapon-range.md) — Phase 2, provisional
 - [153 · Melee reach](153-melee-reach.md) — Phase 2, provisional
 - [154 · Improvised weapons](154-improvised.md) — Phase 2, provisional
+- [155 · Loading](155-loading.md) — Phase 2, provisional

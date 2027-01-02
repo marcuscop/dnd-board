@@ -1641,6 +1641,7 @@ class FeatureMechanics:
     fallReactionReduction: int = 0
     initiativeSwap: bool = False
     firstRoundTurnPenalty: int | None = None
+    ignoresLoading: tuple[EquipmentId, ...] = ()
 
 
 class GrantedActionId(Enum):
