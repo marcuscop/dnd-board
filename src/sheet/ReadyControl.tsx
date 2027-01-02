@@ -196,7 +196,9 @@ function AttackResponse({ sheet, sheets, playerKey, encounter, disabled, plan, s
             {!bounds && checkDistance && <label>Within 5 feet? <select required name="close" defaultValue="">
               <option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option>
             </select></label>}
-            {weapon && playerKey === "dm" && <AttackSight target={target.name} dodge={!!target.dodging} />}
+            {weapon && playerKey === "dm" && <AttackSight target={target.name} dodge={!!target.dodging}
+              enemies={weapon.attackRange === "ranged" || weapon.attackType === "thrownWeapon" || weapon.properties?.includes("thrown")
+                ? sheets.filter(s => s.id !== sheet.id) : undefined} />}
             <small>Check cover, charm, ammunition and equipment. Ask the DM to apply modifiers for sight, long range or nearby enemies.
               {encounter.currentParticipantId === sheet.id ? " Use regular attacks for any Extra Attack on your turn." : " One attack off turn."}</small>
             <label><input type="checkbox" required name="confirmed" /> Target is eligible and within reach or range.</label>

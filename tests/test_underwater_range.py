@@ -206,3 +206,39 @@ def test_light(monkeypatch, feet):
     roll = active.roll_history[-1].resolution.roll
     assert len(roll.dice) == (2 if feet == 30 else 0)
     assert not roll.attackHit and not active.selection
+
+
+@pytest.mark.parametrize("distance,enemy", [(5, TARGET), (6, "player-3")])
+def test_close_enemy(monkeypatch, distance, enemy):
+    setup()
+    result = attack(distance, reviewSight=True)
+    key = result.json()["proposal"]["id"]
+    path = BASE + "/proposals/" + key + "/approve?playerKey=dm"
+    ruling = dict(targets=[TARGET], targetSight="seen", defenderSeesAttacker=True)
+    if distance > 5:
+        assert client.post(path, json=dict(**ruling, nearbyEnemy=TARGET)).status_code == 409
+    active = room()
+    checkpoint(monkeypatch, active, lambda: client.post(path, json=dict(**ruling, nearbyEnemy=enemy)))
+    roll = active.roll_history[-1].resolution.roll
+    assert roll.disadvantageSources and roll.die == "2d20kl1"
+    assert any(part.source == "Nearby enemy" for part in roll.modifierBreakdown)
+
+
+@pytest.mark.parametrize("observer", ["player-3", TARGET])
+def test_readied_enemy(monkeypatch, observer):
+    from dnd_board.character_sheet import ConditionType
+    setup()
+    assert water(False, target=FIRST).is_success
+    plan = prepare()
+    if observer == TARGET:
+        room().condition_overrides[ACTOR] = [ConditionType.INVISIBLE]
+        server.save_room_to_disk(room())
+
+    def respond(key):
+        return strike(plan, key=key, attackId="dagger", weaponOption="throwStrength",
+                      withinFiveFeet=observer == TARGET, nearbyEnemy=observer)
+    assert respond(ACTOR).status_code == 409 and left(ResourceId.REACTION)
+    active = room()
+    checkpoint(monkeypatch, active, lambda: respond("dm"))
+    assert active.roll_history[-1].resolution.roll.die == "2d20kl1"
+    assert not left(ResourceId.REACTION)

@@ -76,6 +76,7 @@ class Ruling(BaseModel):
     withinFiveFeet: StrictBool | None = None
     defenderSeesAttacker: StrictBool | None = None
     targetSight: TargetSight | None = None
+    nearbyEnemy: str | None = None
 
 
 @dataclass
@@ -115,6 +116,7 @@ class Selection:
     roll_id: str | None = None
     distanceFeet: int | None = None
     cover: dict[str, Cover] = field(default_factory=dict)
+    nearbyEnemy: bool = False
     # A readied volley binds one independent roll to each preselected recipient.
     defenseChecked: set[str] = field(default_factory=set)
     projectiles: list[tuple[str, RollPayload]] = field(default_factory=list)

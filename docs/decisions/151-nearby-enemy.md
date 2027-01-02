@@ -1,0 +1,11 @@
+# 151 · Ranged attacks in close combat
+
+Provisional · 2027-01-01 · [Source inventory](../../coverage/reviews/nearby-source.md) · [Tests](../../tests/test_nearby.py)
+
+Under [001](001-geography.md), the DM identifies a single enemy who can see the attacker and is within 5 feet of the attacker when the roll is made. Use the closest occupied spaces, including diagonal neighbors. Reach and the distance to a different target do not change this threshold. Check special senses and their range under [147](147-attack-visibility.md). Confirming a defender also confirms its proximity and sight. Conflicting explicit distance or sight answers must be corrected. A separate enemy can qualify even when the defender cannot see the attacker.
+
+Check the selected sheet for effective Incapacitated, including Paralyzed, Petrified, Stunned and Unconscious. A dead creature cannot qualify. A creature with zero Speed or a spent Reaction can. For an enemy without a sheet the DM confirms all requirements. Retain only the result for the roll so a private observer’s identity stays private.
+
+Use [035](035-action-declarations.md) review through Quick Search or the sheet. Request sight review before payment under automatic policy. For loose cards enable the session prompt for attack drops, then rule separately on each assignment. The DM can also supply the ruling when resolving a readied weapon or held ranged spell. An empty selection means no applicable penalty, including when a specific rule overrides it. Without review the table supplies circumstances. No automatic inference of allegiances, geometry or specific feat exceptions. The Player’s Handbook feat audit remains separate.
+
+Apply Disadvantage once per ranged roll, including thrown weapon options and ranged spell attacks. Use the effective weapon mode or authored attack node. Retain independent sources, including Help, underwater penalties, Dodge and unseen attackers. Resolve a single d20 when both Advantage and Disadvantage apply. With a known nearby enemy defer Heroic Inspiration on a bound attack until the target modifiers are applied. The ruling expires with this attack. Check each beam or ray separately. No change to melee attacks, pure saving throws, automatic hits or range limits.

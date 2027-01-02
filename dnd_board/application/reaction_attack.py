@@ -3,7 +3,7 @@ from dataclasses import replace
 
 from pydantic import BaseModel, StrictBool, StrictInt
 
-from dnd_board.application import unarmed, underwater
+from dnd_board.application import nearby, unarmed, underwater
 from dnd_board.application.action_service import (
     ActionServiceError, assert_activation_allowed, clear_conditions_after_outgoing_roll,
     consume_action_resources, consume_circumstance,
@@ -30,6 +30,7 @@ class Strike(BaseModel):
     defenderSeesAttacker: StrictBool | None = None
     targetSight: TargetSight | None = None
     cover: Cover | None = None
+    nearbyEnemy: str | None = None
     attackId: str | None = None
     weaponOption: str | None = None
     control: unarmed.Action | None = None
@@ -66,11 +67,15 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
         raise ActionServiceError(409, "Choose two different public encounter participants")
     if kind == AttackKind.OPPORTUNITY and actor.opportunityBlocked:
         raise ActionServiceError(409, "No Opportunity Attacks until the start of your next turn")
-    if request.cover is not None or request.defenderSeesAttacker is not None or request.targetSight is not None:
+    if request.nearbyEnemy is not None or request.cover is not None or request.defenderSeesAttacker is not None or request.targetSight is not None:
         if player.player_key != "dm" or request.control:
             raise ActionServiceError(409, "Only the DM can rule on cover or sight for an attack roll")
         if kind == AttackKind.OPPORTUNITY and request.targetSight in ("unseen", "absent"):
             raise ActionServiceError(409, "Opportunity Attacks require a visible mover")
+    if request.nearbyEnemy is not None:
+        if kind == AttackKind.OPPORTUNITY:
+            raise ActionServiceError(409, "Opportunity Attacks are melee attacks")
+        request = nearby.confirmed_request(request, actor.id, target.id, operations.all_sheets(room))
     if cover_from_origin(target, request.cover) == Cover.TOTAL:
         raise ActionServiceError(409, "Total Cover blocks this attack")
     if not request.confirmed:
@@ -122,7 +127,7 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
     # Keep the bound response independent of an existing draggable attack card.
     payload = replace(payload, source=replace(payload.source, actionId=enum_key(kind)),
                       attackKind=kind, sourceLabel=f"{label} · {attack.name}",
-                      withinFiveFeet=request.withinFiveFeet,
+                      withinFiveFeet=request.withinFiveFeet, nearbyEnemy=request.nearbyEnemy is not None,
                       defenderSeesAttacker=request.defenderSeesAttacker, targetSight=request.targetSight, cover=request.cover)
     await consume_action_resources(room, actor, player, attack.resourceCosts, payload, actions,
                                    activation=TimeEconomy.REACTION, category=ActionCategory.ATTACK, turn_id=turn)

@@ -6132,8 +6132,9 @@
         {
           "rule": "Apply ranged attack Disadvantage including spells if any enemy within 5 feet can see the attacker and is not Incapacitated",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+          "status": "Complete",
+          "notes": "Decision 151. SRD pp. 8, 14–15, 181, 184. DM confirms a qualifying enemy and specific exceptions. See test_incapable and test_spell in test_nearby.py and test_close_enemy in test_underwater_range.py for additional evidence.",
+          "test": "tests/test_nearby.py::test_drop"
         },
         {
           "rule": "Treat misused weapons as improvised and allow the DM to substitute equivalent weapons",

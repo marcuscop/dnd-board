@@ -43,11 +43,13 @@ def available(room: Room, sheet: CharacterSheet) -> bool:
 async def offer_outgoing_inspiration(room: Room, sheet: CharacterSheet, roll: RollPayload, resume: Resume):
     # A distraction can add a die or cancel Disadvantage. Wait for the target
     # before offering a choice that might otherwise spend a reroll on a lost die.
-    if (room.encounter and roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS
-            # The DM can correct allies before a card is dropped.
-            and any(sheet.id not in (state.participantId, grant.target)
-                    for state in room.encounter.participantStates for grant in state.attackHelp)
-            and available(room, sheet)):
+    # The DM can correct allies before a card is dropped.
+    distracted = room.encounter and any(
+        sheet.id not in (state.participantId, grant.target)
+        for state in room.encounter.participantStates for grant in state.attackHelp)
+    nearby = roll.nearbyEnemy or (room.selection and room.selection.actor == sheet.id and room.selection.nearbyEnemy)
+    if (roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS
+            and (distracted or nearby) and available(room, sheet)):
         return await resume(replace(roll, inspirationAtTarget=True))
     return await offer_inspiration(room, sheet, roll, resume) or await resume(roll)
 

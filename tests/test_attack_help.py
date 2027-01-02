@@ -278,3 +278,16 @@ def test_correction_before_drop():
     assert correct().is_success and drop(card).is_success
     assert room().pending_inspiration.roll.attackHelp
     assert len(room().pending_inspiration.roll.dice) == 2
+
+
+def test_nearby_enemy_cancels_help(monkeypatch):
+    assert distract().is_success and advance().is_success
+    room().party.members[1].sheet.classes = [CharacterClassLevel(ClassType.WIZARD, 3)]
+    room().party.members[1].sheet.spells = [wizard_spell_entry(SpellId.FIRE_BOLT)]
+    server.save_room_to_disk(room())
+    card = attack(path="spells/fireBolt/rolls/damage").json()["roll"]["id"]
+    active = room()
+    checkpoint(monkeypatch, active, lambda: drop(card, nearbyEnemy=C))
+    result = active.roll_history[-1].resolution.roll
+    assert result.d20Advantage and result.d20Disadvantage and result.die == "d20"
+    assert not grants()

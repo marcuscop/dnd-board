@@ -107,7 +107,7 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
       {distance && <label>Within five feet? <select value={close} onChange={e => setClose(e.target.value)}>
         <option value="">Choose</option><option>Yes</option><option>No</option>
       </select></label>}
-      {sight && <AttackSight key={target.id} dodge={!!target.dodging} required={p.reviewSight} />}
+      {sight && <AttackSight key={target.id} enemies={sheets.filter(s => s.id !== p.actor)} dodge={!!target.dodging} required={p.reviewSight} />}
       <button type="submit" disabled={!!((p.ranges && rangeError(p.ranges, feet)) || (p.targets.length && !targets.length)
         || (distance && !close) || (sight && (target.dodging || p.reviewSight) && !sightReady))}>Approve</button>
       <button type="button" onClick={() => decide("decline")}>Decline</button>

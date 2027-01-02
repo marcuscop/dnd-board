@@ -1,0 +1,13 @@
+# Phase 2 batch 151 — Ranged attacks in close combat
+
+Source inventory recorded 2027-01-01 from the pinned SRD 5.2.1 (`/tmp/bonus121.txt`). Page references use the SRD pagination.
+
+## Requirements
+
+- **Check each ranged attack roll.** During modifier determination, impose Disadvantage if at least one enemy within 5 feet of the attacker can see the attacker and lacks the Incapacitated condition. A single enemy must satisfy all three tests at that moment. This affects the roll and leaves an otherwise legal attack available (pp. 14–15, Making an Attack and Ranged Attacks in Close Combat).
+- **Check all enemies.** The target itself can qualify, as can an enemy other than the target, even when shooting at a distant object. An enemy beside only the target has no bearing on this test. Mere proximity of a friendly or neutral bystander is insufficient. Enemy status follows opposition in combat, active harm, or explicit designation by a rule or GM (pp. 15, 181).
+- **Measure from the attacker.** Include exactly 5 feet. On a square grid count by the shortest route from an adjacent square into the other creature’s space. Include diagonal neighbors and use occupied spaces for large creatures. Longer melee reach does not extend the threshold (pp. 13–15).
+- **Use the enemy’s sight.** The attacker need not see the enemy. Blindness, heavy obscurement and invisibility can prevent sight. Apply relevant senses and their ranges. Blindsight can see invisible creatures and works while blinded or in darkness, subject to Total Cover. Truesight penetrates invisibility and darkness. Tremorsense alone provides location without sight. Resolve unseen attacker and target modifiers separately for the actual target (pp. 14, 177, 182, 184, 190).
+- **Check effective Incapacitated.** Exclude enemies with that condition directly or through Paralyzed, Petrified, Stunned or Unconscious. Spending a Reaction or having zero Speed alone does not disqualify an enemy. The rule requires no available attack or Reaction (pp. 15, 184, 186, 189, 191).
+- **Classify by roll.** Include bows, thrown ranged attacks even with a Melee weapon, ranged spell attacks such as Fire Bolt, and ranged attacks by other means. Exclude melee uses of the same weapon, melee spell attacks, saving throws and automatic hits such as Magic Missile (pp. 15, 90, 132, 146).
+- **Combine normally.** Multiple qualifying enemies or simultaneous long-range Disadvantage still give only two d20s, keeping the lower. Any Advantage alongside any Disadvantage yields one ordinary d20. Retain independent range limits, cover and targeting rules. Apply explicit specific overrides where provided. No general weapon or spell exemption appears in this rule (pp. 5, 8, 14–15).

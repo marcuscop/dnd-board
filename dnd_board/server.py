@@ -55,7 +55,7 @@ from dnd_board.application.character_state_service import (
     valid_equipment_slots,
 )
 from dnd_board.rules.shared.check_senses import CheckSenses
-from dnd_board.application import hiding, influence
+from dnd_board.application import hiding, influence, nearby
 from dnd_board.application.action_service import (
     consume_circumstance,
     ActionOperations,
@@ -3692,7 +3692,7 @@ async def update_sheet_damage_defense(room_id: str, sheet_id: str, defense: str,
 async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId: str,
                        preserveRoll: bool = False, withinFiveFeet: bool | None = None,
                        defenderSeesAttacker: bool | None = None, targetSight: declarations.TargetSight | None = None,
-                       cover: Cover | None = None) -> dict[str, Any]:
+                       cover: Cover | None = None, nearbyEnemy: str | None = None) -> dict[str, Any]:
     sanitized_room_id = sanitize_room_id(room_id)
     room = get_or_create_room(sanitized_room_id)
     player = Player(id="http-roll-resolve", name="DM", player_key=normalize_player_key(playerKey, room.id), websocket=None, room_id=room.id)
@@ -3718,17 +3718,24 @@ async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId
             raise HTTPException(409, "Choose a new creature for the current strike after pending decisions")
         targets.add(target.id)
 
-    if not roll.containsAttack and (targetSight is not None or defenderSeesAttacker is not None):
+    if not roll.containsAttack and (targetSight is not None or defenderSeesAttacker is not None or nearbyEnemy is not None):
         raise HTTPException(400, "Sight rulings require an attack roll")
     if roll.containsAttack:
         from dnd_board.character_sheet import prone_for_attacks
 
+        if nearbyEnemy is not None:
+            try:
+                withinFiveFeet, defenderSeesAttacker = nearby.confirm(
+                    nearbyEnemy, roll.sheetId, target.id, all_room_sheets(room),
+                    withinFiveFeet, defenderSeesAttacker, targetSight)
+            except ActionServiceError as error:
+                raise HTTPException(error.status_code, error.detail) from error
         # A preserved card can be applied to another target at a different distance.
         if withinFiveFeet is None and prone_for_attacks(target):
             raise HTTPException(409, "Confirm whether the attacker is within 5 feet of the Prone target")
         if target.dodging and defenderSeesAttacker is None:
             raise HTTPException(409, "Confirm whether the dodging defender can see the attacker")
-        roll = replace(roll, withinFiveFeet=bool(withinFiveFeet),
+        roll = replace(roll, nearbyEnemy=nearbyEnemy is not None, withinFiveFeet=bool(withinFiveFeet),
                        defenderSeesAttacker=defenderSeesAttacker, targetSight=targetSight)
     try:
         return await resolve_pending_roll(room, roll, target, preserveRoll, resolution_operations())
@@ -4625,9 +4632,14 @@ async def prepare_action(room, handler, kind, args, approved):
         if ranges:
             ruling.withinFiveFeet = feet <= 5
     sight_requested = args.get("reviewSight")
-    if sight_requested or ruling.targetSight is not None or ruling.defenderSeesAttacker is not None:
+    if sight_requested or ruling.targetSight is not None or ruling.defenderSeesAttacker is not None or ruling.nearbyEnemy is not None:
         if not attack or len(ids) != 1:
             raise HTTPException(400, "Choose one attack target for sight review")
+    if ruling.nearbyEnemy is not None:
+        try:
+            ruling = nearby.confirmed_request(ruling, actor.id, ids[0], all_room_sheets(room))
+        except ActionServiceError as error:
+            raise HTTPException(error.status_code, error.detail) from error
     requires = declarations.needs_ruling(attack, visible.get(ids[0]) if ids else None, ruling)
     if sight_requested and (ruling.targetSight is None or ruling.defenderSeesAttacker is None):
         requires = True
@@ -4662,7 +4674,8 @@ async def prepare_action(room, handler, kind, args, approved):
     if ids and not checkpoint_ready(room):
         raise HTTPException(409, "Finish the current decision first")
     selection = declarations.Selection(actor.id, list(ids), bool(ruling.withinFiveFeet),
-                                         ruling.defenderSeesAttacker, targetSight=ruling.targetSight, distanceFeet=feet, cover=ruling.cover) if ids else None
+                                         ruling.defenderSeesAttacker, targetSight=ruling.targetSight, distanceFeet=feet,
+                                         cover=ruling.cover, nearbyEnemy=ruling.nearbyEnemy is not None) if ids else None
     return None, selection
 
 
@@ -4699,7 +4712,7 @@ async def resolve_selection(room):
             raise HTTPException(409, "A selected target is no longer available")
         roll = replace(roll, cover=selection.cover.get(target_id))
         if roll.containsAttack:
-            roll = replace(roll, withinFiveFeet=selection.close,
+            roll = replace(roll, nearbyEnemy=selection.nearbyEnemy, withinFiveFeet=selection.close,
                            defenderSeesAttacker=selection.sees, targetSight=selection.targetSight)
         try:
             await resolve_pending_roll(room, roll, target, bool(selection.remaining), resolution_operations())

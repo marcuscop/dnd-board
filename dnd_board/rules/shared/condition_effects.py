@@ -556,6 +556,10 @@ def breaks_concentration(conditions, suppressed=(), immunities=()) -> bool:
     """SRD pp. 179, 184. Action restrictions alone do not imply Incapacitated."""
     if ConditionType.DEAD in conditions:
         return True
+    return incapacitated(conditions, suppressed, immunities)
+
+
+def incapacitated(conditions, suppressed=(), immunities=()) -> bool:
     blocked = set(suppressed).union(immunities, suppressed_conditions(conditions, suppressed))
     return any(c in incapacitating_conditions and c not in blocked for c in conditions)
 

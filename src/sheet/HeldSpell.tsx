@@ -147,7 +147,7 @@ function ProjectileRelease(props: Context & { held: NonNullable<CharacterSheet["
             <select key={target.id + "-close"} name="close" required defaultValue="" onChange={() => confirm(false)}>
               <option value="" disabled>Choose</option><option value="yes">Yes</option><option value="no">No</option>
             </select></label>}
-          {target && props.playerKey === "dm" && <AttackSight key={target.id} target="the defender" dodge={!!target.dodging} change={() => confirm(false)} />}
+          {target && props.playerKey === "dm" && <AttackSight key={target.id} enemies={held.melee ? undefined : sheets.filter(s => s.id !== sheet.id)} target="the defender" dodge={!!target.dodging} change={() => confirm(false)} />}
           <label><input type="checkbox" required checked={confirmed} onChange={e => confirm(e.target.checked)} />
             The trigger just finished. Each eligible target is {held.darts && "visible and "}within {held.melee ? "reach" : `${held.rangeFeet} feet`} with a clear path.</label>
           <button disabled={!confirmed || !choices.every(Boolean)}>Release {sheet.activeConcentration?.spellName} · Reaction</button>

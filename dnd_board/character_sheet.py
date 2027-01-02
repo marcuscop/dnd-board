@@ -2293,6 +2293,7 @@ class RollPayload:
     criticalMinimum: int = 20
     defenderSeesAttacker: bool | None = None
     targetSight: str | None = None
+    nearbyEnemy: bool = False
     cover: Cover | None = None
     ignoresSaveCover: bool = False
     areaOrigin: bool = False
@@ -3034,6 +3035,9 @@ def unique_spell_ids(spells: list[SpellId]) -> list[SpellId]:
 
 
 def build_spell_attack_roll_payload(sheet: CharacterSheet, roller: str, spell: SpellEntry) -> RollPayload:
+    from dnd_board.rules.shared.character_effects import first_attack_roll_effect
+    roots = spell.mechanics.activatedEffects if spell.mechanics else ()
+    attack = next((node.attack for root in roots if (node := first_attack_roll_effect(root))), None)
     casting_ability = spell_casting_ability(sheet, spell)
     ability_score = getattr(sheet.abilityScores, enum_key(casting_ability))
     modifier_breakdown = [
@@ -3061,6 +3065,7 @@ def build_spell_attack_roll_payload(sheet: CharacterSheet, roller: str, spell: S
         sourceLabel=enum_label(spell.name),
         resolution=RollResolutionMode.ATTACK_VS_ARMOR_CLASS,
         label="Spell Attack",
+        attackRange=attack.attackRange if attack else None,
         iconUrl=None,
         dice=dice,
         diceType=DiceType.D20,
@@ -4471,6 +4476,10 @@ def attack_roll_with_target_condition_modifiers(
         modifier_breakdown.append(RollModifierBreakdown("Dodge", 0, "Disadvantage"))
     elif sight is False:
         modifier_breakdown.append(RollModifierBreakdown("Unseen attacker", 0, "Advantage"))
+    nearby = roll.nearbyEnemy and (roll.attackRange == AttackRangeType.RANGED
+                                   or roll.attackType == AttackActionType.THROWN_WEAPON)
+    if nearby and not any(m.source == "Nearby enemy" for m in modifier_breakdown):
+        modifier_breakdown.append(RollModifierBreakdown("Nearby enemy", 0, "Disadvantage on ranged attacks"))
     if unseen_target:
         modifier_breakdown.append(RollModifierBreakdown("Unseen target", 0, "Disadvantage"))
     ongoing_advantage = any(
@@ -4506,7 +4515,7 @@ def attack_roll_with_target_condition_modifiers(
     positive, negative = d20_sources(
         roll.attackHelp or sight is False or bool(advantage_conditions or retained_advantage) or ongoing_advantage or passive_advantage,
         bool(disadvantage_conditions or roll.disadvantageSources or retained_disadvantage)
-        or ongoing_disadvantage or passive_disadvantage or dodge or unseen_target,
+        or ongoing_disadvantage or passive_disadvantage or dodge or unseen_target or nearby,
         roll.circumstance,
     )
     dice, die_roll, die = resolve_d20_dice(positive, negative, roll.dice)

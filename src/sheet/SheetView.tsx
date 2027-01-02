@@ -333,10 +333,11 @@ export function SheetView({ thinIce, shortRests, lastReview, actionPolicy, propo
     preserveRoll: boolean;
     askDistance: boolean;
     attack: boolean;
+    actor?: string;
   } | null>(null);
 
   const applyRollToSheet = useCallback(
-    async (rollId: string, target: CharacterSheet, preserveRoll = false, withinFiveFeet?: boolean, sees?: boolean, targetSight?: string, cover?: string) => {
+    async (rollId: string, target: CharacterSheet, preserveRoll = false, withinFiveFeet?: boolean, sees?: boolean, targetSight?: string, cover?: string, nearbyEnemy?: string) => {
       setDraggingRollId(null);
       preserveDraggingRollRef.current = false;
       setDropTargetSheetId(null);
@@ -344,16 +345,17 @@ export function SheetView({ thinIce, shortRests, lastReview, actionPolicy, propo
       if (!isDm || !isTargetableRoll(roll)) return;
       const askDistance = !!target.attackNeedsDistance || roll?.resolution !== RollResolutionMode.ATTACK_VS_ARMOR_CLASS;
       if (withinFiveFeet === undefined && (reviewDrops || (roll?.containsAttack && (target.dodging || askDistance)))) {
-        setDistanceChoice({ rollId, target, preserveRoll, askDistance, attack: !!roll?.containsAttack });
+        setDistanceChoice({ rollId, target, preserveRoll, askDistance, attack: !!roll?.containsAttack, actor: roll?.sheetId });
         distanceDialog.current?.showModal();
         return;
       }
       try {
         const params = new URLSearchParams({ playerKey, targetSheetId: target.id, preserveRoll: String(preserveRoll) });
+        if (nearbyEnemy) params.set("nearbyEnemy", nearbyEnemy);
         if (cover) params.set("cover", cover);
         if (targetSight) params.set("targetSight", targetSight);
         if (sees !== undefined) params.set("defenderSeesAttacker", String(sees));
-        if (withinFiveFeet !== undefined) params.set("withinFiveFeet", String(withinFiveFeet));
+        if (withinFiveFeet !== undefined && askDistance) params.set("withinFiveFeet", String(withinFiveFeet));
         const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/rolls/${encodeURIComponent(rollId)}/resolve?${params}`, {
           method: "POST"
         });
@@ -368,11 +370,11 @@ export function SheetView({ thinIce, shortRests, lastReview, actionPolicy, propo
     [isDm, onReloadSheets, playerKey, rolls, roomId, reviewDrops]
   );
 
-  function chooseDistance(withinFiveFeet: boolean, sees?: boolean, targetSight?: string, cover?: string) {
+  function chooseDistance(withinFiveFeet: boolean, sees?: boolean, targetSight?: string, cover?: string, nearbyEnemy?: string) {
     distanceDialog.current?.close();
     if (!distanceChoice) return;
     const { rollId, target, preserveRoll } = distanceChoice;
-    void applyRollToSheet(rollId, target, preserveRoll, withinFiveFeet, sees, targetSight, cover);
+    void applyRollToSheet(rollId, target, preserveRoll, withinFiveFeet, sees, targetSight, cover, nearbyEnemy);
   }
 
   useEffect(() => {
@@ -460,7 +462,7 @@ export function SheetView({ thinIce, shortRests, lastReview, actionPolicy, propo
             {isDm && <details className="settings-section">
               <summary>Action review</summary>
               <label><input type="checkbox" checked={reviewDrops} onChange={e => setReviewDrops(e.target.checked)} />
-                Ask about sight on attack drops and cover on all drops this session</label>
+                Ask about sight on attack drops, nearby enemies and cover this session</label>
               <ActionReview settings lastReview={null} roomId={roomId} playerKey={playerKey} isDm
               sheets={sheets} policy={actionPolicy} proposals={[]} reload={onReloadSheets} />
             </details>}
@@ -479,10 +481,10 @@ export function SheetView({ thinIce, shortRests, lastReview, actionPolicy, propo
           e.preventDefault();
           const data = new FormData(e.currentTarget);
           const ruling = sightRuling(data);
-          chooseDistance(data.get("close") === "yes", ruling.defenderSeesAttacker, ruling.targetSight, ruling.cover);
+          chooseDistance(data.get("close") === "yes", ruling.defenderSeesAttacker, ruling.targetSight, ruling.cover, ruling.nearbyEnemy);
         }}>
           <h2 id="attack-distance-title">{distanceChoice.attack ? "Attack against " : "Effect on "}{distanceChoice.target.name}</h2>
-          {distanceChoice.attack ? <AttackSight required dodge={!!distanceChoice.target.dodging} /> : <><CoverGuide /><CoverChoice /></>}
+          {distanceChoice.attack ? <AttackSight required enemies={sheets.filter(s => s.id !== distanceChoice.actor)} dodge={!!distanceChoice.target.dodging} /> : <><CoverGuide /><CoverChoice /></>}
           {distanceChoice.attack && distanceChoice.askDistance && <label>Within 5 feet?
             <select required name="close" defaultValue=""><option value="">Choose</option>
               <option value="yes">Yes</option><option value="no">No</option></select></label>}

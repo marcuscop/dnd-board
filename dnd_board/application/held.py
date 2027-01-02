@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
+from dnd_board.application import nearby
 from dnd_board.application.action_service import (
     ActionOperations, ActionServiceError, _declare_spell, _spell_effect_instance_count, assert_activation_allowed,
     clear_conditions_after_event, consume_circumstance,
@@ -49,6 +50,7 @@ class Release(BaseModel):
     defenderSeesAttacker: StrictBool | None = None
     targetSight: TargetSight | None = None
     cover: Cover | None = None
+    nearbyEnemy: str | None = None
 
 
 def can_hold(spell: SpellEntry) -> bool:
@@ -143,6 +145,10 @@ async def release(room: Room, player: Player, sheet: CharacterSheet, request: Re
     available = {s.id: s for s in sheets if public_subject(room, s.id)}
     if any(key not in available for key in targets):
         raise ActionServiceError(404, "Choose visible creatures")
+    if request.nearbyEnemy is not None:
+        if player.player_key != "dm" or plan.darts or plan.melee or not plan.rangeFeet or len(targets) != 1:
+            raise ActionServiceError(409, "Only the DM can confirm nearby enemies on a ranged attack")
+        request = nearby.confirmed_request(request, sheet.id, targets[0], sheets)
     if request.cover is not None and (player.player_key != "dm" or plan.darts or not (plan.rangeFeet or plan.melee)):
         raise ActionServiceError(409, "Only the DM can rule on cover for a held attack")
     if any(key != sheet.id and cover_from_origin(available[key], request.cover) == Cover.TOTAL for key in targets):
@@ -212,9 +218,10 @@ def bind_projectiles(sheet, player, spell, plan, request, recipients):
         raise ActionServiceError(409, "Ask the DM to release with distance and sight confirmed")
     roll = build_spell_damage_roll_payload(sheet, player.player_key, spell, 0, plan.level or None)
     roll.source = replace(roll.source, actionId="release-" + uuid4().hex)
-    roll.withinFiveFeet = bool(close) if needs_close else False
+    roll.withinFiveFeet = bool(close)
     roll.defenderSeesAttacker = sees
     roll.targetSight = request.targetSight
+    roll.nearbyEnemy = request.nearbyEnemy is not None
     roll.cover = request.cover
     return [(target.id, roll)]
 
