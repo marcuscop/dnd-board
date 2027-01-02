@@ -2736,10 +2736,87 @@
           "notes": "Decision 134. SRD pp. 74, 143, 214, 238. Separate from active jump movement."
         },
         {
-          "rule": "Grant movement actions from Expeditious Retreat and Conjure Woodland Beings",
+          "rule": "Include one chosen Dash in Expeditious Retreat and allow later Bonus Action Dashes without recasting",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 136. SRD pp. 10, 105, 118–119, 129, 179–181. See spell-movement-source.md.",
+          "test": "tests/test_spell_movement.py::test_dash"
+        },
+        {
+          "rule": "Allow separate Bonus Action Disengage during Conjure Woodland Beings including the casting turn",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 136. SRD pp. 10, 105, 118–119, 129, 179–181. See spell-movement-source.md.",
+          "test": "tests/test_spell_movement.py::test_wood"
+        },
+        {
+          "rule": "Validate Self casting, components, speed choice, ownership and turn before applying movement grants",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 136. SRD pp. 10, 105, 118–119, 129, 179–181. See spell-movement-source.md.",
+          "test": "tests/test_spell_movement.py::test_denials"
+        },
+        {
+          "rule": "Apply modified Dash rates including zero and preserve the earlier grant when Speed changes",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 136. SRD pp. 10, 105, 118–119, 129, 179–181. See spell-movement-source.md.",
+          "test": "tests/test_spell_movement.py::test_zero"
+        },
+        {
+          "rule": "End movement spell Concentration voluntarily while retaining movement already gained",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 136. SRD pp. 10, 105, 118–119, 129, 179–181. See spell-movement-source.md.",
+          "test": "tests/test_spell_movement.py::test_end"
+        },
+        {
+          "rule": "Replace movement permissions with new Concentration and end them when Incapacitated",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 136. SRD pp. 10, 105, 118–119, 129, 179–181. See spell-movement-source.md.",
+          "test": "tests/test_spell_movement.py::test_replacement"
+        },
+        {
+          "rule": "Retain or end a movement permission on the Concentration save after damage",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 136. SRD pp. 10, 105, 118–119, 129, 179–181. See spell-movement-source.md.",
+          "test": "tests/test_spell_movement.py::test_damage"
+        },
+        {
+          "rule": "Expire movement spells on the shared ten-minute clock through restart",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 136. SRD pp. 10, 105, 118–119, 129, 179–181. See spell-movement-source.md.",
+          "test": "tests/test_spell_movement.py::test_expiry"
+        },
+        {
+          "rule": "Recheck Bonus Action movement permission at DM approval after Concentration ends",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 136. SRD pp. 10, 105, 118–119, 129, 179–181. See spell-movement-source.md.",
+          "test": "tests/test_spell_movement.py::test_review"
+        },
+        {
+          "rule": "Keep independent class permissions when a matching movement spell ends",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 136. SRD pp. 10, 105, 118–119, 129, 179–181. See spell-movement-source.md.",
+          "test": "tests/test_spell_movement.py::test_overlap"
+        },
+        {
+          "rule": "Settle casting cost and opening Dash only once across Counterspell responses",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 136. SRD pp. 10, 105, 118–119, 129, 179–181. See spell-movement-source.md.",
+          "test": "tests/test_spell_movement.py::test_counter"
+        },
+        {
+          "rule": "Resolve Conjure Woodland Beings Emanation triggers, saves and damage",
           "mode": "unsupported",
           "status": "Missing",
-          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 14."
+          "notes": "Decision 136. SRD pp. 118–119. The table handles area effects separately from the Disengage permission."
         },
         {
           "rule": "Apply readied movement actions on the response turn",

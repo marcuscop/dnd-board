@@ -377,7 +377,7 @@ def gameplay_checkpoint(endpoint):
         starts_hit = (execute is respond_to_resolution_prompt and prompt and
                       (prompt.interceptorType in (ResolutionInterceptorType.HIT_SPELL, ResolutionInterceptorType.HIT_DEFENSE) or room.pending_cast))
         casting = execute in (
-            change_repeated_attack, change_conjured_weapon, change_area, cast_volley, hold_spell, release_spell, cast_protection, end_protection, choose_protection, cast_table_spell, update_mark, roll_sheet_spell_attack, roll_sheet_spell_damage,
+            change_repeated_attack, change_conjured_weapon, change_area, cast_volley, hold_spell, release_spell, cast_protection, end_protection, end_movement_spell, choose_protection, cast_table_spell, update_mark, roll_sheet_spell_attack, roll_sheet_spell_damage,
             roll_sheet_spell_healing, roll_sheet_spell_temporary_hit_points, roll_sheet_spell_effect,
             roll_sheet_bound_weapon_attack,
         )
@@ -1288,6 +1288,19 @@ async def cast_protection(room_id: str, sheet_id: str, playerKey: str, castKey: 
     ))
 
 
+@app.post("/api/rooms/{room_id}/sheet/{sheet_id}/movement-spell/end")
+@gameplay_checkpoint
+async def end_movement_spell(room_id: str, sheet_id: str, playerKey: str, startedAt: int):
+    room, player, sheet = roll_context(room_id, sheet_id, playerKey)
+    active = room.active_concentrations.get(sheet.id)
+    if not checkpoint_ready(room) or not active or not active.movementSpell or active.movementSpell.startedAt != startedAt:
+        raise HTTPException(409, "Check the current concentration and pending decisions")
+    clear_active_concentration(room, sheet.id, character_state_persistence())
+    record_event(room, player, sheet.id, "spell", f"{sheet.name} · Ended {active.spellName}")
+    await after_checkpoint(broadcast_sheet_state)(room)
+    return {"roomId": room.id}
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/protection/end")
 @gameplay_checkpoint
 async def end_protection(room_id: str, sheet_id: str, playerKey: str, startedAt: int):
@@ -1401,8 +1414,10 @@ async def roll_sheet_spell_temporary_hit_points(room_id: str, sheet_id: str, spe
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/spells/{spell_id}/rolls/effect")
 @gameplay_checkpoint
-async def roll_sheet_spell_effect(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, choiceIndex: int | None = None, equipmentInstanceId: str | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "", triggerId: str | None = None, confirmed: bool = False) -> dict[str, Any]:
-    return await create_spell_condition_roll(room_id, sheet_id, playerKey, spell_id, effectIndex, spellSlotLevel, choiceIndex, equipmentInstanceId, turnId)
+async def roll_sheet_spell_effect(room_id: str, sheet_id: str, spell_id: str, playerKey: str, effectIndex: int = 0, spellSlotLevel: int | None = None, choiceIndex: int | None = None, equipmentInstanceId: str | None = None, turnId: str | None = None, targets: str | None = None, intent: str = "", triggerId: str | None = None, confirmed: bool = False,
+                                  dashMode: movement.SpeedMode | None = None, componentsConfirmed: bool = False) -> dict[str, Any]:
+    return await create_spell_condition_roll(room_id, sheet_id, playerKey, spell_id, effectIndex, spellSlotLevel,
+                                             choiceIndex, equipmentInstanceId, turnId, dashMode, componentsConfirmed)
 
 
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/rolls/ability-check")
@@ -2185,8 +2200,8 @@ def elapse_time(room: Room, seconds: int, *, planned: rest_timing.RestProgress |
             active.markHours -= hours
             if active.markHours <= 0:
                 clear_active_concentration(room, caster, character_state_persistence())
-        # In combat these effects have their own caster-turn boundary.
-        elif not room.encounter and (effect := active.timed):
+        # Movement permissions follow elapsed rounds, including turns spent outside the queue.
+        elif (not room.encounter or active.movementSpell) and (effect := active.timed):
             effect.remaining -= seconds // rest_timing.ROUND_SECONDS
             if effect.remaining <= 0:
                 clear_active_concentration(room, caster, character_state_persistence())
@@ -4884,7 +4899,8 @@ async def create_spell_temporary_hit_points_roll(room_id: str, sheet_id: str, pl
     )
 
 
-async def create_spell_condition_roll(room_id: str, sheet_id: str, player_key: str, spell_id: str, effect_index: int = 0, spell_slot_level: int | None = None, choice_index: int | None = None, equipment_instance_id: str | None = None, turn_id: str | None = None) -> dict[str, Any]:
+async def create_spell_condition_roll(room_id: str, sheet_id: str, player_key: str, spell_id: str, effect_index: int = 0, spell_slot_level: int | None = None, choice_index: int | None = None, equipment_instance_id: str | None = None, turn_id: str | None = None,
+                                      dash_mode: movement.SpeedMode | None = None, components_confirmed: bool = False) -> dict[str, Any]:
     room, player, sheet = roll_context(room_id, sheet_id, player_key)
     return await action_service_response(
         create_spell_simple_action(
@@ -4896,6 +4912,7 @@ async def create_spell_condition_roll(room_id: str, sheet_id: str, player_key: s
             spell_slot_level,
             action_operations(),
             action_type=SpellRollType.EFFECT,
+            dash_mode=dash_mode, components_confirmed=components_confirmed,
             choice_index=choice_index,
             equipment_instance_id=equipment_instance_id,
             turn_id=turn_id,

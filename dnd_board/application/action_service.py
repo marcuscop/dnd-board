@@ -846,6 +846,7 @@ async def create_spell_simple_action(
     operations: ActionOperations,
     *,
     action_type: SpellRollType,
+    dash_mode=None, components_confirmed: bool = False,
     choice_index: int | None = None,
     equipment_instance_id: str | None = None,
     turn_id: str | None = None,
@@ -854,6 +855,11 @@ async def create_spell_simple_action(
     validate_spell_slot_level(sheet, spell, spell_slot_level)
     if spell.mechanics and spell.mechanics.repeatedAttack:
         raise ActionServiceError(409, "Use the combined melee spell attack")
+    movement_spell = spell.mechanics and spell.mechanics.bonusMovementActions
+    if movement_spell and (action_type != SpellRollType.EFFECT or effect_index or choice_index is not None or equipment_instance_id is not None):
+        raise ActionServiceError(400, "Use the movement spell casting control")
+    if not movement_spell and (dash_mode is not None or components_confirmed):
+        raise ActionServiceError(400, "This spell does not grant a movement action")
     labels = {
         SpellRollType.HEALING: "Spell Healing",
         SpellRollType.TEMPORARY_HIT_POINTS: "Temporary Hit Points",
@@ -871,6 +877,10 @@ async def create_spell_simple_action(
         turn_id,
     )
     await assert_spell_cast_allowed(room, sheet, player, spell, operations, spell_slot_level)
+    if movement_spell:
+        from dnd_board.application.movement import cast_movement_spell
+        return await cast_movement_spell(room, player, sheet, spell, spell_slot_level, turn_id,
+                                         dash_mode, components_confirmed, operations)
     try:
         if action_type == SpellRollType.HEALING:
             payload = build_spell_healing_roll_payload(

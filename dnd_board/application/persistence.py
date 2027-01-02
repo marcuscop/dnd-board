@@ -18,7 +18,7 @@ from dnd_board.application.room_state import (
     Token,
 )
 from dnd_board.character_sheet import (
-    ConditionType, HeldSpell, TurnProtection, SustainedArea, ConjuredWeapon, RepeatedAttack,
+    ConditionType, HeldSpell, MovementSpell, TurnProtection, SustainedArea, ConjuredWeapon, RepeatedAttack,
     PartyManifest,
     RestType,
     ResourceId,
@@ -257,6 +257,8 @@ def _active_concentrations(raw: Any) -> dict[str, ActiveConcentration]:
             active.canMoveMark = value.get("canMoveMark") is True
         if value.get("held") is not None:
             active.held = decode(value["held"], HeldSpell)
+        if value.get("movementSpell") is not None:
+            active.movementSpell = decode(value["movementSpell"], MovementSpell)
         if value.get("repeatedAttack") is not None:
             active.repeatedAttack = decode(value["repeatedAttack"], RepeatedAttack)
         if value.get("conjuredWeapon") is not None:
@@ -423,6 +425,7 @@ def active_concentrations_to_dict(
             "spellId": enum_key(concentration.spellId),
             "spellName": concentration.spellName,
             **({"held": encode(concentration.held)} if concentration.held else {}),
+            **({"movementSpell": encode(concentration.movementSpell)} if concentration.movementSpell else {}),
             **({"repeatedAttack": encode(concentration.repeatedAttack)} if concentration.repeatedAttack else {}),
             **({"conjuredWeapon": encode(concentration.conjuredWeapon)} if concentration.conjuredWeapon else {}),
             **({"area": encode(concentration.area)} if concentration.area else {}),

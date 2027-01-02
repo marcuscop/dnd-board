@@ -131,6 +131,14 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
         detail: participant?.controlling ? "Controlled mount" : "Riding", terms: "riding ride unseat fall prone saddle" });
     }
     if (encounter?.currentParticipantId === sheet.id) {
+      for (const action of sheet.activeConcentration?.movementSpell?.actions ?? []) {
+        const name = action === "dash" ? "Dash" : "Disengage";
+        list.push({id: "spell-move/" + action, name: name + " · Bonus Action",
+          path: "movement", params: {action, bonus: "true"}, terms: sheet.activeConcentration?.spellName ?? "",
+          detail: "Bonus Action · No spell slot",
+          reason: participant?.resources.some(r => r.resource === "bonusAction" && r.current > 0)
+            ? undefined : "Bonus Action unavailable"});
+      }
       if (sheet.stepWind) list.push({id: "step-wind", name: "Step of the Wind",
         terms: "bonus dash disengage jump focus" + (sheet.stepWind.passenger ? " passenger" : ""),
         detail: "Bonus Action · Dash or spend 1 Focus for Disengage and double jumps"});
@@ -182,6 +190,10 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
       path: "dismiss-timed-cast", params: { castId: cast.castId } });
   }
   const ongoing = sheet.activeConcentration;
+  if (ongoing?.movementSpell) list.push({id: "end-movement/" + ongoing.movementSpell.startedAt,
+    name: "End " + ongoing.spellName, terms: "end concentration dismiss",
+    detail: ongoing.movementSpell.remaining + " rounds left · No action",
+    path: "movement-spell/end", params: {startedAt: ongoing.movementSpell.startedAt}});
   if (ongoing?.repeatedAttack) list.push({ id: "repeat/" + ongoing.repeatedAttack.castKey,
     name: "Repeat " + ongoing.spellName, terms: "attack move strike end concentration" + (ongoing.repeatedAttack.hand ? " Repeat Arcane Hand command crush release grasping forceful interposing clenched fist" : ongoing.spellId === "mordenkainenSSword" ? " Repeat Arcane Sword" : ""),
     detail: (ongoing.repeatedAttack.moveFeet ? "Bonus Action" : "Magic action") + " · No new slot" });
@@ -705,12 +717,19 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const canAllocate = spell?.mechanics?.readyDartsBlockedBy && button?.kind === "damage" && !parts.length;
   const volley = canAllocate && !manual;
   const { path, params } = composerRequest(entry, payment, effect, choiceIndex, part, quicken, weapon, dc);
-  const dismissing = entry.path === "dismiss-timed-cast";
+  const endingMovement = entry.path === "movement-spell/end";
+  const dismissing = entry.path === "dismiss-timed-cast" || endingMovement;
+  const [components, confirmComponents] = useState(false);
+  const [dashMode, setDashMode] = useState("speed");
+  const chooseDash = spell?.movementSpell?.openingDash || entry.id === "spell-move/dash";
+  const rates = [{mode:"speed", feet:sheet.speed}, ...sheet.specialSpeeds];
   const review = !dismissing && entry.path !== "flurry/end" && playerKey !== "dm" && (props.policy === "approval" ||
     (props.policy === "adjudication" && (hasTargets || hand || entry.id.startsWith("escape/"))));
   const requiredConfirmation = group ? JSON.stringify([trigger, targets, turnId, cost]) : interpose ? "interpose" : targets[0];
   const invalid = entry.reason ||
-    ((group || dismissing) && props.loadingTurn && "Loading the current turn…") ||
+    (spell?.movementSpell && !components && "Confirm the spell components") ||
+    (chooseDash && !rates.some(rate => rate.mode === dashMode) && "Choose an available speed") ||
+    ((group || dismissing || spell?.movementSpell || entry.path === "movement") && props.loadingTurn && "Loading the current turn…") ||
     (reaction && encounter && !participant?.resources.some(r => r.resource === "reaction" && r.current > 0) && "No Reaction available") ||
     (reaction && !creatures.some(s => s.id === trigger) && "Choose the triggering creature") ||
     (group && (!targets.length || targets.length > group.maximum) && `Choose 1 to ${group.maximum} ${group.recipients}`) ||
@@ -737,6 +756,8 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     try {
       await postJson(`/api/rooms/${encode(props.roomId)}/sheet/${encode(sheet.id)}/${path}`, {
         playerKey, turnId, ...timing, ...params, ...equipment.params, lightlyObscured: (sight && obscured) || undefined, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
+        ...(spell?.movementSpell ? { componentsConfirmed: components, dashMode: chooseDash ? dashMode : undefined } : {}),
+        ...(entry.id === "spell-move/dash" ? {mode: dashMode} : {}),
         ...(group ? { triggerId: reaction ? trigger : undefined, confirmed: true } : {}),
         targets: targets.length ? JSON.stringify(targets) : undefined, intent: intent.trim() || undefined
       });
@@ -760,7 +781,8 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   return <Container onSubmit={volley ? undefined : event => { event.preventDefault(); void submit(); }}>
     <h3>{entry.name}</h3>
     <small>{entry.detail}</small>
-    {dismissing && <p>End this casting for every remaining recipient. Other castings keep their own timers. No action required.</p>}
+    {endingMovement && <p>End Concentration. Actions already taken last through the turn.</p>}
+    {dismissing && !endingMovement && <p>End this casting for every remaining recipient. Other castings keep their own timers. No action required.</p>}
     {spell && <p>{spell.targeting.summary} · {spell.componentsLabel.join(", ")}
       {spell.concentration && " · Concentration"}</p>}
     {button?.attackRange === "melee" && <p>Melee spell attack · {spell?.targeting.attackNote ?? "Confirm reach at the table."}</p>}
@@ -774,6 +796,16 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     </> : <>
       <fieldset disabled={busy || disabled || (remote && props.loadingTurn)}>
         {equipment.control}
+        {spell?.movementSpell && <>
+          <p>{spell.movementSpell.summary} Concentration · Up to 10 minutes.</p>
+          <label><input type="checkbox" checked={components} onChange={e => confirmComponents(e.target.checked)} />
+            I confirm the verbal and somatic components.</label>
+        </>}
+        {chooseDash && <label>Dash speed
+          <select value={dashMode} onChange={e => setDashMode(e.target.value)}>
+            {rates.map(rate => <option key={rate.mode} value={rate.mode}>{rate.mode} · {rate.feet} ft</option>)}
+          </select>
+        </label>}
         {sight && <SightCheck sheet={sheet} checked={obscured} change={setObscured} />}
         {entry.check && <label>Difficulty class (optional)
           <input type="number" inputMode="numeric" placeholder="No DC" value={dc} min={0}
@@ -868,7 +900,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
         castKey={castingKey(spell, payment, quicken)}
         review={review} disabled={disabled || !!invalid} />
       : <button type="submit" disabled={busy || disabled || !!invalid || !path} className="quick-submit">
-        {busy ? "Sending…" : dismissing ? "Dismiss casting" : review ? "Send to DM" : props.inline && targets.length ? "Confirm action · " + targets.length + (targets.length === 1 ? " target" : " targets") : "Declare action"}
+        {busy ? "Sending…" : endingMovement ? "End Concentration" : dismissing ? "Dismiss casting" : review ? "Send to DM" : props.inline && targets.length ? "Confirm action · " + targets.length + (targets.length === 1 ? " target" : " targets") : "Declare action"}
       </button>}
     </>}
   </Container>;

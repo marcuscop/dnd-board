@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "timed135_checkpoint (independent timed Jump review)",
+    "reviewer": "retreat136_checkpoint (independent spell movement review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "bfefad89ba8161654064537906f4fa03cfdfb901e9608b67456baca93abb31c0"
+    "digest": "c3dfebc55fc8918f89b3ad5d64f4225e621e8462487c9613fad445b390cd2599"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "timed135_checkpoint (independent timed Jump review)",
+    "reviewer": "retreat136_checkpoint (independent spell movement review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "ae3c8d1dd0b445da42281ba60c05f9ee4e1bd593cb8dc1eb1bc7515af0301422"
+    "digest": "24aa97483d4bfe321fc52b96cd1f748858e2588e41d1aaf37fe3b88892fe62c6"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "timed135_checkpoint (independent timed Jump review)",
+    "reviewer": "retreat136_checkpoint (independent spell movement review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "6bc2b68248ee380c0d3504c7fee8ecdc2ffa7679483de3c1541f016d1d0fc7db"
+    "digest": "dddf13b53070b779c179498ce33b183ac5309438d07126c49f6b6f3901400a41"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "timed135_checkpoint (independent timed Jump review)",
+    "reviewer": "retreat136_checkpoint (independent spell movement review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "7c441f6114ceceb7411bbb553fba5b506314c4fb731321b11c2dd381fa6e663b"
+    "digest": "4837395151e4e7dbb6498d4138e9ba1215224da312eb88130ca5361f6f3222ae"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "timed135_checkpoint (independent timed Jump review)",
+    "reviewer": "retreat136_checkpoint (independent spell movement review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "f0d6a5fae16c297f2faa1337baef2f85ef792abe9d32be7b8315f6b29ffde3bf"
+    "digest": "baa7bed6a426a7ac41edc8a7f67ffc4f265de70318ea799e28d88ddecd4afd0a"
   }
 }

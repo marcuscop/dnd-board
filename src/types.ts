@@ -1040,6 +1040,7 @@ export type CharacterSheet = {
   spells: {
     id: string;
     castKey: string;
+    movementSpell?: { openingDash: boolean; summary: string };
     repeatedAttack?: { moveFeet: number; laterTurnsOnly: boolean; optionalOpening: boolean; opening: string };
     conjuredWeapon?: { requirement: string; light: string };
     area?: { placement: string; strike: string; stormDice: number };
@@ -1184,6 +1185,7 @@ export type ActiveOngoingEffect = {
 };
 
 export type ActiveConcentrationStatus = {
+  movementSpell?: { actions: MovementAction[]; remaining: number; level: number; startedAt: number };
   repeatedAttack?: { castKey: string; remaining: number; level: number; startedAt: number; revision: number; moveFeet: number; relocation: string;
     hand?: { maximum: number; current: number; cover: boolean; interposing: boolean; victim?: string; escapeDC: number };
     feyFear: Record<string, boolean>; castTurn?: string };

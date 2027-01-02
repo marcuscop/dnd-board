@@ -241,11 +241,18 @@ def test_catalog_spell_effects_round_trip_through_typed_json() -> None:
 
 
 def assert_catalog_effects(spells) -> None:
+    from dnd_board.character_sheet import MovementAction
     from dnd_board.rules.shared.effects import TurnProtectionRule
 
     for spell in spells:
         mechanics = spell.mechanics
-        if spell.id == SpellId.HEROISM:
+        if spell.id == SpellId.EXPEDITIOUS_RETREAT:
+            assert mechanics.movementOnCast == MovementAction.DASH
+            assert mechanics.bonusMovementActions == (MovementAction.DASH,)
+        elif spell.id == SpellId.CONJURE_WOODLAND_BEINGS:
+            assert mechanics.movementOnCast is None
+            assert mechanics.bonusMovementActions == (MovementAction.DISENGAGE,)
+        elif spell.id == SpellId.HEROISM:
             assert mechanics.turnProtection == TurnProtectionRule(
                 immunity=ConditionType.FRIGHTENED, casterTurns=10, extraTargetsPerLevel=1,
             )
@@ -257,7 +264,10 @@ def assert_catalog_effects(spells) -> None:
 def test_catalog_spell_effects_capture_representative_2024_mechanics() -> None:
     implemented = [spell for spell in spell_catalog().values() if spell.mechanics is not None]
 
-    assert len(implemented) == 159
+    assert len(implemented) == 160
+    assert {spell.id for spell in implemented if spell.mechanics.bonusMovementActions} == {
+        SpellId.EXPEDITIOUS_RETREAT, SpellId.CONJURE_WOODLAND_BEINGS,
+    }
     assert {SpellId.MORDENKAINEN_S_SWORD, SpellId.CONJURE_FEY, SpellId.BIGBY_S_HAND} <= {
         spell.id for spell in implemented if spell.mechanics.repeatedAttack
     }
@@ -280,7 +290,8 @@ def test_catalog_spell_effects_capture_verified_level_three_mechanics() -> None:
 def test_catalog_spell_effects_capture_verified_higher_level_mechanics() -> None:
     implemented = [spell for spell in spell_catalog().values() if spell.level >= 4 and spell.mechanics is not None]
     assert implemented
-    assert all(spell.mechanics.activatedEffects for spell in implemented)
+    assert all(spell.mechanics.activatedEffects for spell in implemented if spell.id != SpellId.CONJURE_WOODLAND_BEINGS)
+    assert_catalog_effects(implemented)
 
 
 def test_catalog_spell_effects_capture_additional_level_zero_and_one_mechanics() -> None:

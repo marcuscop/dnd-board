@@ -310,7 +310,7 @@ def active_concentration_status(
         return None
     return ActiveConcentrationStatus(active.spellId, active.spellName, active.markedTargetId,
                                      active.markHours, active.canMoveMark if active.markedTargetId else None,
-                                     active.ritualActionsLeft, active.ritualTurn, active.protection, active.area, active.conjuredWeapon, active.repeatedAttack, active.mark_seconds)
+                                     active.ritualActionsLeft, active.ritualTurn, active.protection, active.area, active.conjuredWeapon, active.repeatedAttack, active.mark_seconds, active.movementSpell)
 
 
 def protected_mark(sheet: CharacterSheet, active: ActiveConcentration) -> bool:

@@ -2254,11 +2254,19 @@ function SheetSpellList({
   const [selectedSpellSlots, setSelectedSpellSlots] = useState<Record<string, string>>({});
   const [selectedSpellChoices, setSelectedSpellChoices] = useState<Record<string, number>>({});
   const repeated = sheet.activeConcentration?.repeatedAttack;
-  if (!sheet.timedCasts?.length && !repeated && !missingPreparation(sheet) && !sheet.tableCasts?.length && !sheet.activeConcentration?.ritualActionsLeft && sheet.spells.length === 0 && sheet.spellbook.length === 0) return null;
+  const movementSpell = sheet.activeConcentration?.movementSpell;
+  if (!movementSpell && !sheet.timedCasts?.length && !repeated && !missingPreparation(sheet) && !sheet.tableCasts?.length && !sheet.activeConcentration?.ritualActionsLeft && sheet.spells.length === 0 && sheet.spellbook.length === 0) return null;
 
   return (
     <section className="sheet-panel">
       <h2>Spells</h2>
+      {canRoll && movementSpell && <article className="spell-row">
+        <strong>{sheet.activeConcentration?.spellName}</strong>
+        <small>Concentration · {movementSpell.remaining} rounds left</small>
+        <button type="button" disabled={markContext.disabled} onClick={() => openQuickAction({
+          sheetId: sheet.id, abilityKey: "end-movement/" + movementSpell.startedAt
+        })}>End Concentration…</button>
+      </article>}
       {canRoll && sheet.timedCasts?.map(cast => <article className="spell-row" key={cast.castId}>
         <strong>{cast.name}</strong>
         <small>{timedCastDetail(cast)}</small>
@@ -2438,7 +2446,12 @@ function SheetSpellList({
                             {action.kind === "temporaryHitPoints" && (
                               <button disabled={!spellCanRoll} onClick={() => onRollSpellTemporaryHitPoints(sheet, castKey(), effectIndex, selectedSlotLevel)}>{action.label}</button>
                             )}
-                            {action.kind === "effect" && (
+                            {action.kind === "effect" && spell.movementSpell && (
+                              <button disabled={!spellCanRoll} onClick={() => openQuickAction({
+                                sheetId: sheet.id, castKey: spell.castKey, cost: payment, quicken: selected
+                              })}>{action.label}</button>
+                            )}
+                            {action.kind === "effect" && !spell.movementSpell && (
                               <>
                                 {(spell.targeting.reactionGroup || !!spell.targeting.willingTouchesPerLevel) && <button disabled={!spellCanRoll} onClick={() => openQuickAction({
                                   sheetId: sheet.id, castKey: spell.castKey, cost: payment

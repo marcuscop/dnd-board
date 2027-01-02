@@ -416,3 +416,47 @@ async def travel(room: Room, player: Player, sheet: CharacterSheet, turn: str, s
     await operations.broadcast_room(room)
     await operations.broadcast_sheets(room)
     return {"movementSpent": total, "outcome": label}
+
+
+async def cast_movement_spell(room, player, sheet, spell, slot, turn, mode, confirmed, operations):
+    """Resolve the opening action once, only after interruptions and payment."""
+    from time import time_ns
+    from dnd_board.application.action_service import _declare_spell
+    from dnd_board.application.hit_spells import hit_spell_declaration
+    from dnd_board.application.room_state import ActiveConcentration
+    from dnd_board.character_sheet import MovementSpell, SpellDurationUnit, enum_label
+    from dnd_board.rules.shared.resources import allows_slot_instead
+
+    rule = spell.mechanics
+    if not confirmed or not spell.concentration or spell.duration.unit != SpellDurationUnit.MINUTE:
+        raise ActionServiceError(409, "Confirm the casting requirements")
+    if slot is None and not spell.resourceId:
+        raise ActionServiceError(409, "Choose a spell slot")
+    if slot is not None and spell.resourceId and not allows_slot_instead(spell.resourceId):
+        raise ActionServiceError(409, "This source cannot use a spell slot")
+    if mode and rule.movementOnCast != MovementAction.DASH:
+        raise ActionServiceError(400, "This spell does not include a Dash")
+    if rule.movementOnCast:
+        current_rate(sheet, mode)
+    level = slot or spell.level
+    label = enum_label(spell.name)
+
+    async def finish(interrupted):
+        outcome = "Interrupted"
+        if not interrupted:
+            grant = MovementSpell(rule.bonusMovementActions, spell.duration.amount * 10, level, time_ns() // 1000)
+            room.active_concentrations[sheet.id] = ActiveConcentration(sheet.id, spell.id, label, [], movementSpell=grant)
+            outcome = rule.movementSummary
+            if rule.movementOnCast and room.encounter:
+                caster = operations.state_persistence.rebuild_sheet(room, sheet.id)
+                state, detail = apply(participant_state(room.encounter, sheet.id), rule.movementOnCast,
+                                      current_rate(caster, mode))
+                room.encounter = replace_participant_state(room.encounter, state)
+                outcome = f"{rule.movementOnCast.value.capitalize()} · {detail}"
+        record_event(room, player, sheet.id, "spell", f"{sheet.name} · {label} L{level} · {outcome}")
+        await operations.broadcast_room(room)
+        await operations.broadcast_sheets(room)
+        return {"roomId": room.id, "outcome": outcome}
+
+    return await _declare_spell(room, sheet, player, spell, hit_spell_declaration(sheet, spell, "casting"),
+                                slot, operations, turn, after_cast=finish)

@@ -1,0 +1,12 @@
+# Movement actions from Concentration spells · 2027-01-01
+
+Compared the [independent inventory](spell-movement-source.md), [decision 136](../../docs/decisions/136-spell-movement.md), [ledger](../core.json), [backend cases](../../tests/test_spell_movement.py) and [browser flow](../../tests/e2e/spell-movement.spec.ts).
+
+- retreat136_source separated an immediate Dash on casting from a permission to Disengage. Split the combined row into eleven movement checks. Keep the Woodland Emanation open separately. Compulsory movement, Haste and action restrictions remain separate checks.
+- The initial tests exposed missing slot costs after switching from a condition effect to a movement permission. Updated new and saved preparations and checked normal and higher-level payment, interrupted and successful casts, and repeat movement without another payment. The damage tests now take a real equipped attack ID from another sheet.
+- The implementer verified 186 related cases including the dashboard, Concentration saves, replacement, zero Speed, off-turn denial, stale approval, separate class access and preservation of earned movement. Three focused Chromium flows passed. The spell flow cast from the sheet using Fly Speed, reloaded, used Speed from Quick Search and ended Concentration while preserving that turn's Dash.
+- retreat136_checkpoint verified 33 signed cases, ten focused cases and eight independent failed writes across three temporary-campaign tests. These included approval, incapacitation, round advance and declining Counterspell. Each failure left live state, saved bytes and notifications unchanged. Same-room retries applied once and survived reload. Renewed five signatures.
+- The first full run caught three catalog assertions. The catalog now includes 160 spells with some mechanics. Check the exact two movement entries and their distinct opening actions while retaining the prior checks for other spells. A catalog entry with partial mechanics does not imply complete spell coverage.
+- retreat136_review found that the catalog regenerated spell descriptions from metadata, hiding the movement instructions. Moved the summary into the typed rule and verified its projection, Quick Search display, approval text and saved event. The reviewer cleared the eleven checks after 47 movement, catalog and dashboard cases plus independent payment, permission, death, failed-write, reload and text probes.
+
+The table confirms components and handles the Emanation, its saving throws and damage. The shared ten-minute boundary is provisional.

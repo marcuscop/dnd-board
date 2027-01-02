@@ -217,6 +217,9 @@ def project_sheet(sheet: CharacterSheet) -> dict[str, object]:
             **serialized,
             "castKey": spell_cast_key(sheet, spell),
             "canHold": can_hold(spell),
+            **({"movementSpell": {"openingDash": spell.mechanics.movementOnCast is not None,
+                                 "summary": spell.mechanics.movementSummary}}
+               if spell.mechanics and spell.mechanics.bonusMovementActions else {}),
             **({"repeatedAttack": serialize_dataclass(spell.mechanics.repeatedAttack)}
                if spell.mechanics and spell.mechanics.repeatedAttack else {}),
             **({"conjuredWeapon": serialize_dataclass(spell.mechanics.conjuredWeapon)}
@@ -290,6 +293,8 @@ def spell_action_controls(
     if spell.mechanics is None or spell.mechanics.meleeHitSpell or spell.mechanics.sustainedArea or spell.mechanics.conjuredWeapon or spell.id == SpellId.HUNTER_S_MARK:
         return ()
 
+    if spell.mechanics.bonusMovementActions:
+        return (EffectActionControl(ActionControlKind.EFFECT, "Cast " + enum_label(spell.name), 0),)
     roots = spell.mechanics.activatedEffects
     weapon_controls = _bound_weapon_controls(sheet, roots)
     damage_actions = [

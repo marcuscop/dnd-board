@@ -1623,6 +1623,8 @@ class FeatureMechanics:
     actionCategory: ActionCategory = ActionCategory.FEATURE
     exchanges: tuple[ResourceExchange, ...] = ()
     bonusMovementActions: tuple[MovementAction, ...] = ()
+    movementOnCast: MovementAction | None = None
+    movementSummary: str | None = None
     surfaceTravel: SurfaceTravelRule | None = None
     fallReactionReduction: int = 0
     initiativeSwap: bool = False

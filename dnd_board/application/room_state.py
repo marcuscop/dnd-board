@@ -21,7 +21,7 @@ from dnd_board.character_sheet import (
     AbilityType,
     PartyManifest,
     CharacterSheet,
-    PrintedInitiative, HeldSpell, TurnProtection, SustainedArea, ConjuredWeapon, RepeatedAttack,
+    PrintedInitiative, HeldSpell, MovementSpell, TurnProtection, SustainedArea, ConjuredWeapon, RepeatedAttack,
     D20Circumstance,
     ConditionDuration,
     ConditionType,
@@ -144,14 +144,15 @@ class ActiveConcentration:
 
     # Preserve whole-hour save compatibility and carry the partial hour across moves.
     markSpentSeconds: int = 0
+    movementSpell: MovementSpell | None = None
 
     @property
     def mark_seconds(self) -> int | None:
         return self.markHours * HOUR_SECONDS - self.markSpentSeconds if self.markHours else None
 
     @property
-    def timed(self) -> TurnProtection | SustainedArea | HeldSpell | ConjuredWeapon | RepeatedAttack | None:
-        return self.protection or self.area or self.held or self.conjuredWeapon or self.repeatedAttack
+    def timed(self) -> TurnProtection | SustainedArea | HeldSpell | ConjuredWeapon | RepeatedAttack | MovementSpell | None:
+        return self.protection or self.area or self.held or self.conjuredWeapon or self.repeatedAttack or self.movementSpell
 
 
 @dataclass

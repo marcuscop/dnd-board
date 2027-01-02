@@ -1797,6 +1797,14 @@ class SustainedArea:
 
 
 @dataclass
+class MovementSpell:
+    actions: tuple[MovementAction, ...]
+    remaining: int
+    level: int
+    startedAt: int
+
+
+@dataclass
 class TurnProtection:
     targets: list[str]
     immunity: ConditionType
@@ -1835,6 +1843,7 @@ class ActiveConcentrationStatus:
     conjuredWeapon: ConjuredWeapon | None = None
     repeatedAttack: RepeatedAttack | None = None
     markSeconds: int | None = None
+    movementSpell: MovementSpell | None = None
 
 
 @dataclass
@@ -2158,10 +2167,11 @@ class CharacterSheet:
 
     @api_field
     def bonusMovementActions(self) -> list[MovementAction]:
-        return list(dict.fromkeys(
-            action for feature in self.features if feature.mechanics
-            for action in feature.mechanics.bonusMovementActions
-        ))
+        actions = [action for feature in self.features if feature.mechanics
+                   for action in feature.mechanics.bonusMovementActions]
+        if self.activeConcentration and self.activeConcentration.movementSpell:
+            actions.extend(self.activeConcentration.movementSpell.actions)
+        return list(dict.fromkeys(actions))
 
     @api_field
     def checkTools(self) -> list[dict[str, Any]]:
@@ -5141,7 +5151,8 @@ def hydrated_spell_entries(spells: list[SpellEntry]) -> list[SpellEntry]:
                 if spell.resourceCosts is None or (
                     not spell.resourceCosts and hydrated_current.mechanics
                     and (hydrated_current.mechanics.turnProtection or hydrated_current.mechanics.sustainedArea
-                         or hydrated_current.mechanics.conjuredWeapon or hydrated_current.mechanics.repeatedAttack)
+                         or hydrated_current.mechanics.conjuredWeapon or hydrated_current.mechanics.repeatedAttack
+                         or hydrated_current.mechanics.bonusMovementActions)
                 ) or (
                     not spell.resourceCosts and spell.source in SPELL_SOURCE_ABILITIES and direct_repeated_spell(hydrated_current)
                 )
