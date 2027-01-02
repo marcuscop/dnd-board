@@ -1619,6 +1619,7 @@ class FeatureMechanics:
     readyRangedAttack: bool = False
     readyMeleeAttack: bool = False
     hitDefense: ConditionType | None = None
+    ignoresSaveCover: bool = False
     readyDartsBlockedBy: ConditionType | None = None
     conjuredWeapon: ConjuredWeaponRule | None = None
     repeatedAttack: RepeatedAttackRule | None = None

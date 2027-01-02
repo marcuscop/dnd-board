@@ -14,6 +14,7 @@ from dnd_board.application.inspiration import offer_outgoing_inspiration
 from dnd_board.application.resolution_service import ResolutionOperations, resolve_pending_roll
 from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
+    Cover, cover_from_origin,
     AttackAction, AttackActionType, AttackKind, AttackRangeType, CharacterSheet, ConditionType, RollPayload,
     TimeEconomy, WeaponProperty, build_combined_attack_roll_payload, effective_attack_action, enum_key, weapon_attack_is_wielded,
 )
@@ -28,6 +29,7 @@ class Strike(BaseModel):
     withinFiveFeet: StrictBool
     defenderSeesAttacker: StrictBool | None = None
     targetSight: TargetSight | None = None
+    cover: Cover | None = None
     attackId: str | None = None
     weaponOption: str | None = None
     control: unarmed.Action | None = None
@@ -64,11 +66,13 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
         raise ActionServiceError(409, "Choose two different public encounter participants")
     if kind == AttackKind.OPPORTUNITY and actor.opportunityBlocked:
         raise ActionServiceError(409, "No Opportunity Attacks until the start of your next turn")
-    if request.defenderSeesAttacker is not None or request.targetSight is not None:
+    if request.cover is not None or request.defenderSeesAttacker is not None or request.targetSight is not None:
         if player.player_key != "dm" or request.control:
-            raise ActionServiceError(409, "Only the DM can rule on sight for an attack roll")
+            raise ActionServiceError(409, "Only the DM can rule on cover or sight for an attack roll")
         if kind == AttackKind.OPPORTUNITY and request.targetSight in ("unseen", "absent"):
             raise ActionServiceError(409, "Opportunity Attacks require a visible mover")
+    if cover_from_origin(target, request.cover) == Cover.TOTAL:
+        raise ActionServiceError(409, "Total Cover blocks this attack")
     if not request.confirmed:
         raise ActionServiceError(409, "Confirm this attack and target")
     label = "Readied Attack" if kind == AttackKind.READIED else "Opportunity Attack"
@@ -119,7 +123,7 @@ async def strike(room: Room, player: Player, actor: CharacterSheet, target: Char
     payload = replace(payload, source=replace(payload.source, actionId=enum_key(kind)),
                       attackKind=kind, sourceLabel=f"{label} · {attack.name}",
                       withinFiveFeet=request.withinFiveFeet,
-                      defenderSeesAttacker=request.defenderSeesAttacker, targetSight=request.targetSight)
+                      defenderSeesAttacker=request.defenderSeesAttacker, targetSight=request.targetSight, cover=request.cover)
     await consume_action_resources(room, actor, player, attack.resourceCosts, payload, actions,
                                    activation=TimeEconomy.REACTION, category=ActionCategory.ATTACK, turn_id=turn)
     consume_circumstance(room, actor, payload)

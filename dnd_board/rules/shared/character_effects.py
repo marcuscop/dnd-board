@@ -927,7 +927,10 @@ class CharacterEffectExecutionContext:
                 if source_spell is None or predicate.component not in source_spell.components:
                     return False
             elif isinstance(predicate, TargetHasConditionPredicate):
-                if predicate.condition not in self.conditions or predicate.condition in self.suppressedConditions:
+                if predicate.condition in character_sheet.COVER_CONDITIONS.values():
+                    if predicate.condition not in character_sheet.active_cover_conditions(self.current_target()):
+                        return False
+                elif predicate.condition not in self.conditions or predicate.condition in self.suppressedConditions:
                     return False
             elif isinstance(predicate, SourceHasConditionPredicate):
                 if (

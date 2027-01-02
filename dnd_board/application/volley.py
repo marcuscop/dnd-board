@@ -14,6 +14,7 @@ from dnd_board.application.history import public_subject, record_event
 from dnd_board.application.hit_spells import hit_spell_declaration
 from dnd_board.application.room_state import Player, Room
 from dnd_board.character_sheet import (
+    Cover, cover_from_origin,
     CharacterSheet, ConditionType, SpellEntry, active_cover_conditions,
     build_spell_damage_roll_payload, enum_label, spell_cast_key,
 )
@@ -59,6 +60,8 @@ def allocate(room: Room, sheet: CharacterSheet, request: Cast, visible: list[Cha
     if any(key not in available for key in request.targets):
         raise ActionServiceError(404, "Choose visible creatures")
     assigned = [available[key] for key in request.targets]
+    if any(s.id != sheet.id and cover_from_origin(s) == Cover.TOTAL for s in assigned):
+        raise ActionServiceError(409, "Total Cover blocks this spell")
     recipients = tuple(s for s in assigned if ConditionType.DEAD not in s.conditions)
     payment = f"Level {slot} slot" if slot else "Free cast"
     if uses_pact_slot(spell):

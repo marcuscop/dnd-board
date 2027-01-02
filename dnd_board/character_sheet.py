@@ -22,6 +22,13 @@ if TYPE_CHECKING:
     from dnd_board.rules.progression import ProgressionGrantRecord
 
 
+class Cover(str, Enum):
+    CLEAR = "clear"
+    HALF = "half"
+    THREE_QUARTERS = "threeQuarters"
+    TOTAL = "total"
+
+
 class TokenKind(Enum):
     CHARACTER = auto()
     ASSET = auto()
@@ -2104,6 +2111,7 @@ class CharacterSheet:
     conditionImmunities: list[ConditionType] = field(default_factory=list)
     dodging: bool = False
     hitDefense: ConditionType | None = None
+    directionalCover: Cover | None = None
     healingBlocked: bool = False
     opportunityBlocked: bool = False
     feyFearSources: dict[str, bool] = field(default_factory=dict)
@@ -2285,6 +2293,9 @@ class RollPayload:
     criticalMinimum: int = 20
     defenderSeesAttacker: bool | None = None
     targetSight: str | None = None
+    cover: Cover | None = None
+    ignoresSaveCover: bool = False
+    areaOrigin: bool = False
     withinFiveFeet: bool = False
     criticalOnHit: bool = False
     d20TestType: D20TestType | None = None
@@ -3094,6 +3105,8 @@ def build_spell_damage_roll_payload(
         damage_save_succeeded,
         choice_index,
     )
+    roll.ignoresSaveCover = spell.mechanics.ignoresSaveCover
+    roll.areaOrigin = spell.targeting.area.shape != SpellAreaShape.NONE
     roll.blockedByDefense = spell.mechanics.readyDartsBlockedBy
     return roll
 
@@ -3148,6 +3161,8 @@ def build_spell_condition_roll_payload(
     from dnd_board.rules.shared.character_effects import build_direct_spell_condition_roll_payload
 
     roll = build_direct_spell_condition_roll_payload(sheet, roller, spell, effect_index, choice_index)
+    roll.ignoresSaveCover = spell.mechanics.ignoresSaveCover
+    roll.areaOrigin = spell.targeting.area.shape != SpellAreaShape.NONE
     roll.casterOnly = spell.mechanics.hitDefense is not None
     return roll
 
@@ -3666,6 +3681,37 @@ def dodge_save_bonus(sheet: CharacterSheet, ability: AbilityType) -> RollModifie
     return None
 
 
+COVER_CONDITIONS = {
+    Cover.HALF: ConditionType.HALF_COVER,
+    Cover.THREE_QUARTERS: ConditionType.THREE_QUARTERS_COVER,
+    Cover.TOTAL: ConditionType.FULL_COVER,
+}
+
+
+def cover_from_origin(sheet: CharacterSheet, ruling: Cover | None = None) -> Cover:
+    if ruling is not None:
+        return ruling
+    conditions = active_cover_conditions(sheet)
+    return next((degree for degree, condition in COVER_CONDITIONS.items() if condition in conditions), Cover.CLEAR)
+
+
+def cover_blocks(target: CharacterSheet, source_id: str, ruling: Cover | None, *, area: bool) -> bool:
+    # Even the caster may be behind an obstacle relative to an area's origin.
+    if target.id == source_id and not area and ruling is None:
+        return False
+    return cover_from_origin(target, ruling) == Cover.TOTAL
+
+
+def with_cover(sheet: CharacterSheet, ruling: Cover | None) -> CharacterSheet:
+    """Project one direction without changing persistent conditions or the displayed base AC."""
+    if ruling is None or sheet.directionalCover == ruling:
+        return sheet
+    def bonus(degree):
+        return condition_armor_class_bonus([COVER_CONDITIONS[degree]]) if degree in COVER_CONDITIONS else 0
+    delta = bonus(ruling) - bonus(cover_from_origin(sheet))
+    return replace(sheet, directionalCover=ruling, armorClass=sheet.armorClass + delta)
+
+
 def active_cover_conditions(sheet: CharacterSheet) -> list[ConditionType]:
     active = [c for c in sheet.conditions if c not in sheet.suppressedConditions]
     if sheet.hitDefense and sheet.hitDefense not in active and sheet.hitDefense not in sheet.suppressedConditions:
@@ -3673,7 +3719,13 @@ def active_cover_conditions(sheet: CharacterSheet) -> list[ConditionType]:
     state = sheet.activeConcentration.repeatedAttack if sheet.activeConcentration else None
     if state and state.hand and state.hand.cover and ConditionType.HALF_COVER not in active:
         active.append(ConditionType.HALF_COVER)
-    if ConditionType.THREE_QUARTERS_COVER in active:
+    if sheet.directionalCover is not None:
+        active = [c for c in active if c not in COVER_CONDITIONS.values()]
+        if sheet.directionalCover in COVER_CONDITIONS:
+            active.append(COVER_CONDITIONS[sheet.directionalCover])
+    if ConditionType.FULL_COVER in active:
+        active = [c for c in active if c not in (ConditionType.HALF_COVER, ConditionType.THREE_QUARTERS_COVER)]
+    elif ConditionType.THREE_QUARTERS_COVER in active:
         active = [c for c in active if c != ConditionType.HALF_COVER]
     return active
 

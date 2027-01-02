@@ -19,6 +19,7 @@ from dnd_board.application.inspiration import offer_inspiration, offer_outgoing_
 from dnd_board.application.resolution_service import ResolutionOperations, resolve_pending_roll
 from dnd_board.application.room_state import ActiveConcentration, Player, Room
 from dnd_board.character_sheet import (
+    Cover, cover_from_origin,
     CharacterSheet, ConditionType, HeldSpell, SpellComponent, SpellDurationUnit, SpellEntry,
     SpellRangeType, TimeEconomy, TurnProtection, ability_modifier, attack_needs_distance, build_spell_healing_roll_payload,
     build_spell_damage_roll_payload, enum_key, enum_label, spell_casting_ability,
@@ -47,6 +48,7 @@ class Release(BaseModel):
     withinFiveFeet: StrictBool | None = None
     defenderSeesAttacker: StrictBool | None = None
     targetSight: TargetSight | None = None
+    cover: Cover | None = None
 
 
 def can_hold(spell: SpellEntry) -> bool:
@@ -141,6 +143,10 @@ async def release(room: Room, player: Player, sheet: CharacterSheet, request: Re
     available = {s.id: s for s in sheets if public_subject(room, s.id)}
     if any(key not in available for key in targets):
         raise ActionServiceError(404, "Choose visible creatures")
+    if request.cover is not None and (player.player_key != "dm" or plan.darts or not (plan.rangeFeet or plan.melee)):
+        raise ActionServiceError(409, "Only the DM can rule on cover for a held attack")
+    if any(key != sheet.id and cover_from_origin(available[key], request.cover) == Cover.TOTAL for key in targets):
+        raise ActionServiceError(409, "Total Cover blocks this spell")
     recipients = [available[key] for key in targets if ConditionType.DEAD not in available[key].conditions]
     auth = await assert_activation_allowed(room, sheet, player, TimeEconomy.REACTION, label, "Release",
                                            actions, turn_id=turn)
@@ -193,9 +199,9 @@ def bind_projectiles(sheet, player, spell, plan, request, recipients):
             or not (blocker or spell.mechanics.readyRangedAttack or plan.melee)
             or plan.limit != _spell_effect_instance_count(sheet, spell, 0, plan.level or None, None)):
         raise ActionServiceError(409, "Restore the original spell effect")
-    if request.defenderSeesAttacker is not None or request.targetSight is not None:
+    if request.cover is not None or request.defenderSeesAttacker is not None or request.targetSight is not None:
         if player.player_key != "dm" or plan.darts:
-            raise ActionServiceError(409, "Only the DM can rule on sight for an attack roll")
+            raise ActionServiceError(409, "Only the DM can rule on cover or sight for an attack roll")
     if plan.darts:
         return bind_darts(sheet, player, spell, plan.level, recipients)
     target = recipients[0]
@@ -209,6 +215,7 @@ def bind_projectiles(sheet, player, spell, plan, request, recipients):
     roll.withinFiveFeet = bool(close) if needs_close else False
     roll.defenderSeesAttacker = sees
     roll.targetSight = request.targetSight
+    roll.cover = request.cover
     return [(target.id, roll)]
 
 

@@ -152,3 +152,4 @@ When a new mechanic challenges a shared assumption, write a numbered record here
 - [147 · Attack visibility](147-attack-visibility.md) — Phase 2, provisional
 - [148 · Hide and finding a hidden enemy](148-hide.md) — Phase 2, provisional
 - [149 · Influence](149-influence.md) — Phase 2, provisional
+- [150 · Cover from the effect’s origin](150-cover.md) — Phase 2, provisional

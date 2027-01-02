@@ -16,6 +16,7 @@ from dnd_board.application.inspiration import offer_inspiration
 from dnd_board.application.room_state import Player, Room
 from dnd_board.application.save_choice import SaveRequest, offer_save, voluntary_save
 from dnd_board.character_sheet import (
+    Cover, cover_from_origin,
     AbilityType, AttackKind, CharacterSheet, ConditionType, EquipmentSlot, Grapple, RollPayload, SkillType,
     TimeEconomy, build_saving_throw_roll_payload,
     condition_immunity_blocks, condition_saving_throw_forced_failure_conditions,
@@ -102,6 +103,8 @@ async def perform(room: Room, player: Player, sheet: CharacterSheet, target: Cha
         check_bonus_strike(sheet)
     if not all(public_subject(room, s.id) for s in (sheet, target)):
         raise ActionServiceError(409, "Both creatures need public sheets")
+    if action in STRIKES and cover_from_origin(target) == Cover.TOTAL:
+        raise ActionServiceError(409, "Total Cover blocks this strike")
     escape = action in (Action.ATHLETICS, Action.ACROBATICS)
     source, victim = (target, sheet) if escape else (sheet, target)
     hold = next((g for g in sheet.grapples if (g.sourceId, g.targetId) == (source.id, victim.id)), None)

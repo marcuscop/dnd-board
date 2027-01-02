@@ -6,13 +6,13 @@ from typing import Any, Awaitable, Callable, Literal
 from uuid import uuid4
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from dnd_board.application import arcane_hand
 from dnd_board.application.influence import Decision as InfluenceDecision
 from dnd_board.application.action_service import ActionServiceError, bound_weapon_selection, check_bonus_strike, find_attack, find_spell
 from dnd_board.application.campaign_state import ActionPolicy
-from dnd_board.character_sheet import CharacterSheet, RollPayload, SpellId, SpellAreaShape, SpellRangeType, attack_needs_distance, enum_key, enum_label, sanitize_identifier
+from dnd_board.character_sheet import Cover, CharacterSheet, RollPayload, SpellId, SpellAreaShape, SpellRangeType, attack_needs_distance, enum_key, enum_label, sanitize_identifier
 from dnd_board.rules.shared.character_effects import first_attack_roll_effect
 
 
@@ -69,6 +69,7 @@ TargetSight = Literal["seen", "unseen", "absent"]
 
 class Ruling(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    cover: dict[str, Cover] = Field(default_factory=dict)
     influence: InfluenceDecision | None = None
     targets: list[str] | None = None
     distanceFeet: StrictInt | None = None
@@ -113,6 +114,7 @@ class Selection:
     targetSight: TargetSight | None = None
     roll_id: str | None = None
     distanceFeet: int | None = None
+    cover: dict[str, Cover] = field(default_factory=dict)
     # A readied volley binds one independent roll to each preselected recipient.
     defenseChecked: set[str] = field(default_factory=set)
     projectiles: list[tuple[str, RollPayload]] = field(default_factory=list)

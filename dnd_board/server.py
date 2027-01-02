@@ -147,6 +147,7 @@ from dnd_board.rules import draft, journey, loads, rest_timing, vessels, weather
 from dnd_board.application.rest_service import meditation_minutes, rest_name, apply_rest_grants, choose_rest_grant, prepare_rest, rest_ready_to_commit, visible_rest_prompts
 
 from dnd_board.character_sheet import (
+    Cover, cover_blocks,
     Precipitation, WeatherState,
     AbilityType,
     SkillType,
@@ -3690,7 +3691,8 @@ async def update_sheet_damage_defense(room_id: str, sheet_id: str, defense: str,
 @gameplay_checkpoint
 async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId: str,
                        preserveRoll: bool = False, withinFiveFeet: bool | None = None,
-                       defenderSeesAttacker: bool | None = None, targetSight: declarations.TargetSight | None = None) -> dict[str, Any]:
+                       defenderSeesAttacker: bool | None = None, targetSight: declarations.TargetSight | None = None,
+                       cover: Cover | None = None) -> dict[str, Any]:
     sanitized_room_id = sanitize_room_id(room_id)
     room = get_or_create_room(sanitized_room_id)
     player = Player(id="http-roll-resolve", name="DM", player_key=normalize_player_key(playerKey, room.id), websocket=None, room_id=room.id)
@@ -3705,6 +3707,9 @@ async def resolve_roll(room_id: str, roll_id: str, playerKey: str, targetSheetId
     if target is None:
         raise HTTPException(status_code=404, detail="Target sheet not found")
 
+    if cover_blocks(target, roll.sheetId, cover, area=roll.areaOrigin or bool(roll.areaStrike)):
+        raise HTTPException(409, "Total Cover blocks this assignment. Check the effect origin.")
+    roll = replace(roll, cover=cover)
     if preserveRoll and roll.singleAssignment:
         raise HTTPException(409, "Assign this roll once. Choose multiple recipients when declaring the spell.")
     if roll.areaStrike:
@@ -4587,6 +4592,13 @@ async def prepare_action(room, handler, kind, args, approved):
             raise HTTPException(error.status_code, error.detail) from error
     ability_weapon = handler is roll_sheet_ability_action and attack and declarations.find_attack(actor, args["action_id"])
     declarations.validate_targets(mode, ids, actor.id, visible)
+    if ruling.cover.keys() - set(ids):
+        raise HTTPException(400, "Rule on cover only for selected targets")
+    blocked = any(cover_blocks(visible[key], actor.id, ruling.cover.get(key),
+                               area=mode == declarations.TargetMode.AREA) for key in ids)
+    if blocked and (approved or (not args.get("reviewSight") and (is_dm(player)
+                    or not declarations.needs_review(room.action_policy, kind, mode)))):
+        raise HTTPException(409, "Total Cover blocks this target. Check the origin or remove the target.")
     if kind == Kind.REPEAT and args.get("hand"):
         try:
             arcane_hand.check_target(actor, args["hand"], visible.get(ids[0]) if ids else None, bool(args.get("castKey")))
@@ -4650,7 +4662,7 @@ async def prepare_action(room, handler, kind, args, approved):
     if ids and not checkpoint_ready(room):
         raise HTTPException(409, "Finish the current decision first")
     selection = declarations.Selection(actor.id, list(ids), bool(ruling.withinFiveFeet),
-                                         ruling.defenderSeesAttacker, targetSight=ruling.targetSight, distanceFeet=feet) if ids else None
+                                         ruling.defenderSeesAttacker, targetSight=ruling.targetSight, distanceFeet=feet, cover=ruling.cover) if ids else None
     return None, selection
 
 
@@ -4685,6 +4697,7 @@ async def resolve_selection(room):
         target = next((s for s in all_room_sheets(room) if s.id == target_id), None)
         if not target:
             raise HTTPException(409, "A selected target is no longer available")
+        roll = replace(roll, cover=selection.cover.get(target_id))
         if roll.containsAttack:
             roll = replace(roll, withinFiveFeet=selection.close,
                            defenderSeesAttacker=selection.sees, targetSight=selection.targetSight)

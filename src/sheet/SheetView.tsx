@@ -1,6 +1,6 @@
 import { Influence } from "./Influence";
 import { Hiding } from "./Hiding";
-import { AttackSight, sightRuling } from "./AttackSight";
+import { AttackSight, CoverChoice, CoverGuide, sightRuling } from "./AttackSight";
 import { StepWind } from "./StepWind";
 import { useCheckEquipment } from "./CheckEquipment";
 import { Footwear, Utilize } from "./Utilize";
@@ -332,23 +332,25 @@ export function SheetView({ thinIce, shortRests, lastReview, actionPolicy, propo
     target: CharacterSheet;
     preserveRoll: boolean;
     askDistance: boolean;
+    attack: boolean;
   } | null>(null);
 
   const applyRollToSheet = useCallback(
-    async (rollId: string, target: CharacterSheet, preserveRoll = false, withinFiveFeet?: boolean, sees?: boolean, targetSight?: string) => {
+    async (rollId: string, target: CharacterSheet, preserveRoll = false, withinFiveFeet?: boolean, sees?: boolean, targetSight?: string, cover?: string) => {
       setDraggingRollId(null);
       preserveDraggingRollRef.current = false;
       setDropTargetSheetId(null);
       const roll = rolls.find((candidate) => candidate.id === rollId);
       if (!isDm || !isTargetableRoll(roll)) return;
       const askDistance = !!target.attackNeedsDistance || roll?.resolution !== RollResolutionMode.ATTACK_VS_ARMOR_CLASS;
-      if (withinFiveFeet === undefined && roll?.containsAttack && (reviewDrops || target.dodging || askDistance)) {
-        setDistanceChoice({ rollId, target, preserveRoll, askDistance });
+      if (withinFiveFeet === undefined && (reviewDrops || (roll?.containsAttack && (target.dodging || askDistance)))) {
+        setDistanceChoice({ rollId, target, preserveRoll, askDistance, attack: !!roll?.containsAttack });
         distanceDialog.current?.showModal();
         return;
       }
       try {
         const params = new URLSearchParams({ playerKey, targetSheetId: target.id, preserveRoll: String(preserveRoll) });
+        if (cover) params.set("cover", cover);
         if (targetSight) params.set("targetSight", targetSight);
         if (sees !== undefined) params.set("defenderSeesAttacker", String(sees));
         if (withinFiveFeet !== undefined) params.set("withinFiveFeet", String(withinFiveFeet));
@@ -366,11 +368,11 @@ export function SheetView({ thinIce, shortRests, lastReview, actionPolicy, propo
     [isDm, onReloadSheets, playerKey, rolls, roomId, reviewDrops]
   );
 
-  function chooseDistance(withinFiveFeet: boolean, sees?: boolean, targetSight?: string) {
+  function chooseDistance(withinFiveFeet: boolean, sees?: boolean, targetSight?: string, cover?: string) {
     distanceDialog.current?.close();
     if (!distanceChoice) return;
     const { rollId, target, preserveRoll } = distanceChoice;
-    void applyRollToSheet(rollId, target, preserveRoll, withinFiveFeet, sees, targetSight);
+    void applyRollToSheet(rollId, target, preserveRoll, withinFiveFeet, sees, targetSight, cover);
   }
 
   useEffect(() => {
@@ -458,7 +460,7 @@ export function SheetView({ thinIce, shortRests, lastReview, actionPolicy, propo
             {isDm && <details className="settings-section">
               <summary>Action review</summary>
               <label><input type="checkbox" checked={reviewDrops} onChange={e => setReviewDrops(e.target.checked)} />
-                Ask about sight on attack drops this session</label>
+                Ask about sight on attack drops and cover on all drops this session</label>
               <ActionReview settings lastReview={null} roomId={roomId} playerKey={playerKey} isDm
               sheets={sheets} policy={actionPolicy} proposals={[]} reload={onReloadSheets} />
             </details>}
@@ -477,15 +479,15 @@ export function SheetView({ thinIce, shortRests, lastReview, actionPolicy, propo
           e.preventDefault();
           const data = new FormData(e.currentTarget);
           const ruling = sightRuling(data);
-          chooseDistance(data.get("close") === "yes", ruling.defenderSeesAttacker, ruling.targetSight);
+          chooseDistance(data.get("close") === "yes", ruling.defenderSeesAttacker, ruling.targetSight, ruling.cover);
         }}>
-          <h2 id="attack-distance-title">Attack against {distanceChoice.target.name}</h2>
-          <AttackSight required dodge={!!distanceChoice.target.dodging} />
-          {distanceChoice.askDistance && <label>Within 5 feet?
+          <h2 id="attack-distance-title">{distanceChoice.attack ? "Attack against " : "Effect on "}{distanceChoice.target.name}</h2>
+          {distanceChoice.attack ? <AttackSight required dodge={!!distanceChoice.target.dodging} /> : <><CoverGuide /><CoverChoice /></>}
+          {distanceChoice.attack && distanceChoice.askDistance && <label>Within 5 feet?
             <select required name="close" defaultValue=""><option value="">Choose</option>
               <option value="yes">Yes</option><option value="no">No</option></select></label>}
           <div className="roll-action-buttons">
-            <button type="submit">Resolve attack</button>
+            <button type="submit">{distanceChoice.attack ? "Resolve attack" : "Resolve effect"}</button>
             <button type="button" onClick={() => distanceDialog.current?.close()}>Cancel</button>
           </div>
         </form> : distanceChoice?.target.dodging ? <>

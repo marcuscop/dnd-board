@@ -2803,6 +2803,16 @@ def test_sharpshooter_and_spell_sniper_bypass_cover(tmp_path, monkeypatch) -> No
     assert "Three Quarters Cover" in sharpshooter_bonus["description"]
     assert "Three Quarters Cover" in spell_sniper_bonus["description"]
 
+    for degree, bonus in [("clear", 0), ("half", 2)]:
+        roll = client.post(
+            "/api/rooms/sniper-cover-test/sheet/player-2/spells/fireBolt/rolls/attack?playerKey=player-2"
+        ).json()["roll"]
+        result = client.post(
+            f"/api/rooms/sniper-cover-test/rolls/{roll['id']}/resolve?playerKey=dm&targetSheetId=player-3&cover={degree}"
+        ).json()["resolution"]
+        assert sum(part["value"] for part in result["roll"]["modifierBreakdown"]
+                   if part["source"] == "Spell Sniper") == bonus
+
 
 def test_defensive_duelist_turns_hit_into_miss_and_installs_melee_defense(tmp_path, monkeypatch) -> None:
     defensive_duelist = general_feat_feature(enum_key(GeneralFeatType.DEFENSIVE_DUELIST))

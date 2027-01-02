@@ -273,3 +273,11 @@ def test_visibility():
     assert react(targetSight="unseen").status_code == 409 and remaining()
     roll = react(defenderSeesAttacker=False).json()["resolution"]["roll"]
     assert roll["d20Advantage"] and not remaining()
+
+
+def test_directional_cover(monkeypatch):
+    start()
+    monkeypatch.setattr("random.randint", lambda a, b: 6 if b == 20 else 2)
+    assert react(cover="total").status_code == 409 and remaining()
+    checkpoint(monkeypatch, room(), lambda: react(cover="threeQuarters"))
+    assert not remaining() and sheet(1).hp.current == 30 and sheet(1).armorClass == 10

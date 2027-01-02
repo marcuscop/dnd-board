@@ -24,6 +24,7 @@ from dnd_board.application.encounter_service import authorize_action, commit_act
 from dnd_board.application.room_state import Player, Room
 from dnd_board.rules.shared.tool_types import SELECTABLE_TOOL_TYPES, ToolType
 from dnd_board.character_sheet import (
+    Cover,
     ActivationTiming,
     AttackActionType,
     AbilityRollType,
@@ -270,6 +271,8 @@ def resolve_damage_save_for_roll(
     if roll.damageSaveSucceeded is not None:
         return _previous_save_outcome(roll, target)
 
+    if roll.ignoresSaveCover:
+        target = replace(target, directionalCover=Cover.CLEAR)
     disadvantage = _damage_save_disadvantage_applies(roll, target)
     source_label = "Saving throw" if hide_source else roll.label
     response_roll = voluntary_save(
@@ -332,6 +335,8 @@ def resolve_damage_save_prompt_against_target(
 ) -> RollResolution:
     assert roll.damageSavingThrow is not None
     assert roll.damageSaveDc is not None
+    if roll.ignoresSaveCover:
+        target = replace(target, directionalCover=Cover.CLEAR)
     disadvantage = _damage_save_disadvantage_applies(roll, target)
     source_label = "Saving throw" if hide_source else roll.sourceLabel
     response_roll = voluntary_save(

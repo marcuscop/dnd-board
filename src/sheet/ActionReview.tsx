@@ -1,5 +1,5 @@
 import { InfluenceReview, influenceRuling } from "./Influence";
-import { AttackSight, sightRuling } from "./AttackSight";
+import { AttackSight, CoverChoice, CoverGuide, sightRuling } from "./AttackSight";
 import { UnderwaterRange, rangeError } from "./UnderwaterRange";
 import { useState } from "react";
 import { postJson } from "../api/client";
@@ -79,13 +79,17 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
     {dm ? <form onChange={e => ready(e.currentTarget.checkValidity())} onSubmit={e => {
       e.preventDefault();
       const data = new FormData(e.currentTarget);
+      const cover = Object.fromEntries(targets.flatMap(id => {
+        const degree = data.get(sight ? "cover" : "cover-" + id);
+        return degree ? [[id, degree]] : [];
+      }));
       decide("approve", {targets, ...influenceRuling(data), distanceFeet: p.ranges ? Number(feet) : undefined,
-        withinFiveFeet: distance ? close === "Yes" : undefined, ...sightRuling(data)});
+        withinFiveFeet: distance ? close === "Yes" : undefined, ...sightRuling(data), cover});
     }}><fieldset disabled={busy}>
       <legend>DM review</legend>
       {p.influence && <InfluenceReview details={p.influence} actor={find(p.actor)} />}
       {editable && <small>Check range, clear path, required sight and cover at the table.
-        {p.mode === "area" && " Confirm the origin and include everyone affected, even allies."}</small>}
+        {p.mode === "area" && " For an unseen point behind a barrier, use the near side as origin. Include allies. Exclude locations if Total Cover blocks every straight line from the origin."}</small>}
       {p.maximum && <small>Recipients · {targets.length}/{p.maximum}. Approve only after confirming the trigger and selected recipients.</small>}
       {editable && <div>{sheets.filter(s => p.eligible.includes(s.id)).map(s => <button type="button" key={s.id} aria-pressed={targets.includes(s.id)}
         disabled={!!p.maximum && targets.length >= p.maximum && !targets.includes(s.id)}
@@ -93,6 +97,10 @@ function Review({ proposal: p, sheets, dm, busy, decide }: {
           select(targets.includes(s.id) ? targets.filter(t => t !== s.id) : multi ? [...targets, s.id] : [s.id]);
           setClose(""); ready(false); setFeet("");
         }}>{s.name}</button>)}</div>}
+      {editable && !sight && targets.length > 0 && <>
+        <CoverGuide />
+        {targets.map(id => <CoverChoice key={id} name={"cover-" + id} target={find(id)?.name ?? id} />)}
+      </>}
       {p.ranges && <UnderwaterRange bounds={p.ranges} value={feet} change={setFeet} />}
       {distance && <small>Measure from the attacker, including the caster of a remote spell.
         Prone grants Advantage within 5 feet and Disadvantage farther away.</small>}

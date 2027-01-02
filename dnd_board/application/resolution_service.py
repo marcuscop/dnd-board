@@ -44,6 +44,7 @@ from dnd_board.application.inspiration import offer_inspiration, single_die
 from dnd_board.application.encounter_service import authorize_action, commit_action_authorization
 from dnd_board.application.room_state import CharacterRuntimeSnapshot, InteractionEventKey, PendingCharacterResolution, Player, Room
 from dnd_board.character_sheet import (
+    Cover, cover_from_origin, with_cover,
     AbilityType,
     AttackAction,
     CharacterSheet,
@@ -261,6 +262,8 @@ async def resolve_pending_roll(
     operations: ResolutionOperations,
     declaration_event_type: ResolutionEventType | None = None,
 ) -> dict[str, Any]:
+    if roll.containsAttack and target.id != roll.sheetId and cover_from_origin(target, roll.cover) == Cover.TOTAL:
+        raise ResolutionServiceError(409, "Total Cover blocks this attack")
     if roll.casterOnly and target.id != roll.sheetId:
         raise ResolutionServiceError(409, "This effect only protects the caster")
     flow = resolve_roll_or_prompt(
@@ -917,6 +920,7 @@ def resolve_roll_or_prompt(
 ) -> ResolutionFlow:
     ignored = set(ignored_interceptors or [])
     prefixes = list(outcome_prefixes or [])
+    target = with_cover(target, roll.cover)
     pre_response_rolls = list(response_rolls or [])
 
     source = operations.source_sheet(room, roll)
@@ -1349,6 +1353,8 @@ async def _respond_to_defense(
         if prompt.effectExecutionId is not None:
             # Reacquire the execution in case a failed interruption checkpoint restored a copy.
             pending = room.pending_effect_executions[prompt.effectExecutionId]
+            if pending.targetSheetId == owner.id:
+                owner = with_cover(owner, pending.roll.cover)
             pending.defenseAnswered = True
             context = pending.active.context
             if selected:
@@ -1376,7 +1382,7 @@ async def _respond_to_defense(
             flow = resolve_roll_or_prompt(room, roll, owner, operations, defense_checked=True)
         else:
             flow = apply_roll_result_flow(
-                room, roll, owner, operations.source_sheet(room, roll), None, operations.all_sheets(room),
+                room, roll, with_cover(owner, roll.cover), operations.source_sheet(room, roll), None, operations.all_sheets(room),
                 operations.state_persistence, target_modifiers_applied=True,
             )
         return await _publish_prompt_result(room, prompt, flow, operations)

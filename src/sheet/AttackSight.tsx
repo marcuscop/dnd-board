@@ -4,13 +4,33 @@ export function useSightReview() {
   const [requested, request] = useState(false);
   return { requested, reset: () => request(false), control:
     <label><input type="checkbox" checked={requested} onChange={e => request(e.target.checked)} />
-      Request DM sight ruling</label> };
+      Request DM sight ruling and cover review</label> };
+}
+
+export function CoverChoice({name = "cover", target, change}: {name?: string; target?: string; change?: () => void}) {
+  return <label>Cover{target && " for " + target}
+    <select name={name} defaultValue="" onChange={change}>
+      <option value="">Use sheet</option>
+      <option value="clear">None from this direction</option>
+      <option value="half">Half · +2 AC and Dex saves</option>
+      <option value="threeQuarters">Three-Quarters · +5 AC and Dex saves</option>
+      <option value="total">Total · blocked</option>
+    </select>
+  </label>;
+}
+
+export function CoverGuide() {
+  return <small>From the effect’s origin, use only the strongest obstacle. An intervening creature or an object
+    covering at least half grants Half Cover. At least three quarters grants Three-Quarters Cover.
+    Total Cover blocks targeting. Remove blocked recipients or decline.</small>;
 }
 
 export function AttackSight({ dodge, required, opportunity, target, change }: {
   dodge: boolean; required?: boolean; opportunity?: boolean; target?: string; change?: () => void;
 }) {
   return <>
+    <CoverGuide />
+    <CoverChoice change={change} />
     <small>Check each observer’s senses, range and cover. Blindsight works through darkness within range unless blocked by Total Cover.
       A known location alone gives no sight. Confirm eligibility before attacking.</small>
     {!opportunity && <label>Attacker’s view of target
@@ -33,6 +53,7 @@ export function AttackSight({ dodge, required, opportunity, target, change }: {
 
 export function sightRuling(data: FormData) {
   return {
+    cover: data.get("cover") ? String(data.get("cover")) : undefined,
     targetSight: data.get("targetSight") ? String(data.get("targetSight")) : undefined,
     defenderSeesAttacker: data.get("sight") ? data.get("sight") === "yes" : undefined,
   };

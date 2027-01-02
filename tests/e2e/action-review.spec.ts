@@ -21,6 +21,12 @@ test("DM can review a player's declaration before payment and add a recipient", 
   await expect(action).toContainText("Behind the cart");
   await expect(action).toContainText("Grunt 1");
   await action.getByRole("button", { name: /Grunt 2/ }).click();
+  await expect(action).toContainText("every straight line");
+  await action.getByLabel("Cover for Grunt 1").selectOption("half");
+  await action.getByLabel("Cover for Grunt 2").selectOption("total");
+  await action.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByRole("alert").filter({hasText:"Total Cover"})).toBeVisible();
+  await action.getByLabel("Cover for Grunt 2").selectOption("threeQuarters");
   await action.getByRole("button", { name: "Approve" }).click();
   await expect(action).toHaveCount(0);
   await expect(player.getByRole("button", { name: "Withdraw" })).toHaveCount(0);
@@ -35,11 +41,14 @@ test("DM can review a player's declaration before payment and add a recipient", 
   const approve = action.getByRole("button", {name:"Approve"});
   await expect(approve).toBeDisabled();
   const view = action.getByLabel("Attacker’s view of target");
+  const cover = action.getByRole("combobox", {name:"Cover", exact:true});
+  await cover.selectOption("half");
   await view.selectOption("seen");
   await action.getByLabel("Defender sees attacker?").selectOption("yes");
   await expect(approve).toBeEnabled();
   await action.getByRole("button", {name:/Grunt 2/}).click();
   await expect(view).toHaveValue("");
+  await expect(cover).toHaveValue("");
   await expect(approve).toBeDisabled();
   await view.selectOption("absent");
   await action.getByLabel("Defender sees attacker?").selectOption("no");

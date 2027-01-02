@@ -6064,26 +6064,30 @@
         {
           "rule": "Use the strongest cover between attacker and target without stacking",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+          "status": "Complete",
+          "notes": "Decision 150. SRD pp. 14–15, 106, 177, 179. Apply only the strongest degree from this direction. See test_direction for repeated drops.",
+          "test": "tests/test_cover.py::test_strongest"
         },
         {
           "rule": "Apply Half Cover including intervening creatures for +2 AC and Dexterity saves",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+          "status": "Complete",
+          "notes": "Decision 150. SRD pp. 14–15, 106, 177, 179. DM judges the intervening creature or object. See test_area for Dexterity saves.",
+          "test": "tests/test_cover.py::test_direction"
         },
         {
           "rule": "Apply Three-Quarters Cover for +5 AC and Dexterity saves",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+          "status": "Complete",
+          "notes": "Decision 150. SRD pp. 14–15, 106, 177, 179. Apply +5 from this origin. See test_direction for attack AC.",
+          "test": "tests/test_cover.py::test_area"
         },
         {
           "rule": "Prevent direct targeting through Total Cover",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+          "status": "Partial",
+          "notes": "Decision 150. SRD pp. 14–15, 106, 177, 179. Block direct attacks and targeted spells, including healing. See test_clear_path, test_held and test_volley. Other special action paths remain open.",
+          "test": "tests/test_cover.py::test_direct"
         },
         {
           "rule": "Apply Disadvantage when attacking an unseen target",
