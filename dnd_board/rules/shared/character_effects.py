@@ -206,6 +206,7 @@ class CharacterWorkingState:
     knockout: Knockout | None = None
     conditionImmunities: list[ConditionType] = field(default_factory=list)
     interruptedConcentration: bool = False
+    lostGrip: bool = False
     healingBlocked: bool = False
     hitRestrictions: set[HitRestriction] = field(default_factory=set)
 
@@ -247,7 +248,14 @@ class CharacterWorkingState:
         self.apply_posture()
 
     def apply_posture(self):
-        from dnd_board.rules.shared.condition_effects import unconscious_posture
+        from dnd_board.rules.shared.condition_effects import suppressed_conditions, unconscious_posture
+
+        # A later recovery in this sequence cannot undo a drop.
+        if ConditionType.UNCONSCIOUS in self.conditions:
+            blocked = set(self.suppressedConditions) | set(self.conditionImmunities)
+            blocked.update(suppressed_conditions(self.conditions, self.suppressedConditions))
+            if ConditionType.UNCONSCIOUS not in blocked:
+                self.lostGrip = True
 
         self.conditions = unconscious_posture(self.conditions, self.suppressedConditions, self.conditionImmunities)
 

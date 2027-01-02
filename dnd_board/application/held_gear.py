@@ -6,13 +6,27 @@ from dnd_board.rules.equipment import EQUIPMENT_DEFINITIONS
 from dnd_board.rules.shared.condition_effects import suppressed_conditions
 
 
+HANDS = {EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND, EquipmentSlot.TWO_HANDS}
+
+
+def release_items(room, actor, equipment):
+    """Record loss of grip without changing ownership or unstrapping shields."""
+    from dnd_board.application.character_state_service import end_unequipped_effects
+
+    slots = room.equipment_slots.get(actor, {})
+    released = [item.id for item in equipment if item.itemType != EquipmentType.SHIELD
+                and slots.get(item.id, item.slot) in HANDS]
+    if not released:
+        return
+    # Saving a staged correction must never mutate the live room's dictionaries.
+    room.equipment_slots = {**room.equipment_slots, actor: {**slots, **dict.fromkeys(released, EquipmentSlot.CARRIED)}}
+    room.ongoing_effects = dict(room.ongoing_effects)
+    for item_id in released:
+        end_unequipped_effects(room, actor, item_id)
+
+
 def drop_held(room, sheet):
-    """Carried represents loss of grip. The table handles item locations and strapped shields."""
-    from dnd_board.application.character_state_service import set_equipment_slot
-    hands = {EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND, EquipmentSlot.TWO_HANDS}
-    for item in sheet.equipment:
-        if item.slot in hands and item.itemType != EquipmentType.SHIELD:
-            set_equipment_slot(room, sheet, item.id, EquipmentSlot.CARRIED)
+    release_items(room, sheet.id, sheet.equipment)
     active = room.active_concentrations.get(sheet.id)
     weapon = active.conjuredWeapon if active else None
     if weapon and weapon.present:
@@ -30,7 +44,9 @@ def tracked(room):
 
 def release(room, normalize):
     """Copy only changed state so staged saves and failed writes cannot leak edits."""
-    if not tracked(room):
+    from dnd_board.application.protections import applicable
+
+    if not room.party:
         return
     roster = [(normalize(m.id, f"player-{i + 1}"), m) for i, m in enumerate(room.party.members)]
     released, dead = set(), set()
@@ -40,30 +56,32 @@ def release(room, normalize):
         explicit = room.suppressed_conditions.get(key, [])
         immune = config.conditionImmunities or [] if config else []
         active = set(conditions).difference(explicit, suppressed_conditions(conditions, explicit), immune)
+        if ConditionType.UNCONSCIOUS in active:
+            active.difference_update(grant.immunity for grant in applicable(room, key).values())
         if ConditionType.DEAD in active:
             dead.add(key)
-        if ConditionType.UNCONSCIOUS in active or ConditionType.DEAD in active:
+        if ConditionType.UNCONSCIOUS in active:
             released.add(key)
-    if not released:
+    if not released and not dead:
         return
     members = None
-    slots = None
     lost = []
     for index, (key, member) in enumerate(roster):
         config = member.sheet
         if not config or not config.equipment:
+            continue
+        if key in released:
+            release_items(room, key, config.equipment)
+        if not dead:
             continue
         equipment = None
         for i, item in enumerate(config.equipment):
             definition = EQUIPMENT_DEFINITIONS.get(item.definitionId)
             if not definition or not (definition.heldAdvantage or definition.wornBenefit):
                 continue
-            current = room.equipment_slots.get(key, {}).get(item.id, item.slot)
-            if (definition.heldAdvantage and key in released and item.itemType != EquipmentType.SHIELD
-                    and current in (EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND)):
-                if slots is None:
-                    slots = dict(room.equipment_slots)
-                slots[key] = {**slots.get(key, {}), item.id: EquipmentSlot.CARRIED}
+            # Preserve 095's death handling without treating death alone as Unconscious.
+            if key in dead and definition.heldAdvantage:
+                release_items(room, key, [item])
             if item.attunedTo in dead:
                 if equipment is None:
                     equipment = list(config.equipment)
@@ -76,8 +94,6 @@ def release(room, normalize):
             members[index] = replace(member, sheet=replace(config, equipment=equipment))
     if members is not None:
         room.party = replace(room.party, members=members)
-    if slots is not None:
-        room.equipment_slots = slots
     if lost:
         from dnd_board.rules.descent import remove_worn
         room.descents, room.impacts = dict(room.descents), dict(room.impacts)

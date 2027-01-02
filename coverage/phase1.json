@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "fear138_checkpoint (independent escape save review)",
+    "reviewer": "grip140_checkpoint (independent unconscious grip review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "1d417b43b84dc078aba56976f2081ac21580faf6f70fdacd3293af3f1d903e8b"
+    "digest": "90a08a63f7ece4f2f20fefa43c8891a698a945bff2257f7729505fef45a9c0d1"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "fear138_checkpoint (independent escape save review)",
+    "reviewer": "grip140_checkpoint (independent unconscious grip review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "449f282769de2150cbf1da794da2d1f9035c364429ab6ea22190f2c639cce03c"
+    "digest": "49daa2e05c9e4b3f46b8526956d334e757c4facbc723d54ad3b09a14c09b3871"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "fear138_checkpoint (independent escape save review)",
+    "reviewer": "grip140_checkpoint (independent unconscious grip review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "8ea5ac284efec2669fac435c7fd12569da37c705785c9390bfeb49b23531038a"
+    "digest": "8984d9fe74d33b5ddaeeb9ce32409398b410e877aaf4cc24a751512cf1a70d7c"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "fear138_checkpoint (independent escape save review)",
+    "reviewer": "grip140_checkpoint (independent unconscious grip review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "e73afa83f3d6bc83d2d4c1b73322c387ce91550680b212ce0754484ec75057c5"
+    "digest": "109ac6928c146555cc967ce59197fa20dc4d4fd6ed656d5fe2f2dec039d3ffac"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "fear138_checkpoint (independent escape save review)",
+    "reviewer": "grip140_checkpoint (independent unconscious grip review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "62529c436f0a42d8426ad45c4d714ee9faf23af71bf9e13043963139a9762ece"
+    "digest": "9f1b3ad5e398013642e4c875b0bb6ff87c01b8254f39f7653e81d5385da23422"
   }
 }

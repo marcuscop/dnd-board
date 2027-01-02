@@ -190,6 +190,11 @@ def apply_roll_result_flow(
             room.knockouts.pop(sheet_id, None)
     hit_restrictions.apply(room, source, target, effect_resolution, resolution)
     _apply_effect_sheet_updates(room, resolution, sheets, persistence)
+    if effect_resolution:
+        from dnd_board.application.held_gear import release_items
+        for participant in effect_resolution.participants:
+            if participant.state.lostGrip:
+                release_items(room, participant.sheet.id, participant.sheet.equipment)
     concentration_update_sheet_ids: set[str] = set()
     response_rolls = _dedupe_response_rolls(
         [

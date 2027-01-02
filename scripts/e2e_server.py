@@ -152,6 +152,12 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             sheet=PartyMemberSheet(armorClass=10, classes=[CharacterClassLevel(ClassType.FIGHTER, 1)]),
         ),
     ])
+    if campaign == "natural-sleep":
+        from dnd_board.character_sheet import EquipmentSlot
+        from dnd_board.rules.equipment import EquipmentId, equipment_item
+        club = equipment_item(EquipmentId.CLUB)
+        club.slot = EquipmentSlot.MAIN_HAND
+        party.members[0].sheet.equipment = [club]
     if campaign == "rest-watch":
         party.members[0].sheet.race = "Elf"
     if campaign in ("contest", "pending-pair"):

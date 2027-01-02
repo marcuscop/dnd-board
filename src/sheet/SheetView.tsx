@@ -1651,6 +1651,8 @@ function FullSheet({
   onPrepareProactiveResource: (sheet: CharacterSheet, resource: ResourceId, prepared: boolean) => void;
   preparedProactiveResource?: ResourceId;
 }) {
+  const gripBlocked = sheet.conditions.some(condition =>
+    (condition === "unconscious" || condition === "dead") && !sheet.suppressedConditions.includes(condition));
   const scores = Object.entries(sheet.abilityScores);
   const metadata = [sheet.race, sheet.background, sheet.alignment].filter(Boolean).join(" · ");
   const [selectedWeaponOptions, setSelectedWeaponOptions] = useState<Record<string, string>>({});
@@ -2186,6 +2188,7 @@ function FullSheet({
           {sheet.equipment.length > 0 && (
             <section className="sheet-panel">
               <h2>Equipment</h2>
+              {gripBlocked && <small>Cannot hold gear. Dropped items appear as Carried. Confirm retrieval with the DM after recovery.</small>}
               <div className="equipment-list">
                 {sheet.equipment.map((item) => (
                   <div className="equipment-row" key={item.id}>
@@ -2197,7 +2200,9 @@ function FullSheet({
                     </span>
                     <select disabled={!canRoll} value={item.slot} onChange={(event) => onUpdateEquipmentSlot(sheet, item.id, event.target.value as EquipmentSlot)}>
                       {equipmentSlotOptions(item).map((slot) => (
-                        <option key={slot} value={slot}>{cleanName(slot)}</option>
+                        <option key={slot} value={slot} disabled={gripBlocked && ["mainHand", "offHand", "twoHands"].includes(slot)}>
+                          {cleanName(slot)}
+                        </option>
                       ))}
                     </select>
                   </div>

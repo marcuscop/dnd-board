@@ -742,9 +742,81 @@
         "notes": "SRD pp. 17–18, 186, 191. Decisions 043, 050 and 097. See also test_spell_knockout.py::test_direct and test_knockout.py::test_exits."
       },
       {
-        "rule": "Drop held items",
-        "mode": "unsupported",
-        "status": "Unverified"
+        "rule": "Release both hands on natural sleep, retaining attunement and requiring fresh pickup after waking",
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "Decision 140. SRD pp. 17–18, 92, 177, 184–185, 191. See unconscious-grip-source.md. DM handles location and retrieval.",
+        "test": "tests/test_unconscious_grip.py::test_sleep"
+      },
+      {
+        "rule": "Release a two-handed weapon on manual Unconscious and refuse a new grip while affected",
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "Decision 140. SRD pp. 17–18, 92, 177, 184–185, 191. See unconscious-grip-source.md. DM handles location and retrieval.",
+        "test": "tests/test_unconscious_grip.py::test_manual"
+      },
+      {
+        "rule": "Release held gear at zero HP while preserving stowed gear and provisionally retaining a strapped shield",
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "Decision 140. SRD pp. 17–18, 92, 177, 184–185, 191. See unconscious-grip-source.md. DM handles location and retrieval.",
+        "test": "tests/test_unconscious_grip.py::test_strapped"
+      },
+      {
+        "rule": "Keep grip during Incapacitated, Paralyzed, Petrified, Stunned or Prone alone",
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "Decision 140. SRD pp. 17–18, 92, 177, 184–185, 191. See unconscious-grip-source.md. DM handles location and retrieval.",
+        "test": "tests/test_unconscious_grip.py::test_other_conditions"
+      },
+      {
+        "rule": "Respect immunity and suppression of Unconscious when releasing equipment",
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "Decision 140. SRD pp. 17–18, 92, 177, 184–185, 191. See unconscious-grip-source.md. DM handles location and retrieval.",
+        "test": "tests/test_unconscious_grip.py::test_protection"
+      },
+      {
+        "rule": "Preserve grip under active protection and release when protection ends",
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "Decision 140. SRD pp. 183, 191. Generic immunity grant.",
+        "test": "tests/test_unconscious_grip.py::test_granted_immunity"
+      },
+      {
+        "rule": "Reconcile held items on loading an already Unconscious character",
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "Decision 140. SRD pp. 17–18, 92, 177, 184–185, 191. See unconscious-grip-source.md. DM handles location and retrieval.",
+        "test": "tests/test_unconscious_grip.py::test_legacy"
+      },
+      {
+        "rule": "Retain loss of grip through healing in the same sequence, independently of Prone immunity",
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "Decision 140. SRD pp. 17–18, 92, 177, 184–185, 191. See unconscious-grip-source.md. DM handles location and retrieval.",
+        "test": "tests/test_unconscious_grip.py::test_sequence"
+      },
+      {
+        "rule": "Release on resolving a melee knockout or dying after the attack decision",
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "Decision 140. SRD pp. 17–18, 92, 177, 184–185, 191. See unconscious-grip-source.md. DM handles location and retrieval.",
+        "test": "tests/test_unconscious_grip.py::test_impact"
+      },
+      {
+        "rule": "Keep a conjured weapon bond while ending its wield-dependent enchantment",
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "Decision 140. SRD pp. 17–18, 92, 177, 184–185, 191. See unconscious-grip-source.md. DM handles location and retrieval.",
+        "test": "tests/test_unconscious_grip.py::test_bond"
+      },
+      {
+        "rule": "Commit loss of grip together with HP on DM assignment of direct damage",
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "Decision 140. SRD pp. 17–18, 92, 177, 184–185, 191. See unconscious-grip-source.md. DM handles location and retrieval.",
+        "test": "tests/test_unconscious_grip.py::test_damage_card"
       },
       {
         "rule": "Prevent awareness of surroundings",

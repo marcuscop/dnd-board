@@ -214,7 +214,15 @@ def party(monkeypatch, trace):
         verify("Dead after three failures", "dead" in sheet()["conditions"], True)
 
     def check_weapon(weapon):
-        verify("Dagger still equipped after combat and rest",
+        verify("Dagger remains dropped after waking and resting",
+               [(i["id"], i["slot"]) for i in sheet()["equipment"]], [(weapon, "carried")])
+        attack = client.post(second + "/rolls/attack", params={
+            "playerKey": "player-2", "attackId": weapon, "weaponOption": "dexterity",
+        })
+        verify("Cannot attack with the dropped dagger", attack.status_code, 409)
+        act("Recover the dagger with DM confirmation", second + "/equipment/" + weapon + "/slot?playerKey=player-2&slot=mainHand")
+        reload_room()
+        verify("Recovered dagger remains equipped",
                [(i["id"], i["slot"]) for i in sheet()["equipment"]], [(weapon, "mainHand")])
 
     return SimpleNamespace(grapple=grapple, training=training, check_weapon=check_weapon, merchant=merchant, hp=hp, sentries=sentries, recovery=recovery, camp=camp, fatal=fatal)

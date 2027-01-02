@@ -417,12 +417,13 @@ def gameplay_checkpoint(endpoint):
                 for r in room.pending_rolls.values():
                     if r.id == sanitize_identifier(kwargs.get("roll_id") or ""):
                         affected.add(r.sheetId)
-                        protected = protected or bool(r.pendingEffect or r.containsAttack or r.areaStrike
+                        protected = protected or bool(r.resolution == RollResolutionMode.APPLY_DAMAGE
+                                                      or r.pendingEffect or r.containsAttack or r.areaStrike
                                                       or r.casterOnly or r.blockedByDefense)
             if execute is update_sheet_condition:
                 from dnd_board.rules.timed_spells import duration
                 status = enum_value(ConditionType, kwargs.get("condition"))
-                if status in (ConditionType.PRONE, ConditionType.EXHAUSTION, ConditionType.UNCONSCIOUS) or duration(status):
+                if status in (ConditionType.PRONE, ConditionType.EXHAUSTION, ConditionType.UNCONSCIOUS, ConditionType.DEAD) or duration(status):
                     protected = True
             protected = protected or held_gear.tracked(room) or bool(room.natural_sleep)
             starts_action = execute in (roll_sheet_death_saving_throw, update_sheet_exhaustion,
@@ -483,7 +484,8 @@ def gameplay_checkpoint(endpoint):
                         del room.active_concentrations[key]
             if helping != assistance.active(room.encounter):
                 await after_checkpoint(broadcast_room_state)(room)
-            if (held_before - {key for key, active in room.active_concentrations.items() if active.held}
+            if (before["equipment_slots"] != room.equipment_slots
+                    or held_before - {key for key, active in room.active_concentrations.items() if active.held}
                     or hit_restrictions.active(before["encounter"]) != hit_restrictions.active(room.encounter)
                     or defenses.actors(before["encounter"]) - defenses.actors(room.encounter)
                     or before["footwear"] != room.footwear or before["stowed_footwear"] != room.stowed_footwear
@@ -2871,10 +2873,8 @@ async def update_sheet_equipment_slot(room_id: str, sheet_id: str, item_id: str,
         raise HTTPException(status_code=400, detail="Invalid equipment slot")
     if item.scrap or equipment_slot not in valid_equipment_slots(item):
         raise HTTPException(status_code=400, detail="Invalid slot for equipment item")
-    from dnd_board.rules.equipment import EQUIPMENT_DEFINITIONS, active_grip
-    definition = EQUIPMENT_DEFINITIONS.get(item.definitionId)
-    if (equipment_slot != EquipmentSlot.CARRIED and definition and definition.heldAdvantage
-            and not active_grip(sheet)):
+    from dnd_board.rules.equipment import active_grip
+    if equipment_slot in held_gear.HANDS and not active_grip(sheet):
         raise HTTPException(409, "The character cannot hold this item right now")
 
     if not checkpoint_ready(room):
@@ -5170,7 +5170,7 @@ def save_room_to_disk(room: Room) -> None:
         if token is None or not dodge.eligible(token_to_sheet(token, room.id, room.hit_points.get(actor))):
             dodge.end(room, actor)
     # Apply loss of grip before projecting even a deferred checkpoint's response.
-    previous_party, previous_slots = room.party, room.equipment_slots
+    previous_party, previous_slots, previous_effects = room.party, room.equipment_slots, room.ongoing_effects
     previous_descents, previous_impacts = room.descents, room.impacts
     held_gear.release(room, normalize_party_member_id)
     if room.casting_notifications is None and checkpoint_ready(room):
@@ -5178,7 +5178,7 @@ def save_room_to_disk(room: Room) -> None:
             write_room_save(room, save_path(room.id))
         except (OSError, ValueError):
             room.condition_overrides, room.natural_sleep = prior_conditions, prior_sleep
-            room.party, room.equipment_slots = previous_party, previous_slots
+            room.party, room.equipment_slots, room.ongoing_effects = previous_party, previous_slots, previous_effects
             room.descents, room.impacts = previous_descents, previous_impacts
             room.encounter = prior
             raise
