@@ -192,11 +192,88 @@
         "test": "tests/test_condition_inventory.py::test_incapacitation_and_initiative"
       },
       {
-        "rule": "End ongoing Concentration",
+        "rule": "End active Concentration and linked benefits on effective Incapacitated and keep them ended on recovery",
         "mode": "automated",
-        "status": "Partial",
-        "test": "tests/test_save_state.py::test_incapacitation_ends_concentration_without_save",
-        "notes": "Verify every inherited condition and source."
+        "status": "Complete",
+        "test": "tests/test_incapacitation_focus.py::test_manual",
+        "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
+      },
+      {
+        "rule": "Remember direct and inherited incapacitation removed in the same ordered effect",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitation_focus.py::test_transient",
+        "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
+      },
+      {
+        "rule": "Preserve Concentration through immune and suppressed conditions",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitation_focus.py::test_blocked",
+        "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
+      },
+      {
+        "rule": "Skip a damage save only when effective incapacitation already ends Concentration",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitation_focus.py::test_damage_save",
+        "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
+      },
+      {
+        "rule": "Keep other action and movement restrictions distinct from Incapacitated",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitation_focus.py::test_distinct",
+        "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
+      },
+      {
+        "rule": "Reconcile active Concentration against effective incapacitation on load",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitation_focus.py::test_legacy",
+        "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
+      },
+      {
+        "rule": "Apply caster-directed conditions and rest durations to the caster and remove linked effects",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitation_focus.py::test_source_only",
+        "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
+      },
+      {
+        "rule": "Remove linked benefits even when the same resolution changes the other recipient’s conditions",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitation_focus.py::test_mixed",
+        "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
+      },
+      {
+        "rule": "Prevent a delayed Vampiric Touch card from starting Concentration while Paralyzed",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitation_focus.py::test_delayed",
+        "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
+      },
+      {
+        "rule": "End Hunter’s Mark on incapacitation even with Relentless Hunter",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitation_focus.py::test_relentless",
+        "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
+      },
+      {
+        "rule": "Interrupt ritual casting without spending a spell slot",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_incapacitation_focus.py::test_ritual",
+        "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
+      },
+      {
+        "rule": "End a held Ready spell on incapacitation without refunding its payment",
+        "mode": "automated",
+        "status": "Complete",
+        "test": "tests/test_held.py::test_checkpoint",
+        "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
       },
       {
         "rule": "Prevent speech including verbal spell components",
@@ -281,11 +358,11 @@
         "test": "tests/test_condition_inventory.py::test_incapacitation_and_initiative"
       },
       {
-        "rule": "End ongoing Concentration",
+        "rule": "End active Concentration and linked benefits on effective Paralyzed and keep them ended on recovery",
         "mode": "automated",
-        "status": "Partial",
-        "test": "tests/test_save_state.py::test_incapacitation_ends_concentration_without_save",
-        "notes": "Verify every inherited condition and source."
+        "status": "Complete",
+        "test": "tests/test_incapacitation_focus.py::test_manual",
+        "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
       },
       {
         "rule": "Prevent speech including verbal spell components",
@@ -336,11 +413,11 @@
         "test": "tests/test_condition_inventory.py::test_incapacitation_and_initiative"
       },
       {
-        "rule": "End ongoing Concentration",
+        "rule": "End active Concentration and linked benefits on effective Petrified and keep them ended on recovery",
         "mode": "automated",
-        "status": "Partial",
-        "test": "tests/test_save_state.py::test_incapacitation_ends_concentration_without_save",
-        "notes": "Verify every inherited condition and source."
+        "status": "Complete",
+        "test": "tests/test_incapacitation_focus.py::test_manual",
+        "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
       },
       {
         "rule": "Prevent speech including verbal spell components",
@@ -630,11 +707,11 @@
         "test": "tests/test_condition_inventory.py::test_incapacitation_and_initiative"
       },
       {
-        "rule": "End ongoing Concentration",
+        "rule": "End active Concentration and linked benefits on effective Stunned and keep them ended on recovery",
         "mode": "automated",
-        "status": "Partial",
-        "test": "tests/test_save_state.py::test_incapacitation_ends_concentration_without_save",
-        "notes": "Verify every inherited condition and source."
+        "status": "Complete",
+        "test": "tests/test_incapacitation_focus.py::test_manual",
+        "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
       },
       {
         "rule": "Prevent speech including verbal spell components",
@@ -684,11 +761,11 @@
         "test": "tests/test_condition_inventory.py::test_incapacitation_and_initiative"
       },
       {
-        "rule": "End ongoing Concentration",
+        "rule": "End active Concentration and linked benefits on effective Unconscious and keep them ended on recovery",
         "mode": "automated",
-        "status": "Partial",
-        "test": "tests/test_save_state.py::test_incapacitation_ends_concentration_without_save",
-        "notes": "Verify every inherited condition and source."
+        "status": "Complete",
+        "test": "tests/test_incapacitation_focus.py::test_manual",
+        "notes": "Decision 143. SRD pp. 59, 105, 179, 184–187, 189, 191. See incapacitation-focus-source.md. Individual feature triggers remain separate."
       },
       {
         "rule": "Prevent speech including verbal spell components",

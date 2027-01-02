@@ -538,6 +538,14 @@ def activation_blocking_condition(
     return None
 
 
+def breaks_concentration(conditions, suppressed=(), immunities=()) -> bool:
+    """SRD pp. 179, 184. Action restrictions alone do not imply Incapacitated."""
+    if ConditionType.DEAD in conditions:
+        return True
+    blocked = set(suppressed).union(immunities, suppressed_conditions(conditions, suppressed))
+    return any(c in incapacitating_conditions and c not in blocked for c in conditions)
+
+
 def condition_blocks_all_actions(condition: ConditionType) -> bool:
     definition = condition_definition(condition)
     if definition is None:

@@ -54,14 +54,13 @@ from dnd_board.character_sheet import (
 from dnd_board.rules.shared.character_effects import (
     ResolvedCharacterEffect,
     applicable_character_modifiers,
-    added_condition_types,
     condition_change_effects,
     first_damage_effect,
     ongoing_effects_after_ending,
 )
 from dnd_board.rules.shared.effects import (
     ActionAllowanceEffect,
-    ConditionChangeEffect,
+    ConditionChangeEffect, EffectTarget,
     DropHeldEffect,
     ConditionOperation,
     EffectDurationType,
@@ -76,7 +75,7 @@ from dnd_board.rules.shared.effects import (
 )
 from dnd_board.rules.encounter import ActionAllowance, AllowanceSource, grant_action_allowance
 from dnd_board.rules.shared.resources import ResourceUpdate
-from dnd_board.rules.shared.condition_effects import normalize_conditions, suppressed_conditions
+from dnd_board.rules.shared.condition_effects import breaks_concentration, normalize_conditions, suppressed_conditions
 from dnd_board.rules.equipment import valid_equipment_slots
 from dnd_board.rules.dying import DeathSaves, damage_at_zero
 
@@ -158,14 +157,16 @@ def apply_roll_result_flow(
     damage_taken = _hit_point_damage_taken(target.hp, resolution.targetHp)
     if resolution.roll.attackHit is not None:
         resolution.hitPointsLost = damage_taken
-    # Healing later in the same sequence cannot restore lost Concentration.
-    interrupted_concentration = effect_resolution is not None and any(
-        p.sheet.id == target.id and p.state.interruptedConcentration
-        for p in effect_resolution.participants
+    # Recovery later in the same sequence cannot restore lost Concentration.
+    interrupted = {p.sheet.id for p in effect_resolution.participants
+                   if p.state.interruptedConcentration} if effect_resolution else set()
+    interrupted_concentration = (
+        target.id in interrupted or resolution.targetHp.current <= 0
+        or breaks_concentration(resolution.targetConditions, target.suppressedConditions, target.conditionImmunities)
     )
     concentration_damage = max(damage_taken, resolution.damageTaken)
     if (active and concentration_damage > 0 and not protected_mark(target, active)
-            and not interrupted_concentration and not _concentration_ends_without_save(resolution)):
+            and not interrupted_concentration):
         from dnd_board.application.inspiration import available
         from dnd_board.application.save_choice import voluntary_save
 
@@ -241,16 +242,13 @@ def apply_roll_result_flow(
         resolution.outcome = f"{resolution.outcome}; {death_outcome}"
     prior_conditions = set(room.condition_overrides.get(target.id, target.conditions))
     concentration_outcome = _settle_concentration(
-        room, target, resolution, persistence, concentration_roll, interrupted_concentration,
+        room, target, persistence, concentration_roll, interrupted_concentration,
     )
     # Losing a self-sourced effect such as Bless must survive the final condition write.
     if active and target.id not in room.active_concentrations:
         removed = prior_conditions.difference(room.condition_overrides.get(target.id, target.conditions))
         if removed:
             resolution.targetConditions = [c for c in resolution.targetConditions if c not in removed]
-            for update in resolution.sheetUpdates or []:
-                if update.sheetId == target.id and update.conditions is not None:
-                    update.conditions = [c for c in update.conditions if c not in removed]
     if concentration_outcome:
         resolution.outcome = f"{resolution.outcome}; {concentration_outcome}"
         concentration_update_sheet_ids.add(target.id)
@@ -263,11 +261,37 @@ def apply_roll_result_flow(
     concentration_source = source
     if source and (
         source.knockout or source.hp.current <= 0
-        or (source.id == target.id and (
-            interrupted_concentration or _concentration_ends_without_save(resolution)
-        ))
+        or source.id in interrupted
+        or breaks_concentration(source.conditions, source.suppressedConditions, source.conditionImmunities)
+        or (source.id == target.id and interrupted_concentration)
     ):
         concentration_source = None
+    # Route condition timing and ownership to the same participant as the change.
+    changes = {}
+    if effect_resolution is not None:
+        for applied in effect_resolution.appliedEffects:
+            effect = applied.effect
+            if not isinstance(effect, ConditionChangeEffect):
+                continue
+            bindings = applied.bindings
+            if effect.target == EffectTarget.SOURCE:
+                key = bindings.sourceSheetId if bindings else roll.sheetId
+            else:
+                key = bindings.targetSheetId if bindings else target.id
+            changes.setdefault(key, []).append(effect)
+        for participant in effect_resolution.participants:
+            actor = participant.sheet
+            if actor.id != target.id and actor.id in changes:
+                # The staged sheet update already ran. Settling the target's
+                # Concentration may since have removed benefits from this actor.
+                current = room.condition_overrides.get(actor.id, participant.state.conditions)
+                _apply_resolved_conditions(
+                    room, actor.id, actor.conditions, current, roll,
+                    concentration_source, persistence, changes=changes[actor.id],
+                    immunities=actor.conditionImmunities,
+                )
+    else:
+        changes[target.id] = condition_change_effects(roll.pendingEffect)
     _apply_resolved_conditions(
         room,
         target.id,
@@ -276,10 +300,22 @@ def apply_roll_result_flow(
         roll,
         concentration_source,
         persistence,
+        changes=changes.get(target.id, []),
         applied=effect_resolution.appliedEffects if effect_resolution is not None else None,
         saved=resolved_roll.damageSaveSucceeded,
         immunities=target.conditionImmunities,
     )
+    for key in sorted(interrupted - {target.id}):
+        if active_secondary := room.active_concentrations.get(key):
+            clear_active_concentration(room, key, persistence)
+            concentration_update_sheet_ids.add(key)
+            resolution.outcome += f"; {active_secondary.spellName} ends"
+    if concentration_update_sheet_ids:
+        # Reflect removal of linked conditions in the response and roll history.
+        resolution.targetConditions = room.condition_overrides[target.id]
+        for update in resolution.sheetUpdates or []:
+            if update.conditions is not None and update.sheetId in room.condition_overrides:
+                update.conditions = room.condition_overrides[update.sheetId]
     if roll.areaStrike and source and (damage_taken > 0 or resolution.damageTaken > 0):
         prior = set(room.active_concentrations)
         owner = persistence.rebuild_sheet(room, source.tokenId)
@@ -779,11 +815,10 @@ def update_condition_state(
     sheet_id = sheet.tokenId
     room.condition_overrides[sheet_id] = next_conditions
     if active:
-        from dnd_board.rules.shared.condition_effects import condition_blocks_all_actions
-
         room.condition_durations.setdefault(sheet_id, {})[condition] = ConditionDuration.MANUAL
-        if condition_blocks_all_actions(condition):
+        if breaks_concentration(next_conditions, sheet.suppressedConditions, sheet.conditionImmunities):
             clear_active_concentration(room, sheet_id, persistence)
+            next_conditions = room.condition_overrides[sheet_id]
     else:
         room.condition_durations.setdefault(sheet_id, {}).pop(condition, None)
         room.condition_removals.setdefault(sheet_id, {}).pop(condition, None)
@@ -984,13 +1019,6 @@ def _resolve_damage_triggered_condition_saves(
     return outcomes
 
 
-def _concentration_ends_without_save(resolution: RollResolution) -> bool:
-    return resolution.targetHp.current <= 0 or any(condition in resolution.targetConditions for condition in (
-        ConditionType.DEAD, ConditionType.UNCONSCIOUS, ConditionType.INCAPACITATED,
-        ConditionType.PARALYZED, ConditionType.PETRIFIED, ConditionType.STUNNED,
-    ))
-
-
 def _concentration_dc(damage_taken: int) -> int:
     return min(30, max(10, damage_taken // 2))
 
@@ -1069,13 +1097,13 @@ def _concentration_save(
 
 
 def _settle_concentration(
-    room: Room, target: CharacterSheet, resolution: RollResolution, persistence: CharacterStatePersistence,
+    room: Room, target: CharacterSheet, persistence: CharacterStatePersistence,
     save: RollPayload | None, interrupted: bool,
 ) -> str | None:
     active = room.active_concentrations.get(target.id)
     if not active:
         return None
-    if interrupted or _concentration_ends_without_save(resolution):
+    if interrupted:
         reason = f"{target.name} loses concentration"
     elif save is None:
         return None
@@ -1108,12 +1136,11 @@ def _apply_resolved_conditions(
     roll: RollPayload,
     source: CharacterSheet | None,
     persistence: CharacterStatePersistence,
-    *, applied=None, saved=None, immunities=(),
+    *, changes, applied=None, saved=None, immunities=(),
 ) -> None:
     room.condition_overrides[sheet_id] = list(conditions)
     from dnd_board.rules.timed_spells import sync
-    changes = list(condition_change_effects(roll.pendingEffect))
-    grants = {effect.condition for effect in changes if effect.operation == ConditionOperation.ADD}
+    grants = dict.fromkeys(effect.condition for effect in changes if effect.operation == ConditionOperation.ADD)
     sync(room, sheet_id, conditions, grants=grants, roll=roll)
     active_conditions = set(conditions)
     durations = room.condition_durations.setdefault(sheet_id, {})
@@ -1164,6 +1191,7 @@ def _apply_resolved_conditions(
         conditions,
         roll,
         persistence,
+        grants,
     )
     persistence.persist_conditions(room.id, sheet_id, conditions)
 
@@ -1176,6 +1204,7 @@ def _record_active_concentration_conditions(
     conditions: list[ConditionType],
     roll: RollPayload,
     persistence: CharacterStatePersistence,
+    grants,
 ) -> None:
     # Sustained areas start at declaration. A delayed strike never restarts one.
     if roll.areaStrike or roll.conjuredStrike or roll.repeatedAttack is not None:
@@ -1202,7 +1231,7 @@ def _record_active_concentration_conditions(
         (source_record.targetSheetId, source_record.condition)
         for source_record in active.conditionSources
     }
-    for condition in dict.fromkeys(added_condition_types(roll.pendingEffect)):
+    for condition in grants:
         if condition not in active_conditions:
             continue
         source_key = (target_sheet_id, condition)

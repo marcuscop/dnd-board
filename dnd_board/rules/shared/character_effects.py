@@ -248,7 +248,10 @@ class CharacterWorkingState:
         self.apply_posture()
 
     def apply_posture(self):
-        from dnd_board.rules.shared.condition_effects import suppressed_conditions, unconscious_posture
+        from dnd_board.rules.shared.condition_effects import breaks_concentration, suppressed_conditions, unconscious_posture
+
+        if breaks_concentration(self.conditions, self.suppressedConditions, self.conditionImmunities):
+            self.interruptedConcentration = True
 
         # A later recovery in this sequence cannot undo a drop.
         if ConditionType.UNCONSCIOUS in self.conditions:
@@ -696,35 +699,40 @@ class CharacterEffectExecutionContext:
             self.outcomes.append("drops held items · DM adjudicates location and retrieval")
             return AppliedEffectResult(effect=effect, effectNodeId=node_id)
         if isinstance(effect, ConditionChangeEffect):
+            actor = self.source if effect.target == EffectTarget.SOURCE else self.target
+            if actor is None:
+                raise ValueError("Source-targeted condition requires a source character")
+            recipient = self.participants[actor.id]
             label = enum_label(effect.condition)
             if effect.operation == ConditionOperation.ADD:
-                if condition_immunity_blocks(self.current_target(), effect.condition):
+                current = replace(actor, conditions=recipient.conditions, suppressedConditions=recipient.suppressedConditions)
+                if condition_immunity_blocks(current, effect.condition):
                     from dnd_board.rules.shared.condition_effects import preventing_condition
 
-                    source_condition = preventing_condition(self.conditions, effect.condition, self.suppressedConditions)
+                    source_condition = preventing_condition(recipient.conditions, effect.condition, recipient.suppressedConditions)
                     suffix = f" due to {enum_label(source_condition)}" if source_condition is not None else ""
                     self.outcomes.append(f"resists {label}{suffix}")
                 else:
                     if effect.condition == ConditionType.UNCONSCIOUS:
-                        self.targetState.set_independent_unconscious(True)
-                    if effect.condition not in self.conditions:
-                        self.conditions.append(effect.condition)
+                        recipient.set_independent_unconscious(True)
+                    if effect.condition not in recipient.conditions:
+                        recipient.conditions.append(effect.condition)
                         self.outcomes.append(f"gains {label}")
             elif effect.operation == ConditionOperation.REMOVE:
-                self.suppressedConditions = [condition for condition in self.suppressedConditions if condition != effect.condition]
+                recipient.suppressedConditions = [condition for condition in recipient.suppressedConditions if condition != effect.condition]
                 if effect.condition == ConditionType.UNCONSCIOUS:
-                    self.targetState.knockout = None
-                if effect.condition == ConditionType.UNCONSCIOUS and self.targetState.deathSaves is not None:
-                    self.targetState.set_independent_unconscious(False)
+                    recipient.knockout = None
+                if effect.condition == ConditionType.UNCONSCIOUS and recipient.deathSaves is not None:
+                    recipient.set_independent_unconscious(False)
                     self.outcomes.append("remains unconscious at zero HP")
                 else:
-                    self.conditions = [condition for condition in self.conditions if condition != effect.condition]
+                    recipient.conditions = [condition for condition in recipient.conditions if condition != effect.condition]
                     self.outcomes.append(f"loses {label}")
             else:
-                if effect.condition in self.conditions and effect.condition not in self.suppressedConditions:
-                    self.suppressedConditions.append(effect.condition)
+                if effect.condition in recipient.conditions and effect.condition not in recipient.suppressedConditions:
+                    recipient.suppressedConditions.append(effect.condition)
                 self.outcomes.append(f"suppresses {label}")
-            self.targetState.apply_posture()
+            recipient.apply_posture()
             return AppliedEffectResult(effect=effect, effectNodeId=node_id)
         if isinstance(effect, DamageDefenseEffect):
             defenses = self.damage_defenses(effect.defense)

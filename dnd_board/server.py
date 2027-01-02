@@ -444,7 +444,8 @@ def gameplay_checkpoint(endpoint):
             if execute is update_sheet_condition:
                 from dnd_board.rules.timed_spells import duration
                 status = enum_value(ConditionType, kwargs.get("condition"))
-                if status in (ConditionType.PRONE, ConditionType.EXHAUSTION, ConditionType.UNCONSCIOUS, ConditionType.DEAD) or duration(status):
+                from dnd_board.rules.shared.condition_effects import breaks_concentration
+                if status in (ConditionType.PRONE, ConditionType.EXHAUSTION) or breaks_concentration([status]) or duration(status):
                     protected = True
             protected = protected or held_gear.tracked(room) or bool(room.natural_sleep)
             starts_action = execute in (roll_sheet_death_saving_throw, update_sheet_exhaustion,
@@ -3103,8 +3104,9 @@ async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, pl
     if (condition_type == ConditionType.PRONE and not active and ConditionType.UNCONSCIOUS in sheet.conditions
             and ConditionType.UNCONSCIOUS not in sheet.suppressedConditions):
         raise HTTPException(409, "An Unconscious creature remains Prone")
+    from dnd_board.rules.shared.condition_effects import breaks_concentration
     if (condition_type in (ConditionType.DEAD, ConditionType.UNCONSCIOUS)
-            and not checkpoint_ready(room)):
+            or (active and sheet.id in room.active_concentrations and breaks_concentration([condition_type]))) and not checkpoint_ready(room):
         raise HTTPException(409, "Finish the pending decision before changing consciousness")
     if condition_type == ConditionType.EXHAUSTION:
         return await _update_exhaustion(room_id, sheet_id, playerKey, 1 if active else 0)
@@ -4059,8 +4061,40 @@ def build_room(room_id: str, saved: LoadedRoomSave | None) -> Room:
         add_npc(room, saved_board, "Merchant", legacy_shop=True)
         room.merchant_open = False
     sleep.reconcile(room, normalize_party_member_id)
+    reconcile_concentration(room)
     held_gear.release(room, normalize_party_member_id)
     return room
+
+
+def reconcile_concentration(room: Room) -> None:
+    """Repair stale saves in the restored room without writing into a live campaign."""
+    from dnd_board.rules.shared.condition_effects import breaks_concentration
+
+    if not room.active_concentrations:
+        return
+    members = {normalize_party_member_id(m.id, f"player-{i}"): m
+               for i, m in enumerate(room.party.members if room.party else [], 1)}
+
+    def authored(key, campaign):
+        member = members.get(key)
+        return (member.sheet.conditions or []) if member and member.sheet else []
+
+    def persist(campaign, key, conditions):
+        if key in members:
+            set_member_conditions(members[key], conditions)
+
+    local = replace(character_state_persistence(), save_room=lambda _: None,
+                    load_conditions=authored, persist_conditions=persist)
+    broken = []
+    for key in room.active_concentrations:
+        member = members.get(key)
+        immune = list(member.sheet.conditionImmunities or []) if member and member.sheet else []
+        immune.extend(g.immunity for g in protections.applicable(room, key).values())
+        conditions = room.condition_overrides.get(key, authored(key, room.id))
+        if breaks_concentration(conditions, room.suppressed_conditions.get(key, []), immune):
+            broken.append(key)
+    for key in broken:
+        clear_active_concentration(room, key, local)
 
 
 def seed_tokens(campaign_id: str | None = None) -> list[Token]:
