@@ -571,31 +571,105 @@
         "rule": "Apply distinct ending triggers for hiding and other sources",
         "mode": "assisted",
         "status": "Partial",
-        "notes": "The generic condition ends on attacks, damage or casting. Review Hide on p. 183 and each other source."
+        "notes": "Decision 148 separates Hide from independent Invisible. Individual spell and feature endings still need review.",
+        "test": "tests/test_hide.py::test_sources"
       },
       {
         "rule": "Require Heavy Obscurement or at least Three-Quarters Cover and no enemy line of sight to attempt Hide",
         "mode": "assisted",
-        "status": "Unverified",
-        "notes": "Hide, p. 183. Check this source separately from spell invisibility."
+        "status": "Complete",
+        "notes": "Decision 148. SRD pp. 14, 62, 86, 183–184, 187. See hide-source.md. The table confirms geometry, enemies, cues and noise.",
+        "test": "tests/test_hide.py::test_limits"
       },
       {
         "rule": "Require a successful DC 15 Dexterity (Stealth) check to become Invisible by hiding",
         "mode": "assisted",
-        "status": "Unverified",
-        "notes": "Hide, p. 183. Check this source separately from spell invisibility."
+        "status": "Complete",
+        "notes": "Decision 148. SRD pp. 14, 62, 86, 183–184, 187. See hide-source.md. The table confirms geometry, enemies, cues and noise.",
+        "test": "tests/test_hide.py::test_attempt"
       },
       {
         "rule": "Retain the Stealth total as the Wisdom (Perception) DC for finding the hidden creature",
         "mode": "assisted",
-        "status": "Unverified",
-        "notes": "Hide, p. 183. Check this source separately from spell invisibility."
+        "status": "Complete",
+        "notes": "Decision 148. SRD pp. 14, 62, 86, 183–184, 187. See hide-source.md. The table confirms geometry, enemies, cues and noise.",
+        "test": "tests/test_hide.py::test_discovery"
       },
       {
         "rule": "End Hide on discovery, sound louder than a whisper, an attack roll or casting a spell with a Verbal component",
         "mode": "assisted",
-        "status": "Unverified",
-        "notes": "Hide, p. 183. Check this source separately from spell invisibility."
+        "status": "Complete",
+        "notes": "Decision 148. SRD pp. 14, 62, 86, 183–184, 187. See hide-source.md. The table confirms geometry, enemies, cues and noise.",
+        "test": "tests/test_hide.py::test_sources"
+      },
+      {
+        "rule": "Allow Cunning Action and Naturally Stealthy through their feature grants",
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "Decision 148. SRD pp. 14, 62, 86, 183–184, 187. See hide-source.md. The table confirms geometry, enemies, cues and noise.",
+        "test": "tests/test_hide.py::test_cunning"
+      },
+      {
+        "rule": "Honor additional Bonus Action Hide grants without class checks",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 148. SRD pp. 14, 62, 86, 183–184, 187. See hide-source.md. The table confirms geometry, enemies, cues and noise.",
+        "test": "tests/test_hide.py::test_other_grant"
+      },
+      {
+        "rule": "Use the kept Stealth total after Inspiration or Lucky and commit once",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 148. SRD pp. 14, 62, 86, 183–184, 187. See hide-source.md. The table confirms geometry, enemies, cues and noise.",
+        "test": "tests/test_hide.py::test_kept"
+      },
+      {
+        "rule": "Review Hide and Search before payment and recheck the specific hiding attempt",
+        "mode": "assisted",
+        "status": "Complete",
+        "notes": "Decision 148. SRD pp. 14, 62, 86, 183–184, 187. See hide-source.md. The table confirms geometry, enemies, cues and noise.",
+        "test": "tests/test_hide.py::test_review"
+      },
+      {
+        "rule": "Apply Invisible to Initiative and incoming rolls with suppression, immunity and per-observer sight",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 148. SRD pp. 14, 62, 86, 183–184, 187. See hide-source.md. The table confirms geometry, enemies, cues and noise.",
+        "test": "tests/test_hide.py::test_incoming"
+      },
+      {
+        "rule": "Preserve Hide through a save-based grapple and reveal location after an attack roll",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 148. SRD pp. 14, 62, 86, 183–184, 187. See hide-source.md. The table confirms geometry, enemies, cues and noise.",
+        "test": "tests/test_hide.py::test_attack"
+      },
+      {
+        "rule": "End Hide on an off-turn attack and retain the benefit on the triggering roll",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 148. SRD pp. 14, 62, 86, 183–184, 187. See hide-source.md. The table confirms geometry, enemies, cues and noise.",
+        "test": "tests/test_hide.py::test_reaction"
+      },
+      {
+        "rule": "End Hide on Verbal casting and preserve it on a nonverbal save spell",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 148. SRD pp. 14, 62, 86, 183–184, 187. See hide-source.md. The table confirms geometry, enemies, cues and noise.",
+        "test": "tests/test_hide.py::test_spell"
+      },
+      {
+        "rule": "Keep Hide through declined and blocked casts",
+        "mode": "automated",
+        "status": "Complete",
+        "notes": "Decision 148. SRD pp. 14, 62, 86, 183–184, 187. See hide-source.md. The table confirms geometry, enemies, cues and noise.",
+        "test": "tests/test_hide.py::test_declined_cast"
+      },
+      {
+        "rule": "Apply special Hide grants, restricted actions and Stealth Attack exceptions",
+        "mode": "assisted",
+        "status": "Partial",
+        "notes": "Decision 148. Review Haste, Ready, creature abilities and Thief timing separately."
       }
     ]
   },

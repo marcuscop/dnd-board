@@ -717,6 +717,8 @@ def continue_effect_resolution(
             )
             consume_circumstance(room, current_source, attack_roll)
             attack_roll = yield current_source, attack_roll
+            from dnd_board.application.hiding import reveal_attack
+            reveal_attack(room, current_source, attack_roll)
             if attack_roll.resourcesSpent:
                 pending.roll = replace(
                     pending.roll, resourcesSpent=[*(pending.roll.resourcesSpent or []), *attack_roll.resourcesSpent],

@@ -1,3 +1,4 @@
+import { Hiding } from "./Hiding";
 import { useSightReview } from "./AttackSight";
 import { StepWind } from "./StepWind";
 import { RemainingAttacks } from "./Charges";
@@ -121,6 +122,9 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
       }
     }
   }
+  list.push({id:"hide", name:sheet.hidden ? "End Hide" : "Hide", terms:"stealth invisible hiding noise discovery",
+    detail:sheet.hidden ? "Discovery DC " + sheet.hidden.dc : "DC 15 Dexterity (Stealth)" + (sheet.bonusHide ? " · " + sheet.bonusHide : "")});
+  list.push({id:"find-hidden", name:"Search for a hidden enemy", terms:"perception find hidden", detail:"Action · Wisdom (Perception)"});
   if (sheet.burning && (!encounter || canTakeAction(encounter, sheet.id))) {
     list.push({ id: "extinguish", name: "Extinguish self", detail: "Action · Roll on the ground and stay Prone",
       terms: "burning fire stop drop roll put out flames" });
@@ -551,6 +555,9 @@ function Palette(props: Props & { request: OpenRequest; close: () => void }) {
       : selected?.gear
       ? <Flask {...props} gear={selected.gear} key={selected.gear + props.turnId} mentions={mentions} done={remember}
           review={playerKey !== "dm" && props.policy !== "automatic"} disabled={props.disabled || props.loadingTurn} />
+      : selected?.id === "hide" || selected?.id === "find-hidden"
+      ? <Hiding key={selected.id + props.turnId} {...props} search={selected.id === "find-hidden"}
+          review={playerKey !== "dm" && props.policy !== "automatic"} done={remember} />
       : selected?.id === "first-aid"
       ? <FirstAid key={selected.id + props.turnId} {...props} review={playerKey !== "dm" && props.policy !== "automatic"} done={remember} />
       : (selected?.id === "help-check" || selected?.id === "help-attack") && props.encounter

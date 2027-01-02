@@ -1,3 +1,4 @@
+import { Hiding } from "./Hiding";
 import { AttackSight, sightRuling } from "./AttackSight";
 import { StepWind } from "./StepWind";
 import { useCheckEquipment } from "./CheckEquipment";
@@ -950,6 +951,7 @@ function SheetCard({
           <span className="condition-pill" key={i.id}>{i.name} · {i.scrap?.seconds}s left</span>)}
         {sheet.footwear && <span className="condition-pill">{sheet.footwear.name} · Acrobatics Advantage</span>}
         {sheet.naturalSleep && <span className="condition-pill">Natural sleep</span>}
+        {sheet.hidden && <span className="condition-pill">Hidden</span>}
         {sheet.voiceBlocked && <span className="condition-pill">Voice blocked</span>}
         {sheet.underwater && <span className="condition-pill">Underwater · Fire resistance</span>}
         {sheet.jumpMultiplier > 1 && <span className="condition-pill">Jump ×{sheet.jumpMultiplier}</span>}
@@ -1776,6 +1778,8 @@ function FullSheet({
         (Object.keys(thrownGear) as Gear[]).map(gear =>
           <Flask key={gear + sheet.id + markContext.turnId} gear={gear} {...markContext} sheet={sheet} review={markContext.targetedReview}
             disabled={markContext.disabled || markContext.loadingTurn || (!isDm && markContext.pendingProposal)} />)}
+      {canRoll && <Hiding key={"hide-" + sheet.id + markContext.turnId} {...markContext} sheet={sheet} review={markContext.targetedReview} />}
+      {canRoll && <Hiding search key={"search-" + sheet.id + markContext.turnId} {...markContext} sheet={sheet} review={markContext.targetedReview} />}
       {canRoll && <FirstAid key={`aid-${sheet.id}-${encounter?.turnId}`} {...markContext} sheet={sheet}
         encounter={encounter} review={markContext.targetedReview} />}
       {canRoll && sheet.pendingChoices.length > 0 && (

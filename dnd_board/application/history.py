@@ -8,8 +8,12 @@ from dnd_board.character_sheet import RollLogEntry, TokenKind, enum_key, enum_la
 
 
 def record_event(room: Room, player: Player, subject: str, kind: str, summary: str) -> None:
+    record_outcome(room, player.player_key, subject, kind, summary)
+
+
+def record_outcome(room: Room, actor: str, subject: str, kind: str, summary: str) -> None:
     private = bool(subject) and not public_subject(room, subject)
-    room.events.append(CampaignEvent(uuid4().hex, time_ns(), kind, player.player_key, subject, summary, private))
+    room.events.append(CampaignEvent(uuid4().hex, time_ns(), kind, actor, subject, summary, private))
 
 
 def public_subject(room: Room, subject: str) -> bool:

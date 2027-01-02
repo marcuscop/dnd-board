@@ -980,6 +980,10 @@ export type CharacterSheet = {
   unaware: boolean;
   speechless: boolean;
   voiceBlocked: boolean;
+  hiddenInvisible: boolean;
+  hidden?: {dc:number; revision:string};
+  bonusHide?: string;
+  hideBehindLarger: boolean;
   passiveChecks: Record<string, number>;
   pendingChoices: ProgressionChoice[];
   spellDamageTraits: {

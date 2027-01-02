@@ -473,16 +473,18 @@ def _apply_effect_sheet_updates(
             previous = room.suppressed_conditions.get(update.tokenId, [])
             # Keep a pre-existing posture suppression while Unconscious would
             # otherwise immediately put the creature on the ground again.
-            explicit = [c for c in previous if c in update.conditions or (
-                c == ConditionType.PRONE and ConditionType.UNCONSCIOUS in update.conditions
-            )]
+            hidden = update.tokenId in room.hiding
+            explicit = [c for c in previous if c in update.conditions
+                        or (c == ConditionType.INVISIBLE and hidden)
+                        or (c == ConditionType.PRONE and ConditionType.UNCONSCIOUS in update.conditions)]
             for applied in update.appliedEffects or []:
                 effect = applied.effect
                 if not isinstance(effect, ConditionChangeEffect):
                     continue
                 if effect.operation == ConditionOperation.REMOVE and effect.condition in explicit:
                     explicit.remove(effect.condition)
-                if (effect.operation == ConditionOperation.SUPPRESS and effect.condition in update.conditions
+                if (effect.operation == ConditionOperation.SUPPRESS
+                        and (effect.condition in update.conditions or (hidden and effect.condition == ConditionType.INVISIBLE))
                         and effect.condition in reported
                         and effect.condition not in explicit):
                     explicit.append(effect.condition)

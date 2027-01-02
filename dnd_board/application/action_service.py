@@ -46,7 +46,7 @@ from dnd_board.character_sheet import (
     SheetSectionType,
     SkillType,
     SpellSaveOutcome,
-    SpellEntry, SpellId,
+    SpellComponent, SpellEntry, SpellId,
     spell_cast_key,
     TimeEconomy,
     active_roll_modifier_breakdown,
@@ -1678,6 +1678,10 @@ async def assert_spell_cast_allowed(
         reason = "Untrained armor prevents spellcasting"
         await log_blocked_roll(room, sheet, player, enum_label(spell.name), "Spell Cast", reason, operations)
         raise ActionServiceError(409, reason)
+    # The spoken component precedes a spell attack. Only change this request's
+    # projection here. The durable source ends when the cast is declared.
+    if sheet.hidden and SpellComponent.VERBAL in spell.components:
+        sheet.hidden = None
     failure = action_failure_chance(sheet.conditions, spell.castingTime, spell.components)
     if failure is None:
         return
@@ -1825,8 +1829,10 @@ def clear_conditions_after_outgoing_roll(
         or roll.resolution == RollResolutionMode.ATTACK_VS_ARMOR_CLASS
     )
     deals_damage = roll.resolution == RollResolutionMode.APPLY_DAMAGE and not roll.areaStrike
+    from dnd_board.application.hiding import reveal_attack
+    revealed = reveal_attack(room, sheet, roll)
     return clear_conditions_after_event(room, sheet, operations.state_persistence, activating=True,
-                                        is_spell=is_spell, is_attack=is_attack, deals_damage=deals_damage)
+                                        is_spell=is_spell, is_attack=is_attack, deals_damage=deals_damage) or revealed
 
 
 def clear_conditions_after_event(
@@ -2184,6 +2190,9 @@ async def _declare_spell(
 
     async def declare(payment: tuple[ResourceCost, ...]) -> dict[str, Any]:
         nonlocal costs
+        if SpellComponent.VERBAL in spell.components:
+            from dnd_board.application.hiding import end
+            end(room, sheet, player.player_key, "Verbal component")
         costs = payment
         if (spell.castingTime == TimeEconomy.REACTION or spell.quickeningCost is not None
                 or check_cast_payment(room.encounter, sheet.id, costs)):

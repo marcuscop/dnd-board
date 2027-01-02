@@ -34,9 +34,14 @@ def seed_training_party(work: Path, campaign: str, *, mage_armor: bool = False) 
         ring = equipment_item(EquipmentId.RING_OF_FEATHER_FALLING)
         ring.attunedTo = "player-1"
         party.members[0].sheet.equipment = [ring]
+    if campaign == "hide":
+        from dnd_board.character_sheet import ProficiencyLevel
+        party.members[0].abilityScores = AbilityScores(10, 20, 10, 10, 10, 10)
+        party.members[0].sheet.classes = [CharacterClassLevel(ClassType.ROGUE, 17)]
+        party.members[0].sheet.baseSkills = {"stealth": ProficiencyLevel.EXPERTISE}
     if campaign == "help-check":
         party.members[0].sheet.proficiencies = ["Thieves’ Tools"]
-    if campaign in ("knockout", "first-aid-action", "help-attack", "help-check", "opportunity", "ready-attack", "ready-dodge", "ready", "movement", "dodge", "grapple", "martial-dc", "martial-rolls", "light-follow", "bonus-strike", "flurry", "fixed-jump", "delayed-impact", "timed-fall", "slow-fall", "acrobatic-movement", "step-wind", "patient-defense", "extra-attack", "strike-size", "held-move", "close-hit", "reaction-cost"):
+    if campaign in ("hide", "knockout", "first-aid-action", "help-attack", "help-check", "opportunity", "ready-attack", "ready-dodge", "ready", "movement", "dodge", "grapple", "martial-dc", "martial-rolls", "light-follow", "bonus-strike", "flurry", "fixed-jump", "delayed-impact", "timed-fall", "slow-fall", "acrobatic-movement", "step-wind", "patient-defense", "extra-attack", "strike-size", "held-move", "close-hit", "reaction-cost"):
         conditions = [ConditionType.UNCONSCIOUS] if campaign == "close-hit" else []
         party.members.append(PartyMemberConfig(id="player-2", name="Marina", maxHp=25,
                                               sheet=PartyMemberSheet(conditions=conditions),
@@ -474,6 +479,7 @@ def main() -> None:
         seed_training_party(work, "dodge")
         seed_training_party(work, "movement")
         seed_training_party(work, "ready")
+        seed_training_party(work, "hide")
         seed_training_party(work, "first-aid-action")
         seed_training_party(work, "knockout")
         seed_training_party(work, "help-attack")

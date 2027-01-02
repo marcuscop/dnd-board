@@ -87,6 +87,7 @@ class SpeciesTraitDefinition:
     restGrants: tuple[RestResourceGrant, ...] = ()
     meditationMinutes: int | None = None
     capacitySizeIncrease: int = 0
+    hideBehindLarger: bool = False
 
 
 @dataclass(frozen=True)
@@ -197,7 +198,7 @@ COMMON_SPECIES_DEFINITIONS: dict[SpeciesType, SpeciesDefinition] = {
             SpeciesTraitDefinition(SpeciesTraitType.BRAVE, "You have advantage on saving throws you make to avoid or end the Frightened condition."),
             SpeciesTraitDefinition(SpeciesTraitType.HALFLING_NIMBLENESS, "You can move through the space of any creature that is a size larger than you."),
             SpeciesTraitDefinition(SpeciesTraitType.LUCK, "When you roll a 1 on the d20 of a D20 Test, you can reroll the die and must use the new roll."),
-            SpeciesTraitDefinition(SpeciesTraitType.NATURALLY_STEALTHY, "You can take the Hide action even when obscured only by a creature at least one size larger than you."),
+            SpeciesTraitDefinition(SpeciesTraitType.NATURALLY_STEALTHY, "You can take the Hide action even when obscured only by a creature at least one size larger than you.", hideBehindLarger=True),
         ),
     ),
     SpeciesType.HUMAN: SpeciesDefinition(

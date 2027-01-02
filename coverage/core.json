@@ -3204,8 +3204,9 @@
         {
           "rule": "Apply the Invisible checklist for Hide eligibility, Stealth, detection and ending triggers",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Hide and Influence · pp. 183–184"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 183–184. Decision 148. See the Invisible checklist for each trigger and exception.",
+          "test": "tests/test_hide.py::test_attempt"
         },
         {
           "rule": "Let the DM determine willingness with automatic acceptance or refusal and a check only for hesitation",
@@ -6102,8 +6103,9 @@
         {
           "rule": "Reveal the hidden attacker’s location on hit or miss",
           "mode": "assisted",
-          "status": "Unverified",
-          "notes": "Attack resolution · pp. 7–8, 14–15, 177, 183–184"
+          "status": "Complete",
+          "notes": "SRD pp. 14, 183–184. Decision 148. History prompts the table on an attack roll. The table supplies the location.",
+          "test": "tests/test_hide.py::test_reaction"
         },
         {
           "rule": "Check default melee reach of 5 feet and specific reach overrides",

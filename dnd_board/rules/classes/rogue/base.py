@@ -402,7 +402,7 @@ def feature_for_type(feature_type: RogueFeatureType, progression: RogueProgressi
         description=descriptions[feature_type],
         mechanics=(
             uncanny_dodge_mechanics() if feature_type == RogueFeatureType.UNCANNY_DODGE
-            else FeatureMechanics(bonusMovementActions=(MovementAction.DASH, MovementAction.DISENGAGE))
+            else FeatureMechanics(bonusHide=True, bonusMovementActions=(MovementAction.DASH, MovementAction.DISENGAGE))
             if feature_type == RogueFeatureType.CUNNING_ACTION
             else FeatureMechanics(evadeHalfDamageSave=AbilityType.DEXTERITY) if feature_type == RogueFeatureType.EVASION
             else None

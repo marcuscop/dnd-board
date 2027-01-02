@@ -2055,6 +2055,12 @@ class BreathState:
     lastRound: str | None = None
 
 
+@dataclass(frozen=True)
+class Hidden:
+    dc: int
+    revision: str
+
+
 @dataclass
 class CharacterSheet:
     id: str
@@ -2165,6 +2171,7 @@ class CharacterSheet:
     stowedFootwear: list[dict[str, str]] = field(default_factory=list)
     naturalSleep: bool = False
     voiceBlocked: bool = False
+    hidden: Hidden | None = None
     underwater: bool = False
     tradeOpen: bool | None = None
     challengeRating: str | None = None
@@ -2189,6 +2196,23 @@ class CharacterSheet:
         # Both builder and progression store proficiency labels on the sheet.
         labels = {label.strip().casefold().replace("’", "'") for label in self.proficiencies}
         return {tool for tool in SELECTABLE_TOOL_TYPES if tool.value.casefold() in labels}
+
+    @api_field
+    def hiddenInvisible(self) -> bool:
+        return (bool(self.hidden) and ConditionType.INVISIBLE not in self.conditionImmunities
+                and ConditionType.INVISIBLE not in self.suppressedConditions)
+
+    @api_field
+    def bonusHide(self) -> str | None:
+        return next((f.name for f in self.features if f.mechanics and f.mechanics.bonusHide), None)
+
+    @api_field
+    def hideBehindLarger(self) -> bool:
+        from dnd_board.rules.feats import character_species
+        from dnd_board.rules.species import species_definition
+
+        species = character_species(self)
+        return bool(species and any(t.hideBehindLarger for t in species_definition(species).traits))
 
     @api_field
     def bonusMovementActions(self) -> list[MovementAction]:
@@ -3545,11 +3569,18 @@ def condition_saving_throw_forced_failure_conditions(sheet: CharacterSheet, abil
     return modifier_conditions(sheet.conditions, CalculationType.SAVING_THROW, ModifierOperation.FORCE_FAILURE, ability=ability, explicit_suppressions=sheet.suppressedConditions)
 
 
+def with_hidden(sheet: CharacterSheet, conditions: list[ConditionType]) -> list[ConditionType]:
+    # Hide supplies Invisible without writing it into unrelated condition sources.
+    if sheet.hiddenInvisible:
+        return unique_conditions([*conditions, ConditionType.INVISIBLE])
+    return conditions
+
+
 def visibility_conditions(sheet: CharacterSheet) -> list[ConditionType]:
     # Keep DM-confirmed concealment by fog separate from other obscuration.
     if sheet.weather and sheet.weather.fog:
-        return unique_conditions([*sheet.conditions, ConditionType.HEAVILY_OBSCURED])
-    return sheet.conditions
+        return with_hidden(sheet, unique_conditions([*sheet.conditions, ConditionType.HEAVILY_OBSCURED]))
+    return with_hidden(sheet, sheet.conditions)
 
 
 def condition_outgoing_attack_advantage_conditions(sheet: CharacterSheet) -> list[ConditionType]:

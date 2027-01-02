@@ -147,12 +147,14 @@ def encounter_to_dict(encounter: EncounterState | None) -> dict[str, Any] | None
 
 
 def _initiative_sources(sheet: CharacterSheet, surprised: bool):
+    from dnd_board.character_sheet import with_hidden
+
     def sources(operation: ModifierOperation):
         return [
             condition
             for calculation in (CalculationType.ABILITY_CHECK, CalculationType.INITIATIVE)
             for condition in modifier_conditions(
-                fear_roll_conditions(sheet), calculation, operation, ability=AbilityType.DEXTERITY,
+                with_hidden(sheet, fear_roll_conditions(sheet)), calculation, operation, ability=AbilityType.DEXTERITY,
                 explicit_suppressions=sheet.suppressedConditions,
             )
         ]

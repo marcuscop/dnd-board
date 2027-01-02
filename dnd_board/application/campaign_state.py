@@ -7,7 +7,7 @@ from functools import cache
 from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 
-from dnd_board.character_sheet import AbilityType, DelayedImpact, Descent, TimedSource, BreathState, LoadState, DailyIntake, DamageCoating, IceState, TemperatureExposure, WeatherState, WaterExposure, ConditionDuration, ConditionType, DamageType, EquipmentSlot, Grapple
+from dnd_board.character_sheet import Hidden, AbilityType, DelayedImpact, Descent, TimedSource, BreathState, LoadState, DailyIntake, DamageCoating, IceState, TemperatureExposure, WeatherState, WaterExposure, ConditionDuration, ConditionType, DamageType, EquipmentSlot, Grapple
 from dnd_board.rules.encounter import ActiveActionActivation, EncounterState
 from dnd_board.rules.rest_timing import RestProgress
 from dnd_board.rules.dying import DeathSaves, Knockout
@@ -110,6 +110,7 @@ class CampaignRuntime:
     footwear: dict[str, dict[str, str]] = field(default_factory=dict)
     # Holder -> revision -> public pair name. Only worn pairs affect checks.
     stowed_footwear: dict[str, dict[str, str]] = field(default_factory=dict)
+    hiding: dict[str, Hidden] = field(default_factory=dict)
     voice_blocked: dict[str, bool] = field(default_factory=dict)
     underwater: dict[str, bool] = field(default_factory=dict)
     damage_resistances: dict[str, list[DamageType]] = field(default_factory=dict)

@@ -11,3 +11,5 @@ Use [035](035-action-declarations.md) card selection. Quick Search and repeat st
 Use the defender’s sight ruling at the hit for the Uncanny Dodge prompt on that attack (p. 63). The opposite view cannot establish eligibility. A separately created damage card carries no preceding attack ruling. Adjudicate that link at the table.
 
 Revisit when sight changes between nested rolls or calibrated geometry becomes available. Separate [146](146-sight.md) ability checks, other sight-required effects, Hide and location disclosure, source-specific invisibility endings, third-party close-range enemies and numerical cover.
+
+[148](148-hide.md) tracks Invisible from Hide independently and prompts the table to disclose the attacker’s location.

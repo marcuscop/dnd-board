@@ -47,6 +47,7 @@ class Kind(StrEnum):
     ACID = "Acid"
     FLASK = "Alchemist's Fire"
     EXTINGUISH = "Extinguish self"
+    HIDE = "Hide or Search"
     DODGE = "Dodge"
     BOND = "Weapon bond"
     EXCHANGE = "Exchange"
@@ -317,7 +318,7 @@ def needs_review(policy, kind, mode):
     return policy == ActionPolicy.APPROVAL or (
         policy == ActionPolicy.ADJUDICATION and (
             mode in (TargetMode.SINGLE, TargetMode.AREA, TargetMode.GROUP)
-            or kind in (Kind.INVENTORY, Kind.SAMPLE, Kind.ALCHEMY, Kind.TINDERBOX, Kind.POUR, Kind.OIL, Kind.HOLY_WATER, Kind.ACID, Kind.FLASK, Kind.REPEAT, Kind.VOLLEY, Kind.PROTECTION, Kind.MARK, Kind.AREA, Kind.FIRST_AID, Kind.RIDE, Kind.TRANSPORT, Kind.HELP, Kind.UNARMED)
+            or kind in (Kind.HIDE, Kind.INVENTORY, Kind.SAMPLE, Kind.ALCHEMY, Kind.TINDERBOX, Kind.POUR, Kind.OIL, Kind.HOLY_WATER, Kind.ACID, Kind.FLASK, Kind.REPEAT, Kind.VOLLEY, Kind.PROTECTION, Kind.MARK, Kind.AREA, Kind.FIRST_AID, Kind.RIDE, Kind.TRANSPORT, Kind.HELP, Kind.UNARMED)
         )
     )
 

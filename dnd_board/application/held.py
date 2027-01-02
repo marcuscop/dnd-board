@@ -217,6 +217,8 @@ async def resolve_projectile(room, caster, target, payload, actions, resolution)
     consume_circumstance(room, caster, payload)
 
     async def resolve(roll):
+        from dnd_board.application.hiding import reveal_attack
+        reveal_attack(room, caster, roll)
         clear_conditions_after_event(room, caster, actions.state_persistence,
                                      is_attack=roll.containsAttack, deals_damage=not roll.containsAttack)
         return await resolve_pending_roll(room, roll, target, False, resolution)

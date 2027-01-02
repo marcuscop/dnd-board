@@ -729,7 +729,8 @@ class CharacterEffectExecutionContext:
                     recipient.conditions = [condition for condition in recipient.conditions if condition != effect.condition]
                     self.outcomes.append(f"loses {label}")
             else:
-                if effect.condition in recipient.conditions and effect.condition not in recipient.suppressedConditions:
+                present = effect.condition in recipient.conditions or (effect.condition == ConditionType.INVISIBLE and actor.hidden)
+                if present and effect.condition not in recipient.suppressedConditions:
                     recipient.suppressedConditions.append(effect.condition)
                 self.outcomes.append(f"suppresses {label}")
             recipient.apply_posture()

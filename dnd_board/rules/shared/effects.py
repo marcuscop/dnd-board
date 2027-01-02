@@ -1631,6 +1631,7 @@ class FeatureMechanics:
     actionCategory: ActionCategory = ActionCategory.FEATURE
     exchanges: tuple[ResourceExchange, ...] = ()
     bonusMovementActions: tuple[MovementAction, ...] = ()
+    bonusHide: bool = False
     movementOnCast: MovementAction | None = None
     compulsoryDash: ConditionType | None = None
     repeatSaveWithoutSight: AbilityType | None = None
