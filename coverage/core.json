@@ -2826,10 +2826,97 @@
           "test": "tests/test_ready.py::test_response_turn"
         },
         {
-          "rule": "Resolve compulsory Dash and action restrictions from Wind Walk, Fear, Eyebite and Mace of Terror",
+          "rule": "Require a paid Dash, separate travel and safest-route confirmation on each affected turn",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 137. SRD pp. 10, 14, 130, 179–182. See compulsory-dash-source.md.",
+          "test": "tests/test_compulsory_dash.py::test_flee"
+        },
+        {
+          "rule": "Let the DM confirm nowhere to move or adjudicate conflicting actions without clearing Fear",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 137. SRD pp. 10, 14, 130, 179–182. See compulsory-dash-source.md.",
+          "test": "tests/test_compulsory_dash.py::test_exception"
+        },
+        {
+          "rule": "Exclude standing costs alone from recorded escape travel and preserve real travel through reload",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 137. SRD pp. 10, 14, 130, 179–182. See compulsory-dash-source.md.",
+          "test": "tests/test_compulsory_dash.py::test_stand"
+        },
+        {
+          "rule": "Keep an existing Frightened condition separate from a successful save against Fear",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 137. SRD pp. 10, 14, 130, 179–182. See compulsory-dash-source.md.",
+          "test": "tests/test_compulsory_dash.py::test_other_fear"
+        },
+        {
+          "rule": "Retain compulsory Dash while another failed Fear source remains",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 137. SRD pp. 10, 14, 130, 179–182. See compulsory-dash-source.md.",
+          "test": "tests/test_compulsory_dash.py::test_overlap"
+        },
+        {
+          "rule": "Remove the obligation on caster incapacitation and preserve prior unrelated Frightened",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 137. SRD pp. 10, 14, 130, 179–182. See compulsory-dash-source.md.",
+          "test": "tests/test_compulsory_dash.py::test_prior"
+        },
+        {
+          "rule": "Expire timed Fear on remaining recipients after one minute",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 137. SRD pp. 10, 14, 130, 179–182. See compulsory-dash-source.md.",
+          "test": "tests/test_compulsory_dash.py::test_expiry"
+        },
+        {
+          "rule": "Use normal Dash payment and DM approval while compelled",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 137. SRD pp. 10, 14, 130, 179–182. See compulsory-dash-source.md.",
+          "test": "tests/test_compulsory_dash.py::test_review"
+        },
+        {
+          "rule": "Suspend compulsory Dash under suppression and clear the obligation on DM condition correction",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 137. SRD pp. 10, 14, 130, 179–182. See compulsory-dash-source.md.",
+          "test": "tests/test_compulsory_dash.py::test_suppression"
+        },
+        {
+          "rule": "Resolve held-item drops on a failed Fear save independently of Frightened immunity",
           "mode": "unsupported",
           "status": "Missing",
-          "notes": "SRD 5.2.1. Decision 031. See dash-source.md 18–19, 34."
+          "notes": "Decision 137. SRD pp. 129–130, 174, 229. See compulsory-dash-source.md and dash-source.md."
+        },
+        {
+          "rule": "Resolve sight-dependent Fear saves at turn end and remove only that recipient and casting, including overlapping potency",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "Decision 137. SRD pp. 129–130, 174, 229. See compulsory-dash-source.md and dash-source.md."
+        },
+        {
+          "rule": "Apply Eyebite Panicked targeting, shortest safe route and escape at 60 feet without sight",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "Decision 137. SRD pp. 129–130, 174, 229. See compulsory-dash-source.md and dash-source.md."
+        },
+        {
+          "rule": "Apply Mace of Terror action restrictions, escape options and turn-end saves",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "Decision 137. SRD pp. 129–130, 174, 229. See compulsory-dash-source.md and dash-source.md."
+        },
+        {
+          "rule": "Limit Wind Walk actions while in cloud form",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "Decision 137. SRD pp. 129–130, 174, 229. See compulsory-dash-source.md and dash-source.md."
         },
         {
           "rule": "Apply listed monster movement permissions and recharge limits",

@@ -485,6 +485,7 @@ export type EffectNode = {
   };
 };
 export type FeatureMechanics = {
+  compulsoryDash?: ConditionType;
   fallReactionReduction?: number;
   firstRoundTurnPenalty?: number;
   readyDartsBlockedBy?: ConditionType;
@@ -855,6 +856,9 @@ export type MovementRate = { mode: "speed" | "burrow" | "climb" | "fly" | "swim"
 
 export type CharacterSheet = {
   specialSpeeds: MovementRate[];
+  compulsoryDash: boolean;
+  escapeSources: string[];
+  traveled: boolean;
   dashes: MovementRate[];
   creatureSize?: string;
   movementSpent: number;

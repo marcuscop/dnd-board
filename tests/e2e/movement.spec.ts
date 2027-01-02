@@ -8,6 +8,7 @@ test("a rogue can Dash and Disengage, with DM rulings before and after", async (
   const turnId = (await started.json()).encounter.turnId;
   await page.goto("/movement/player=dm/sheet");
   const open = page.getByRole("button", { name: "Open Scout" });
+  await expect(page.getByRole("button", { name: "End Turn" })).toBeVisible();
   await open.click();
   const movement = page.getByRole("region", { name: "Movement", exact: true });
   await movement.getByLabel("Dash speed").selectOption("fly");
@@ -32,6 +33,7 @@ test("a rogue can Dash and Disengage, with DM rulings before and after", async (
   await bonus.click();
   await expect(movement).toContainText("Disengaged for the rest of this turn");
   await page.reload();
+  await expect(page.getByRole("button", { name: "End Turn" })).toBeVisible();
   await open.click();
   await expect(movement).toContainText("Dash +50 ft");
   await expect(bonus).toBeDisabled();

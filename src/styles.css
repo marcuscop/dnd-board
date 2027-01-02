@@ -2407,3 +2407,13 @@ canvas.is-dragging,
 .thin-ice label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .thin-ice input:not([type=checkbox]), .thin-ice select { min-width: 0; flex: 1; max-width: 100%; }
 .thin-ice small { overflow-wrap: anywhere; line-height: 1.4; }
+
+.escape-route {
+  display: grid;
+  gap: .35rem;
+  flex-basis: 100%;
+  justify-items: center;
+  font-size: .85rem;
+  text-align: center;
+}
+.escape-route select { max-width: 100%; }

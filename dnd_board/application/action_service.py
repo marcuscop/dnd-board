@@ -2132,6 +2132,13 @@ async def _declare_spell(
             await operations.broadcast_room(room)
             await operations.broadcast_sheets(room)
             return {"roomId": room.id, "roll": roll_payload_to_dict(payload)}
+        if spell.mechanics and spell.mechanics.compulsoryDash:
+            from dnd_board.application.room_state import ActiveConcentration
+            from dnd_board.character_sheet import MovementSpell
+            grant = MovementSpell((), spell.duration.amount * 10, level, payload.createdAt // 1000,
+                                  spell.mechanics.compulsoryDash, payload.id, payload.damageSaveDc)
+            room.active_concentrations[sheet.id] = ActiveConcentration(
+                sheet.id, spell.id, payload.sourceLabel, [], movementSpell=grant)
         return await store_outgoing_roll(room, sheet, payload, operations)
 
     async def declare(payment: tuple[ResourceCost, ...]) -> dict[str, Any]:

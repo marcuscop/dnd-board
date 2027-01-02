@@ -131,7 +131,19 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
         detail: participant?.controlling ? "Controlled mount" : "Riding", terms: "riding ride unseat fall prone saddle" });
     }
     if (encounter?.currentParticipantId === sheet.id) {
+      if (sheet.compulsoryDash) {
+        const choices = sheet.bonusMovementActions.includes("dash") ? ["action", "bonus"] : ["action"];
+        for (const cost of choices) {
+          const bonus = cost === "bonus";
+          const available = bonus ? participant?.resources.some(r => r.resource === "bonusAction" && r.current > 0)
+            : canTakeAction(encounter, sheet.id);
+          list.push({id: "flee/" + cost, name: "Dash to flee · " + (bonus ? "Bonus Action" : "Action"),
+            path: "movement", params: {action:"dash", bonus:String(bonus)}, terms:"fear frightened escape",
+            detail:"Then move away by the safest route", reason: available ? undefined : "Action unavailable"});
+        }
+      }
       for (const action of sheet.activeConcentration?.movementSpell?.actions ?? []) {
+        if (sheet.compulsoryDash && action === "dash") continue;
         const name = action === "dash" ? "Dash" : "Disengage";
         list.push({id: "spell-move/" + action, name: name + " · Bonus Action",
           path: "movement", params: {action, bonus: "true"}, terms: sheet.activeConcentration?.spellName ?? "",
@@ -721,7 +733,8 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
   const dismissing = entry.path === "dismiss-timed-cast" || endingMovement;
   const [components, confirmComponents] = useState(false);
   const [dashMode, setDashMode] = useState("speed");
-  const chooseDash = spell?.movementSpell?.openingDash || entry.id === "spell-move/dash";
+  const movementDash = entry.id === "spell-move/dash" || entry.id.startsWith("flee/");
+  const chooseDash = spell?.movementSpell?.openingDash || movementDash;
   const rates = [{mode:"speed", feet:sheet.speed}, ...sheet.specialSpeeds];
   const review = !dismissing && entry.path !== "flurry/end" && playerKey !== "dm" && (props.policy === "approval" ||
     (props.policy === "adjudication" && (hasTargets || hand || entry.id.startsWith("escape/"))));
@@ -757,7 +770,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
       await postJson(`/api/rooms/${encode(props.roomId)}/sheet/${encode(sheet.id)}/${path}`, {
         playerKey, turnId, ...timing, ...params, ...equipment.params, lightlyObscured: (sight && obscured) || undefined, distanceFeet: bounds ? Number(feet) : undefined, hand: hand ? mode : undefined,
         ...(spell?.movementSpell ? { componentsConfirmed: components, dashMode: chooseDash ? dashMode : undefined } : {}),
-        ...(entry.id === "spell-move/dash" ? {mode: dashMode} : {}),
+        ...(movementDash ? {mode: dashMode} : {}),
         ...(group ? { triggerId: reaction ? trigger : undefined, confirmed: true } : {}),
         targets: targets.length ? JSON.stringify(targets) : undefined, intent: intent.trim() || undefined
       });
@@ -796,6 +809,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
     </> : <>
       <fieldset disabled={busy || disabled || (remote && props.loadingTurn)}>
         {equipment.control}
+        {spell?.mechanics?.compulsoryDash && <p>Confirm the 30-foot Cone and components. On a failed save, resolve dropped items at the table. Frightened targets must Dash and flee unless trapped.</p>}
         {spell?.movementSpell && <>
           <p>{spell.movementSpell.summary} Concentration · Up to 10 minutes.</p>
           <label><input type="checkbox" checked={components} onChange={e => confirmComponents(e.target.checked)} />

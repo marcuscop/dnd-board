@@ -201,7 +201,7 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             caster.equipment = [
                 replace(equipment_item(EquipmentId.SHORTBOW), slot=EquipmentSlot.TWO_HANDS, inventoryManaged=True)
             ]
-    if campaign in ("timed-hits", "spell-knockout", "declare", "descent-manual", "descent-sources", "fall-reaction", "timed-jump", "spell-movement", "review", "projectiles", "volley", "volley-review"):
+    if campaign in ("timed-hits", "spell-knockout", "declare", "descent-manual", "descent-sources", "fall-reaction", "timed-jump", "spell-movement", "compulsory-dash", "review", "projectiles", "volley", "volley-review"):
         from copy import deepcopy
         from dnd_board.rules.spells import wizard_spell_entry, SpellId
         caster, guard = party.members
@@ -213,6 +213,9 @@ def seed_hit_party(work: Path, campaign: str) -> None:
             caster.sheet.spells.append(wizard_spell_entry(SpellId.MAGIC_MISSILE))
         if campaign in ("descent-sources", "descent-manual", "fall-reaction"):
             caster.sheet.spells.append(wizard_spell_entry(SpellId.FEATHER_FALL))
+        if campaign == "compulsory-dash":
+            caster.sheet.spells.append(wizard_spell_entry(SpellId.FEAR))
+            guard.sheet.askBeforeSave = True
         if campaign == "spell-movement":
             from dnd_board.character_sheet import MovementRate, SpeedMode
             caster.sheet.specialSpeeds = [MovementRate(SpeedMode.FLY, 50)]
@@ -334,6 +337,7 @@ def main() -> None:
         seed_hit_party(work, "fall-reaction")
         seed_hit_party(work, "timed-jump")
         seed_hit_party(work, "spell-movement")
+        seed_hit_party(work, "compulsory-dash")
         seed_hit_party(work, "descent-sources")
         seed_hit_party(work, "descent-manual")
         seed_hit_party(work, "projectiles")

@@ -270,6 +270,9 @@ def apply_roll_result_flow(
         roll,
         concentration_source,
         persistence,
+        applied=effect_resolution.appliedEffects if effect_resolution is not None else None,
+        saved=resolved_roll.damageSaveSucceeded,
+        immunities=target.conditionImmunities,
     )
     if roll.areaStrike and source and (damage_taken > 0 or resolution.damageTaken > 0):
         prior = set(room.active_concentrations)
@@ -325,6 +328,10 @@ def clear_active_concentration(
     persistence: CharacterStatePersistence,
 ) -> list[str]:
     active = room.active_concentrations.pop(caster_sheet_id, None)
+    if active and active.movementSpell and active.movementSpell.castId:
+        for key, pending in list(room.pending_rolls.items()):
+            if pending.id == active.movementSpell.castId:
+                del room.pending_rolls[key]
     ongoing_changed = False
     for target_sheet_id, effects in list(room.ongoing_effects.items()):
         remaining = ongoing_effects_after_ending(
@@ -1089,6 +1096,7 @@ def _apply_resolved_conditions(
     roll: RollPayload,
     source: CharacterSheet | None,
     persistence: CharacterStatePersistence,
+    *, applied=None, saved=None, immunities=(),
 ) -> None:
     room.condition_overrides[sheet_id] = list(conditions)
     from dnd_board.rules.timed_spells import sync
@@ -1127,6 +1135,15 @@ def _apply_resolved_conditions(
                 saveDc=roll.damageSaveDc,
                 advantage=ending.advantage,
             )
+    # A successful save cannot attach a new source to a pre-existing condition.
+    active = room.active_concentrations.get(source.id) if source else None
+    grant = active.movementSpell if active else None
+    if grant and grant.castId == roll.id and grant.compelledCondition:
+        if saved or grant.compelledCondition in immunities or (applied is not None and not any(
+            isinstance(a.effect, ConditionChangeEffect) and a.effect.operation == ConditionOperation.ADD
+            and a.effect.condition == grant.compelledCondition for a in applied
+        )):
+            source = None
     _record_active_concentration_conditions(
         room,
         source,
@@ -1185,7 +1202,10 @@ def _record_active_concentration_conditions(
                 condition=condition,
                 spellId=spell.id,
                 casterSheetId=caster_sheet_id,
-                wasAlreadyActive=condition in previous_condition_set,
+                wasAlreadyActive=condition in previous_condition_set and not any(
+                    prior.targetSheetId == target_sheet_id and prior.condition == condition and not prior.wasAlreadyActive
+                    for other in room.active_concentrations.values() for prior in other.conditionSources
+                ),
             )
         )
 

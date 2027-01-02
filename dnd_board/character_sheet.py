@@ -1802,6 +1802,9 @@ class MovementSpell:
     remaining: int
     level: int
     startedAt: int
+    compelledCondition: ConditionType | None = None
+    castId: str | None = None
+    saveDc: int | None = None
 
 
 @dataclass
@@ -2104,6 +2107,9 @@ class CharacterSheet:
     surfaceSteps: tuple[str, ...] = ()
     jumpMultiplier: int = 1
     fixedJumps: tuple[FixedJump, ...] = ()
+    compulsoryDash: bool = False
+    traveled: bool = False
+    escapeSources: tuple[str, ...] = ()
     passengerId: str | None = None
     travelingWith: str | None = None
     movementSpent: int = 0

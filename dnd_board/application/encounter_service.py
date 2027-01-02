@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, replace
 from time import time_ns
+from enum import StrEnum
 from typing import Any
 
 from dnd_board.application.history import record_event
@@ -449,6 +450,30 @@ def _require_landings(room: Room, ending: Iterable[str]) -> None:
             raise EncounterServiceError(409, "Strong Wind · confirm landing on the sheet or resolve the fall first")
 
 
+class EscapeRoute(StrEnum):
+    FLED = "fled"
+    BLOCKED = "blocked"
+    ADJUDICATED = "adjudicated"
+
+
+def confirm_escape(room, player, sheet, route):
+    if not sheet or not sheet.compulsoryDash:
+        if route is not None:
+            raise EncounterServiceError(409, "The compulsory movement changed")
+        return
+    if route is None:
+        raise EncounterServiceError(409, "Dash and flee by the safest route or ask the DM to confirm an exception")
+    if route == EscapeRoute.FLED:
+        if not sheet.dashes or not sheet.traveled:
+            raise EncounterServiceError(409, "Record Dash and movement before confirming the route")
+        outcome = "Dashed and fled by the safest route"
+    else:
+        if player.player_key != "dm":
+            raise EncounterServiceError(403, "Only the DM can adjudicate an exception")
+        outcome = "Nowhere to move" if route == EscapeRoute.BLOCKED else "DM resolved conflicting or prevented movement"
+    record_event(room, player, sheet.id, "movement", f"{sheet.name} · {outcome}")
+
+
 async def advance_turn(
     room: Room,
     player: Player,
@@ -457,6 +482,7 @@ async def advance_turn(
     operations: EncounterOperations,
     *,
     pending_order: tuple[EncounterParticipant, ...] | None = None,
+    escape_route: EscapeRoute | None = None,
 ) -> EncounterState:
     encounter = room.encounter
     if encounter is None:
@@ -476,6 +502,9 @@ async def advance_turn(
 
     ending = [encounter.currentParticipantId, *_directed_this_turn(encounter)]
     _require_landings(room, ending)
+    # Removing the current combatant is a DM correction, not ordinary turn completion.
+    if pending_order is None:
+        confirm_escape(room, player, current, escape_route)
     missed_ritual = False
     for actor in ending:
         active = room.active_concentrations.get(actor)

@@ -195,6 +195,7 @@ class EncounterParticipantState:
     checkHelp: tuple[CheckHelp, ...] = ()
     readied: tuple[ReadiedAction, ...] = ()
     movementSpent: int = 0
+    traveled: bool = False
     mountId: str | None = None
     controlling: bool = False
     directedRound: int | None = None
@@ -547,6 +548,7 @@ def participant_state_after_turn_end(
         jumpMultiplier=1,
         passengerId=None,
         movementSpent=0,
+        traveled=False,
         directedTurn=None,
         healingBlockedThisTurn=(),
         resources=tuple(

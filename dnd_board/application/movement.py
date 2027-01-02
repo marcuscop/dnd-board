@@ -68,6 +68,7 @@ def project(sheet: CharacterSheet, encounter: EncounterState | None) -> None:
     if sheet.id in actors(encounter):
         state = participant_state(encounter, sheet.id)
         sheet.movementSpent = state.movementSpent
+        sheet.traveled = state.traveled
         sheet.dashes = state.dashes
         sheet.disengaged = state.disengaged
         sheet.jumpMultiplier = state.jumpMultiplier
@@ -180,6 +181,13 @@ class SurfaceStop:
         raise ActionServiceError(400, "Confirm where surface travel ends")
 
 
+def compelled_by(room, actor, condition):
+    return any(active.movementSpell and active.movementSpell.compelledCondition == condition
+               and any(source.targetSheetId == actor and source.condition == condition
+                       for source in active.conditionSources)
+               for active in room.active_concentrations.values())
+
+
 def is_prone(sheet: CharacterSheet) -> bool:
     return ConditionType.PRONE in sheet.conditions and ConditionType.PRONE not in sheet.suppressedConditions
 
@@ -249,9 +257,14 @@ class Jump:
         return label, base, 10 if self.approach == Approach.FRESH else 0
 
 
-def commit_travel(room, actor, total, source):
+def commit_travel(room, actor, total, source, step=None):
     state = participant_state(room.encounter, actor)
-    room.encounter = replace_participant_state(room.encounter, replace(state, movementSpent=total))
+    # Reducing a total may undo the only segment. Standing and mounting also cost movement.
+    if step == Step.CORRECT:
+        traveled = state.traveled and total >= state.movementSpent
+    else:
+        traveled = state.traveled or step not in (Step.STAND, Step.DROP)
+    room.encounter = replace_participant_state(room.encounter, replace(state, movementSpent=total, traveled=traveled))
     if source:
         room.encounter = record_interaction_usage(room.encounter, actor, source, UsageScope.ONCE_ON_OWN_TURN)
 
@@ -398,7 +411,7 @@ async def travel(room: Room, player: Player, sheet: CharacterSheet, turn: str, s
     if step == Step.CORRECT and total == spent:
         return {"movementSpent": spent, "unchanged": True}
     def move():
-        commit_travel(room, sheet.id, total, jump.source)
+        commit_travel(room, sheet.id, total, jump.source, step)
 
     if slippery or (slippery is False and sheet.ice and sheet.ice.present):
         result = await ice.cross(room, player, sheet, slippery, label, operations, move)

@@ -128,6 +128,7 @@ from dnd_board.application.board_service import (
     set_token_scene as apply_token_scene,
 )
 from dnd_board.application.encounter_service import (
+    EscapeRoute,
     EncounterOperations,
     EncounterServiceError,
     adjust_encounter_resource,
@@ -934,7 +935,7 @@ async def edit_room_encounter(
 @app.post("/api/rooms/{room_id}/encounter/advance")
 @gameplay_checkpoint
 async def advance_room_encounter(room_id: str, playerKey: str, turnId: str,
-                                 moverSize: str = "", occupantSize: str = "") -> dict[str, Any]:
+                                 moverSize: str = "", occupantSize: str = "", escapeRoute: EscapeRoute | None = None) -> dict[str, Any]:
     room = get_or_create_room(sanitize_room_id(room_id))
     player = Player("http-encounter-advance", "Encounter", normalize_player_key(playerKey, room.id), None, room.id)
     if moverSize or occupantSize:
@@ -956,7 +957,7 @@ async def advance_room_encounter(room_id: str, playerKey: str, turnId: str,
             player,
             turnId,
             visible_sheets(room, Player("encounter-dm", "DM", "dm", None, room.id)),
-            encounter_operations(),
+            encounter_operations(), escape_route=escapeRoute,
         )
     except EncounterServiceError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from error
@@ -3063,6 +3064,8 @@ async def update_sheet_condition(room_id: str, sheet_id: str, condition: str, pl
             and any(p.participantId == sheet.id for p in room.encounter.participantStates)):
         raise HTTPException(409, "Use Drop Prone or Stand Up on your turn, or ask the DM to correct Prone")
     from dnd_board.rules.descent import grant
+    if not active and not is_dm(player) and movement.compelled_by(room, sheet.id, condition_type):
+        raise HTTPException(409, "Ask the DM to resolve the end of compulsory movement")
     sources = room.timed_conditions.get(sheet.id, {}).get(condition_type, ())
     if not active and not is_dm(player) and any(s.castId for s in sources):
         raise HTTPException(409, "Ask the caster to dismiss the spell or the DM to correct it")
@@ -4586,6 +4589,16 @@ def visible_sheets(room: Room, player: Player) -> list[CharacterSheet]:
             sheet.readied = ()
         elif active := room.active_concentrations.get(sheet.id):
             sheet.heldSpell = active.held
+    for target in sheets:
+        if target.compulsoryDash:
+            target.escapeSources = tuple(
+                caster.name for caster in sheets
+                if (active := room.active_concentrations.get(caster.id)) and active.movementSpell
+                and active.movementSpell.compelledCondition and any(
+                    src.targetSheetId == target.id and src.condition == active.movementSpell.compelledCondition
+                    for src in active.conditionSources
+                )
+            )
     if room.descents or room.timed_conditions or any(r.timedRounds for r in room.pending_rolls.values()):
         from dnd_board.rules.timed_spells import cast_options
         names = {s.id: s.name for s in sheets}
@@ -4759,6 +4772,9 @@ def token_to_sheet(
         sheet.suppressedConditions,
     )
     movement.project(sheet, room.encounter if room else None)
+    if room and room.encounter and room.encounter.currentParticipantId == sheet.id:
+        sheet.compulsoryDash = any(movement.compelled_by(room, sheet.id, c)
+                                   for c in sheet.conditions if c not in sheet.suppressedConditions)
     if room:
         arcane_hand.project(room, sheet)
         sheet.cannotStand = movement.laughter_blocks_standing(room, sheet.id)
