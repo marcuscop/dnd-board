@@ -7,7 +7,7 @@ import re
 from dnd_board.rules.shared.tool_types import ToolType
 
 from dnd_board.character_sheet import (
-    AbilityType,
+    AbilityType, FixedJump, ResourceId,
     ArmorCategory,
     CharacterSheet,
     ConditionType,
@@ -141,6 +141,7 @@ class EquipmentId(Enum):
     HALBERD = "Halberd"
     HAND_CROSSBOW = "Hand Crossbow"
     HEAVY_CROSSBOW = "Heavy Crossbow"
+    BOOTS_OF_STRIDING_AND_SPRINGING = "Boots of Striding and Springing"
     RING_OF_FEATHER_FALLING = "Ring of Feather Falling"
     SENTINEL_SHIELD = "Sentinel Shield"
     ROD_OF_ALERTNESS = "Rod of Alertness"
@@ -374,6 +375,13 @@ class WornDescent:
 
 
 @dataclass(frozen=True)
+class WornJump:
+    jump: FixedJump
+    minimumSpeed: int
+    requiresAttunement: bool = True
+
+
+@dataclass(frozen=True)
 class EquipmentDefinition:
     equipmentId: EquipmentId
     name: str
@@ -400,7 +408,12 @@ class EquipmentDefinition:
     wornSpell: SpellId | None = None
     wornSlot: EquipmentSlot | None = None
     wornDescent: WornDescent | None = None
+    wornJump: WornJump | None = None
     heldAdvantage: HeldAdvantage | None = None
+
+    @property
+    def wornBenefit(self):
+        return self.wornDescent or self.wornJump
 
     @property
     def itemType(self) -> EquipmentType:
@@ -428,7 +441,7 @@ def valid_equipment_slots(item: EquipmentItem) -> set[EquipmentSlot]:
             return {EquipmentSlot.CARRIED}
         return {EquipmentSlot.CARRIED, EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND}
     if definition and definition.wornSlot:
-        if definition.wornDescent and (item.quantity != 1 or item.itemType != definition.itemType):
+        if definition.wornBenefit and (item.quantity != 1 or item.itemType != definition.itemType):
             return {EquipmentSlot.CARRIED}
         return {EquipmentSlot.CARRIED, definition.wornSlot}
     if item.itemType == EquipmentType.ARMOR:
@@ -449,9 +462,9 @@ def valid_equipment_slots(item: EquipmentItem) -> set[EquipmentSlot]:
     return slots
 
 
-def worn_descent(actor, equipment, item):
+def worn_benefit(actor, equipment, item):
     definition = EQUIPMENT_DEFINITIONS.get(item.definitionId)
-    if not definition or not (rule := definition.wornDescent):
+    if not definition or not (rule := definition.wornBenefit):
         return None, ""
     if item.quantity != 1 or item.itemType != definition.itemType:
         return None, "Requires one individual item of the correct type."
@@ -464,6 +477,11 @@ def worn_descent(actor, equipment, item):
     if item.slot != definition.wornSlot:
         return None, definition.notes
     return rule, definition.notes
+
+
+def worn_descent(actor, equipment, item):
+    rule, note = worn_benefit(actor, equipment, item)
+    return (rule, note) if isinstance(rule, WornDescent) else (None, "")
 
 
 def active_grip(sheet: CharacterSheet) -> bool:
@@ -720,6 +738,12 @@ EQUIPMENT_DEFINITIONS: dict[EquipmentId, EquipmentDefinition] = {
     EquipmentId.GAMING_SET: gear_definition(EquipmentId.GAMING_SET, 0, VARIABLE_COST, category=EquipmentCategory.TOOL),
     EquipmentId.GLASS_BOTTLE: gear_definition(EquipmentId.GLASS_BOTTLE, 2, cost_gp(2)),
     EquipmentId.GRAPPLING_HOOK: gear_definition(EquipmentId.GRAPPLING_HOOK, 4, cost_gp(2)),
+    EquipmentId.BOOTS_OF_STRIDING_AND_SPRINGING: EquipmentDefinition(
+        EquipmentId.BOOTS_OF_STRIDING_AND_SPRINGING, EquipmentId.BOOTS_OF_STRIDING_AND_SPRINGING.value,
+        EquipmentCategory.CLOTHING, VARIABLE_COST, wornSlot=EquipmentSlot.FEET,
+        wornJump=WornJump(FixedJump(ResourceId.SPRINGING_BOOTS, 30, 10), minimumSpeed=30),
+        notes="Wear the attuned pair for a minimum Speed of 30 ft before conditions and one fixed jump on each turn of yours.",
+    ),
     EquipmentId.RING_OF_FEATHER_FALLING: EquipmentDefinition(
         EquipmentId.RING_OF_FEATHER_FALLING, EquipmentId.RING_OF_FEATHER_FALLING.value,
         EquipmentCategory.CLOTHING, VARIABLE_COST, wornSlot=EquipmentSlot.FINGER,

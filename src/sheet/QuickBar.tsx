@@ -151,6 +151,7 @@ function actions(sheet: CharacterSheet, turnId?: string, encounter?: EncounterSt
         id: "travel/" + step, step, name,
         terms: "movement " + (sheet.kind === TokenKind.CHARACTER && (step === "move" || step === "crawl") ? "slippery ice " : "") +
           (step === "stand" || step === "drop" ? "" : "difficult terrain dragging carry grappled fast wrestler occupied space passage ") +
+          (step === "long" || step === "high" ? sheet.fixedJumps.map(g => g.sourceLabel).join(" ") + " " : "") +
           (step === "vertical" ? "acrobatic movement vertical surface wall run" : step === "liquid" ? "acrobatic movement across water liquid run" : step === "long" ? "jumping athletics acrobatics vault" : step === "high" ? "jumping reach" : step === "stand" ? "prone rise" : step === "move" ? "walk" : step === "climb" ? "climbing athletics" : step === "swim" ? "swimming athletics" : ""),
         detail: "No action · " + sheet.movementSpent + " ft spent"
       });
@@ -833,7 +834,7 @@ function Composer(props: Props & { request: OpenRequest; entry: Action; mentions
           {multi && " Describe the origin and include everyone affected, even allies."}</small>}
         {remote && props.loadingTurn && <small role="status">Loading the current turn…</small>}
         {!volley && hasTargets && !(remote && props.loadingTurn) && <Targets multi={multi} creatures={creatures} ids={targets} pick={ids => { pick(ids); confirmTarget(""); setFeet(""); }} mentions={mentions} />}
-        {group && <label><input type="checkbox" disabled={!trigger || !targets.length || targets.length > group.maximum}
+        {group && <label><input type="checkbox" disabled={props.loadingTurn || !trigger || !targets.length || targets.length > group.maximum}
           checked={confirmedTarget === requiredConfirmation}
           onChange={e => confirmTarget(e.target.checked ? requiredConfirmation : "")} />
           I confirm the casting requirements, the trigger{trigger !== sheet.id && " in sight"} and clear paths to all {targets.length} recipients.

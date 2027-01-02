@@ -359,7 +359,7 @@ export type WeaponCategory = "melee" | "ranged";
 export type AttackDamageAbilityModifierMode = "included" | "excluded";
 export type AttackKind = "standard" | "twoWeaponFighting" | "opportunity" | "readied";
 export type AttackActionType = "standard" | "unarmedStrike" | "thrownWeapon" | "torch";
-export type EquipmentSlot = "finger" | "head" | "carried" | "mainHand" | "offHand" | "twoHands" | "armor";
+export type EquipmentSlot = "feet" | "finger" | "head" | "carried" | "mainHand" | "offHand" | "twoHands" | "armor";
 export type EquipmentType = "armor" | "gear" | "shield" | "weapon";
 export type ArmorCategory = "light" | "medium" | "heavy";
 export type SpellSchool = "abjuration" | "conjuration" | "divination" | "enchantment" | "evocation" | "illusion" | "necromancy" | "transmutation";
@@ -516,6 +516,8 @@ export type ResourceId =
   | "sorceryPoints"
   | "pactMagicSlots"
   | "eldritchSmite"
+  | "jumpSpell"
+  | "springingBoots"
   | "favoredEnemy"
   | "paladinsSmite"
   | "hitDieD6"
@@ -868,6 +870,7 @@ export type CharacterSheet = {
   speedBonuses: { source: string; feet: number; active: boolean }[];
   surfaceSteps: ("vertical" | "liquid")[];
   jumpMultiplier: number;
+  fixedJumps: { source: ResourceId; sourceLabel: string; distance: number; cost: number; available: boolean }[];
   passengerId?: string;
   travelingWith?: string;
   stepWind?: { focus: number; passenger: boolean };

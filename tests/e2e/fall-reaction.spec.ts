@@ -1,3 +1,4 @@
+import { holdRoomState } from "./room-loading";
 import { expect, test } from "@playwright/test";
 
 test("a visible trigger is independent from recipients through DM review", async ({page, browser, request}) => {
@@ -8,6 +9,7 @@ test("a visible trigger is independent from recipients through DM review", async
   expect((await request.post(base + "/action-policy?playerKey=dm&policy=adjudication")).ok()).toBeTruthy();
   const dm = await browser.newPage();
   await dm.goto("/fall-reaction/player=dm/sheet");
+  const releaseRoom = await holdRoomState(page, base);
   await page.goto("/fall-reaction/player=player-1/sheet");
   await page.getByLabel("Search actions for Merlin").fill("feather fall");
   const quick = page.getByRole("dialog", {name:"Quick action for Merlin"});
@@ -17,6 +19,8 @@ test("a visible trigger is independent from recipients through DM review", async
   const confirm = quick.getByLabel(/I confirm the casting requirements/);
   await page.getByRole("button", {name:"Target Grunt 2"}).click();
   await expect(send).toBeDisabled();
+  await expect(confirm).toBeDisabled();
+  releaseRoom();
   await confirm.check();
   await page.getByRole("button", {name:"Target Merlin"}).click();
   await expect(confirm).not.toBeChecked();

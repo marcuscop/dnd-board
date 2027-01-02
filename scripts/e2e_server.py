@@ -21,6 +21,14 @@ def seed_training_party(work: Path, campaign: str, *, mage_armor: bool = False) 
         from dnd_board.character_sheet import MovementRate, SpeedMode
         party.members[0].sheet.classes = [CharacterClassLevel(ClassType.ROGUE, 2)]
         party.members[0].sheet.specialSpeeds = [MovementRate(SpeedMode.FLY, 50)]
+    if campaign == "fixed-jump":
+        from dnd_board.character_sheet import EquipmentSlot
+        from dnd_board.rules.equipment import EquipmentId, equipment_item
+        boots = equipment_item(EquipmentId.BOOTS_OF_STRIDING_AND_SPRINGING)
+        boots.attunedTo = "player-1"
+        boots.slot = EquipmentSlot.FEET
+        party.members[0].sheet.equipment = [boots]
+        party.members[0].sheet.conditions = [ConditionType.JUMP]
     if campaign == "continuous-descent":
         from dnd_board.rules.equipment import EquipmentId, equipment_item
         ring = equipment_item(EquipmentId.RING_OF_FEATHER_FALLING)
@@ -28,7 +36,7 @@ def seed_training_party(work: Path, campaign: str, *, mage_armor: bool = False) 
         party.members[0].sheet.equipment = [ring]
     if campaign == "help-check":
         party.members[0].sheet.proficiencies = ["Thieves’ Tools"]
-    if campaign in ("knockout", "first-aid-action", "help-attack", "help-check", "opportunity", "ready-attack", "ready-dodge", "ready", "movement", "dodge", "grapple", "martial-dc", "martial-rolls", "light-follow", "bonus-strike", "flurry", "delayed-impact", "timed-fall", "slow-fall", "acrobatic-movement", "step-wind", "patient-defense", "extra-attack", "strike-size", "held-move", "close-hit", "reaction-cost"):
+    if campaign in ("knockout", "first-aid-action", "help-attack", "help-check", "opportunity", "ready-attack", "ready-dodge", "ready", "movement", "dodge", "grapple", "martial-dc", "martial-rolls", "light-follow", "bonus-strike", "flurry", "fixed-jump", "delayed-impact", "timed-fall", "slow-fall", "acrobatic-movement", "step-wind", "patient-defense", "extra-attack", "strike-size", "held-move", "close-hit", "reaction-cost"):
         conditions = [ConditionType.UNCONSCIOUS] if campaign == "close-hit" else []
         party.members.append(PartyMemberConfig(id="player-2", name="Marina", maxHp=25,
                                               sheet=PartyMemberSheet(conditions=conditions),
@@ -431,6 +439,7 @@ def main() -> None:
         seed_training_party(work, "acrobatic-movement")
         seed_training_party(work, "slow-fall")
         seed_training_party(work, "timed-fall")
+        seed_training_party(work, "fixed-jump")
         seed_training_party(work, "continuous-descent")
         seed_training_party(work, "delayed-impact")
         seed_training_party(work, "step-wind")

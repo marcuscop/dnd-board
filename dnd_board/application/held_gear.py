@@ -8,7 +8,7 @@ from dnd_board.rules.shared.condition_effects import suppressed_conditions
 
 def tracked(room):
     return room.party and any(
-        (definition := EQUIPMENT_DEFINITIONS.get(item.definitionId)) and (definition.heldAdvantage or definition.wornDescent)
+        (definition := EQUIPMENT_DEFINITIONS.get(item.definitionId)) and (definition.heldAdvantage or definition.wornBenefit)
         for member in room.party.members if member.sheet
         for item in member.sheet.equipment or []
     )
@@ -42,7 +42,7 @@ def release(room, normalize):
         equipment = None
         for i, item in enumerate(config.equipment):
             definition = EQUIPMENT_DEFINITIONS.get(item.definitionId)
-            if not definition or not (definition.heldAdvantage or definition.wornDescent):
+            if not definition or not (definition.heldAdvantage or definition.wornBenefit):
                 continue
             current = room.equipment_slots.get(key, {}).get(item.id, item.slot)
             if (definition.heldAdvantage and key in released and item.itemType != EquipmentType.SHIELD

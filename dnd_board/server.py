@@ -1644,12 +1644,21 @@ def travel_transport(room, player, actor, holds):
         raise HTTPException(error.status_code, error.detail) from error
 
 
+def jump_source(key: str | None):
+    if key is None:
+        return None
+    source = enum_value(ResourceId, key)
+    if source is None:
+        raise HTTPException(400, "Unknown jump source")
+    return source
+
+
 @app.post("/api/rooms/{room_id}/sheet/{sheet_id}/travel")
 @gameplay_checkpoint
 async def travel(room_id: str, sheet_id: str, playerKey: str, turnId: str, step: movement.Step,
                  spent: int, feet: int = 0, mode: movement.SpeedMode = movement.SpeedMode.SPEED,
                  difficult: bool = False, drag: bool = False, checkOnly: bool = False,
-                 approach: movement.Approach = movement.Approach.STANDING, dexterity: bool = False,
+                 jumpSource: str | None = None, approach: movement.Approach = movement.Approach.STANDING, dexterity: bool = False,
                  landing: bool = False, vault: bool = False, heightInches: int = 0, directMount: str | None = None,
                  moverSize: str = "", occupantSize: str = "", passage: movement.Passage = movement.Passage.ORDINARY,
                  stopOccupied: bool = False, slippery: bool | None = None,
@@ -1661,7 +1670,7 @@ async def travel(room_id: str, sheet_id: str, playerKey: str, turnId: str, step:
         raise HTTPException(409, "Finish the pending decision first")
     result = await action_service_response(movement.travel(
         room, player, sheet, turnId, step, spent, feet, mode, difficult, drag, checkOnly,
-        movement.Jump(approach, dexterity, landing, vault, heightInches), action_operations(),
+        movement.Jump(approach, dexterity, landing, vault, heightInches, jump_source(jumpSource)), action_operations(),
         movement.Space(moverSize, occupantSize, passage, stopOccupied), slippery, travel_transport(room, player, sheet, holds),
         movement.SurfaceStop(surfaceEnd, fallFeet, fallEntry),
     ))
@@ -4241,7 +4250,7 @@ async def prepare_action(room, handler, kind, args, approved):
             label, _ = movement.plan(room, player, actor, args["turnId"], args["step"], args["spent"],
                                      args["feet"], args["mode"], args["difficult"], args["drag"], args["checkOnly"],
                                      movement.Jump(args["approach"], args["dexterity"], args["landing"],
-                                                   args["vault"], args["heightInches"]),
+                                                   args["vault"], args["heightInches"], jump_source(args.get("jumpSource"))),
                                      movement.Space(args["moverSize"], args["occupantSize"], args["passage"],
                                                     args["stopOccupied"]), args["slippery"],
                                      travel_transport(room, player, actor, args.get("holds")),
@@ -4721,6 +4730,7 @@ def token_to_sheet(
         hit_restrictions.project(room.encounter, sheet)
         sheet.hitDefense = next((p.hitDefense for p in room.encounter.participantStates if p.participantId == sheet.id), None)
     sheet.armorClass = condition_adjusted_armor_class(sheet)
+    movement.project_jumps(sheet, room.encounter if room else None)
     sheet.speed = condition_adjusted_speed_for_exhaustion(
         sheet.speed,
         sheet.conditions,

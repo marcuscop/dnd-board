@@ -658,7 +658,7 @@ def set_equipment_slot(
     slot: EquipmentSlot,
 ) -> None:
     token_slots = room.equipment_slots.setdefault(sheet.tokenId, {})
-    if slot in {EquipmentSlot.ARMOR, EquipmentSlot.HEAD}:
+    if slot in {EquipmentSlot.ARMOR, EquipmentSlot.HEAD, EquipmentSlot.FEET}:
         conflicting = {slot}
     elif slot == EquipmentSlot.TWO_HANDS:
         conflicting = {EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND, EquipmentSlot.TWO_HANDS}

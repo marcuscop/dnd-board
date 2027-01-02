@@ -15,7 +15,10 @@ from dnd_board.character_sheet import (
     TokenKind, RollPayload, ability_modifier, thief_level_three, AbilityType, CharacterSheet, ConditionType, MovementAction, MovementRate, SkillType, SpeedMode, SpellId, TimeEconomy,
     condition_adjusted_speed_for_exhaustion, condition_immunity_blocks, static_owner_modifier_applies,
 )
-from dnd_board.rules.shared.condition_effects import incapacitating_conditions
+from dnd_board.rules.equipment import WornJump, worn_benefit
+from dnd_board.rules.shared.resources import ResourceId
+from dnd_board.rules.shared.condition_effects import condition_definition, incapacitating_conditions
+from dnd_board.rules.encounter import UsageScope, interaction_usage_allowed, record_interaction_usage
 from dnd_board.rules.encounter import ActionCategory, EncounterParticipantState, EncounterState, EncounterStatus, participant_state, replace_participant_state
 
 
@@ -27,6 +30,26 @@ class Departure(StrEnum):
 
 def actors(encounter: EncounterState | None) -> set[str]:
     return {p.participantId for p in encounter.participantStates if p.dashes or p.disengaged or p.movementSpent} if encounter else set()
+
+
+def project_jumps(sheet: CharacterSheet, encounter: EncounterState | None):
+    # Apply an equipment floor before independent condition and load adjustments.
+    grants = {}
+    for item in sheet.equipment:
+        rule, _ = worn_benefit(sheet.id, sheet.equipment, item)
+        if isinstance(rule, WornJump):
+            sheet.speed = max(sheet.speed, rule.minimumSpeed)
+            grants[rule.jump.source] = rule.jump
+    if not encounter or encounter.status != EncounterStatus.ACTIVE or sheet.id != encounter.currentParticipantId:
+        return
+    for condition in sheet.conditions:
+        definition = condition_definition(condition)
+        if definition and definition.fixedJump and condition not in sheet.suppressedConditions:
+            grants[definition.fixedJump.source] = definition.fixedJump
+    sheet.fixedJumps = tuple(
+        replace(grant, available=interaction_usage_allowed(encounter, sheet.id, grant.source, UsageScope.ONCE_ON_OWN_TURN))
+        for grant in grants.values()
+    )
 
 
 def project(sheet: CharacterSheet, encounter: EncounterState | None) -> None:
@@ -181,28 +204,40 @@ class Jump:
     landing: bool = False
     vault: bool = False
     height_inches: int = 0
+    source: ResourceId | None = None
 
-    def describe(self, sheet: CharacterSheet, step: Step, feet: int, check_only: bool) -> tuple[str, int]:
+    def describe(self, sheet: CharacterSheet, step: Step, feet: int, check_only: bool) -> tuple[str, int, int]:
         high = step == Step.HIGH
         if (high and (self.landing or check_only) or self.landing and check_only
                 or self.vault and not check_only
                 or self.height_inches < 0 or self.height_inches and not high):
             raise ActionServiceError(400, "Check jump options")
-        if self.dexterity and not thief_level_three(sheet.classes):
-            raise ActionServiceError(409, "Jumper requires Thief level 3")
-        if self.approach == Approach.PAID and sheet.movementSpent < 10:
-            raise ActionServiceError(409, "Record the approach first")
-        score = sheet.abilityScores.dexterity if self.dexterity else sheet.abilityScores.strength
-        limit = max(0, 3 + ability_modifier(score)) if high else score
-        limit *= sheet.jumpMultiplier
-        if self.approach == Approach.STANDING:
-            limit //= 2
+        base = feet
+        if self.source:
+            grant = next((g for g in sheet.fixedJumps if g.source == self.source), None)
+            if not grant or not grant.available:
+                raise ActionServiceError(409, "Check the current jump source and its use this turn")
+            if self.dexterity or self.approach != Approach.STANDING:
+                raise ActionServiceError(400, "Record any approach separately for a fixed jump")
+            limit = grant.distance * sheet.jumpMultiplier
+            base = grant.cost
+            detail = f"{grant.source.value} · once this turn · base cost {base} ft"
+        else:
+            if self.dexterity and not thief_level_three(sheet.classes):
+                raise ActionServiceError(409, "Jumper requires Thief level 3")
+            if self.approach == Approach.PAID and sheet.movementSpent < 10:
+                raise ActionServiceError(409, "Record the approach first")
+            score = sheet.abilityScores.dexterity if self.dexterity else sheet.abilityScores.strength
+            limit = max(0, 3 + ability_modifier(score)) if high else score
+            limit *= sheet.jumpMultiplier
+            if self.approach == Approach.STANDING:
+                limit //= 2
+            approach = {Approach.STANDING: "standing", Approach.FRESH: "add 10 ft on foot",
+                        Approach.PAID: "confirmed prior 10 ft" + (" on foot" if high else "")}[self.approach]
+            detail = approach + " · " + ("Dexterity" if self.dexterity else "Strength")
         if feet > limit:
-            raise ActionServiceError(409, "Beyond ordinary jump distance")
-        approach = {Approach.STANDING: "standing", Approach.FRESH: "add 10 ft on foot",
-                    Approach.PAID: "confirmed prior 10 ft" + (" on foot" if high else "")}[self.approach]
-        ability = "Dexterity" if self.dexterity else "Strength"
-        label = f"{step.value.capitalize()} Jump {feet} ft · {approach} · {ability} limit {limit} ft"
+            raise ActionServiceError(409, "Beyond the selected jump distance")
+        label = f"{step.value.capitalize()} Jump {feet} ft · {detail} limit {limit} ft"
         if self.height_inches:
             label += f" · height {self.height_inches} in · reach {feet + self.height_inches // 8} ft"
         if self.landing:
@@ -211,14 +246,20 @@ class Jump:
             label += f" · obstacle up to {feet / 4:g} ft · DC 10 Strength (Athletics) check only"
             if self.vault:
                 label += " · Pole vault (Advantage)"
-        return label, 10 if self.approach == Approach.FRESH else 0
+        return label, base, 10 if self.approach == Approach.FRESH else 0
+
+
+def commit_travel(room, actor, total, source):
+    state = participant_state(room.encounter, actor)
+    room.encounter = replace_participant_state(room.encounter, replace(state, movementSpent=total))
+    if source:
+        room.encounter = record_interaction_usage(room.encounter, actor, source, UsageScope.ONCE_ON_OWN_TURN)
 
 
 def land(room: Room, payload: RollPayload, operations: ActionOperations):
     # Pending choices block other writes. Charge only the final kept landing check.
     sheet = next(s for s in operations.all_sheets(room) if s.id == payload.sheetId)
-    state = participant_state(room.encounter, sheet.id)
-    room.encounter = replace_participant_state(room.encounter, replace(state, movementSpent=payload.jumpLandingSpent))
+    commit_travel(room, sheet.id, payload.jumpLandingSpent, payload.jumpSource)
     if not payload.testSucceeded:
         if condition_immunity_blocks(sheet, ConditionType.PRONE):
             payload.label += " · immune to Prone"
@@ -305,7 +346,9 @@ def plan(room: Room, player: Player, sheet: CharacterSheet, turn: str, step: Ste
             charges.append("dragging")
         cost = feet * (1 + len(charges) + transport.charges)
         if jumping:
-            label, approach = jump.describe(sheet, step, feet, check_only)
+            label, base, approach = jump.describe(sheet, step, feet, check_only)
+            # Replace only the distance price. Surcharges measure actual feet traveled.
+            cost += base - feet
             cost += approach * (1 + drag + transport.charges)
             if difficult:
                 label += " · Difficult Terrain during jump"
@@ -345,6 +388,7 @@ async def travel(room: Room, player: Player, sheet: CharacterSheet, turn: str, s
         roll.label = f"{label} · {roll.label}"
         roll.testDifficultyClass = 10
         roll.jumpLandingSpent = total
+        roll.jumpSource = jump.source
         return await finish_test(room, sheet, roll, operations)
     if check_only:
         roll = assisted_check(room, sheet, player.player_key, AbilityType.STRENGTH, SkillType.ATHLETICS, vault=jump.vault)
@@ -354,8 +398,7 @@ async def travel(room: Room, player: Player, sheet: CharacterSheet, turn: str, s
     if step == Step.CORRECT and total == spent:
         return {"movementSpent": spent, "unchanged": True}
     def move():
-        state = participant_state(room.encounter, sheet.id)
-        room.encounter = replace_participant_state(room.encounter, replace(state, movementSpent=total))
+        commit_travel(room, sheet.id, total, jump.source)
 
     if slippery or (slippery is False and sheet.ice and sheet.ice.present):
         result = await ice.cross(room, player, sheet, slippery, label, operations, move)

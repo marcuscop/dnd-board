@@ -1,0 +1,12 @@
+# Fixed jump distance and payment · 2027-01-01
+
+Compared the [independent source inventory](fixed-jump-source.md), [decision 134](../../docs/decisions/134-fixed-jump.md), [ledger](../core.json), [backend evidence](../../tests/test_fixed_jump.py) and [browser flow](../../tests/e2e/fixed-jump.spec.ts).
+
+- jump134_source distinguished two optional movement grants, ordinary ability-based jumps and separate source activation requirements. Split the original combined gap into thirteen movement checks. Keep spell lifetime and targeting, alternate casting paths and the boots’ specific armor and carrying exceptions open. Use 053 for ordinary checks and 125 for the multiplier.
+- The implementer ran 216 related cases and added two more for an extra own turn and moving a grappled creature. All 18 fixed jump cases and five focused browser flows passed. A lower Speed rises to 30 before condition and load checks. A spell and an item each use a distinct turn record. A failed landing check still pays. Check-only rolls leave the use intact.
+- The browser used the boots from Quick Search, reloaded and spent the spell from the sheet. It verified separate charges, disabled options and the return to ordinary jumps. Updated the test to check the native option’s disabled property and reopen the jump selector after the sheet returns to Move.
+- jump134_checkpoint cleared 49 Phase 1 requirements across 30 nodes and 33 parameter cases, 99 related cases and 18 independent probes. Verified restart, separate owner death, encounter edits, approval, deferred checks, failed writes and same-room retries. Renewed five signatures. All 17 dashboard cases passed.
+- jump134_review cleared the thirteen checks with 106 linked and neighboring tests and ten independent probes. Tested a substitute 22-foot grant costing 7 feet, controlled mounts, duplicate grants, overlapping terrain, Speed changes, stale approvals and obstacle rollback.
+- The first full run exposed a separate [group Reaction](../../tests/e2e/fall-reaction.spec.ts) problem. Selecting and confirming before the turn arrived could invalidate confirmation. Keep the selection available and disable confirmation until the turn loads. The reviewer checked the guard and [delayed room setup](../../tests/e2e/room-loading.ts) shared with the casting dismissal regression.
+
+The table confirms the terrain actually crossed. Applying the multiplier to the fixed distance and charging extra movement by actual feet are provisional. The base price remains 10 feet.

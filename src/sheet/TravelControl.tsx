@@ -37,11 +37,14 @@ export function TravelControl({ participants, roomId, playerKey, sheet, sheets, 
   const [landing, setLanding] = useState(false);
   const [height, setHeight] = useState("");
   const jumping = step === "long" || step === "high";
+  const [jumpSource, setJumpSource] = useState("");
+  const fixed = jumping && !!jumpSource;
+  const grant = fixed ? sheet.fixedJumps.find(g => g.source === jumpSource) : undefined;
   const thief = sheet.classes.some(c => c.name === "rogue" && c.subclass === "thief" && c.level >= 3);
-  const dexterity = jumping && thief && useDex;
+  const dexterity = jumping && !fixed && thief && useDex;
   const score = dexterity ? sheet.abilityScores.dexterity : sheet.abilityScores.strength;
   const full = step === "long" ? score : Math.max(0, 3 + Math.floor((score - 10) / 2));
-  const limit = Math.floor(full * sheet.jumpMultiplier / (approach === "standing" ? 2 : 1));
+  const limit = grant ? grant.distance * sheet.jumpMultiplier : Math.floor(full * sheet.jumpMultiplier / (approach === "standing" ? 2 : 1));
   const heightInches = step === "high" ? Number(height) : 0;
   const moving = surface || jumping || traversal || step === "move" || step === "crawl";
   const space = usePassage(sheet, moving);
@@ -60,13 +63,13 @@ export function TravelControl({ participants, roomId, playerKey, sheet, sheets, 
   const dash = sheet.dashes.reduce((sum, d) => sum + d.feet, 0);
   const remaining = speed ? Math.max(0, speed + dash - spent) : 0;
   const feet = moving || correction ? Number(distance) : 0;
-  const startCost = jumping && approach === "fresh" ? 10 * (1 + Number(drag) + holds.charges.length) : 0;
+  const startCost = jumping && !fixed && approach === "fresh" ? 10 * (1 + Number(drag) + holds.charges.length) : 0;
   const charges = ["distance"];
   if (step === "crawl" || (traversal && mode === "speed")) charges.push(names[step].toLowerCase());
   if (slippery || difficult || space.terrain) charges.push("terrain");
   if (drag) charges.push("dragging");
   charges.push(...holds.charges.map(name => "moving " + name));
-  const cost = moving ? startCost + feet * charges.length
+  const cost = moving ? startCost + (grant?.cost ?? feet) + feet * (charges.length - 1)
     : step === "stand" ? Math.floor(speed / 2) : 0;
   const blocked = !choices.some(c => c.step === step) ? "Check the current posture."
     : !distance || !Number.isSafeInteger(feet) || feet < (moving ? 1 : 0) ? "Enter whole feet."
@@ -76,8 +79,10 @@ export function TravelControl({ participants, roomId, playerKey, sheet, sheets, 
     : surface && !ending ? "Choose how this segment ends."
     : falling && sheet.delayedImpact ? "Resolve the previous landing first."
     : falling && fall.blocked ? "Check the fall distance and Reaction."
-    : jumping && approach === "paid" && spent < 10 ? "Record the approach first."
-    : jumping && feet > limit ? "Beyond ordinary jump distance."
+    : fixed && !grant ? "Choose a current jump source."
+    : grant && !grant.available ? "Already used this turn. Choose another jump source."
+    : jumping && !fixed && approach === "paid" && spent < 10 ? "Record the approach first."
+    : jumping && feet > limit ? (fixed ? "Beyond the selected jump distance." : "Beyond ordinary jump distance.")
     : heightInches < 0 || !Number.isSafeInteger(heightInches) ? "Enter height in whole inches."
     : space.reason ? space.reason
     : holds.reason ? holds.reason
@@ -92,7 +97,7 @@ export function TravelControl({ participants, roomId, playerKey, sheet, sheets, 
       await postJson(`/api/rooms/${encodeURIComponent(roomId)}/sheet/${encodeURIComponent(riderId ?? sheet.id)}/travel`,
         { playerKey, turnId, directMount: riderId ? sheet.id : undefined, step, spent, feet, mode, difficult, slippery, drag, checkOnly, ...space.params,
           surfaceEnd: surface ? ending : undefined, fallFeet: falling ? fall.feet : undefined, fallEntry: falling ? fall.entry : undefined,
-          approach: jumping ? approach : "standing", dexterity, heightInches, vault,
+          jumpSource: grant?.source, approach: jumping && !fixed ? approach : "standing", dexterity, heightInches, vault,
           landing: step === "long" && landing && !checkOnly }, holds.body);
       done?.();
     } catch {
@@ -106,7 +111,7 @@ export function TravelControl({ participants, roomId, playerKey, sheet, sheets, 
     <legend>{initial ? names[initial] : "Track movement"} · {spent} ft spent · {remaining} ft left</legend>
     {!initial && <label>Movement choice <select value={step} onChange={e => {
       const value = e.target.value as Step;
-      setEnding(""); fall.reset(); setApproach("standing"); setLanding(false); setDex(false); setHeight("");
+      setEnding(""); fall.reset(); setJumpSource(""); setApproach("standing"); setLanding(false); setDex(false); setHeight("");
       select(value); setDistance(value === "correct" ? String(spent) : value === "high" ? "1" : "5");
       space.reset(); holds.reset(); chooseIce(undefined); setMode("speed"); setDifficult(false); setDrag(false); setError("");
     }}>{choices.map(c => <option key={c.step} value={c.step}>{c.name}</option>)}</select></label>}
@@ -114,7 +119,20 @@ export function TravelControl({ participants, roomId, playerKey, sheet, sheets, 
       onChange={e => setMode(e.target.value as MovementRate["mode"])}>
       {rates.map(r => <option key={r.mode} value={r.mode}>{r.mode} · {r.feet} ft</option>)}
     </select></label>}
-    {jumping && <>
+    {jumping && (!!sheet.fixedJumps.length || fixed) && <>
+      <label>Jump source <select value={jumpSource} onChange={e => setJumpSource(e.target.value)}>
+        <option value="">Ordinary jump</option>
+        {fixed && !grant && <option value={jumpSource} disabled>Source no longer active</option>}
+        {sheet.fixedJumps.map(g => <option key={g.source} value={g.source} disabled={!g.available}>
+          {g.sourceLabel} · {g.available ? "1/1" : "0/1"} this turn
+        </option>)}
+      </select></label>
+      {grant && <>
+        <strong>Up to {limit} ft for {grant.cost} ft of movement</strong>
+        <small>No approach required. Shorter jumps cost the same. Terrain and dragging add costs per foot traveled.</small>
+      </>}
+    </>}
+    {jumping && !fixed && <>
       <label>Approach <select value={approach} onChange={e => setApproach(e.target.value)}>
         <option value="standing">Standing</option>
         <option value="fresh">Add 10 ft on foot over clear ground</option>
@@ -183,7 +201,7 @@ export function TravelControl({ participants, roomId, playerKey, sheet, sheets, 
     </>}
     {correction ? <p>Changes only the spent total. Correct Prone separately in Conditions.</p>
       : <p>{step === "stand" ? "Half Speed, rounded down. " : ""}Cost {cost} ft
-        {moving && !jumping && !blocked && ` · ${remaining - cost} ft left after travel`} · No action required</p>}
+        {moving && (!jumping || fixed) && !blocked && ` · ${remaining - cost} ft left after travel`} · No action required</p>}
     <button type="button" disabled={!!blocked} onClick={() => submit()}>{review ? "Send to DM" : names[step]}</button>
     {blocked && <small>{blocked}</small>}
     {error && <p role="alert">{error}</p>}

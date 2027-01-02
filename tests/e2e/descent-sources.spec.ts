@@ -1,3 +1,4 @@
+import { holdRoomState } from "./room-loading";
 import { expect, test } from "@playwright/test";
 
 test("dismiss a newer casting from the sheet and the surviving one from Quick Search", async ({page, request}) => {
@@ -30,20 +31,7 @@ test("dismiss a newer casting from the sheet and the surviving one from Quick Se
   await quick.getByRole("button", {name:"Dismiss casting"}).click();
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("9 rounds left");
-  // Let the sheet arrive before either channel supplies the encounter turn.
-  let releaseRoom!: () => void;
-  const ready = new Promise<void>(resolve => { releaseRoom = resolve; });
-  await page.route("**/api/rooms/descent-sources/state", async route => {
-    await ready;
-    await route.continue();
-  });
-  await page.routeWebSocket("**/ws", socket => {
-    const server = socket.connectToServer();
-    server.onMessage(async message => {
-      await ready;
-      socket.send(message);
-    });
-  });
+  const releaseRoom = await holdRoomState(page, base);
   await page.reload();
   await page.getByLabel("Search actions for Merlin").fill("dismiss feather fall");
   await quick.getByRole("option", {name:/Dismiss Feather Fall/}).click();

@@ -1047,6 +1047,7 @@ class EquipmentSlot(Enum):
     ARMOR = auto()
     HEAD = auto()
     FINGER = auto()
+    FEET = auto()
 
 
 class ArmorCategory(Enum):
@@ -1101,6 +1102,14 @@ class SpeedMode(Enum):
 class MovementRate:
     mode: SpeedMode
     feet: int
+
+
+@dataclass(frozen=True)
+class FixedJump:
+    source: ResourceId
+    distance: int
+    cost: int
+    available: bool = True
 
 
 @dataclass(frozen=True)
@@ -2084,6 +2093,7 @@ class CharacterSheet:
     speedBonuses: list[SpeedBonus] = field(default_factory=list)
     surfaceSteps: tuple[str, ...] = ()
     jumpMultiplier: int = 1
+    fixedJumps: tuple[FixedJump, ...] = ()
     passengerId: str | None = None
     travelingWith: str | None = None
     movementSpent: int = 0
@@ -2232,6 +2242,7 @@ class RollPayload:
     singleAssignment: bool | None = None
     timedRounds: int | None = None
     jumpLandingSpent: int | None = None
+    jumpSource: ResourceId | None = None
     utilizeTask: bool = False
     ignitePatch: str | None = None
     usedFootwear: bool = False

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from dnd_board.character_sheet import AbilityType, ConditionType, DamageType, DiceType, SpellComponent, TimeEconomy
+from dnd_board.character_sheet import FixedJump, ResourceId, AbilityType, ConditionType, DamageType, DiceType, SpellComponent, TimeEconomy
 from dnd_board.rules.shared.effects import (
     CalculationAbilityPredicate,
     CalculatedAmount,
@@ -52,6 +52,7 @@ class ConditionDefinition:
     replacesConditions: tuple[ConditionType, ...] = ()
     criticalOnCloseHit: bool = False
     descent: SafeDescent | None = None
+    fixedJump: FixedJump | None = None
 
 
 def modifier(
@@ -142,10 +143,12 @@ def define(
     replaces: tuple[ConditionType, ...] = (),
     critical_on_close_hit: bool = False,
     descent: SafeDescent | None = None,
+    fixed_jump: FixedJump | None = None,
 ) -> None:
-    CONDITION_DEFINITIONS[condition] = ConditionDefinition(condition, effect, replaces, critical_on_close_hit, descent)
+    CONDITION_DEFINITIONS[condition] = ConditionDefinition(condition, effect, replaces, critical_on_close_hit, descent, fixed_jump)
 
 
+define(ConditionType.JUMP, ongoing(), fixed_jump=FixedJump(ResourceId.JUMP_SPELL, 30, 10))
 define(ConditionType.FEATHER_FALL, ongoing(), descent=SafeDescent(rate=60, rounds=10))
 
 

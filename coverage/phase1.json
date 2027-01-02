@@ -58,7 +58,7 @@
         "test": "tests/test_server.py::test_campaign_save_path_uses_matching_campaign_folder"
       }
     ],
-    "reviewer": "continuous133_checkpoint (independent continuous descent review)",
+    "reviewer": "jump134_checkpoint (independent fixed jump review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -66,7 +66,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "d5d3fcd662b6ec72078f45f8754fb36a392a449abb44518df40dcbbfbc75df5b"
+    "digest": "4400e73bd688a1ff3671d54236301f2899009f051d7fc95698c1351580610734"
   },
   "SNAPSHOT": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -163,7 +163,7 @@
         "test": "tests/test_campaign_state.py::test_restart_preserves_combat_overlays_and_condition_sources"
       }
     ],
-    "reviewer": "continuous133_checkpoint (independent continuous descent review)",
+    "reviewer": "jump134_checkpoint (independent fixed jump review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -171,7 +171,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "1cc74429079353c51dc859936149eb55b0cc39c2251bed78f2de5e8c692d6ea9"
+    "digest": "93a9600d946bcb918d736dbbd537d9a2a054f81f69da07de4fe91a54d274e0ee"
   },
   "RESTART_RECOVERY": {
     "reference": "docs/decisions/002-campaign-state.md · What persists",
@@ -214,7 +214,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "continuous133_checkpoint (independent continuous descent review)",
+    "reviewer": "jump134_checkpoint (independent fixed jump review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -222,7 +222,7 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "4cb7153e088bc199bc2605da635dba56a4ecc0c008c8959101d65f5c9f6cf72f"
+    "digest": "00538cee49fd6e49bffc5251fe67f8eacd326c7fbedc404830a181a35c503077"
   },
   "EVENT_VISIBILITY": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority · docs/decisions/004-inventory.md",
@@ -307,7 +307,7 @@
         "test": "tests/test_phase1_audit.py::test_live_broadcast_filters_private_rolls_and_reactions"
       }
     ],
-    "reviewer": "continuous133_checkpoint (independent continuous descent review)",
+    "reviewer": "jump134_checkpoint (independent fixed jump review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -317,7 +317,7 @@
       "docs/decisions/004-inventory.md",
       "dnd_board/application/history.py"
     ],
-    "digest": "e68a7b93aab36a0a4d0dc44f080e7f0bdeacb9ebf78d52e1482745a6ee42c8d3"
+    "digest": "459006fe7a160225b213d762a16ef2218f19bffe42b890550dadbd972603013f"
   },
   "DM_CORRECTIONS": {
     "reference": "docs/decisions/002-campaign-state.md · History and authority",
@@ -360,7 +360,7 @@
         "status": "Complete"
       }
     ],
-    "reviewer": "continuous133_checkpoint (independent continuous descent review)",
+    "reviewer": "jump134_checkpoint (independent fixed jump review)",
     "date": "2027-01-01",
     "files": [
       "docs/decisions/002-campaign-state.md",
@@ -368,6 +368,6 @@
       "dnd_board/application/campaign_state.py",
       "dnd_board/application/persistence.py"
     ],
-    "digest": "c87f1435d14df17fe4b5d29cb9c981d2aa4b878f43b94e76b9091ebd075111bd"
+    "digest": "b2675f593e94586e946dd58301ccb2cbc7beedcaca2ccc083b77de8d38848427"
   }
 }

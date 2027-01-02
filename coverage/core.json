@@ -2571,10 +2571,113 @@
           "notes": "Decision 133. SRD pp. 174, 253. A rate alone does not establish a fall trigger."
         },
         {
-          "rule": "Resolve the fixed Jump spell and Boots of Striding and Springing limits with doubled jumps",
+          "rule": "Choose an ordinary jump or pay independently for each fixed Long or High Jump without an approach or ability substitution",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 134. SRD pp. 14, 51, 64, 143, 183–185, 214. See fixed-jump-source.md.",
+          "test": "tests/test_fixed_jump.py::test_independent"
+        },
+        {
+          "rule": "Retain each use through reapplication, movement correction, rewear and Dash",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 134. SRD pp. 14, 51, 64, 143, 183–185, 214. See fixed-jump-source.md.",
+          "test": "tests/test_fixed_jump.py::test_reapply"
+        },
+        {
+          "rule": "Double fixed jump distance with focused Step of the Wind while preserving the fixed payment",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 134. SRD pp. 14, 51, 64, 143, 183–185, 214. See fixed-jump-source.md.",
+          "test": "tests/test_fixed_jump.py::test_step"
+        },
+        {
+          "rule": "Charge terrain and dragging by actual feet in addition to the replacement cost",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 134. SRD pp. 14, 51, 64, 143, 183–185, 214. See fixed-jump-source.md.",
+          "test": "tests/test_fixed_jump.py::test_cost"
+        },
+        {
+          "rule": "Validate ownership, current turn, posture, Speed, attunement and source before payment",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 134. SRD pp. 14, 51, 64, 143, 183–185, 214. See fixed-jump-source.md.",
+          "test": "tests/test_fixed_jump.py::test_denials"
+        },
+        {
+          "rule": "Exclude suppressed Jump effects from available movement choices",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 134. SRD pp. 14, 51, 64, 143, 183–185, 214. See fixed-jump-source.md.",
+          "test": "tests/test_fixed_jump.py::test_suppression"
+        },
+        {
+          "rule": "Keep a Pole obstacle check separate from actual movement and use",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 134. SRD pp. 14, 51, 64, 143, 183–185, 214. See fixed-jump-source.md.",
+          "test": "tests/test_fixed_jump.py::test_obstacle"
+        },
+        {
+          "rule": "Commit the landing check, jump use and movement together through Inspiration or Lucky",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 134. SRD pp. 14, 51, 64, 143, 183–185, 214. See fixed-jump-source.md.",
+          "test": "tests/test_fixed_jump.py::test_landing"
+        },
+        {
+          "rule": "Recheck the worn grant at approval and retry failed writes without double payment",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 134. SRD pp. 14, 51, 64, 143, 183–185, 214. See fixed-jump-source.md.",
+          "test": "tests/test_fixed_jump.py::test_review"
+        },
+        {
+          "rule": "Raise lower Speed to 30 while wearing attuned boots and retain higher Speed after jumping",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 134. SRD pp. 14, 51, 64, 143, 183–185, 214. See fixed-jump-source.md.",
+          "test": "tests/test_fixed_jump.py::test_boots"
+        },
+        {
+          "rule": "Resolve movement from an applied upcast Jump without extra distance or a second Bonus Action",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 134. SRD pp. 14, 51, 64, 143, 183–185, 214. See fixed-jump-source.md.",
+          "test": "tests/test_fixed_jump.py::test_cast"
+        },
+        {
+          "rule": "Refresh each jump use on a new own turn in the same round",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 134. SRD pp. 14, 51, 64, 143, 183–185, 214. See fixed-jump-source.md.",
+          "test": "tests/test_fixed_jump.py::test_extra_turn"
+        },
+        {
+          "rule": "Charge for moving a grappled creature over the actual jump distance",
+          "mode": "assisted",
+          "status": "Complete",
+          "notes": "Decision 134. SRD pp. 14, 51, 64, 143, 183–185, 214. See fixed-jump-source.md.",
+          "test": "tests/test_fixed_jump.py::test_transport"
+        },
+        {
+          "rule": "Track Jump duration, overlapping castings, dismissal and willing touch recipients by slot level",
           "mode": "unsupported",
           "status": "Missing",
-          "notes": "Decision 125. SRD pp. 143, 214. See step-wind-source.md."
+          "notes": "Decision 134. SRD pp. 74, 143, 214, 238. Separate from active jump movement."
+        },
+        {
+          "rule": "Resolve alternate Jump casting paths from Otherworldly Leap and Ring of Jumping",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "Decision 134. SRD pp. 74, 143, 214, 238. Separate from active jump movement."
+        },
+        {
+          "rule": "Apply the boots’ Heavy Armor and excess carried weight exceptions to applicable Speed reductions",
+          "mode": "unsupported",
+          "status": "Missing",
+          "notes": "Decision 134. SRD pp. 74, 143, 214, 238. Separate from active jump movement."
         },
         {
           "rule": "Grant movement actions from Expeditious Retreat and Conjure Woodland Beings",

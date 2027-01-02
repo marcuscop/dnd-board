@@ -28,6 +28,8 @@ class ResourceId(Enum):
     HIT_DIE_D8 = "Hit Die d8"
     HIT_DIE_D10 = "Hit Die d10"
     HIT_DIE_D12 = "Hit Die d12"
+    JUMP_SPELL = "Jump spell"
+    SPRINGING_BOOTS = "Boots of Striding and Springing"
     ELDRITCH_SMITE = "Eldritch Smite"
     PACT_MAGIC_SLOTS = "Pact Magic Slots"
     FIRST_LEVEL_SPELL_SLOTS = "First Level Spell Slots"
@@ -263,7 +265,13 @@ def full_recovery(trigger: ResourceRecoveryTrigger) -> ResourceRecovery:
 
 
 RESOURCE_DEFINITIONS: Mapping[ResourceId, ResourceDefinition] = {
-    # The encounter tracks this use by turn ID, separately from the slot balance.
+    # The encounter tracks these uses by turn ID, separately from any slot balance.
+    ResourceId.JUMP_SPELL: ResourceDefinition(
+        ResourceKey(ResourceId.JUMP_SPELL, ResourceKind.FEATURE_USE), ResourceId.JUMP_SPELL.value,
+    ),
+    ResourceId.SPRINGING_BOOTS: ResourceDefinition(
+        ResourceKey(ResourceId.SPRINGING_BOOTS, ResourceKind.FEATURE_USE), ResourceId.SPRINGING_BOOTS.value,
+    ),
     ResourceId.ELDRITCH_SMITE: ResourceDefinition(
         ResourceKey(ResourceId.ELDRITCH_SMITE, ResourceKind.FEATURE_USE),
         ResourceId.ELDRITCH_SMITE.value,
